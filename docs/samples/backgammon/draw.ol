@@ -127,7 +127,7 @@ func drawPoint(lay, a)
         if a >= 13 then
             x = r.x + r.w - (i + 1) * step
         end
-        gfx.rect(x + 0.9, r.y + (r.h - h) / 2, step - 1.8, h, 1.5)
+        gfx.rect(x + 0.9, r.y + (r.h - h) / 2, step - 1.8, h)
     end
 end
 
@@ -331,7 +331,7 @@ func drawDice(lay)
     var cy = r.y + r.h / 2
     if dice == nil then
         for i = 1, 2 do
-            drawDie(cx - 96 + (i - 1) * 56, cy, 44, 0, who, 0.3)
+            drawDie(cx - 96 + (i - 1) * 56, cy, 44, 0, who, 0.55)
         end
         if canRoll() then
             var pulse = 0.65 + 0.35 * math.sin(elapsedTime * 5)
