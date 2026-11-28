@@ -64,6 +64,16 @@ run(0.2)
 assert(phase == "move" and needed >= 1 and #left >= 2 and #legal > 0, "and then the moves can be made")
 assert(resumable <> nil and resumable.dice[1] == dice[1], "the throw is kept, so that a game left now cannot throw again")
 
+## ── Leaving while the dice are in the air ───────────────────────────────────────────────────────────────────────────────────
+begin("computer")
+humanRoll()
+run(0.1)
+var thrown = dice.copy()
+goTitle()
+assert(resumable <> nil and resumable.dice[1] == thrown[1] and resumable.dice[2] == thrown[2], "the throw is kept as soon as it is made")
+continueGame()
+assert(dice[1] == thrown[1] and dice[2] == thrown[2] and phase == "move", "and comes back, not thrown again")
+
 ## ── A turn, move by move ─────────────────────────────────────────────────────────────────────────────────────────────────
 begin("computer")
 roll(3, 1)

@@ -52,8 +52,7 @@ for viewH in [VIEW_MIN, 760, 800, VIEW_MAX] do
     end
     assert(pointAt(lay, lay.field.x + 40, lay.hinge.y + 3) == BAR and pointAt(lay, lay.field.x + lay.field.w - 40, lay.hinge.y + lay.hingeH - 3) == BAR, "{viewH}: the hinge is the bar")
     assert(pointAt(lay, 2, lay.field.y + 5) == nil and pointAt(lay, lay.field.x + 5, lay.field.y - 4) == nil and pointAt(lay, 200, lay.dice.y + 5) == nil, "{viewH}: outside the field is no point")
-    assert(pointAt(lay, 100.5, lay.field.y + 20.5) == 12 or pointAt(lay, 100.5, lay.field.y + 20.5) == 11, "{viewH}: a position that is not whole")
-    assert(typeof(pointAt(lay, 100.5, lay.field.y + 20.5)) == "int", "{viewH}: still a whole number of a point")
+    assert(pointAt(lay, 100.5, lay.field.y + lay.rowH * 2.5) == 10 and typeof(pointAt(lay, 100.5, lay.field.y + lay.rowH * 2.5)) == "int", "{viewH}: a position that is not whole is still a point, and a whole number")
 
     ## checkers sit in their row, from the outer edge, and do not leave it
     for a in [1, 6, 12, 13, 19, 24] do

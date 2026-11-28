@@ -20,17 +20,17 @@ Black's under it on the right, and a tray under each for the checkers that are b
 
 ## The computer
 
-- **It looks at every way of playing the roll** (`legalTurns`, a few dozen at the start, up to a few hundred) and picks the position it
+- **It looks at every way of playing the roll** (`legalTurns`: at most 75 at the start, a few hundred in a crowded position) and picks the position it
   likes best. A position is worth the race (pips, and the checkers borne off), what each side has built (points, a wall of consecutive
   ones, nothing wasted on the first points of the home board) and what each side leaves open to a hit, counted for both sides and
   subtracted, so that what is good for one is as bad for the other. The chance that a blot is hit comes from the number of the 36
   rolls that reach it. The side to move has a turn to put its blots right, so they cost it less.
 - **It plays the textbook openings**: 3-1, 4-2 and 5-3 make a point, 6-1 makes the bar point, 6-5 runs a back checker. A test keeps
   them.
-- **Three levels, told apart by how well they see.** Measured over 100 games a side: the plain search beats a player at random 97 times;
+- **Three levels, told apart by how well they see.** Measured over 100 games a side: the plain search beats a player at random in 39 games of 40;
   Medium, the same search with a little noise added to what it sees, beats Easy (a lot of noise) 85 times and wins 38 games against the
-  search with no noise; Hard looks at its five best turns against all 21 rolls of the other side and expects its best reply, and wins 53
-  of 120 against Medium's search without the noise — the second ply is worth less than the noise is. Noise was chosen over depth because
+  search with no noise; Hard looks at its five best turns against all 21 rolls of the other side and expects its best reply, and wins 64
+  of 120 against that search — the second ply is worth less than the noise is. Noise was chosen over depth because
   it is what a player feels as a level.
 - **It thinks between frames.** The search is a coroutine that gives the screen back every 40 positions with a bare `yield`, and the
   game gives it six milliseconds a frame. The computer waits at least 0.3 seconds before it plays, and plays its moves one after the other.

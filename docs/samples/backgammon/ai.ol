@@ -22,8 +22,8 @@ const BLOT_BASE = 10            ## what a blot loses when it is hit, on top of t
 ## The levels. `noise` is added to what a position is worth, at random, so that the best one is not always the one played; `plies` is
 ## how far it looks (1: the position after the turn, 2: and the other side's reply to each roll), `top` how many of the best turns
 ## are looked at that far. Measured over 100 games a side, as a share of the games the first one wins: Medium beats Easy 85 times, and
-## wins 38 against the same search with no noise; that search beats a player at random 97 times in 100, and the 2-ply search
-## wins 53 of 120 against it. The levels are told apart by their noise, much more than by the second ply.
+## wins 38 against the same search with no noise; that search beats a player at random in 39 games of 40, and the 2-ply search
+## wins 64 of 120 against it. The levels are told apart by their noise, much more than by the second ply.
 const LEVELS = [
     {name: "Easy",   noise: 300.0, plies: 1, top: 0},
     {name: "Medium", noise: 40.0, plies: 1, top: 0},
