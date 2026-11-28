@@ -153,7 +153,7 @@ assert(#legal == 2 and legal[1].from == BAR)
 tapPoint(20)
 assert(selected == nil, "with a checker on the bar nothing else is chosen")
 tapPoint(BAR)
-assert(selected == BAR and destinations().sort().join(",") == "16,19" or destinations().has(19), "the bar is chosen: it enters on 19 with the 6 and on 22 with the 3")
+assert(selected == BAR and destinations().sort().join(",") == "19,22", "the bar is chosen: it enters on 19 with the 6 and on 22 with the 3")
 tapPoint(19)
 assert(board.bar[1] == 0 and board.pts[19] == 1 and board.bar[2] == 1, "and the blot there is hit")
 

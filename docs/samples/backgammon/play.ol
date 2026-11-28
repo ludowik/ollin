@@ -92,6 +92,7 @@ func rollDice()
     phase = "rolling"
     rollTime = 0.0
     playSound(sndDice)
+    saveGame()                      ## the throw is kept at once: leaving while the dice are in the air must not throw them again
 end
 
 ## The dice have settled: the moves that can be played are known, and a turn that has none is given up.
