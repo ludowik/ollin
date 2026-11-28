@@ -3,6 +3,7 @@
 
 import "state.ol"
 import "layout.ol"
+import "../lib/gamekit.ol"
 
 const BG       = Color(0.06, 0.08, 0.15)
 const PANEL    = Color(0.13, 0.32, 0.82)
@@ -18,6 +19,7 @@ const KEY_OFF  = Color(0.09, 0.11, 0.2)
 const KEY_TEXT_OFF = Color(0.4, 0.44, 0.58)
 const KEY_EDGE_OFF = Color(0.2, 0.24, 0.36)
 const DISC_R   = CELL / 2 - 5
+const KEYS = {ink: TEXT, primary: PANEL, fill: KEY_FILL, edge: KEY_EDGE, off: KEY_OFF, textOff: KEY_TEXT_OFF, edgeOff: KEY_EDGE_OFF}
 
 func discColour(player)
     if player == 1 then
@@ -31,16 +33,6 @@ func colourName(player)
         return "red"
     end
     return "yellow"
-end
-
-## A text at x, y, in the anchor `h` ("left", "center" or "right"), its middle on y.
-func label(str, x, y, size, col, h)
-    gfx.push()
-    gfx.fontSize(size)
-    gfx.textMode(h, "center")
-    gfx.stroke(col)
-    gfx.text(str, x, y)
-    gfx.pop()
 end
 
 func drawDisc(x, y, player, alpha)
@@ -57,22 +49,7 @@ end
 
 ## A button; `primary` is the one a screen wants pressed.
 func drawButton(r, text, enabled, primary)
-    var ink = TEXT
-    gfx.strokeSize(2)
-    if enabled and primary then
-        gfx.fill(PANEL)
-        gfx.stroke(TEXT)
-    elseif enabled then
-        gfx.fill(KEY_FILL)
-        gfx.stroke(KEY_EDGE)
-    else
-        gfx.fill(KEY_OFF)
-        gfx.stroke(KEY_EDGE_OFF)
-        ink = KEY_TEXT_OFF
-    end
-    gfx.rect(r.x, r.y, r.w, r.h, 12)
-    gfx.noStroke()
-    label(text, r.x + r.w / 2, r.y + r.h / 2, 20, ink, "center")
+    drawKey(KEYS, r, text, enabled, primary)
 end
 
 ## The grid: the blue panel, a hole for every square, and the discs in them.
@@ -124,10 +101,6 @@ func drawAim(lay)
     gfx.fill(Color(1, 1, 1, 0.07))
     gfx.rect(cellX(hover) - CELL / 2, lay.panel.y, CELL, lay.panel.h, 10)
     drawDisc(cellX(hover), lay.aimY, human, 0.85)
-end
-
-func dots()
-    return ["", ".", "..", "..."][math.floor(elapsedTime * 3) % 4 + 1]
 end
 
 ## What is said under the grid: whose move it is, or how the game ended.
@@ -192,7 +165,7 @@ end
 
 ## The scores of the level the title shows.
 func drawScores(r)
-    var s = scores[levelIdx]
+    var s = book.entries[levelIdx]
     gfx.noStroke()
     gfx.fill(KEY_OFF)
     gfx.rect(r.x, r.y, r.w, r.h, 12)

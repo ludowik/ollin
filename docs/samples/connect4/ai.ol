@@ -5,6 +5,7 @@
 ## simply goes on. `thinker` is the coroutine, and the game resumes it once a frame until it is dead.
 
 import "board.ol"
+import "../lib/gamekit.ol"
 
 const WIN = 100000              ## a won game; a quicker win is worth more, a slower loss less
 const INFINITY = 1000000
@@ -56,12 +57,6 @@ func evaluate(b, bal, mineThreats = nil)
 end
 
 global leaf = evaluate          ## what is worth a position when the search stops looking: a test replaces it
-
-func checkpoint()
-    if coroutine.isYieldable() then
-        yield
-    end
-end
 
 ## The value of the position for the player to move, looking `depth` moves ahead, between alpha and beta. `bal` is the positional
 ## balance for the player to move (see positional), `ply` how many moves have been made since the search began. `mineThreats` is
@@ -156,19 +151,4 @@ func startThinking(b, level, rng)
     return coroutine.create(func()
         return chooseMove(copy, level, rng)
     end)
-end
-
-## Gives the thinker a turn for at most `seconds`: the column when it has found it, nil while it is still at work.
-func thinkFor(thinker, seconds)
-    var start = cpuTime()
-    while coroutine.status(thinker) == "suspended" do
-        var col = coroutine.resume(thinker)
-        if coroutine.status(thinker) == "dead" then
-            return col
-        end
-        if cpuTime() - start >= seconds then
-            return nil
-        end
-    end
-    return nil
 end

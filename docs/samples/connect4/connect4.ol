@@ -10,7 +10,8 @@ func setup()
     gfx.canvas(W, H, "Connect Four")
     gfx.fitArea()
     fitView(window.width, window.height)
-    loadScores()
+    followPointers()
+    loadBook(book)
     loadGame()
     buildSounds()
 end
@@ -27,38 +28,6 @@ end
 
 func keyboard.pressed(key)
     keyPressed(key)
-end
-
-## A finger also emulates the mouse, and touch.count() tells the two apart (it is already counted when the mouse callback runs), so each
-## gesture is followed by the path that knows about every finger.
-func mouse.pressed(x, y)
-    if touch.count() == 0 then
-        pointerDown("mouse", x, y)
-    end
-end
-
-func mouse.moved(x, y)
-    if touch.count() == 0 then
-        pointerMove("mouse", x, y)
-    end
-end
-
-func mouse.released(x, y)
-    if touch.count() == 0 then
-        pointerUp("mouse", x, y)
-    end
-end
-
-func touch.pressed(id, x, y)
-    pointerDown(id, x, y)
-end
-
-func touch.moved(id, x, y)
-    pointerMove(id, x, y)
-end
-
-func touch.released(id, x, y)
-    pointerUp(id, x, y)
 end
 
 func update(dt)
