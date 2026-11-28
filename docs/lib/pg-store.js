@@ -19,8 +19,6 @@
 // `ollin.project.json` is a REAL entry of `files` rather than a set of columns of its own, hence
 // no divergence between the local store and GitHub, and a self-describing exported project.
 
-import { migrateText } from './pg-migrate.js'
-
 const DB_NAME    = 'ollin-playground'
 const DB_VERSION = 1
 const STORE      = 'projects'
@@ -145,26 +143,9 @@ export async function listProjects() {
     .sort((a, b) => b.updatedAt - a.updatedAt)
 }
 
-// Rewrites the old names of the engine in the scripts of a project (the rules and their limits: pg-migrate.js). The edit
-// time is not changed: opening a project is not an edit by the user.
-function migrateOldNames(record) {
-  let changed = false
-  for (const [name, text] of Object.entries(record.files || {})) {
-    if (!name.endsWith('.ol') || typeof text !== 'string') continue
-    const migrated = migrateText(text)
-    if (migrated !== text) { record.files[name] = migrated; changed = true }
-  }
-  return changed
-}
-
 export async function getProject(id) {
-  const store = await tx('readwrite')
-  const record = (await reqAsync(store.get(id))) || null
-  if (record && migrateOldNames(record)) {
-    record.dirty = true
-    await reqAsync(store.put(record))
-  }
-  return record
+  const store = await tx('readonly')
+  return (await reqAsync(store.get(id))) || null
 }
 
 // Builds an id (a slug) unique in the database from the name: my-game, my-game-2, … `exclude` is
