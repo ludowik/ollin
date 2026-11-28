@@ -19,7 +19,7 @@ func title(saved)
     viewH = 700
     data.delete(GAME_KEY)
     data.delete(SCORES_KEY)
-    scores = freshScores()
+    resetBook(book)
     rng = Random(3)
     resumable = nil
     pointerId = nil

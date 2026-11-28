@@ -4,16 +4,7 @@
 
 import "play.ol"
 import "layout.ol"
-
-global pointerId = nil      ## the finger or the mouse that is down on the grid
-
-## A lift that was never seen must not leave the screen deaf to the next touch: with no finger and no button down, nobody holds the
-## screen. Called every frame with what the engine says.
-func releaseLostPointer(touches, mouseHeld)
-    if pointerId <> nil and touches == 0 and not mouseHeld then
-        pointerId = nil
-    end
-end
+import "../lib/pointer.ol"
 
 func chooseLevel(i)
     levelIdx = math.clamp(i, 1, #LEVELS)

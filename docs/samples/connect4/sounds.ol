@@ -1,5 +1,7 @@
 ## The SOUND of Connect Four: a few short buffers computed once at startup, so that nothing is calculated while one plays.
 
+import "../lib/gamekit.ol"
+
 global sndDrop   = nil
 global sndLand   = nil
 global sndWin    = nil
@@ -23,11 +25,4 @@ func buildSounds()
     end).volume(0.2)
     sndDraw = sound.tone(260, 0.35, "triangle").envelope(0.005, 0.05, 0.5, 0.2).volume(0.16)
     sndClick = sound.tone(640, 0.04, "square").envelope(0.002, 0.01, 0.4, 0.015).volume(0.1)
-end
-
-## Plays a buffer; the tests, which build none, play nothing.
-func playSound(snd)
-    if snd <> nil then
-        snd.play()
-    end
 end

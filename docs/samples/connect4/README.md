@@ -20,7 +20,7 @@ up four, across, up or on a diagonal.
   Measured in the browser before the search was made about a third faster, nine moves took between a quarter of a second and six
   tenths of one, and ten took up to two seconds, which was too much for a phone.
 - **It thinks between frames.** The search is a coroutine that gives the screen back every 500 positions with a bare `yield`, and the
-  game gives it six milliseconds a frame (`thinkFor`). The grid goes on being drawn while the computer thinks, and the computer waits
+  game gives it six milliseconds a frame (`thinkFor`, in `lib/gamekit.ol`). The grid goes on being drawn while the computer thinks, and the computer waits
   at least 0.45 seconds before it answers, however quick it was, so that a reply is seen to come. Outside a coroutine the same function
   simply goes on to the end, which is how the tests run it.
 
@@ -38,10 +38,10 @@ up four, across, up or on a diagonal.
 
 | file | what it is |
 |---|---|
-| `connect4.ol` | the entry: setup, the fit to the screen, the callbacks of the keys, the mouse and the fingers |
+| `connect4.ol` | the entry: setup, the fit to the screen, the callback of the keys; the mouse and the fingers are `lib/pointer.ol`'s |
 | `board.ol` | the rules, with nothing else: the grid, the legal moves, the lines of four (tested by `board_test.ol`) |
 | `ai.ol` | the search, the levels and the coroutine that thinks (`ai_test.ol`) |
-| `scores.ol` | the scores and their store (`scores_test.ol`) |
+| `scores.ol` | the scores: the book of `lib/scorebook.ol`, and the fewest moves a win took (`scores_test.ol`) |
 | `state.ol` | what changes as a game runs |
 | `save.ol` | the game in progress and its store (`save_test.ol`) |
 | `play.ol` | what a frame does: a disc falling, the computer's turn, the end of a game, undo (`play_test.ol`) |

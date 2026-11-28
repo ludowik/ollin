@@ -9,7 +9,7 @@ const FRAME = 0.016
 ## A new game at `level`, with the human playing first or not, and a computer that plays the same game every time.
 func fresh(level, first)
     data.delete(SCORES_KEY)
-    scores = freshScores()
+    resetBook(book)
     rng = Random(21)
     levelIdx = level
     humanFirst = first
@@ -104,7 +104,7 @@ position([1, 7, 2, 7, 3, 7], 1)
 assert(humansTurn() and humanDrop(4))
 assert(outcome.winner == 1 and outcome.result == "win" and #outcome.cells == 4, "a win is known the moment the disc is in")
 assert(state == "play" and fall <> nil, "the screen waits for the disc to land")
-assert(scores[2].wins == 1 and scores[2].streak == 1 and scores[2].fastest == 4, "the game is worth what it is worth at once")
+assert(book.entries[2].wins == 1 and book.entries[2].streak == 1 and book.entries[2].fastest == 4, "the game is worth what it is worth at once")
 assert(data.get(GAME_KEY) == nil and resumable == nil, "and is no game in progress")
 run(fall.dur + FRAME)
 assert(state == "over" and fall == nil and thinker == nil)
@@ -114,13 +114,13 @@ assert(game.count == 7 and state == "over", "and nothing moves")
 
 ## ── A win for the computer ───────────────────────────────────────────────────────────────────────────────────────────────
 fresh(2, true)
-scores[2].streak = 2
-scores[2].bestStreak = 2
+book.entries[2].streak = 2
+book.entries[2].bestStreak = 2
 position([5, 7, 6, 7, 5, 7], 1)
 assert(humansTurn() and humanDrop(1), "the human does not block")
 untilMoves(8)
 assert(game.moves[8] == 7 and outcome.winner == 2 and outcome.result == "loss" and #outcome.cells == 4, "the computer takes the win it has")
-assert(scores[2].losses == 1 and scores[2].streak == 0 and scores[2].bestStreak == 2 and scores[2].wins == 0, "a loss ends the run")
+assert(book.entries[2].losses == 1 and book.entries[2].streak == 0 and book.entries[2].bestStreak == 2 and book.entries[2].wins == 0, "a loss ends the run")
 run(1.0)
 assert(state == "over" and fall == nil)
 
@@ -129,26 +129,26 @@ fresh(2, false)
 position([7, 1, 7, 2, 7, 3], 2)
 assert(not humansTurn() and thinker <> nil, "player 1 is the computer, to move with three in a column")
 untilMoves(7)
-assert(outcome.winner == 1 and scores[2].losses == 1 and scores[2].wins == 0, "the computer's win is the human's loss")
+assert(outcome.winner == 1 and book.entries[2].losses == 1 and book.entries[2].wins == 0, "the computer's win is the human's loss")
 fresh(2, false)
 position([1, 4, 1, 4, 2, 4, 2], 2)
 assert(humansTurn() and humanDrop(4), "the human is player 2, with three in column 4")
-assert(outcome.winner == 2 and scores[2].wins == 1 and scores[2].fastest == 4, "and wins as player 2: four discs of its own")
+assert(outcome.winner == 2 and book.entries[2].wins == 1 and book.entries[2].fastest == 4, "and wins as player 2: four discs of its own")
 
 ## ── A drawn game ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 fresh(2, true)
 position(ALMOST_DRAW, 1)
 assert(not humansTurn() and thinker <> nil, "the last disc is the computer's")
 untilMoves(CELLS)
-assert(outcome.winner == 0 and outcome.result == "draw" and #outcome.cells == 0 and scores[2].draws == 1 and scores[2].streak == 0, "a full grid is a draw")
+assert(outcome.winner == 0 and outcome.result == "draw" and #outcome.cells == 0 and book.entries[2].draws == 1 and book.entries[2].streak == 0, "a full grid is a draw")
 run(1.0)
 assert(state == "over")
 fresh(2, true)
-scores[2].streak = 1
-scores[2].bestStreak = 1
+book.entries[2].streak = 1
+book.entries[2].bestStreak = 1
 position(ALMOST_DRAW, 2)
 assert(humansTurn() and humanDrop(DRAW[CELLS]), "the human can play the last disc as well")
-assert(outcome.winner == 0 and scores[2].draws == 1 and scores[2].streak == 0)
+assert(outcome.winner == 0 and book.entries[2].draws == 1 and book.entries[2].streak == 0)
 
 ## ── Taking a move back ───────────────────────────────────────────────────────────────────────────────────────────────────
 fresh(2, true)
@@ -185,7 +185,7 @@ assert(canUndo() and undoMove() and game.count == 1 and humansTurn(), "back to t
 position([1, 7, 2, 7, 3, 7], 1)
 humanDrop(4)
 run(1.0)
-assert(state == "over" and not canUndo() and not undoMove() and game.count == 7 and scores[2].wins == 1, "a game that is over stays over, and counted once")
+assert(state == "over" and not canUndo() and not undoMove() and game.count == 7 and book.entries[2].wins == 1, "a game that is over stays over, and counted once")
 
 ## ── What is kept as the game goes ────────────────────────────────────────────────────────────────────────────────────────
 fresh(3, true)
