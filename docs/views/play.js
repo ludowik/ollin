@@ -35,17 +35,6 @@ export async function init(ctx) {
   pane.appendChild(canvasEl)
   const unwatchArea = watchRenderArea(pane)
   const unscroll = keepPageAtTop()
-  // Five taps on the title show a log of the layout around a rotation (lib/pg-diag.js): the measure to ask a phone for. Loaded
-  // behind the launch screen, and optional: if it cannot be loaded the kiosk starts without it.
-  let stopLayoutLog = () => {}
-  let gone = false
-  import('../lib/pg-diag.js?v=' + ctx.v)
-    .then((m) => {
-      const stop = m.installLayoutLog($('gate-title'), { visible: true })
-      if (gone) stop()
-      else stopLayoutLog = stop
-    })
-    .catch((e) => console.error('layout log:', e))
 
   const file = sampleFromAnchor(ctx.anchor)
   let mod = null
@@ -309,8 +298,6 @@ export async function init(ctx) {
   function cleanup() {
     unwatchArea()
     unscroll()
-    gone = true
-    stopLayoutLog()
     listeners.forEach((off) => off())
     releaseScreen()
     releaseProgramHolds()
