@@ -239,7 +239,11 @@ Le site (`docs/`) est une **SPA** : une seule page hôte, plusieurs vues montée
   écart double au retour du plein écran, les valeurs lues pendant l'animation décrivant une autre
   fenêtre. `app.js` la mesure (`--mac-titlebar-measured`, relu 600 ms après le dernier `resize`),
   `app-bar.css` ne l'applique qu'en `display-mode: standalone`, et `--inset-top` (unique pour les
-  quatre vues, appliqué par `.app-bar`) l'additionne à l'encoche iOS.
+  vues, appliqué par `.app-bar`) ne contient QUE cette hauteur. ⚠ Il n'ajoute PAS `env(safe-area-inset-top)` : sans
+  `viewport-fit=cover`, iOS pose déjà la page sous l'encoche et la barre d'état, et l'ajouter laissait une bande
+  vide au-dessus de la barre après un changement d'orientation (iOS rapporte alors une valeur non nulle ; constaté
+  par l'utilisateur sur un iPhone, hypothèse tirée de la capture — non mesurée : `#/perf` affiche désormais la zone
+  sûre rapportée, « safe area reported »). Les marges `env()` de `run.html` et `play.html` (côtés, bas) restent.
   Pistes fausses, à ne pas refaire : réserver la place selon l'ÉTAT (mode d'affichage, plein écran
   deviné par des seuils) — chaque version corrigeait un cas en cassant l'autre, parce que l'état ne
   dit rien de la disposition choisie par Safari ; et ne rien réserver du tout, ce qui laissait les

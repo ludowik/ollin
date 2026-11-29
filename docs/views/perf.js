@@ -85,6 +85,17 @@ export async function init(ctx) {
       });
   }
 
+  // What env(safe-area-inset-<side>) comes to, in pixels: a custom property reads back as the expression written for it, so the
+  // value is put in the padding of a probe, which reads back resolved.
+  function safeAreaPx(side) {
+    const probe = document.createElement("div");
+    probe.style.cssText = "position:absolute;visibility:hidden;padding-" + side + ":env(safe-area-inset-" + side + ")";
+    document.body.appendChild(probe);
+    const px = getComputedStyle(probe)["padding" + side[0].toUpperCase() + side.slice(1)];
+    probe.remove();
+    return px;
+  }
+
   function showWindowFacts() {
     const table = document.getElementById("window-facts");
     if (!table)
@@ -109,6 +120,9 @@ export async function init(ctx) {
       // The bar's own padding, not --inset-top: a custom property reads back as the expression
       // written for it, never as the pixels it resolves to.
       ["space left above the bar", bar ? getComputedStyle(bar).paddingTop : "—"],
+      // The platform's own report: with no viewport-fit=cover the page is already inside the safe area, so a value other than 0 here
+      // (iOS reports one after a change of orientation) must not be added to what the page reserves.
+      ["safe area reported, top and bottom", safeAreaPx("top") + ", " + safeAreaPx("bottom")],
       ["bar height on screen", bar ? Math.round(bar.getBoundingClientRect().height) + " px" : "—"],
     ];
     fillFacts(table, rows);
