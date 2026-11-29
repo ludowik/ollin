@@ -9,16 +9,13 @@
    exist nowhere else). */
 
 :root {
-  /* What the PLATFORM takes above the bar, in one place because the views all need it: only
-     sometimes the title bar of a macOS app window. Sometimes, because Safari lays that window out in
-     two DIFFERENT ways: at launch the page fills the window and the title bar sits over it, while
-     after a full-screen round trip the page is put below the bar and the window is 32 px taller than
-     it. app.js measures which of the two is in force and writes --mac-titlebar-measured, which the
-     display-mode rule below turns into --mac-titlebar-h so that a browser tab can never inherit it.
-     The notch and the status bar of an iPhone are NOT added: the viewport has no viewport-fit=cover,
-     so iOS already lays the page out below them, and adding env(safe-area-inset-top) a second time
-     left a useless band above the bar after a change of orientation (seen on an iPhone). */
-  --inset-top: var(--mac-titlebar-h, 0px);
+  /* What the PLATFORM takes above the bar: only sometimes the title bar of a macOS app window. Sometimes, because Safari lays
+     that window out in two DIFFERENT ways: at launch the page fills the window and the title bar sits over it, while after a
+     full-screen round trip the page is put below the bar and the window is 32 px taller than it. app.js measures which of the two
+     is in force and writes --mac-titlebar-measured, which the display-mode rule below turns into --inset-top so that a browser tab
+     can never inherit it. No env(safe-area-inset-top): the bar of the run view sits right on an iPhone without it, although the run
+     and play routes ask for viewport-fit=cover (app.js ROUTES) — whether iOS honours a tag changed after the page loaded is not known. */
+  --inset-top: 0px;
   --bar-h: 48px;
   --bar-bg: #1a1d2e;
   --bar-border: #3a3f63;
@@ -35,7 +32,7 @@
    never under one, so this query keeps the question away from an ordinary page. */
 @media (display-mode: standalone) {
   :root {
-    --mac-titlebar-h: var(--mac-titlebar-measured, 0px);
+    --inset-top: var(--mac-titlebar-measured, 0px);
   }
 }
 
