@@ -14,6 +14,11 @@ func chooseLevel(i)
     playSound(sndClick)
 end
 
+func pickLanguage(code)
+    chooseLanguage(code)
+    playSound(sndClick)
+end
+
 func chooseMode(m)
     mode = m
     playSound(sndClick)
@@ -37,6 +42,11 @@ func pressTitle(x, y)
     var level = rectIndexAt(lay.levels, x, y)
     if level <> nil then
         chooseLevel(level)
+        return
+    end
+    var language = rectIndexAt(lay.languages, x, y)
+    if language <> nil then
+        pickLanguage(i18n.languages[language])
         return
     end
     if inRect(x, y, lay.first) then
@@ -132,6 +142,8 @@ func keyTitle(key)
         chooseLevel(levelIdx - 1)
     elseif key == "right" then
         chooseLevel(levelIdx + 1)
+    elseif key == "l" then
+        pickLanguage(nextLanguage())
     elseif key == "t" then
         chooseMode(mode == "two" and "computer" or "two")
     elseif key == "up" or key == "down" or key == "f" then

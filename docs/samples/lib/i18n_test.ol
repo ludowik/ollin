@@ -17,5 +17,9 @@ setLanguage("b")
 restoreLanguage()
 assert(i18n.lang == "a", "the choice is kept for the next run")
 
+setLanguage("a")
+assert(nextLanguage() == "b" and (setLanguage("b") and nextLanguage() == "a"), "the next language, and the first after the last")
+setLanguage("a")
+
 checkLanguages()
 print("i18n ok")

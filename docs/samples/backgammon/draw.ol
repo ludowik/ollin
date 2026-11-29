@@ -302,7 +302,7 @@ func drawDice(lay)
         end
         if canRoll() then
             var pulse = 0.65 + 0.35 * math.sin(elapsedTime * 5)
-            label("Tap to throw", cx + 84, cy, 16, withAlpha(TEXT, pulse), "center")
+            label(tr("tapToThrow"), cx + 84, cy, 16, withAlpha(TEXT, pulse), "center")
         end
         return
     end
@@ -327,40 +327,34 @@ end
 ## What is said above the board: whose move it is, or how the game ended.
 func statusText()
     if state == "over" then
-        var how = ""
-        if outcome.value == 2 then
-            how = " a gammon"
-        elseif outcome.value == 3 then
-            how = " a backgammon"
-        end
         if mode == "two" then
-            return "{playerName(outcome.winner)} wins{how}!", TEXT
+            return tr("sideWins")(playerName(outcome.winner), outcome.value), TEXT
         elseif outcome.result == "win" then
-            return "You win{how}!", GOOD
+            return tr("youWin")(outcome.value), GOOD
         end
-        return "The computer wins{how}", TEXT
+        return tr("computerWins")(outcome.value), TEXT
     end
     if outcome <> nil or phase == "rolling" then
         return "", TEXT
     end
     var mine = isHuman(who)
-    var name = mode == "two" and playerName(who) or "You"
+    var two = mode == "two"
     if phase == "pass" then
-        if mine then
-            return "{name} cannot move", DIM
+        if not mine then
+            return tr("computerCannotMove"), DIM
         end
-        return "The computer cannot move", DIM
+        return two and tr("sideCannotMove")(playerName(who)) or tr("youCannotMove"), DIM
     elseif phase == "roll" then
-        if mine then
-            return mode == "two" and "{playerName(who)}: throw the dice" or "Your turn: throw the dice", TEXT
+        if not mine then
+            return tr("computerTurn"), DIM
         end
-        return "The computer's turn", DIM
+        return two and tr("sideThrow")(playerName(who)) or tr("youThrow"), TEXT
     elseif mine then
-        return mode == "two" and "{playerName(who)} to move" or "Your move", TEXT
+        return two and tr("sideMove")(playerName(who)) or tr("yourMove"), TEXT
     elseif isThinking() then
-        return "Thinking" + dots(), DIM
+        return tr("thinking") + dots(), DIM
     end
-    return "The computer plays", DIM
+    return tr("computerPlays"), DIM
 end
 
 func drawHeader(lay)
@@ -393,7 +387,7 @@ func drawResult(lay)
     gfx.fill(Color(0.08, 0.06, 0.05, 0.84))
     gfx.rect(lay.field.x + 20, h.y - 26, lay.field.w - 40, h.h + 52, 14)
     label(text, VIEW_W / 2, h.y + h.h / 2 - 8, 30, col, "center")
-    label("{outcome.value} point{outcome.value == 1 and "" or "s"}", VIEW_W / 2, h.y + h.h / 2 + 22, 15, DIM, "center")
+    label(tr("points")(outcome.value), VIEW_W / 2, h.y + h.h / 2 + 22, 15, DIM, "center")
 end
 
 func drawPlay()
@@ -415,11 +409,11 @@ func drawPlay()
     drawResult(lay)
     drawDice(lay)
     if state == "over" then
-        drawButton(lay.left, "Play again", true, true)
+        drawButton(lay.left, tr("playAgain"), true, true)
     else
-        drawButton(lay.left, "Undo", canUndo(), false)
+        drawButton(lay.left, tr("undo"), canUndo(), false)
     end
-    drawButton(lay.right, "Menu", true, false)
+    drawButton(lay.right, tr("menu"), true, false)
 end
 
 ## The scores of what the title shows.
@@ -431,14 +425,14 @@ func drawScores(r)
     var row = scoreRow()
     var s = book.entries[row]
     if mode == "two" then
-        label("Two players", mid, r.y + 22, 16, DIM, "center")
-        label("White {s.wins}    Black {s.losses}", mid, r.y + 56, 21, TEXT, "center")
-        label("{gamesPlayed(book, row)} games", mid, r.y + 90, 15, DIM, "center")
+        label(tr("modeTwo"), mid, r.y + 22, 16, DIM, "center")
+        label(tr("sides")(s.wins, s.losses), mid, r.y + 56, 21, TEXT, "center")
+        label(tr("games")(gamesPlayed(book, row)), mid, r.y + 90, 15, DIM, "center")
         return
     end
-    label("{levelName()} level", mid, r.y + 22, 16, DIM, "center")
-    label("Won {s.wins}    Lost {s.losses}", mid, r.y + 56, 21, TEXT, "center")
-    label("Gammons {s.gammons}    Backgammons {s.backgammons}    Best run {s.bestStreak}", mid, r.y + 90, 13, DIM, "center")
+    label(tr("levelOf")(levelName()), mid, r.y + 22, 16, DIM, "center")
+    label(tr("record")(s.wins, s.losses), mid, r.y + 56, 21, TEXT, "center")
+    label(tr("extras")(s.gammons, s.backgammons, s.bestStreak), mid, r.y + 90, 13, DIM, "center")
 end
 
 func drawTitle()
@@ -447,25 +441,28 @@ func drawTitle()
         drawChecker(VIEW_W / 2 + (i - 3.5) * 40, lay.titleY - 56, 17, 2 - i % 2)
     end
     label("Backgammon", VIEW_W / 2, lay.titleY, 40, TEXT, "center")
-    label("Bring your checkers home first", VIEW_W / 2, lay.subtitleY, 16, DIM, "center")
-    drawButton(lay.modes[1], "The computer", true, mode == "computer")
-    drawButton(lay.modes[2], "Two players", true, mode == "two")
+    label(tr("subtitle"), VIEW_W / 2, lay.subtitleY, 16, DIM, "center")
+    drawButton(lay.modes[1], tr("modeComputer"), true, mode == "computer")
+    drawButton(lay.modes[2], tr("modeTwo"), true, mode == "two")
     for i, r in lay.levels do
-        drawButton(r, LEVELS[i].name, true, mode == "computer" and i == levelIdx)
+        drawButton(r, levelLabel(i), true, mode == "computer" and i == levelIdx)
     end
     if not canChooseFirst() then
-        drawButton(lay.first, "White plays first", false, false)
+        drawButton(lay.first, tr("whiteFirst"), false, false)
     elseif humanFirst then
-        drawButton(lay.first, "You play first", true, false)
+        drawButton(lay.first, tr("youFirst"), true, false)
     else
-        drawButton(lay.first, "The computer plays first", true, false)
+        drawButton(lay.first, tr("computerFirst"), true, false)
+    end
+    for i, r in lay.languages do
+        drawButton(r, i18n.languages[i].upper(), true, i18n.languages[i] == i18n.lang)
     end
     drawScores(lay.scores)
     if lay.cont <> nil then
-        drawButton(lay.cont, "Continue (turn {resumable.turns + 1})", true, true)
-        drawButton(lay.start, "New game", true, false)
+        drawButton(lay.cont, tr("continue")(resumable.turns + 1), true, true)
+        drawButton(lay.start, tr("newGame"), true, false)
     else
-        drawButton(lay.start, "Play", true, true)
+        drawButton(lay.start, tr("play"), true, true)
     end
 end
 

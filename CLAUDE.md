@@ -50,6 +50,7 @@ actuels, qui ne limitent pas la règle :
 - les textes de Blockudoku et de Sudoku (`docs/samples/blockudoku/texts.ol`, `docs/samples/sudoku/texts.ol` et leurs tests
   `texts_test.ol`), le français étant la langue par défaut de ces jeux et l'anglais la seconde ;
 - les textes de la météo (`docs/samples/weather/texts.ol`, vérifiés par `weather_test.ol`), même répartition : français par défaut, anglais en second ;
+- les textes de Connect Four et de Backgammon (`docs/samples/connect4/texts.ol`, `docs/samples/backgammon/texts.ol` et leurs `texts_test.ol`), même répartition ; la langue se choisit par deux boutons du titre (`lib/i18n.ol`, `nextLanguage` pour la touche L) ;
 - les noms des jours et des mois de `date.weekdayName` et `date.monthName` (tables de `src/modules/date_module.cpp` et
   tests de `tests/regressions/modules/date.ol`), l'anglais étant la langue par défaut du moteur.
 

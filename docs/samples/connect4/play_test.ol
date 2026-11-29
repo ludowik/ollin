@@ -46,7 +46,7 @@ assert(state == "play" and human == 1 and computer == 2 and game.count == 0 and 
 assert(hover == 4 and fall == nil, "the aim starts in the middle")
 fresh(2, false)
 assert(human == 2 and computer == 1 and not humansTurn() and thinker <> nil, "the computer that plays first starts thinking at once")
-assert(levelName() == "Medium")
+assert(levelName() == tr("levels").Medium)
 
 ## ── A disc and its fall ──────────────────────────────────────────────────────────────────────────────────────────────────
 fresh(2, true)

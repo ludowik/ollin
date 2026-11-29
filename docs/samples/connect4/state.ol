@@ -4,6 +4,7 @@ import "board.ol"
 import "ai.ol"
 import "scores.ol"
 import "layout.ol"
+import "texts.ol"
 
 global state = "title"      ## "title", "play" or "over"
 global game = newBoard()    ## the grid and the moves made
@@ -21,8 +22,13 @@ global rng = Random()
 global resumable = nil      ## a game in progress that was kept, which the title can go on with
 global viewH = VIEW_MIN    ## the height of the field: it follows the shape of the area
 
+## What a level is called in the language of the moment.
+func levelLabel(i)
+    return tr("levels")[LEVELS[i].name]
+end
+
 func levelName()
-    return LEVELS[levelIdx].name
+    return levelLabel(levelIdx)
 end
 
 ## Where everything is on the screen of a game and on the title, for the field the area has now (layout.ol).
@@ -31,7 +37,7 @@ func playLay()
 end
 
 func titleLay()
-    return titleLayout(viewH, #LEVELS, resumable <> nil)
+    return titleLayout(viewH, #LEVELS, #i18n.languages, resumable <> nil)
 end
 
 ## The result for the human, "win", "loss" or "draw", of a game that ended with `winner`.

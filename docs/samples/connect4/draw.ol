@@ -30,9 +30,9 @@ end
 
 func colourName(player)
     if player == 1 then
-        return "red"
+        return tr("red")
     end
-    return "yellow"
+    return tr("yellow")
 end
 
 func drawDisc(x, y, player, alpha)
@@ -107,35 +107,35 @@ end
 func statusText()
     if state == "over" then
         if outcome.result == "draw" then
-            return "A draw", TEXT
+            return tr("draw"), TEXT
         elseif outcome.result == "win" then
-            return "You win!", discColour(human)
+            return tr("youWin"), discColour(human)
         end
-        return "The computer wins", discColour(computer)
+        return tr("computerWins"), discColour(computer)
     end
     if outcome <> nil then
         return "", TEXT                    ## the disc that ended the game is still falling
     end
     if toMove(game) == computer then
-        return "Thinking" + dots(), DIM
+        return tr("thinking") + dots(), DIM
     end
-    return "Your move", discColour(human)
+    return tr("yourMove"), discColour(human)
 end
 
 func drawPlay()
     var lay = playLay()
-    label("Connect Four", VIEW_W / 2, lay.headerY + 24, 28, TEXT, "center")
-    label("{levelName()} - you play {colourName(human)}", VIEW_W / 2, lay.headerY + 50, 15, DIM, "center")
+    label(tr("title"), VIEW_W / 2, lay.headerY + 24, 28, TEXT, "center")
+    label(tr("youPlay")(levelName(), colourName(human)), VIEW_W / 2, lay.headerY + 50, 15, DIM, "center")
     drawBoard(lay)
     drawAim(lay)
     var text, col = statusText()
     label(text, VIEW_W / 2, lay.statusY, 22, col, "center")
     if state == "over" then
-        drawButton(lay.left, "Play again", true, true)
+        drawButton(lay.left, tr("playAgain"), true, true)
     else
-        drawButton(lay.left, "Undo", canUndo(), false)
+        drawButton(lay.left, tr("undo"), canUndo(), false)
     end
-    drawButton(lay.right, "Menu", true, false)
+    drawButton(lay.right, tr("menu"), true, false)
 end
 
 func drawTitle()
@@ -144,22 +144,25 @@ func drawTitle()
     for i = 1, COLS do
         drawDisc(cellX(i), lay.titleY - 54, 2 - i % 2, 1.0)
     end
-    label("Connect Four", VIEW_W / 2, lay.titleY, 38, TEXT, "center")
-    label("Four in a row against the computer", VIEW_W / 2, lay.subtitleY, 16, DIM, "center")
+    label(tr("title"), VIEW_W / 2, lay.titleY, 38, TEXT, "center")
+    label(tr("subtitle"), VIEW_W / 2, lay.subtitleY, 16, DIM, "center")
     for i, r in lay.levels do
-        drawButton(r, LEVELS[i].name, true, i == levelIdx)
+        drawButton(r, levelLabel(i), true, i == levelIdx)
     end
     if humanFirst then
-        drawButton(lay.first, "You play first", true, false)
+        drawButton(lay.first, tr("youFirst"), true, false)
     else
-        drawButton(lay.first, "The computer plays first", true, false)
+        drawButton(lay.first, tr("computerFirst"), true, false)
+    end
+    for i, r in lay.languages do
+        drawButton(r, i18n.languages[i].upper(), true, i18n.languages[i] == i18n.lang)
     end
     drawScores(lay.scores)
     if lay.cont <> nil then
-        drawButton(lay.cont, "Continue ({#resumable.moves} discs)", true, true)
-        drawButton(lay.start, "New game", true, false)
+        drawButton(lay.cont, tr("continue")(#resumable.moves), true, true)
+        drawButton(lay.start, tr("newGame"), true, false)
     else
-        drawButton(lay.start, "Play", true, true)
+        drawButton(lay.start, tr("play"), true, true)
     end
 end
 
@@ -170,13 +173,13 @@ func drawScores(r)
     gfx.fill(KEY_OFF)
     gfx.rect(r.x, r.y, r.w, r.h, 12)
     var mid = r.x + r.w / 2
-    label("{levelName()} level", mid, r.y + 22, 16, DIM, "center")
-    label("Won {s.wins}    Lost {s.losses}    Drawn {s.draws}", mid, r.y + 54, 20, TEXT, "center")
-    var fastest = "none yet"
+    label(tr("levelOf")(levelName()), mid, r.y + 22, 16, DIM, "center")
+    label(tr("record")(s.wins, s.losses, s.draws), mid, r.y + 54, 20, TEXT, "center")
+    var fastest = tr("none")
     if s.fastest > 0 then
-        fastest = "{s.fastest} moves"
+        fastest = tr("moves")(s.fastest)
     end
-    label("Best run {s.bestStreak}    Fastest win: {fastest}", mid, r.y + 92, 15, DIM, "center")
+    label(tr("bestRun")(s.bestStreak, fastest), mid, r.y + 92, 15, DIM, "center")
 end
 
 func drawScreen()

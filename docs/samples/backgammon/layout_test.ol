@@ -96,8 +96,8 @@ end
 ## ── The title ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 for viewH in [VIEW_MIN, 800, VIEW_MAX] do
     for resumable in [false, true] do
-        var lay = titleLayout(viewH, 3, resumable)
-        var all = [lay.modes[1], lay.modes[2], lay.levels[1], lay.levels[2], lay.levels[3], lay.first, lay.scores, lay.start]
+        var lay = titleLayout(viewH, 3, 2, resumable)
+        var all = [lay.modes[1], lay.modes[2], lay.levels[1], lay.levels[2], lay.levels[3], lay.languages[1], lay.languages[2], lay.first, lay.scores, lay.start]
         if resumable then
             all.push(lay.cont)
         end
@@ -107,8 +107,8 @@ for viewH in [VIEW_MIN, 800, VIEW_MAX] do
                 assert(not overlap(r, all[j]), "{viewH}: title elements {i} and {j} apart")
             end
         end
-        assert(lay.titleY < lay.subtitleY and lay.subtitleY < lay.modes[1].y and lay.modes[1].y < lay.levels[1].y and lay.levels[1].y < lay.first.y and lay.scores.y > lay.first.y, "{viewH}: in the order they are read")
-        assert((lay.cont <> nil) == resumable and lay.start.y > lay.scores.y)
+        assert(lay.titleY < lay.subtitleY and lay.subtitleY < lay.modes[1].y and lay.modes[1].y < lay.levels[1].y and lay.levels[1].y < lay.first.y and lay.first.y < lay.languages[1].y and lay.languages[1].y < lay.scores.y, "{viewH}: in the order they are read")
+        assert((lay.cont <> nil) == resumable and lay.start.y > lay.scores.y and #lay.languages == 2)
     end
 end
 print("backgammon layout ok")

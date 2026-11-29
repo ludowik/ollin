@@ -34,6 +34,12 @@ up four, across, up or on a diagonal.
 - A game that is **given up** — by starting another over it — is not counted. **Undo** takes back the human's last disc and the
   computer's reply to it; the computer's opening disc is not the human's to take back, and a game that is over stays over.
 
+## Languages
+
+The game speaks French (the default) and English. The texts are in `texts.ol`, which `texts_test.ol` checks: every language has every key,
+and a text that carries figures carries all of them. The choice is made with the two buttons under the level buttons, or the L key, and is
+kept between two runs (`lib/i18n.ol`).
+
 ## Files
 
 | file | what it is |
@@ -47,5 +53,6 @@ up four, across, up or on a diagonal.
 | `play.ol` | what a frame does: a disc falling, the computer's turn, the end of a game, undo (`play_test.ol`) |
 | `layout.ol` | where everything is, for a field as tall as the area's shape asks (`layout_test.ol`) |
 | `screens.ol` | what a touch, a click and a key do on each screen (`screens_test.ol`) |
+| `texts.ol` | the words of each language (`texts_test.ol`) |
 | `draw.ol`, `sounds.ol` | the drawing and the sounds |
 | `connect4_testlib.ol` | what the tests share |

@@ -17,6 +17,7 @@ const AIM_H = CELL              ## the strip above the grid where the disc is he
 const STATUS_H = 36
 const BUTTON_H = 52
 const GAP = 10
+const LANGUAGE_W = 176              ## the row of language buttons, which is centred
 const MARGIN = 24
 
 ## The height of the field for an area of w x h pixels: as tall as its shape asks, within bounds.
@@ -47,20 +48,22 @@ func playLayout(viewH)
     return lay
 end
 
-## The screen before a game: the title, a button for each of `levelCount` levels, who plays first, the scores of the level shown, and the
-## buttons. `resumable` says whether there is a game to go on with, which then has a button of its own above the one for a new game.
-func titleLayout(viewH, levelCount, resumable)
+## The screen before a game: the title, a button for each of `levelCount` levels, who plays first, a button for each of `languageCount`
+## languages, the scores of the level shown, and the buttons. `hasSave` says whether there is a game to go on with, which then has a button of
+## its own above the one for a new game.
+func titleLayout(viewH, levelCount, languageCount, hasSave)
     var top = (viewH - VIEW_MIN) // 2
     var x = BOARD_X - PANEL_PAD
     var w = BOARD_W + 2 * PANEL_PAD
     var lay = {titleY: top + 78, subtitleY: top + 124, levels: rowOf(x, top + 168, w, 56, levelCount, GAP)}
     lay.first = rectOf(x, top + 238, w, BUTTON_H)
-    lay.scores = rectOf(x, top + 304, w, 124)
-    if resumable then
-        lay.cont = rectOf(x, top + 446, w, 56)
-        lay.start = rectOf(x, top + 514, w, 56)
+    lay.languages = rowOf(x + (w - LANGUAGE_W) // 2, top + 298, LANGUAGE_W, 40, languageCount, GAP)
+    lay.scores = rectOf(x, top + 346, w, 112)
+    if hasSave then
+        lay.cont = rectOf(x, top + 472, w, 56)
+        lay.start = rectOf(x, top + 536, w, 56)
     else
-        lay.start = rectOf(x, top + 470, w, 64)
+        lay.start = rectOf(x, top + 480, w, 64)
     end
     return lay
 end

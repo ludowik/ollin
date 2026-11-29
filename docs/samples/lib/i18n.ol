@@ -47,6 +47,16 @@ func languageNamed(name)
     return nil
 end
 
+## The code of the language after the current one in the list, the first after the last.
+func nextLanguage()
+    for i, code in i18n.languages do
+        if code == i18n.lang then
+            return i18n.languages[i % len(i18n.languages) + 1]
+        end
+    end
+    return i18n.languages[1]
+end
+
 ## The language of the last run, if it is still one of ours.
 func restoreLanguage()
     setLanguage(data.get(i18n.key, i18n.lang))

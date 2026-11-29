@@ -51,6 +51,12 @@ Black's under it on the right, and a tray under each for the checkers that are b
 - **The scores**, when a game ends: wins, losses, the run of wins that is going on and the best one, and how many wins were gammons and
   backgammons, for each level, and a row for two people (a "win" there is White's).
 
+## Languages
+
+The game speaks French (the default) and English; "gammon" and "backgammon" are what the game is called in both. The texts are in
+`texts.ol`, which `texts_test.ol` checks: every language has every key, and a text that carries figures or a name carries all of them. The
+choice is made with the two buttons under the first-move button, or the L key, and is kept between two runs (`lib/i18n.ol`).
+
 ## Files
 
 | file | what it is |
@@ -64,6 +70,7 @@ Black's under it on the right, and a tray under each for the checkers that are b
 | `play.ol` | what a frame does: the dice, the moves, the computer's turn, the end of a game, undo (`play_test.ol`) |
 | `layout.ol` | where everything is, for a field as tall as the area's shape asks (`layout_test.ol`) |
 | `screens.ol` | what a touch, a click and a key do on each screen (`screens_test.ol`) |
+| `texts.ol` | the words of each language (`texts_test.ol`) |
 | `draw.ol`, `sounds.ol` | the drawing and the sounds |
 | `backgammon_testlib.ol` | what the tests share, and the plain enumeration of the rules |
 | `play_testlib.ol` | what the tests of a game in progress share: a fresh game, time going by, a turn thrown as two chosen dice |
