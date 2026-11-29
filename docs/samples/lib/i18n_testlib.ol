@@ -17,17 +17,22 @@ func sameTexts(reference, table, where)
     end
 end
 
+## One language's paragraphs against the first language's: as many, none empty, none left with a placeholder.
+func checkParagraphList(code, paragraphs, reference)
+    assert(len(paragraphs) == len(reference) and len(paragraphs) > 0, "{code}: another number of paragraphs")
+    for text in paragraphs do
+        assert(typeof(text) == "string" and len(text) > 0, "{code}: an empty paragraph")
+        assert(text.find("\{") == nil, "{code}: a placeholder was not replaced in: {text}")
+    end
+end
+
 ## The help of every language: a function of the figures of the rules, with as many paragraphs as the first language, none
 ## empty, no placeholder left, and every figure of `figures` (texts) in it.
 func checkHelp(rules, figures)
     var reference = i18n.texts[i18n.languages[1]].help(rules)
     for code in i18n.languages do
         var paragraphs = i18n.texts[code].help(rules)
-        assert(len(paragraphs) == len(reference), "{code}: the help has another number of paragraphs")
-        for text in paragraphs do
-            assert(len(text) > 0, "{code}: an empty paragraph")
-            assert(text.find("\{") == nil, "{code}: a placeholder was not replaced in: {text}")
-        end
+        checkParagraphList(code, paragraphs, reference)
         var all = paragraphs.join(" ")
         for figure in figures do
             assert(all.find(figure) <> nil, "{code}: the help lost {figure}")
@@ -35,15 +40,14 @@ func checkHelp(rules, figures)
     end
 end
 
-## A list of paragraphs (an array of texts under `key`): as many in every language as in the first, none empty.
-func checkParagraphs(key)
-    var reference = i18n.texts[i18n.languages[1]][key]
+## What lib/helppage.ol reads of a game's texts: the heading and the line at the foot, and the paragraphs (an array), the same number in
+## every language.
+func checkHelpPage()
+    var reference = i18n.texts[i18n.languages[1]].help
     for code in i18n.languages do
-        var paragraphs = i18n.texts[code][key]
-        assert(len(paragraphs) == len(reference) and len(paragraphs) > 0, "{code}: {key} has another number of paragraphs")
-        for text in paragraphs do
-            assert(typeof(text) == "string" and len(text) > 0, "{code}: an empty paragraph in {key}")
-        end
+        var texts = i18n.texts[code]
+        assert(len(texts.howTo) > 0 and len(texts.tapBack) > 0, "{code}: the heading and the foot of the page of rules")
+        checkParagraphList(code, texts.help, reference)
     end
 end
 

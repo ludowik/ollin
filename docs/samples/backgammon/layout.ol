@@ -9,6 +9,7 @@
 
 import "board.ol"
 import "../lib/area.ol"
+import "../lib/helppage.ol"
 
 const VIEW_W = 400
 const VIEW_MIN = 720
@@ -83,9 +84,9 @@ func titleLayout(viewH, levelCount, languageCount, hasSave)
     return lay
 end
 
-## The page of rules: the middle of its heading, the rectangle of its text and the middle of the line at its foot.
-func helpLayout(viewH)
-    return {headingY: 44, text: rectOf(BOARD_X + 10, 84, BOARD_W - 20, viewH - 84 - 64), hintY: viewH - 34}
+## The page of rules in a field `viewH` tall: its text is as wide as the board, less a margin.
+func helpArea(viewH)
+    return helpPageLayout(BOARD_X + 10, BOARD_W - 20, viewH)
 end
 
 ## Where the row of a point is: the half of the field it reaches into from its edge, and the one row it takes up.

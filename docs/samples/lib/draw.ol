@@ -74,6 +74,19 @@ func wrapParagraphs(paragraphs, size, width)
     return lines
 end
 
+const LINE_SPACING = 1.35           ## a line of text is this many times as high as its font size
+
+## The paragraphs cut into lines at the largest size, `size` at most, for which they are no higher than `height` (width `width`): the size
+## shrinks by the factor `shrink` while they are too high, down to `least`. Gives {size, lines}.
+func fitParagraphs(paragraphs, size, width, height, least, shrink)
+    var lines = wrapParagraphs(paragraphs, size, width)
+    while #lines * size * LINE_SPACING > height and size > least do
+        size *= shrink
+        lines = wrapParagraphs(paragraphs, size, width)
+    end
+    return {size: size, lines: lines}
+end
+
 ## The size at which the text is no wider than maxW, `size` at most: a translation is not as long as the original.
 func fitSize(str, size, maxW)
     gfx.fontSize(size)

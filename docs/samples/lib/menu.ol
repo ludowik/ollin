@@ -148,14 +148,9 @@ func helpLayout(paragraphs)
     cache.lang = i18n.lang
     var width = W - 2 * SIZE * menuLook.textMargin
     var height = H - SIZE * 0.2
-    var size = SIZE * 0.04
-    var lines = wrapParagraphs(paragraphs(), size, width)
-    while len(lines) * size * 1.35 > height and size > 8 do
-        size *= 0.92
-        lines = wrapParagraphs(paragraphs(), size, width)
-    end
-    cache.size = size
-    cache.lines = lines
+    var fit = fitParagraphs(paragraphs(), SIZE * 0.04, width, height, 8, 0.92)
+    cache.size = fit.size
+    cache.lines = fit.lines
     return cache
 end
 
@@ -171,7 +166,7 @@ func helpScreen(paragraphs)
                 if line <> "" then
                     drawText(line, SIZE * menuLook.textMargin, y, help.size, "left", "top", menuLook.ink)
                 end
-                y += help.size * 1.35
+                y += help.size * LINE_SPACING
             end
             drawText(tr("tapBack"), CX, H - SIZE * 0.04, SIZE * 0.027, "center", "center", menuLook.muted)
         end,

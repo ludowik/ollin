@@ -30,16 +30,6 @@ func aim(x)
     end
 end
 
-func showHelp()
-    openHelp()
-    playSound(sndClick)
-end
-
-func hideHelp()
-    closeHelp()
-    playSound(sndClick)
-end
-
 ## A press on the title.
 func pressTitle(x, y)
     var lay = titleLay()
@@ -54,7 +44,7 @@ func pressTitle(x, y)
         return
     end
     if inRect(x, y, lay.help) then
-        showHelp()
+        openHelp(sndClick)
     elseif inRect(x, y, lay.first) then
         toggleFirst()
     elseif lay.cont <> nil and inRect(x, y, lay.cont) then
@@ -91,8 +81,8 @@ func pointerDown(id, x, y)
     if pointerId <> nil then
         return
     end
-    if helpPage.open then
-        hideHelp()
+    if helpOpen then
+        closeHelp(sndClick)
     elseif state == "title" then
         pressTitle(x, y)
     elseif state == "play" then
@@ -141,7 +131,7 @@ func keyTitle(key)
     elseif key == "l" then
         pickLanguage(nextLanguage())
     elseif key == "h" then
-        showHelp()
+        openHelp(sndClick)
     elseif key == "c" and resumable <> nil then
         continueGame()
     elseif key == "space" or key == "return" then
@@ -175,8 +165,8 @@ func keyOver(key)
 end
 
 func keyPressed(key)
-    if helpPage.open then
-        hideHelp()
+    if helpOpen then
+        closeHelp(sndClick)
     elseif state == "title" then
         keyTitle(key)
     elseif state == "play" then
