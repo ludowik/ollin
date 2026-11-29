@@ -239,11 +239,15 @@ Le site (`docs/`) est une **SPA** : une seule page hôte, plusieurs vues montée
   écart double au retour du plein écran, les valeurs lues pendant l'animation décrivant une autre
   fenêtre. `app.js` la mesure (`--mac-titlebar-measured`, relu 600 ms après le dernier `resize`),
   `app-bar.css` ne l'applique qu'en `display-mode: standalone`, et `--inset-top` (unique pour les
-  vues, appliqué par `.app-bar`) ne contient QUE cette hauteur. ⚠ Il n'ajoute PAS `env(safe-area-inset-top)` : sans
-  `viewport-fit=cover`, iOS pose déjà la page sous l'encoche et la barre d'état, et l'ajouter laissait une bande
-  vide au-dessus de la barre après un changement d'orientation (iOS rapporte alors une valeur non nulle ; constaté
-  par l'utilisateur sur un iPhone, hypothèse tirée de la capture — non mesurée : `#/perf` affiche désormais la zone
-  sûre rapportée, « safe area reported »). Les marges `env()` de `run.html` et `play.html` (côtés, bas) restent.
+  vues, appliqué par `.app-bar`) ne contient QUE cette hauteur : il n'ajoute PAS `env(safe-area-inset-top)`, le `viewport` n'ayant pas
+  `viewport-fit=cover` (iOS pose déjà la page sous la barre d'état). ⚠ **La bande vide au-dessus de la barre après une rotation, sur
+  iPhone, ne venait PAS de la barre** (première hypothèse, fausse : la bande était plus SOMBRE que la barre, donc du fond de la
+  page) : `lib/pg-viewport.js` (téléphones, vues `run` et `playground`) recale le corps sur le viewport visuel, et iOS rapporte après
+  une rotation un `offsetTop` faux, de l'ordre de la hauteur de la barre d'état (−53 une fois, +56 une autre), alors que rien n'a
+  défilé. Ce décalage n'est donc suivi que quand un champ de saisie a le FOCUS (le clavier est la seule raison pour laquelle la zone
+  visible diffère de la page) ; sans lui le corps reste à `position: fixed` plein cadre. Vérifié au navigateur avec un faux
+  `visualViewport` (décalage ignoré sans focus, suivi avec focus) ; ⚠ **non vérifié sur un iPhone** (`#/perf` affiche la zone sûre
+  rapportée, « safe area reported »). Les marges `env()` de `run.html` et `play.html` (côtés, bas) restent.
   Pistes fausses, à ne pas refaire : réserver la place selon l'ÉTAT (mode d'affichage, plein écran
   deviné par des seuils) — chaque version corrigeait un cas en cassant l'autre, parce que l'état ne
   dit rien de la disposition choisie par Safari ; et ne rien réserver du tout, ce qui laissait les
