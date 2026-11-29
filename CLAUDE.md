@@ -248,16 +248,21 @@ Le site (`docs/`) est une **SPA** : une seule page hôte, plusieurs vues montée
   visible diffère de la page) ; sans lui le corps reste à `position: fixed` plein cadre. Vérifié au navigateur avec un faux
   `visualViewport` (décalage ignoré sans focus, suivi avec focus) ET **confirmé sur l'iPhone de l'utilisateur** : la bande a disparu
   (`#/perf` affiche aussi la zone sûre rapportée, « safe area reported »). ⚠ Le retrait de `env(safe-area-inset-top)` de
-  `--inset-top` a été livré AVANT ce correctif : on ne sait pas s'il était nécessaire, il est cohérent avec le viewport et reste. Les marges `env()` de `run.html` et `play.html` (côtés, bas) restent.
+  `--inset-top` a été livré AVANT ce correctif : on ne sait pas s'il était nécessaire. ⚠ **Les routes `run` et `play` posent
+  `viewport-fit=cover`** (`ROUTES`, app.js : seul le viewport par défaut ne l'a pas), contrairement à ce que ce fichier disait : on ne
+  sait pas si iOS l'honore quand la balise est modifiée après le chargement, ni donc si la barre de `run` peut passer sous la barre
+  d'état. **Décision de l'utilisateur, prise par précaution et sans défaut observé** : le kiosque (`play.html`) n'a plus AUCUNE marge
+  `env(safe-area-inset-*)`, le programme remplit tout l'écran, sous l'encoche et la barre d'accueil. `run.html` garde les siennes
+  (côtés, bas).
   Pistes fausses, à ne pas refaire : réserver la place selon l'ÉTAT (mode d'affichage, plein écran
   deviné par des seuils) — chaque version corrigeait un cas en cassant l'autre, parce que l'état ne
   dit rien de la disposition choisie par Safari ; et ne rien réserver du tout, ce qui laissait les
   barres se superposer au lancement. Leçon de méthode : sur une plateforme hors d'atteinte, faire
   AFFICHER les chiffres par l'application (d'où le relevé de `#/perf`) au lieu de raisonner sur des
   chiffres supposés.
-  Le `viewport` n'a **pas** `viewport-fit=cover` : les `env(safe-area-inset-*)` des vues valent donc
-  zéro, ce qui laisse iOS poser la page dans la zone sûre. Le changer déplacerait la mise en page
-  d'iOS et ne se fera pas sans un appareil pour le vérifier.
+  Le `viewport` PAR DÉFAUT (accueil, tutoriel, playground, perf) n'a **pas** `viewport-fit=cover` : les
+  `env(safe-area-inset-*)` y valent donc zéro, ce qui laisse iOS poser la page dans la zone sûre. Le changer
+  déplacerait la mise en page d'iOS et ne se fera pas sans un appareil pour le vérifier. Seules `run` et `play` l'ajoutent.
 - `docs/app.js` — **routeur** par hash. `#/<vue>[/<ancre>]` change de vue ; `#<ancre>` (sans `/`) = ancre interne de la vue courante (défilement, pas de re-montage). `ctx.anchor` = sous-chemin après la vue (ancre du tutoriel, ou paramètre de vue). Charge le runtime **WASM une seule fois** (`getOllin`, instance partagée) et déplace le canvas partagé dans la vue active.
 - **Catalogue des exemples, classé par groupes** : `docs/samples/index.json` porte un champ
   `group` par entrée, et **l'ordre des groupes est celui de leur première apparition** — pas de
