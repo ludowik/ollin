@@ -34,8 +34,14 @@ export async function init(ctx) {
   pane.appendChild(canvasEl)
   const unwatchArea = watchRenderArea(pane)
   // Five taps on the title show a log of the layout around a rotation (lib/pg-diag.js): the measure to ask a phone for.
-  const { installLayoutLog } = await import('../lib/pg-diag.js?v=' + ctx.v)
-  const stopLayoutLog = installLayoutLog($('gate-title'))
+  // A diagnostic never stands in the way of the kiosk: if it cannot be loaded, the kiosk starts without it.
+  let stopLayoutLog = () => {}
+  try {
+    const { installLayoutLog } = await import('../lib/pg-diag.js?v=' + ctx.v)
+    stopLayoutLog = installLayoutLog($('gate-title'))
+  } catch (e) {
+    console.error('layout log:', e)
+  }
 
   const file = sampleFromAnchor(ctx.anchor)
   let mod = null
