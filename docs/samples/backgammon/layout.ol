@@ -24,6 +24,8 @@ const BUTTON_H = 50
 const GAP = 8
 const LANGUAGE_W = 176          ## the row of language buttons, with the button of the rules to the right of it
 const ROWS_HIGH = 13            ## twelve rows of points and the hinge, which is as high as one and a little more
+const HINGE_RIM = 8             ## the rim of each half of the case on the side of the fold
+const HINGE_EXTRA = 2 * HINGE_RIM - 2   ## what the hinge has beyond a row: the two rims, less what the slot between them gives back
 const FIXED_H = HEADER_H + 2 * FRAME + GAP + TRAY_H + GAP + DICE_H + GAP + BUTTON_H + 2 * GAP
 
 ## The height of the field for an area of w x h pixels: as tall as its shape asks, within bounds.
@@ -33,13 +35,13 @@ end
 
 ## How high a row of points is in a field `viewH` tall.
 func rowHeight(viewH)
-    return (viewH - FIXED_H - 6) // ROWS_HIGH
+    return (viewH - FIXED_H - HINGE_EXTRA) // ROWS_HIGH
 end
 
 ## The screen of a game, in a field `viewH` tall.
 func playLayout(viewH)
     var rowH = rowHeight(viewH)
-    var hingeH = rowH + 6
+    var hingeH = rowH + HINGE_EXTRA
     var fieldH = 12 * rowH + hingeH
     var total = FIXED_H - 2 * GAP + fieldH            ## what FIXED_H holds, less the margins, and the field
     var y = (viewH - total) // 2
