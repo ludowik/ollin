@@ -25,7 +25,7 @@ for viewH in [VIEW_MIN, 760, 800, VIEW_MAX] do
     assert(not overlap(lay.board, lay.trays[1]) and not overlap(lay.board, lay.dice) and not overlap(lay.trays[1], lay.dice) and not overlap(lay.dice, lay.left), "{viewH}: in the order they are read")
     assert(not overlap(lay.left, lay.right) and not overlap(lay.trays[1], lay.trays[2]), "{viewH}: side by side")
     assert(lay.rowH >= 30 and lay.radius >= 13 and lay.radius <= 16, "{viewH}: rows a finger can hit: {lay.rowH}")
-    assert(lay.field.h == 12 * lay.rowH + lay.hingeH and lay.hinge.y == lay.field.y + 6 * lay.rowH)
+    assert(lay.field.h == 12 * lay.rowH + lay.hinge.h and lay.hinge.y == lay.field.y + 6 * lay.rowH)
 
     ## every point has a row of its own, in the field, in the half it belongs to
     var rows = []
@@ -50,7 +50,7 @@ for viewH in [VIEW_MIN, 760, 800, VIEW_MAX] do
         assert(pointAt(lay, r.x + r.w / 2, r.y + r.h / 2) == a, "{viewH}: the middle of point {a}")
         assert(pointAt(lay, r.x + 1, r.y + 1) == a and pointAt(lay, r.x + r.w - 1, r.y + r.h - 1) == a, "{viewH}: and its corners")
     end
-    assert(pointAt(lay, lay.field.x + 40, lay.hinge.y + 3) == BAR and pointAt(lay, lay.field.x + lay.field.w - 40, lay.hinge.y + lay.hingeH - 3) == BAR, "{viewH}: the hinge is the bar")
+    assert(pointAt(lay, lay.field.x + 40, lay.hinge.y + 3) == BAR and pointAt(lay, lay.field.x + lay.field.w - 40, lay.hinge.y + lay.hinge.h - 3) == BAR, "{viewH}: the hinge is the bar")
     assert(pointAt(lay, 2, lay.field.y + 5) == nil and pointAt(lay, lay.field.x + 5, lay.field.y - 4) == nil and pointAt(lay, 200, lay.dice.y + 5) == nil, "{viewH}: outside the field is no point")
     assert(pointAt(lay, 100.5, lay.field.y + lay.rowH * 2.5) == 10 and typeof(pointAt(lay, 100.5, lay.field.y + lay.rowH * 2.5)) == "int", "{viewH}: a position that is not whole is still a point, and a whole number")
 
@@ -77,7 +77,7 @@ for viewH in [VIEW_MIN, 760, 800, VIEW_MAX] do
         for k = 0, n - 1 do
             var wx, wy = barSlot(lay, 1, k, n)
             var bx, by = barSlot(lay, 2, k, n)
-            assert(wx < mid and bx > mid and wy == by and wy > lay.hinge.y and wy < lay.hinge.y + lay.hingeH, "{viewH}: bar checker {k} of {n}")
+            assert(wx < mid and bx > mid and wy == by and wy > lay.hinge.y and wy < lay.hinge.y + lay.hinge.h, "{viewH}: bar checker {k} of {n}")
             assert(wx - lay.radius >= lay.field.x and bx + lay.radius <= lay.field.x + lay.field.w, "{viewH}: and in the field")
         end
     end

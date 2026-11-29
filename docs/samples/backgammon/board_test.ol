@@ -143,7 +143,6 @@ func finalsOf(b, p, list)
     return keysOf(keys)
 end
 
-var checked = 0
 var withTurns = 0
 for i = 1, 90 do
     var kind = "mixed"
@@ -178,13 +177,11 @@ for i = 1, 90 do
         end
         assert(keysOf(firsts) == keysOf(expected.firsts), "{who}: the moves it may begin with")
     end
-    checked += 1
 end
-assert(checked == 90 and withTurns > 60, "{withTurns} of the rolls could be played")
+assert(withTurns > 60, "{withTurns} of the rolls could be played")
 
 ## ── Whole games, played at random ────────────────────────────────────────────────────────────────────────────────────────
 var wins = [0, 0]
-var gammons = 0
 for g = 1, 12 do
     b = newBoard()
     var p = 1 + g % 2
@@ -203,9 +200,6 @@ for g = 1, 12 do
     end
     assert(isOver(b), "game {g} ended")
     wins[winner(b)] += 1
-    if gameValue(b, winner(b)) > 1 then
-        gammons += 1
-    end
 end
 assert(wins[1] + wins[2] == 12 and wins[1] > 0 and wins[2] > 0, "both players win games: {wins[1]} and {wins[2]}")
 print("backgammon board ok")

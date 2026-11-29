@@ -3,7 +3,7 @@
 ## The rectangles are the drawing's own.
 
 import "screens.ol"
-import "backgammon_testlib.ol"
+import "play_testlib.ol"
 
 func centre(r)
     return r.x + r.w / 2, r.y + r.h / 2
@@ -28,29 +28,11 @@ func tapTray(p)
     tapRect(playLay().trays[p])
 end
 
-func run(seconds)
-    for i = 1, math.floor(seconds / 0.016 + 0.5) do
-        updateFrame(0.016)
-    end
-end
-
-func landed()
-    run(FLIGHT_TIME + 0.02)
-end
-
 ## The title, with nothing kept, at a known height of field.
 func title()
+    freshGame()
     viewH = 800
-    data.delete(GAME_KEY)
-    data.delete(SCORES_KEY)
-    resetBook(book)
-    rng = Random(3)
-    resumable = nil
     pointerId = nil
-    levelIdx = 2
-    mode = "computer"
-    humanFirst = true
-    state = "title"
 end
 
 ## A game begun from the title in `modeName`, and the turn thrown as d1 and d2 on the board `b`.
@@ -97,14 +79,22 @@ tapRect(titleLay().start)
 assert(state == "play" and human == 2 and not humansTurn(), "the computer plays first when the title said so")
 
 title()
-data.set(GAME_KEY, {v: GAME_VERSION, mode: "two", level: 3, human: 1, who: 2, turns: 4, board: {pts: newBoard().pts.copy(), bar: [0, 0], off: [0, 0]}})
+var saved = goodSave()
+saved.level = 3
+saved.turns = 4
+saved.dice = nil
+data.set(GAME_KEY, saved)
 loadGame()
 lay = titleLay()
 assert(lay.cont <> nil, "a game that was kept can be gone on with")
 tapRect(lay.cont)
 assert(state == "play" and mode == "two" and levelIdx == 3 and who == 2 and turns == 4, "it is the one that comes back")
 title()
-data.set(GAME_KEY, {v: GAME_VERSION, mode: "two", level: 3, human: 1, who: 2, turns: 4, board: {pts: newBoard().pts.copy(), bar: [0, 0], off: [0, 0]}})
+saved = goodSave()
+saved.level = 3
+saved.turns = 4
+saved.dice = nil
+data.set(GAME_KEY, saved)
 loadGame()
 tapRect(titleLay().start)
 assert(state == "play" and turns == 0 and resumable == nil and data.get(GAME_KEY) == nil, "and New game gives it up")
@@ -250,11 +240,7 @@ keyPressed("space")
 assert(phase == "rolling", "space throws the dice")
 run(ROLL_TIME + 0.1)
 assert(phase == "move")
-dice = [3, 1]
-left = turnDice(3, 1)
-needed = 2
-done = []
-refreshLegal()
+begun("computer", nil, 3, 1)
 humanMove(8, 5)
 landed()
 keyPressed("u")

@@ -101,12 +101,20 @@ func structure(b, p, toMove)
     var other = 3 - p
     var o = SIGN[other]
     var pts = b.pts
+    var base = 0
+    var dir = 1
+    if p == 2 then
+        base = POINTS + 1
+        dir = -1
+    end
+    var obase = POINTS + 1 - base
+    var odir = -dir
     var score = -BAR_COST * b.bar[p]
     var run = 0
     var best = 0
     var blots = []
     for r = 1, POINTS do
-        var n = pts[rel(p, r)] * s
+        var n = pts[base + dir * r] * s
         if r <= 3 and n > 0 then
             score -= DEEP_COST[r] * n
         end
@@ -137,7 +145,7 @@ func structure(b, p, toMove)
             behind.push(POINTS + 1)
         end
         for r = POINTS, 1, -1 do
-            if pts[rel(other, r)] * o > 0 then
+            if pts[obase + odir * r] * o > 0 then
                 behind.push(r)
             end
         end

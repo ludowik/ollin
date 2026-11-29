@@ -41,7 +41,7 @@ func playLayout(viewH)
     var fieldH = 12 * rowH + hingeH
     var total = FIXED_H - 2 * GAP + fieldH            ## what FIXED_H holds, less the margins, and the field
     var y = (viewH - total) // 2
-    var lay = {rowH: rowH, hingeH: hingeH, headerY: y}
+    var lay = {rowH: rowH, headerY: y}
     y += HEADER_H
     lay.board = rectOf(BOARD_X, y, BOARD_W, fieldH + 2 * FRAME)
     lay.field = rectOf(BOARD_X + FRAME, y + FRAME, BOARD_W - 2 * FRAME, fieldH)
@@ -60,9 +60,9 @@ func playLayout(viewH)
 end
 
 ## The screen before a game: the title, the two ways to play, a button for each of `levelCount` levels, who plays first, the scores of
-## what is chosen, and the buttons. `resumable` says whether there is a game to go on with, which then has a button of its own above the
+## what is chosen, and the buttons. `hasSave` says whether there is a game to go on with, which then has a button of its own above the
 ## one for a new game.
-func titleLayout(viewH, levelCount, resumable)
+func titleLayout(viewH, levelCount, hasSave)
     var top = (viewH - VIEW_MIN) // 2
     var x = BOARD_X
     var w = BOARD_W
@@ -70,7 +70,7 @@ func titleLayout(viewH, levelCount, resumable)
         levels: rowOf(x, top + 256, w, 52, levelCount, GAP)}
     lay.first = rectOf(x, top + 322, w, 48)
     lay.scores = rectOf(x, top + 386, w, 112)
-    if resumable then
+    if hasSave then
         lay.cont = rectOf(x, top + 520, w, 56)
         lay.start = rectOf(x, top + 588, w, 56)
     else
@@ -91,7 +91,7 @@ func pointRect(lay, a)
     end
     var y = lay.field.y + row * lay.rowH
     if row >= 6 then
-        y += lay.hingeH
+        y += lay.hinge.h
     end
     return rectOf(x, y, lay.depth, lay.rowH)
 end
@@ -102,12 +102,12 @@ func pointAt(lay, x, y)
     if x < f.x or x > f.x + f.w or y < f.y or y > f.y + f.h then
         return nil
     end
-    if y >= lay.hinge.y and y <= lay.hinge.y + lay.hingeH then
+    if y >= lay.hinge.y and y <= lay.hinge.y + lay.hinge.h then
         return BAR
     end
     var dy = y - f.y
     if dy > lay.hinge.y - f.y then
-        dy -= lay.hingeH
+        dy -= lay.hinge.h
     end
     var row = math.clamp(math.floor(dy / lay.rowH), 0, 11)
     if x < f.x + f.w / 2 then
@@ -143,7 +143,7 @@ func barSlot(lay, p, k, n)
         step = math.min(step, (lay.field.w / 2 - 2 * lay.radius - 12) / (n - 1))
     end
     var cx = lay.field.x + lay.field.w / 2
-    var cy = lay.hinge.y + lay.hingeH / 2
+    var cy = lay.hinge.y + lay.hinge.h / 2
     var off = lay.radius + 6 + k * step
     if p == 1 then
         return cx - off, cy

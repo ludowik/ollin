@@ -3,27 +3,7 @@
 ## is worth, and going on with a game that was kept.
 
 import "play.ol"
-import "backgammon_testlib.ol"
-
-## A game from the title with nothing kept, in the mode asked for, and the human playing White.
-func begin(modeName)
-    data.delete(GAME_KEY)
-    data.delete(SCORES_KEY)
-    resetBook(book)
-    rng = Random(3)
-    resumable = nil
-    mode = modeName
-    levelIdx = 2
-    humanFirst = true
-    state = "title"
-    newGame()
-end
-
-func run(seconds)
-    for i = 1, math.floor(seconds / 0.016 + 0.5) do
-        updateFrame(0.016)
-    end
-end
+import "play_testlib.ol"
 
 ## Runs until `done` says so, for at most `seconds`; whether it did.
 func runUntil(check, seconds)
@@ -36,20 +16,8 @@ func runUntil(check, seconds)
     return check()
 end
 
-## The turn is thrown as `d1` and `d2` and the dice settle at once.
-func roll(d1, d2)
-    dice = [d1, d2]
-    phase = "rolling"
-    afterRoll()
-end
-
-## The checker in the air has landed.
-func landed()
-    run(FLIGHT_TIME + 0.02)
-end
-
 ## ── A game begins ────────────────────────────────────────────────────────────────────────────────────────────────────────
-begin("computer")
+startGame("computer")
 assert(state == "play" and phase == "roll" and who == 1 and turns == 0 and outcome == nil and dice == nil)
 assert(boardKey(board) == boardKey(newBoard()) and humansTurn() and canRoll() and not canUndo())
 assert(resumable == nil, "a game that has not begun is not kept")
@@ -65,7 +33,7 @@ assert(phase == "move" and needed >= 1 and #left >= 2 and #legal > 0, "and then 
 assert(resumable <> nil and resumable.dice[1] == dice[1], "the throw is kept, so that a game left now cannot throw again")
 
 ## ── Leaving while the dice are in the air ───────────────────────────────────────────────────────────────────────────────────
-begin("computer")
+startGame("computer")
 humanRoll()
 run(0.1)
 var thrown = dice.copy()
@@ -75,7 +43,7 @@ continueGame()
 assert(dice[1] == thrown[1] and dice[2] == thrown[2] and phase == "move", "and comes back, not thrown again")
 
 ## ── A turn, move by move ─────────────────────────────────────────────────────────────────────────────────────────────────
-begin("computer")
+startGame("computer")
 roll(3, 1)
 assert(phase == "move" and needed == 2 and left.len() == 2 and humansTurn())
 assert(not humanMove(24, 22), "a move that is not one of the turn's is refused")
@@ -85,7 +53,7 @@ assert(not select(1), "a point of the other side cannot be chosen")
 assert(selected == nil)
 assert(humanMove(8, 5) and board.pts[8] == 2 and board.pts[5] == 1 and left.len() == 1 and needed == 1)
 assert(not humansTurn() and not humanMove(6, 5), "while the checker is in the air nothing is moved")
-assert(flight <> nil and canUndo() == false)
+assert(flight <> nil and not canUndo())
 landed()
 assert(flight == nil and humansTurn() and phase == "move" and legal.len() > 0)
 assert(canUndo() and takeBackMove() and board.pts[8] == 3 and board.pts[5] == 0 and left.len() == 2 and needed == 2 and #done == 0, "a move is taken back")
@@ -100,7 +68,7 @@ assert(resumable <> nil and resumable.who == 2 and resumable.dice == nil and res
 assert(countsRight(board))
 
 ## ── Two dice take a checker off: the smaller is used ─────────────────────────────────────────────────────────────────────────
-begin("two")
+startGame("two")
 board = boardOf([[3, 1], [2, 1]], [0, 0], [13, 0])
 beginTurn()
 roll(4, 6)
@@ -110,7 +78,7 @@ landed()
 assert(humanMove(2, OFF) and board.off[1] == 15 and outcome <> nil)
 
 ## ── A hit ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-begin("two")
+startGame("two")
 board = boardOf([[10, 1], [20, 2], [7, -1], [1, -2]])
 beginTurn()
 roll(3, 4)
@@ -120,7 +88,7 @@ landed()
 assert(takeBackMove() and board.bar[2] == 0 and board.pts[7] == -1 and board.pts[10] == 1, "and comes back with the move")
 
 ## ── The only move is made by itself ──────────────────────────────────────────────────────────────────────────────────────
-begin("two")
+startGame("two")
 board = boardOf([[9, 1], [8, -2], [2, -2]])
 beginTurn()
 roll(6, 1)
@@ -133,7 +101,7 @@ assert(flight <> nil and board.pts[3] == 1 and board.pts[9] == 0, "and is made")
 landed()
 assert(who == 2 and phase == "roll", "which ends the turn")
 
-begin("two")
+startGame("two")
 board = boardOf([[9, 1], [8, -2], [2, -2]])
 beginTurn()
 roll(5, 4)
@@ -142,7 +110,7 @@ run(2.0)
 assert(flight == nil and #done == 0)
 
 ## Two moves, each the only one: the first is made, taken back, and then left to the human.
-begin("two")
+startGame("two")
 board = boardOf([[9, 1], [4, -2]])
 beginTurn()
 roll(6, 5)
@@ -159,7 +127,7 @@ landed()
 assert(humanMove(3, OFF) and board.off[1] == 1 and needed == 0, "and plays the turn out")
 
 ## ── A turn that cannot be played ─────────────────────────────────────────────────────────────────────────────────────────
-begin("two")
+startGame("two")
 board = boardOf([[9, 1], [20, 1], [8, -2], [2, -2], [3, -2], [14, -2], [19, -2]])
 beginTurn()
 roll(6, 1)
@@ -175,7 +143,7 @@ roll(6, 1)
 assert(skipPass() and who == 2 and not skipPass(), "or at a touch")
 
 ## ── The computer's turn ──────────────────────────────────────────────────────────────────────────────────────────────────
-begin("computer")
+startGame("computer")
 humanFirst = false
 newGame()
 assert(human == 2 and who == 1 and not humansTurn() and not canRoll(), "the human plays Black, and White is the computer's")
@@ -185,7 +153,7 @@ assert(runUntil(func() return who == 2 and phase == "roll" end, 30), "it throws,
 assert(turns == 1 and countsRight(board) and boardKey(board) <> boardKey(newBoard()) and humansTurn() and canRoll())
 assert(resumable <> nil and resumable.who == 2, "kept as the human's turn begins")
 
-begin("computer")
+startGame("computer")
 roll(3, 1)
 assert(humanMove(8, 5))
 landed()
@@ -196,7 +164,7 @@ assert(not humanRoll() and not humanMove(13, 10) and not select(13) and not take
 assert(runUntil(func() return who == 1 and phase == "roll" end, 30) and turns == 2 and countsRight(board) and humansTurn())
 
 ## ── Two people at one screen ─────────────────────────────────────────────────────────────────────────────────────────────
-begin("two")
+startGame("two")
 assert(isHuman(1) and isHuman(2) and scoreRow() == TWO_ROW)
 roll(3, 1)
 assert(humanMove(8, 5))
@@ -221,7 +189,7 @@ func lastMove(who_, boardNow, off, d1, d2, from)
     makeMove(m)
 end
 
-begin("computer")
+startGame("computer")
 lastMove(1, boardOf([[1, 1], [20, -15]]), [14, 0], 1, 2, 1)
 assert(outcome.winner == 1 and outcome.value == 2 and outcome.result == "win", "a gammon: the loser has borne nothing off")
 assert(state == "play" and not humansTurn() and not canUndo(), "the screen follows when the checker lands")
@@ -231,28 +199,28 @@ landed()
 assert(state == "over" and not canRoll())
 assert(gamesPlayed(book, 1) == 0 and gamesPlayed(book, 3) == 0 and gamesPlayed(book, TWO_ROW) == 0, "at its own level only")
 
-begin("computer")
+startGame("computer")
 lastMove(1, boardOf([[1, 1], [3, -1], [20, -14]]), [14, 0], 1, 2, 1)
 assert(outcome.value == 3 and book.entries[2].backgammons == 1 and book.entries[2].gammons == 0, "a backgammon: one of the loser's is in the winner's home board")
 
-begin("computer")
+startGame("computer")
 lastMove(1, boardOf([[1, 1], [20, -14]]), [14, 1], 1, 2, 1)
 assert(outcome.value == 1 and book.entries[2].wins == 1 and book.entries[2].gammons == 0, "a single game: the loser has borne one off")
 
-begin("computer")
+startGame("computer")
 human = 2
 lastMove(1, boardOf([[1, 1], [20, -15]]), [14, 0], 1, 2, 1)
 assert(outcome.winner == 1 and outcome.result == "loss" and book.entries[2].losses == 1 and book.entries[2].wins == 0, "the computer's win is the human's loss")
 
-begin("two")
+startGame("two")
 lastMove(1, boardOf([[1, 1], [20, -15]]), [14, 0], 1, 2, 1)
 assert(outcome.result == "win" and book.entries[TWO_ROW].wins == 1 and book.entries[TWO_ROW].gammons == 1 and gamesPlayed(book, 2) == 0, "two people: White's win, in its own row")
-begin("two")
+startGame("two")
 lastMove(2, boardOf([[24, -1], [10, 15]]), [0, 14], 1, 2, 24)
 assert(outcome.winner == 2 and outcome.result == "loss" and book.entries[TWO_ROW].losses == 1 and book.entries[TWO_ROW].wins == 0, "and Black's win is its loss")
 
 ## ── A game that is kept, and gone on with ────────────────────────────────────────────────────────────────────────────────
-begin("computer")
+startGame("computer")
 roll(3, 1)
 assert(humanMove(8, 5))
 landed()

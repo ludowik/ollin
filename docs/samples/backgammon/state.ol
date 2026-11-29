@@ -6,6 +6,8 @@ import "ai.ol"
 import "scores.ol"
 import "layout.ol"
 
+const FLIGHT_TIME = 0.28        ## how long a checker takes to go from one point to another
+
 global state = "title"      ## "title", "play" or "over"
 global phase = "roll"       ## in a game: "roll" (waiting for the dice), "rolling" (they are in the air), "move" or "pass" (nothing can be played)
 global mode = "computer"    ## "computer": a human against the computer, or "two": two people at one screen
@@ -21,7 +23,7 @@ global needed = 0           ## how many of them must be played (the rules may le
 global done = []            ## the moves made in this turn, each {move, hit}, to take back
 global legal = []           ## the moves that can be made now (see nextMoves)
 global selected = nil       ## the point (or BAR) of the checker the human has chosen
-global flight = nil         ## the checker in the air: {move, who, hit, t, dur}
+global flight = nil         ## the checker in the air: {move, t}, for the player whose turn it is
 global phaseTime = 0.0      ## how long the game has been in its phase: the dice in the air, the wait for the computer's next step, the only move waiting to be made
 global noAuto = false       ## a move was taken back: the human is in charge of the rest of the turn
 global thinker = nil        ## the computer's search, a coroutine
@@ -75,7 +77,17 @@ func resultFor(winner)
 end
 
 func isThinking()
-    return thinker <> nil and plan == nil
+    return thinker <> nil
+end
+
+## Whether the human can move a checker now.
+func canMove()
+    return humansTurn() and phase == "move"
+end
+
+## Who plays first is only asked in a game against the computer.
+func canChooseFirst()
+    return mode == "computer"
 end
 
 ## The destinations of the checker that is chosen.
@@ -103,14 +115,20 @@ end
 
 func shownOff(p)
     var n = board.off[p]
-    if flight <> nil and flight.move.to == OFF and flight.who == p then
+    if flight <> nil and flight.move.to == OFF and who == p then
         n -= 1
     end
     return n
 end
 
-## Which of the `count` dice shown (two, or four for a double) have been played.
-func diceUsed(count)
+## The dice the turn plays: the two thrown, or four of the same for a double.
+func thrownDice()
+    return turnDice(dice[1], dice[2])
+end
+
+## Which of the dice shown (see thrownDice) have been played.
+func diceUsed()
+    var count = #thrownDice()
     var used = []
     for i = 1, count do
         if phase == "pass" then

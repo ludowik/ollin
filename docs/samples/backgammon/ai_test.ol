@@ -18,10 +18,6 @@ func turnText(turn)
     return turn.map(func(m) return "{m.from}/{m.to}" end).sort().join(" ")
 end
 
-func play(b, p, turn)
-    playTurn(b, p, turn)
-end
-
 ## ── What a position is worth ─────────────────────────────────────────────────────────────────────────────────────────────
 var rng = Random(5)
 assert(evaluate(newBoard(), 1, 1) == 0 and evaluate(newBoard(), 2, 1) == 0, "the start favours nobody")
@@ -59,13 +55,13 @@ end
 ## A hit that makes a point on the blot.
 b = boardOf([[10, 1], [9, 1], [13, 4], [6, 4], [8, 3], [24, 2], [7, -1], [1, -2], [12, -5], [17, -3], [19, -3]])
 var turn = chooseTurn(b, 1, [3, 2], BEST, rng)
-play(b, 1, turn)
+playTurn(b, 1, turn)
 assert(b.bar[2] == 1 and b.pts[7] == 2, "10/7 and 9/7 hit the blot and make the point: {turnText(turn)}")
 
 ## Bearing off as many as the dice allow.
 b = boardOf([[1, 3], [2, 3], [3, 3], [4, 2], [5, 2], [6, 2], [20, -1]])
 turn = chooseTurn(b, 1, [6, 5], BEST, rng)
-play(b, 1, turn)
+playTurn(b, 1, turn)
 assert(b.off[1] == 2, "two checkers borne off by a 6 and a 5: {turnText(turn)}")
 
 ## Nothing to play.
@@ -77,7 +73,7 @@ end
 ## ── Every level plays a legal turn, and leaves the board alone ───────────────────────────────────────────────────────────
 func finalKey(b, p, turn)
     var c = copyBoard(b)
-    play(c, p, turn)
+    playTurn(c, p, turn)
     return boardKey(c)
 end
 
@@ -113,7 +109,7 @@ func game(levelA, levelB, rng)
     while not isOver(b) and turns < 1500 do
         var turn = chooseTurn(b, p, turnDice(rng.randInt(1, 6), rng.randInt(1, 6)), levels[p], rng)
         if turn <> nil then
-            play(b, p, turn)
+            playTurn(b, p, turn)
         end
         p = 3 - p
         turns += 1

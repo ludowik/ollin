@@ -3,7 +3,10 @@
 ## that point, or the tray for a checker borne off. The fingers and the mouse are followed one at a time (docs/samples/lib/pointer.ol).
 
 import "play.ol"
+import "layout.ol"
+import "sounds.ol"
 import "../lib/pointer.ol"
+import "../lib/gamekit.ol"
 
 func chooseLevel(i)
     levelIdx = math.clamp(i, 1, #LEVELS)
@@ -16,9 +19,8 @@ func chooseMode(m)
     playSound(sndClick)
 end
 
-## Who plays first is only asked in a game against the computer.
 func toggleFirst()
-    if mode == "computer" then
+    if canChooseFirst() then
         humanFirst = not humanFirst
         playSound(sndClick)
     end
@@ -48,26 +50,18 @@ end
 
 ## A touch on a point, the bar or a tray during a turn that is the human's to play.
 func touchBoard(lay, x, y)
-    if phase == "pass" then
-        skipPass()
-        return
-    end
-    if phase <> "move" then
+    if not canMove() then
         return
     end
     var tray = trayAt(lay, x, y)
     var spot = pointAt(lay, x, y)
     var to = spot
     if tray <> nil then
-        to = OFF
-        spot = nil
         if tray <> who then
             return
         end
-    end
-    if to == nil then
-        selected = nil
-        return
+        to = OFF
+        spot = nil
     end
     if selected <> nil and destinations().has(to) then
         humanMove(selected, to)
@@ -77,8 +71,10 @@ func touchBoard(lay, x, y)
         else
             selected = nil
         end
-    elseif spot == nil or not select(spot) then
+    elseif spot == nil then
         selected = nil
+    else
+        select(spot)
     end
 end
 
@@ -91,10 +87,10 @@ func pressPlay(x, y)
         goTitle()
     elseif inRect(x, y, lay.dice) then
         advance()
-    elseif humansTurn() then
-        touchBoard(lay, x, y)
     elseif phase == "pass" then
         skipPass()
+    else
+        touchBoard(lay, x, y)
     end
 end
 
@@ -126,7 +122,7 @@ func pointerMove(id, x, y)
 end
 
 func pointerUp(id, x, y)
-    if pointerId <> nil and pointerId == id then
+    if pointerId == id then
         pointerId = nil
     end
 end

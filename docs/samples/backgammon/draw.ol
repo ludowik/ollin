@@ -2,6 +2,7 @@
 ## the hinge across it, the checkers, the trays, the dice, and what says whose move it is and how a game ended. It only reads the state.
 
 import "state.ol"
+import "layout.ol"
 import "../lib/gamekit.ol"
 
 const BG        = Color(0.11, 0.085, 0.075)
@@ -189,7 +190,7 @@ end
 
 ## What the human can do next: the checkers that can move are ringed, the one that is chosen is lit, and where it can go is marked.
 func drawHints(lay)
-    if not humansTurn() or phase <> "move" then
+    if not canMove() then
         return
     end
     var pulse = 0.5 + 0.5 * math.sin(elapsedTime * 6)
@@ -248,7 +249,7 @@ func drawFlight(lay)
         return
     end
     var m = flight.move
-    var p = flight.who
+    var p = who
     var x0, y0
     if m.from == BAR then
         x0, y0 = barSlot(lay, p, board.bar[p], board.bar[p] + 1)
@@ -265,7 +266,7 @@ func drawFlight(lay)
         var n = countAt(board, m.to)
         x1, y1 = checkerSlot(lay, m.to, n - 1, n)
     end
-    var e = math.min(flight.t / flight.dur, 1.0)
+    var e = math.min(flight.t / FLIGHT_TIME, 1.0)
     e = e * e * (3 - 2 * e)
     var lift = math.sin(e * math.PI) * 10
     drawChecker(x0 + (x1 - x0) * e, y0 + (y1 - y0) * e - lift, lay.radius + lift * 0.1, p)
@@ -305,14 +306,15 @@ func drawDice(lay)
         end
         return
     end
-    var count = dice[1] == dice[2] and 4 or 2
+    var shown = thrownDice()
+    var count = #shown
     var size = count == 4 and 46 or 54
     var gap = count == 4 and 56 or 76
-    var used = diceUsed(count)
+    var used = diceUsed()
     for i = 1, count do
         var x = cx + (i - (count + 1) / 2) * gap
         var y = cy
-        var value = dice[count == 4 and 1 or i]
+        var value = shown[i]
         if phase == "rolling" then
             value = 1 + math.floor(elapsedTime * 16 + i * 2.7) % 6
             x += math.sin(elapsedTime * 40 + i * 2) * 4
@@ -451,7 +453,7 @@ func drawTitle()
     for i, r in lay.levels do
         drawButton(r, LEVELS[i].name, true, mode == "computer" and i == levelIdx)
     end
-    if mode == "two" then
+    if not canChooseFirst() then
         drawButton(lay.first, "White plays first", false, false)
     elseif humanFirst then
         drawButton(lay.first, "You play first", true, false)
