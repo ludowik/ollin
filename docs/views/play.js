@@ -33,15 +33,17 @@ export async function init(ctx) {
   canvasEl.style.display = 'none'
   pane.appendChild(canvasEl)
   const unwatchArea = watchRenderArea(pane)
-  // Five taps on the title show a log of the layout around a rotation (lib/pg-diag.js): the measure to ask a phone for.
-  // A diagnostic never stands in the way of the kiosk: if it cannot be loaded, the kiosk starts without it.
+  // Five taps on the title show a log of the layout around a rotation (lib/pg-diag.js): the measure to ask a phone for. Loaded
+  // behind the launch screen, and optional: if it cannot be loaded the kiosk starts without it.
   let stopLayoutLog = () => {}
-  try {
-    const { installLayoutLog } = await import('../lib/pg-diag.js?v=' + ctx.v)
-    stopLayoutLog = installLayoutLog($('gate-title'))
-  } catch (e) {
-    console.error('layout log:', e)
-  }
+  let gone = false
+  import('../lib/pg-diag.js?v=' + ctx.v)
+    .then((m) => {
+      const stop = m.installLayoutLog($('gate-title'))
+      if (gone) stop()
+      else stopLayoutLog = stop
+    })
+    .catch((e) => console.error('layout log:', e))
 
   const file = sampleFromAnchor(ctx.anchor)
   let mod = null
@@ -304,6 +306,7 @@ export async function init(ctx) {
   // the contract's cleanup, not a path that runs, which is why the manifest swap is not undone here.
   function cleanup() {
     unwatchArea()
+    gone = true
     stopLayoutLog()
     listeners.forEach((off) => off())
     releaseScreen()

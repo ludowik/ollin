@@ -1,4 +1,4 @@
-// Realigns the app (a body in position:fixed) on the VISUAL VIEWPORT.
+// Realigns the app (a body in position:fixed) on the VISUAL VIEWPORT while the keyboard is up.
 //
 // On mobile — iOS above all — opening the keyboard shrinks the visual viewport (the area
 // actually visible) but NOT the layout viewport. An app anchored in position:fixed to the
@@ -6,10 +6,10 @@
 // is VISIBLE: as soon as the browser slides the visual viewport (on focus, or when scrolling
 // with the keyboard up), the toolbar drifts upwards and then disappears.
 //
-// No static CSS property fixes this. The only reliable answer is to listen to visualViewport
-// (resize and scroll) and actively reposition the app so that it covers exactly what is
-// visible — height = vv.height, offset = vv.offsetTop. The bar then stays against the top edge
-// of the visible area, keyboard up or not.
+// No static CSS property fixes this. While a field that takes the keyboard has the focus, the app listens to visualViewport
+// (resize and scroll) and actively repositions itself so that it covers exactly what is visible — height = vv.height,
+// offset = vv.offsetTop. The bar then stays against the top edge of the visible area, keyboard up or not. Without such a
+// field the visible area IS the page and nothing is followed: iOS reports a wrong offset after a rotation (see sync).
 //
 // Returns a disposer, which removes the listeners and lays the body flat again.
 export function pinToVisualViewport() {
@@ -27,20 +27,14 @@ export function pinToVisualViewport() {
             && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
     };
     const sync = () => {
-        if (!typing()) {
-            // No keyboard: the visible area IS the page, and position:fixed already fills it. The offset iOS reports after a
-            // rotation is not to be followed here: it is about the height of the status bar (-53 once, +56 another time,
-            // measured on a device) while nothing has scrolled, and following it left a strip above the toolbar and cut the
-            // bottom of the page.
-            body.style.height = '';
-            body.style.transform = '';
-            return;
-        }
-        body.style.height = vv.height + 'px';
-        // Never negative: iOS reports an offset of about -53 right after a rotation, the visible area then
-        // reaching above the top of the page. Nothing is painted up there, and following it would slide the
-        // toolbar into that strip (measured on the device: `vv 375@-53`, toolbar lost).
-        body.style.transform = 'translateY(' + Math.max(0, vv.offsetTop) + 'px)';
+        // Without a keyboard the visible area IS the page, and position:fixed already fills it. The offset iOS reports after a
+        // rotation is not to be followed then: it is about the height of the status bar (-53 once, +56 another time, measured on a
+        // device) while nothing has scrolled, and following it left a strip above the toolbar and cut the bottom of the page.
+        const keyboard = typing();
+        body.style.height = keyboard ? vv.height + 'px' : '';
+        // Never negative: a rotation during the typing can report about -53, the visible area then reaching above the top of the
+        // page. Nothing is painted up there, and following it would slide the toolbar into that strip (`vv 375@-53`, toolbar lost).
+        body.style.transform = keyboard ? 'translateY(' + Math.max(0, vv.offsetTop) + 'px)' : '';
     };
     // A rotation is the case the two visualViewport events do not cover: iOS may fire neither, or fire them
     // with the sizes of the orientation just left, and the app would keep the old height and offset — the
@@ -54,7 +48,11 @@ export function pinToVisualViewport() {
     };
     const turn = screen.orientation;
     // The focus moves after the event that caused it, so it is read once the event has been handled.
-    const refocus = () => setTimeout(sync, 0);
+    let refocusTimer = 0;
+    const refocus = () => {
+        clearTimeout(refocusTimer);
+        refocusTimer = setTimeout(sync, 0);
+    };
     vv.addEventListener('resize', sync);
     vv.addEventListener('scroll', sync);
     document.addEventListener('focusin', refocus);
@@ -76,7 +74,22 @@ export function pinToVisualViewport() {
             turn.removeEventListener('change', resync);
         }
         settle.forEach(clearTimeout);
+        clearTimeout(refocusTimer);
         body.style.height = '';
         body.style.transform = '';
+    };
+}
+
+// What env(safe-area-inset-top) and -bottom come to, in pixels. A custom property reads back as the expression written for it,
+// never resolved, so the values are put in the paddings of a hidden probe, which read back resolved. `remove()` takes it away.
+export function safeAreaProbe() {
+    const el = document.createElement('div');
+    el.style.cssText = 'position:fixed;visibility:hidden;top:0;left:0;padding-top:env(safe-area-inset-top);'
+        + 'padding-bottom:env(safe-area-inset-bottom)';
+    document.body.appendChild(el);
+    return {
+        top: () => getComputedStyle(el).paddingTop,
+        bottom: () => getComputedStyle(el).paddingBottom,
+        remove: () => el.remove(),
     };
 }

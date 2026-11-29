@@ -13,6 +13,7 @@
 // be "visible" but unreadable.
 
 export async function init(ctx) {
+  const { safeAreaProbe } = await import("../lib/pg-viewport.js?v=" + ctx.v);
   const NBSP = " ";
   const fmt = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, NBSP);
   const pct = v => (Math.abs(v) < 0.05 ? "" : v > 0 ? "+" : "−") + Math.abs(v).toFixed(1) + " %";
@@ -85,22 +86,15 @@ export async function init(ctx) {
       });
   }
 
-  // What env(safe-area-inset-<side>) comes to, in pixels: a custom property reads back as the expression written for it, so the
-  // value is put in the padding of a probe, which reads back resolved.
-  function safeAreaPx(side) {
-    const probe = document.createElement("div");
-    probe.style.cssText = "position:absolute;visibility:hidden;padding-" + side + ":env(safe-area-inset-" + side + ")";
-    document.body.appendChild(probe);
-    const px = getComputedStyle(probe)["padding" + side[0].toUpperCase() + side.slice(1)];
-    probe.remove();
-    return px;
-  }
-
   function showWindowFacts() {
     const table = document.getElementById("window-facts");
     if (!table)
       return;
     const modes = ["standalone", "fullscreen", "minimal-ui", "browser"].filter(m => matchMedia("(display-mode: " + m + ")").matches);
+    // Read first: the probe writes to the page, and the measures below must not force a layout after a write.
+    const probe = safeAreaProbe();
+    const safeArea = probe.top() + ", " + probe.bottom();
+    probe.remove();
     const bar = document.querySelector(".app-bar");
     const rows = [
       ["display-mode", modes.join(", ") || "—"],
@@ -120,9 +114,8 @@ export async function init(ctx) {
       // The bar's own padding, not --inset-top: a custom property reads back as the expression
       // written for it, never as the pixels it resolves to.
       ["space left above the bar", bar ? getComputedStyle(bar).paddingTop : "—"],
-      // The platform's own report: with no viewport-fit=cover the page is already inside the safe area, so a value other than 0 here
-      // (iOS reports one after a change of orientation) must not be added to what the page reserves.
-      ["safe area reported, top and bottom", safeAreaPx("top") + ", " + safeAreaPx("bottom")],
+      // The platform's own report, to read against the space the page leaves above the bar.
+      ["safe area reported, top and bottom", safeArea],
       ["bar height on screen", bar ? Math.round(bar.getBoundingClientRect().height) + " px" : "—"],
     ];
     fillFacts(table, rows);

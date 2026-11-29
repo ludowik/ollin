@@ -239,21 +239,17 @@ Le site (`docs/`) est une **SPA** : une seule page hôte, plusieurs vues montée
   écart double au retour du plein écran, les valeurs lues pendant l'animation décrivant une autre
   fenêtre. `app.js` la mesure (`--mac-titlebar-measured`, relu 600 ms après le dernier `resize`),
   `app-bar.css` ne l'applique qu'en `display-mode: standalone`, et `--inset-top` (unique pour les
-  vues, appliqué par `.app-bar`) ne contient QUE cette hauteur : il n'ajoute PAS `env(safe-area-inset-top)`, le `viewport` n'ayant pas
-  `viewport-fit=cover` (iOS pose déjà la page sous la barre d'état). ⚠ **La bande vide au-dessus de la barre après une rotation, sur
-  iPhone, ne venait PAS de la barre** (première hypothèse, fausse : la bande était plus SOMBRE que la barre, donc du fond de la
-  page) : `lib/pg-viewport.js` (téléphones, vues `run` et `playground`) recale le corps sur le viewport visuel, et iOS rapporte après
-  une rotation un `offsetTop` faux, de l'ordre de la hauteur de la barre d'état (−53 une fois, +56 une autre), alors que rien n'a
-  défilé. Ce décalage n'est donc suivi que quand un champ de saisie a le FOCUS (le clavier est la seule raison pour laquelle la zone
-  visible diffère de la page) ; sans lui le corps reste à `position: fixed` plein cadre. Vérifié au navigateur avec un faux
-  `visualViewport` (décalage ignoré sans focus, suivi avec focus) ET **confirmé sur l'iPhone de l'utilisateur** : la bande a disparu
-  (`#/perf` affiche aussi la zone sûre rapportée, « safe area reported »). ⚠ Le retrait de `env(safe-area-inset-top)` de
-  `--inset-top` a été livré AVANT ce correctif : on ne sait pas s'il était nécessaire. ⚠ **Les routes `run` et `play` posent
-  `viewport-fit=cover`** (`ROUTES`, app.js : seul le viewport par défaut ne l'a pas), contrairement à ce que ce fichier disait : on ne
-  sait pas si iOS l'honore quand la balise est modifiée après le chargement, ni donc si la barre de `run` peut passer sous la barre
-  d'état. **Décision de l'utilisateur, prise par précaution et sans défaut observé** : le kiosque (`play.html`) n'a plus AUCUNE marge
-  `env(safe-area-inset-*)`, le programme remplit tout l'écran, sous l'encoche et la barre d'accueil. `run.html` garde les siennes
-  (côtés, bas).
+  vues, appliqué par `.app-bar`) ne contient QUE cette hauteur : pas de `env(safe-area-inset-top)`. ⚠ Les routes `run` et `play`
+  posent `viewport-fit=cover` (`ROUTES`, app.js ; le viewport par défaut ne le fait pas) : on ne sait pas si iOS l'honore quand la
+  balise est modifiée après le chargement, la barre de `run` étant vue correctement placée sur un iPhone SANS cette marge.
+  ⚠ **La bande vide au-dessus de la barre après une rotation, sur iPhone, venait de `lib/pg-viewport.js`** (téléphones, vues `run` et
+  `playground`), qui recale le corps sur le viewport visuel : iOS rapporte après une rotation un `offsetTop` faux, de l'ordre de la
+  hauteur de la barre d'état (−53 une fois, +56 une autre), alors que rien n'a défilé. Ce décalage n'est donc suivi que quand un champ
+  qui prend le clavier a le FOCUS (le clavier est la seule raison pour laquelle la zone visible diffère de la page ; un élément à
+  `inputmode="none"`, comme le puits de `pg-text-input.js` armé, n'en est pas un) ; sans lui le corps reste à `position: fixed`
+  plein cadre. Confirmé sur l'iPhone de l'utilisateur (`#/perf` affiche la zone sûre rapportée, « safe area reported »). **Décision de
+  l'utilisateur, sans défaut observé** : le kiosque (`play.html`) n'a AUCUNE marge `env(safe-area-inset-*)`, le programme remplit tout
+  l'écran, sous l'encoche et la barre d'accueil ; `run.html` garde les siennes (côtés, bas).
   Pistes fausses, à ne pas refaire : réserver la place selon l'ÉTAT (mode d'affichage, plein écran
   deviné par des seuils) — chaque version corrigeait un cas en cassant l'autre, parce que l'état ne
   dit rien de la disposition choisie par Safari ; et ne rien réserver du tout, ce qui laissait les
@@ -1923,7 +1919,7 @@ bloque notre boucle (constaté par la mesure : un gel de 4 s par `SIGSTOP` sous 
 `deltaTime` de 4,009 s). Aucune API ne le rapporte, et un seuil qui le devinerait serait justement
 la bidouille écartée ci-dessus.
 
-**`gfx.noLoop()`, `gfx.loop()` et `gfx.redraw()`** (noms de Processing, choisis par l'utilisateur) : le moteur cesse d'appeler `draw()` à chaque image, et RIEN d'autre ne change — `update()`, les entrées, les tweens, la composition, l'interface `ui` et le relevé tournent comme avant, le canvas persistant gardant l'image que `draw()` a laissée. `update()` s'exécutant avant `draw()` dans l'image, un `noLoop()` posé dans `update()` supprime le `draw()` de cette même image ; posé dans `draw()`, il en est le dernier. Un programme démarre avec UN `draw()` dû (`s_redraw_pending`) : un `noLoop()` écrit dans `setup()` peint donc quand même sa première image. Rien ne rappelle `redraw` tout seul APRÈS UN ÉVÉNEMENT (Processing le fait : pas ici, décision de l'utilisateur, « tout le reste doit fonctionner de la même manière »). Seule exception, du MOTEUR : une cible de rendu neuve est noire, donc `create_render_target` doit un `draw()` (`gfx.canvas` rappelé, redimensionnement de la zone) — repéré par la revue, un `noLoop` laissait alors un écran vide ; et sans cible persistante (le repli de `render_frame`, rendu direct) `draw()` est appelé à chaque image, rien ne restant à l'écran. Les deux réglages se remettent à zéro dans `gfx_program_reset`, comme `fitArea`. Gardé par `tests/gfx_loop_test.ol` (Xvfb), dont l'attendu a été vérifié par mutation.
+**`gfx.noLoop()`, `gfx.loop()` et `gfx.redraw()`** (noms de Processing, choisis par l'utilisateur) : le moteur cesse d'appeler `draw()` à chaque image, et RIEN d'autre ne change — `update()`, les entrées, les tweens, la composition, l'interface `ui` et le relevé tournent comme avant, le canvas persistant gardant l'image que `draw()` a laissée. `update()` s'exécutant avant `draw()` dans l'image, un `noLoop()` posé dans `update()` supprime le `draw()` de cette même image ; posé dans `draw()`, il en est le dernier. Un programme démarre avec UN `draw()` dû (`s_redraw_pending`) : un `noLoop()` écrit dans `setup()` peint donc quand même sa première image. Rien ne rappelle `redraw` tout seul APRÈS UN ÉVÉNEMENT (Processing le fait : pas ici, décision de l'utilisateur, « tout le reste doit fonctionner de la même manière »). Seule exception, du MOTEUR : une cible de rendu neuve est noire, donc `create_render_target` doit un `draw()` (`gfx.canvas` rappelé, redimensionnement de la zone), sans quoi un `noLoop` laisse un écran vide ; et sans cible persistante (le repli de `render_frame`, rendu direct) `draw()` est appelé à chaque image, rien ne restant à l'écran. Les deux réglages se remettent à zéro dans `gfx_program_reset`, comme `fitArea`. Gardé par `tests/gfx_loop_test.ol` (Xvfb), dont l'attendu a été vérifié par mutation.
 
 **Règle d'animation** : utiliser `elapsedTime` (ou `deltaTime` accumulé manuellement) plutôt que `time()`. `time()` utilise `Date.now()` dans le navigateur (précision réduite) ; les globales moteur sont basées sur `GetFrameTime()` / `performance.now()`, plus précis et sans artefact.
 

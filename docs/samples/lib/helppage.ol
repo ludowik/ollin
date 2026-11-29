@@ -1,5 +1,5 @@
 ## The page of rules that a game shows in place of its title (connect4, backgammon): a heading, paragraphs cut into lines at the largest
-## size that fits, and a line that says how to leave. It is drawn once and not on every frame (holdPicture). The game opens it from a button of the title (openHelp), draws it with drawHelpPage
+## size that fits, and a line that says how to leave. The game opens it from a button of the title (openHelp), draws it with drawHelpPage
 ## instead of the title while `helpOpen` is true, and closes it on any press or key (closeHelp). The words are the game's texts, under the
 ## keys "howTo" (the heading), "help" (an array of paragraphs) and "tapBack" (the line at the foot), in every language. Needs the engine to
 ## cut and draw the lines. Imported with "../lib/helppage.ol".
@@ -25,11 +25,11 @@ global helpFit = {lang: "", width: 0, height: 0, size: HELP_SIZE, lines: []}    
 ## The page is a still picture: nothing on it changes until a touch or a key closes it, so it is drawn ONCE (noLoop, with the one draw it
 ## owes) and the engine goes on with the rest of the frame without calling draw(). A new size of the area, like a new canvas, is a new render
 ## target, which the engine draws on again by itself. Where there is no screen (the tests) there is nothing to hold.
-func holdPicture(still)
+func holdPicture()
     if gfx == nil then
         return
     end
-    if still then
+    if helpOpen then
         gfx.noLoop()
         gfx.redraw()
     else
@@ -40,13 +40,13 @@ end
 ## `click`, the game's sound of a button, is played by both.
 func openHelp(click)
     helpOpen = true
-    holdPicture(true)
+    holdPicture()
     playSound(click)
 end
 
 func closeHelp(click)
     helpOpen = false
-    holdPicture(false)
+    holdPicture()
     playSound(click)
 end
 

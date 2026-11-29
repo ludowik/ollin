@@ -188,6 +188,14 @@ static void size_canvas_element(int w, int h) {
 }
 #endif
 
+// gfx.noLoop / loop / redraw: whether the engine calls draw() on every frame. Everything else about a frame
+// goes on as it did — update(), the input, the tweens, the composition, the interface — and the render
+// target is persistent, so the picture draw() left is what stays on the screen. A program starts with ONE draw
+// owed (s_redraw_pending), so that a noLoop() written in setup() still gets its picture drawn once.
+// Settings of THIS program, reset by gfx_program_reset (the implicit canvas is created after setup()).
+static bool s_looping = true;
+static bool s_redraw_pending = true;
+
 // The persistent render target, ALWAYS at the physical (device-pixel) resolution — the same density
 // as the screen canvas, systematically, whatever devicePixelRatio is. A fixed supersampling
 // floor (independent of density) was tried here and REMOVED: it kept the final composite a 2:1
@@ -196,15 +204,6 @@ static void size_canvas_element(int w, int h) {
 // shimmer frame to frame — never seen on a Retina/iPhone screen, where devicePixelRatio already
 // made that floor a no-op. Capped: a very large logical canvas at high density could still ask
 // for more than the GPU allows.
-// gfx.noLoop / loop / redraw: whether the engine calls draw() on every frame. Everything else about a frame
-// goes on as it did — update(), the input, the tweens, the composition, the interface — and the render
-// target is persistent, so the picture draw() left is what stays on the screen. A program starts with ONE draw
-// owed (s_redraw_pending), so that a noLoop() written in setup() still gets its picture drawn once.
-// A new render target is blank: create_render_target owes a draw too, whoever asked for it (gfx.canvas, a resize of the area).
-// Settings of THIS program, reset by gfx_program_reset (the implicit canvas is created after setup()).
-static bool s_looping = true;
-static bool s_redraw_pending = true;
-
 static void create_render_target() {
     const int MAX_RT = 4096;   // a safe bound, at most GL_MAX_TEXTURE_SIZE on most GPUs
     s_targetW = s_physW;
@@ -227,7 +226,7 @@ static void create_render_target() {
         EndTextureMode();
         load_fxaa_shader();
     }
-    s_redraw_pending = true;
+    s_redraw_pending = true;   // a new target is blank
 }
 
 // The size a script reads back as window.width and window.height.
