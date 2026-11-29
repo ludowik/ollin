@@ -6,6 +6,7 @@ import "texts.ol"
 import "../lib/i18n_testlib.ol"
 
 checkLanguages()
+checkParagraphs("help")
 assert(i18n.languages[1] == "fr", "French is the default language")
 
 for code in i18n.languages do

@@ -7,6 +7,7 @@ import "layout.ol"
 import "sounds.ol"
 import "../lib/pointer.ol"
 import "../lib/gamekit.ol"
+import "../lib/helppage.ol"
 
 func chooseLevel(i)
     levelIdx = math.clamp(i, 1, #LEVELS)
@@ -31,6 +32,16 @@ func toggleFirst()
     end
 end
 
+func showHelp()
+    openHelp()
+    playSound(sndClick)
+end
+
+func hideHelp()
+    closeHelp()
+    playSound(sndClick)
+end
+
 ## A press on the title.
 func pressTitle(x, y)
     var lay = titleLay()
@@ -49,7 +60,9 @@ func pressTitle(x, y)
         pickLanguage(i18n.languages[language])
         return
     end
-    if inRect(x, y, lay.first) then
+    if inRect(x, y, lay.help) then
+        showHelp()
+    elseif inRect(x, y, lay.first) then
         toggleFirst()
     elseif lay.cont <> nil and inRect(x, y, lay.cont) then
         continueGame()
@@ -119,7 +132,9 @@ func pointerDown(id, x, y)
         return
     end
     pointerId = id
-    if state == "title" then
+    if helpPage.open then
+        hideHelp()
+    elseif state == "title" then
         pressTitle(x, y)
     elseif state == "play" then
         pressPlay(x, y)
@@ -144,6 +159,8 @@ func keyTitle(key)
         chooseLevel(levelIdx + 1)
     elseif key == "l" then
         pickLanguage(nextLanguage())
+    elseif key == "h" then
+        showHelp()
     elseif key == "t" then
         chooseMode(mode == "two" and "computer" or "two")
     elseif key == "up" or key == "down" or key == "f" then
@@ -174,7 +191,9 @@ func keyOver(key)
 end
 
 func keyPressed(key)
-    if state == "title" then
+    if helpPage.open then
+        hideHelp()
+    elseif state == "title" then
         keyTitle(key)
     elseif state == "play" then
         keyPlay(key)

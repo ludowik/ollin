@@ -95,6 +95,20 @@ title(false)
 keyPressed("return")
 assert(state == "play", "Return begins a game too")
 
+## the rules, opened from the title and left by any touch or key, which does nothing else
+title(false)
+tapRect(titleLay().help)
+assert(helpPage.open and state == "title", "the rules open from the title")
+tapRect(titleLay().start)
+assert(not helpPage.open and state == "title", "any touch closes them, and does not begin a game")
+keyPressed("h")
+assert(helpPage.open, "H opens them")
+keyPressed("space")
+assert(not helpPage.open and state == "title", "any key closes them, and does not begin a game")
+keyPressed("h")
+keyPressed("l")
+assert(not helpPage.open and i18n.lang == "fr", "a key that closes them does not change the language")
+
 ## a game to go on with
 title(true)
 assert(resumable <> nil and titleLay().cont <> nil, "the title offers it")

@@ -97,7 +97,7 @@ end
 for viewH in [VIEW_MIN, 800, VIEW_MAX] do
     for resumable in [false, true] do
         var lay = titleLayout(viewH, 3, 2, resumable)
-        var all = [lay.modes[1], lay.modes[2], lay.levels[1], lay.levels[2], lay.levels[3], lay.languages[1], lay.languages[2], lay.first, lay.scores, lay.start]
+        var all = [lay.modes[1], lay.modes[2], lay.levels[1], lay.levels[2], lay.levels[3], lay.languages[1], lay.languages[2], lay.help, lay.first, lay.scores, lay.start]
         if resumable then
             all.push(lay.cont)
         end
@@ -110,5 +110,12 @@ for viewH in [VIEW_MIN, 800, VIEW_MAX] do
         assert(lay.titleY < lay.subtitleY and lay.subtitleY < lay.modes[1].y and lay.modes[1].y < lay.levels[1].y and lay.levels[1].y < lay.first.y and lay.first.y < lay.languages[1].y and lay.languages[1].y < lay.scores.y, "{viewH}: in the order they are read")
         assert((lay.cont <> nil) == resumable and lay.start.y > lay.scores.y and #lay.languages == 2)
     end
+end
+
+## ── The page of rules ────────────────────────────────────────────────────────────────────────────────────────────────────
+for viewH in [VIEW_MIN, 800, VIEW_MAX] do
+    var lay = helpLayout(viewH)
+    assert(within(lay.text, viewH) and lay.headingY < lay.text.y and lay.text.y + lay.text.h < lay.hintY and lay.hintY < viewH, "{viewH}: heading, text and hint in order, in the field")
+    assert(lay.text.h >= 500, "{viewH}: room for the rules")
 end
 print("backgammon layout ok")

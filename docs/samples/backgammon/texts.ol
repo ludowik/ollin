@@ -54,7 +54,17 @@ const TEXTS = {
         games: func(n) return "{n} parties" end,
         continue: func(turn) return "Continuer (tour {turn})" end,
         newGame: "Nouvelle partie",
-        play: "Jouer"
+        play: "Jouer",
+        howTo: "Comment jouer",
+        tapBack: "touchez pour revenir",
+        help: [
+            "Chaque camp a quinze pions à ramener chez lui : les Blancs montent la colonne de droite et descendent celle de gauche, les Noirs font le chemin inverse. Le premier qui a sorti ses quinze pions gagne.",
+            "Lancez deux dés et jouez chaque nombre avec un pion, ou avec deux. Un double se joue quatre fois. Vous pouvez poser un pion sur une pointe vide, sur l'une des vôtres, ou sur un pion adverse seul, qui est alors pris et envoyé sur la barre. Une pointe de deux pions adverses ou plus est bloquée.",
+            "Un pion sur la barre doit rentrer avant tout autre coup. Il faut jouer autant de dés que possible, et le plus grand si un seul peut l'être. Sans coup possible, on passe son tour.",
+            "Quand tous vos pions sont dans votre jan intérieur (en bas à gauche pour les Blancs, en bas à droite pour les Noirs), vous pouvez les sortir avec le nombre exact, ou avec un plus grand si aucun pion n'est plus loin.",
+            "Une partie vaut 1 point ; 2 pour un gammon (le perdant n'a rien sorti) ; 3 pour un backgammon (il a encore un pion sur la barre ou dans le jan du gagnant).",
+            "Touchez les dés pour les lancer, un pion pour le choisir, puis une pointe éclairée pour l'y envoyer. Touchez de nouveau un pion choisi pour le sortir. Un coup qui n'a qu'une façon d'être joué est joué pour vous. Annuler reprend un coup du tour."
+        ]
     },
     en: {
         name: "English",
@@ -101,7 +111,17 @@ const TEXTS = {
         games: func(n) return "{n} games" end,
         continue: func(turn) return "Continue (turn {turn})" end,
         newGame: "New game",
-        play: "Play"
+        play: "Play",
+        howTo: "How to play",
+        tapBack: "tap to go back",
+        help: [
+            "Each side has fifteen checkers to bring home: White goes up the right-hand column and down the left, Black the other way round. The first to bear all fifteen off wins.",
+            "Throw two dice and play each number with one checker, or with two. A double is played four times. You can land on an empty point, on one of yours, or on a lone enemy checker, which is hit and sent to the bar. A point with two or more enemy checkers is blocked.",
+            "A checker on the bar must come back in before anything else moves. You must play as many dice as you can, and the larger one if only one can be played. With no move possible, the turn is passed.",
+            "Once all your checkers are in your home board (the bottom left for White, the bottom right for Black), you can bear them off with the exact number, or with a larger one when no checker is further back.",
+            "A game is worth 1 point; 2 for a gammon (the loser has borne nothing off); 3 for a backgammon (they still have a checker on the bar or in the winner's home board).",
+            "Touch the dice to throw them, a checker to choose it, then a lit point to send it there. Touch a chosen checker again to bear it off. A move that can only be played one way is played for you. Undo takes back a move of the turn."
+        ]
     }
 }
 

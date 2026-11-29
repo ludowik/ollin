@@ -4,6 +4,7 @@
 import "state.ol"
 import "layout.ol"
 import "../lib/gamekit.ol"
+import "../lib/helppage.ol"
 
 const BG        = Color(0.11, 0.085, 0.075)
 const ASH       = Color(0.87, 0.77, 0.6)
@@ -457,6 +458,7 @@ func drawTitle()
     for i, r in lay.languages do
         drawButton(r, i18n.languages[i].upper(), true, i18n.languages[i] == i18n.lang)
     end
+    drawButton(lay.help, tr("howTo"), true, false)
     drawScores(lay.scores)
     if lay.cont <> nil then
         drawButton(lay.cont, tr("continue")(resumable.turns + 1), true, true)
@@ -469,7 +471,9 @@ end
 func drawScreen()
     gfx.clear(BG)
     gfx.segments(24)
-    if state == "title" then
+    if helpPage.open then
+        drawHelpPage(helpLayout(viewH), tr("howTo"), tr("help"), tr("tapBack"), {ink: TEXT, muted: DIM})
+    elseif state == "title" then
         drawTitle()
     else
         drawPlay()

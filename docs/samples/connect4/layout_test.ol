@@ -49,7 +49,7 @@ end
 for viewH = VIEW_MIN, VIEW_MAX, 100 do
     for saved in [false, true] do
         var lay = titleLayout(viewH, 3, 2, saved)
-        var all = [lay.first, lay.scores, lay.start]
+        var all = [lay.first, lay.scores, lay.start, lay.help]
         for r in lay.levels.concat(lay.languages) do
             all.push(r)
         end
@@ -65,11 +65,18 @@ for viewH = VIEW_MIN, VIEW_MAX, 100 do
                 assert(apart(all[i], all[j]), "{viewH}: the title's rectangles do not overlap")
             end
         end
-        for r in [lay.first, lay.start].concat(lay.levels).concat(lay.languages) do
+        for r in [lay.first, lay.start, lay.help].concat(lay.levels).concat(lay.languages) do
             assert(r.h >= 40 and r.w >= 44, "{viewH}: a button is big enough for a finger")
         end
         assert(lay.titleY < lay.subtitleY and lay.subtitleY < lay.levels[1].y and lay.first.y < lay.languages[1].y and lay.languages[1].y < lay.scores.y, "{viewH}: in the order they are read")
     end
 end
 assert(titleLayout(VIEW_MIN, 3, 2, true).start.y > titleLayout(VIEW_MIN, 3, 2, true).cont.y, "the game in progress is offered before a new one")
+
+## the page of rules: its text is in the field, between the heading and the line at its foot
+for viewH = VIEW_MIN, VIEW_MAX, 100 do
+    var lay = helpLayout(viewH)
+    assert(inside(lay.text, viewH) and lay.headingY < lay.text.y and lay.text.y + lay.text.h < lay.hintY and lay.hintY < viewH, "{viewH}: heading, text and hint in order, in the field")
+    assert(lay.text.h >= 400, "{viewH}: room for the rules")
+end
 print("connect4 layout ok")

@@ -40,6 +40,12 @@ The game speaks French (the default) and English. The texts are in `texts.ol`, w
 and a text that carries figures carries all of them. The choice is made with the two buttons under the level buttons, or the L key, and is
 kept between two runs (`lib/i18n.ol`).
 
+## The rules
+
+The title has a button, "How to play" (or the H key), that shows a page of rules in place of it; a touch or any key goes back. The page
+is the one `lib/helppage.ol` draws, and the paragraphs are the `help` of each language in `texts.ol`: they are cut into lines at the largest
+size that fits, so a longer translation shrinks the text rather than running off the screen.
+
 ## Files
 
 | file | what it is |
