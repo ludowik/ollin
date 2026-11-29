@@ -17,7 +17,7 @@ const AIM_H = CELL              ## the strip above the grid where the disc is he
 const STATUS_H = 36
 const BUTTON_H = 52
 const GAP = 10
-const LANGUAGE_W = 176              ## the row of language buttons, which is centred
+const LANGUAGE_W = 176              ## the row of language buttons, with the button of the rules to the right of it
 const MARGIN = 24
 
 ## The height of the field for an area of w x h pixels: as tall as its shape asks, within bounds.
@@ -49,7 +49,7 @@ func playLayout(viewH)
 end
 
 ## The screen before a game: the title, a button for each of `levelCount` levels, who plays first, a button for each of `languageCount`
-## languages, the scores of the level shown, and the buttons. `hasSave` says whether there is a game to go on with, which then has a button of
+## languages with the button of the rules beside them, the scores of the level shown, and the buttons. `hasSave` says whether there is a game to go on with, which then has a button of
 ## its own above the one for a new game.
 func titleLayout(viewH, levelCount, languageCount, hasSave)
     var top = (viewH - VIEW_MIN) // 2
@@ -57,7 +57,8 @@ func titleLayout(viewH, levelCount, languageCount, hasSave)
     var w = BOARD_W + 2 * PANEL_PAD
     var lay = {titleY: top + 78, subtitleY: top + 124, levels: rowOf(x, top + 168, w, 56, levelCount, GAP)}
     lay.first = rectOf(x, top + 238, w, BUTTON_H)
-    lay.languages = rowOf(x + (w - LANGUAGE_W) // 2, top + 298, LANGUAGE_W, 40, languageCount, GAP)
+    lay.languages = rowOf(x, top + 298, LANGUAGE_W, 40, languageCount, GAP)
+    lay.help = rectOf(x + LANGUAGE_W + GAP, top + 298, w - LANGUAGE_W - GAP, 40)
     lay.scores = rectOf(x, top + 346, w, 112)
     if hasSave then
         lay.cont = rectOf(x, top + 472, w, 56)
@@ -66,6 +67,11 @@ func titleLayout(viewH, levelCount, languageCount, hasSave)
         lay.start = rectOf(x, top + 480, w, 64)
     end
     return lay
+end
+
+## The page of rules: the middle of its heading, the rectangle of its text and the middle of the line at its foot.
+func helpLayout(viewH)
+    return {headingY: 44, text: rectOf(MARGIN, 84, VIEW_W - 2 * MARGIN, viewH - 84 - 64), hintY: viewH - 34}
 end
 
 ## The column that an x in the field is over, or nil when it is past the grid on either side. It does not depend on the height of the

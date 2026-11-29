@@ -21,7 +21,7 @@ const TRAY_H = 34
 const DICE_H = 66
 const BUTTON_H = 50
 const GAP = 8
-const LANGUAGE_W = 176          ## the row of language buttons, which is centred
+const LANGUAGE_W = 176          ## the row of language buttons, with the button of the rules to the right of it
 const ROWS_HIGH = 13            ## twelve rows of points and the hinge, which is as high as one and a little more
 const FIXED_H = HEADER_H + 2 * FRAME + GAP + TRAY_H + GAP + DICE_H + GAP + BUTTON_H + 2 * GAP
 
@@ -61,7 +61,7 @@ func playLayout(viewH)
 end
 
 ## The screen before a game: the title, the two ways to play, a button for each of `levelCount` levels, who plays first, a button for each of
-## `languageCount` languages, the scores of
+## `languageCount` languages with the button of the rules beside them, the scores of
 ## what is chosen, and the buttons. `hasSave` says whether there is a game to go on with, which then has a button of its own above the
 ## one for a new game.
 func titleLayout(viewH, levelCount, languageCount, hasSave)
@@ -71,7 +71,8 @@ func titleLayout(viewH, levelCount, languageCount, hasSave)
     var lay = {titleY: top + 96, subtitleY: top + 144, modes: rowOf(x, top + 190, w, 52, 2, GAP),
         levels: rowOf(x, top + 256, w, 52, levelCount, GAP)}
     lay.first = rectOf(x, top + 322, w, 48)
-    lay.languages = rowOf(x + (w - LANGUAGE_W) // 2, top + 378, LANGUAGE_W, 40, languageCount, GAP)
+    lay.languages = rowOf(x, top + 378, LANGUAGE_W, 40, languageCount, GAP)
+    lay.help = rectOf(x + LANGUAGE_W + GAP, top + 378, w - LANGUAGE_W - GAP, 40)
     lay.scores = rectOf(x, top + 430, w, 112)
     if hasSave then
         lay.cont = rectOf(x, top + 562, w, 56)
@@ -80,6 +81,11 @@ func titleLayout(viewH, levelCount, languageCount, hasSave)
         lay.start = rectOf(x, top + 566, w, 64)
     end
     return lay
+end
+
+## The page of rules: the middle of its heading, the rectangle of its text and the middle of the line at its foot.
+func helpLayout(viewH)
+    return {headingY: 44, text: rectOf(BOARD_X + 10, 84, BOARD_W - 20, viewH - 84 - 64), hintY: viewH - 34}
 end
 
 ## Where the row of a point is: the half of the field it reaches into from its edge, and the one row it takes up.

@@ -4,6 +4,7 @@
 import "state.ol"
 import "layout.ol"
 import "../lib/gamekit.ol"
+import "../lib/helppage.ol"
 
 const BG       = Color(0.06, 0.08, 0.15)
 const PANEL    = Color(0.13, 0.32, 0.82)
@@ -157,6 +158,7 @@ func drawTitle()
     for i, r in lay.languages do
         drawButton(r, i18n.languages[i].upper(), true, i18n.languages[i] == i18n.lang)
     end
+    drawButton(lay.help, tr("howTo"), true, false)
     drawScores(lay.scores)
     if lay.cont <> nil then
         drawButton(lay.cont, tr("continue")(#resumable.moves), true, true)
@@ -185,7 +187,9 @@ end
 func drawScreen()
     gfx.clear(BG)
     gfx.segments(24)                       ## the corners and the discs are small: the default 64 segments each would be thousands of triangles
-    if state == "title" then
+    if helpPage.open then
+        drawHelpPage(helpLayout(viewH), tr("howTo"), tr("help"), tr("tapBack"), {ink: TEXT, muted: DIM})
+    elseif state == "title" then
         drawTitle()
     else
         drawPlay()

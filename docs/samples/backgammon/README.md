@@ -57,6 +57,12 @@ The game speaks French (the default) and English; "gammon" and "backgammon" are 
 `texts.ol`, which `texts_test.ol` checks: every language has every key, and a text that carries figures or a name carries all of them. The
 choice is made with the two buttons under the first-move button, or the L key, and is kept between two runs (`lib/i18n.ol`).
 
+## The rules
+
+The title has a button, "How to play" (or the H key), that shows a page of rules in place of it (`lib/helppage.ol`): the aim, how a roll is
+played, the bar, bearing off, gammons and backgammons, and how to play with a finger. A touch or any key goes back. The paragraphs are the
+`help` of each language in `texts.ol`.
+
 ## Files
 
 | file | what it is |
@@ -76,4 +82,4 @@ choice is made with the two buttons under the first-move button, or the L key, a
 | `play_testlib.ol` | what the tests of a game in progress share: a fresh game, time going by, a turn thrown as two chosen dice |
 
 It shares `lib/scorebook.ol` (the scores), `lib/pointer.ol` (the fingers and the mouse), `lib/gamekit.ol` (the thinking, the text and
-the buttons) and `lib/keep.ol` with Connect Four.
+the buttons), `lib/helppage.ol` (the page of rules) and `lib/keep.ol` with Connect Four.

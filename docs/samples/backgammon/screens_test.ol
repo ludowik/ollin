@@ -269,4 +269,18 @@ assert(i18n.lang == "fr" and data.get(i18n.key) == "fr", "the l key goes to the 
 tapRect(lay.languages[1])
 assert(i18n.lang == "fr")
 data.delete(i18n.key)
+
+## the rules, opened from the title and left by any touch or key, which does nothing else
+title()
+tapRect(titleLay().help)
+assert(helpPage.open and state == "title", "the rules open from the title")
+tapRect(titleLay().start)
+assert(not helpPage.open and state == "title", "any touch closes them, and does not begin a game")
+keyPressed("h")
+assert(helpPage.open, "H opens them")
+keyPressed("space")
+assert(not helpPage.open and state == "title", "any key closes them, and does not begin a game")
+keyPressed("h")
+keyPressed("l")
+assert(not helpPage.open and i18n.lang == "fr", "a key that closes them does not change the language")
 print("backgammon screens ok")
