@@ -11,7 +11,7 @@ const GAME_VERSION = 1
 
 func gameSaveState()
     var t = {v: GAME_VERSION, mode: mode, level: levelIdx, human: human, who: who, turns: turns,
-        board: {pts: turnStart.pts.copy(), bar: turnStart.bar.copy(), off: turnStart.off.copy()}}
+        board: copyBoard(turnStart)}
     if dice <> nil then
         t.dice = dice.copy()
     end
@@ -22,14 +22,12 @@ func boardSaveValid(t)
     if typeof(t) <> "map" or not isArrayOf(t.pts, POINTS, POINTS, func(n) return isWhole(n, -CHECKERS, CHECKERS) end) then
         return false
     end
-    if not isArrayOf(t.bar, 2, 2, func(n) return isWhole(n, 0, CHECKERS) end) then
-        return false
+    for name in ["bar", "off"] do
+        if not isArrayOf(t[name], 2, 2, func(n) return isWhole(n, 0, CHECKERS) end) then
+            return false
+        end
     end
-    if not isArrayOf(t.off, 2, 2, func(n) return isWhole(n, 0, CHECKERS) end) then
-        return false
-    end
-    var b = {pts: t.pts, bar: t.bar, off: t.off}
-    return countsRight(b) and not isOver(b)
+    return countsRight(t) and not isOver(t)
 end
 
 ## Whether what was read back is a game that can be played on from where it was left.
@@ -44,6 +42,17 @@ func gameSaveValid(t)
         return false
     end
     return t.dice == nil or isArrayOf(t.dice, 2, 2, func(d) return isWhole(d, 1, 6) end)
+end
+
+## Puts the game back as the save has it, but for the throw, which the caller sets once the turn has begun.
+func applySave(t)
+    mode = t.mode
+    levelIdx = t.level
+    human = t.human
+    humanFirst = human == 1
+    who = t.who
+    turns = t.turns
+    board = copyBoard(t.board)
 end
 
 func forgetGame()

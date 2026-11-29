@@ -41,9 +41,9 @@ func playLayout(viewH)
     y += BOARD_H + 2 * PANEL_PAD + GAP
     lay.statusY = y + STATUS_H / 2
     y += STATUS_H + GAP
-    var w = (lay.panel.w - GAP) // 2
-    lay.left = rectOf(lay.panel.x, y, w, BUTTON_H)
-    lay.right = rectOf(lay.panel.x + w + GAP, y, w, BUTTON_H)
+    var pair = rowOf(lay.panel.x, y, lay.panel.w, BUTTON_H, 2, GAP)
+    lay.left = pair[1]
+    lay.right = pair[2]
     return lay
 end
 
@@ -53,11 +53,7 @@ func titleLayout(viewH, levelCount, resumable)
     var top = (viewH - VIEW_MIN) // 2
     var x = BOARD_X - PANEL_PAD
     var w = BOARD_W + 2 * PANEL_PAD
-    var lay = {titleY: top + 78, subtitleY: top + 124, levels: []}
-    var each = (w - (levelCount - 1) * GAP) // levelCount
-    for i = 1, levelCount do
-        lay.levels.push(rectOf(x + (i - 1) * (each + GAP), top + 168, each, 56))
-    end
+    var lay = {titleY: top + 78, subtitleY: top + 124, levels: rowOf(x, top + 168, w, 56, levelCount, GAP)}
     lay.first = rectOf(x, top + 238, w, BUTTON_H)
     lay.scores = rectOf(x, top + 304, w, 124)
     if resumable then

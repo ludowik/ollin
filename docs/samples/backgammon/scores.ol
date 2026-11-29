@@ -9,7 +9,7 @@ const SCORES_KEY = "backgammon.scores"
 const SCORES_VERSION = 1
 const TWO_ROW = #LEVELS + 1         ## the row of the games between two people
 
-global book = newBook(SCORES_KEY, SCORES_VERSION, #LEVELS + 1, {gammons: [0, COUNT_MAX], backgammons: [0, COUNT_MAX]})
+global book = newBook(SCORES_KEY, SCORES_VERSION, TWO_ROW, {gammons: [0, COUNT_MAX], backgammons: [0, COUNT_MAX]})
 
 ## A game ended in row `row` ("win" or "loss" for the player whose row it is, which is the human's against the computer), worth `value`
 ## (1, 2 for a gammon, 3 for a backgammon, see gameValue).

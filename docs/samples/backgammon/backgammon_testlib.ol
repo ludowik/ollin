@@ -7,9 +7,7 @@ import "board.ol"
 ## [player 1, player 2].
 func boardOf(owned, bar = nil, off = nil)
     var b = newBoard()
-    for a = 1, POINTS do
-        b.pts[a] = 0
-    end
+    b.pts = [0].repeat(POINTS)
     for entry in owned do
         b.pts[entry[1]] = entry[2]
     end

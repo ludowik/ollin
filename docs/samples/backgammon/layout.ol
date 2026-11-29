@@ -39,7 +39,7 @@ func playLayout(viewH)
     var rowH = rowHeight(viewH)
     var hingeH = rowH + 6
     var fieldH = 12 * rowH + hingeH
-    var total = HEADER_H + 2 * FRAME + fieldH + GAP + TRAY_H + GAP + DICE_H + GAP + BUTTON_H
+    var total = FIXED_H - 2 * GAP + fieldH            ## what FIXED_H holds, less the margins, and the field
     var y = (viewH - total) // 2
     var lay = {rowH: rowH, hingeH: hingeH, headerY: y}
     y += HEADER_H
@@ -49,14 +49,13 @@ func playLayout(viewH)
     lay.depth = lay.field.w / 2 - 3                 ## how far a point reaches in from its edge
     lay.radius = math.min(rowH / 2 - 2, 16)
     y += fieldH + 2 * FRAME + GAP
-    var half = lay.field.w / 2
-    lay.trays = [rectOf(lay.field.x, y, half - 4, TRAY_H), rectOf(lay.field.x + half + 4, y, half - 4, TRAY_H)]
+    lay.trays = rowOf(lay.field.x, y, lay.field.w, TRAY_H, 2, GAP)
     y += TRAY_H + GAP
     lay.dice = rectOf(BOARD_X, y, BOARD_W, DICE_H)
     y += DICE_H + GAP
-    var w = (BOARD_W - GAP) // 2
-    lay.left = rectOf(BOARD_X, y, w, BUTTON_H)
-    lay.right = rectOf(BOARD_X + w + GAP, y, w, BUTTON_H)
+    var pair = rowOf(BOARD_X, y, BOARD_W, BUTTON_H, 2, GAP)
+    lay.left = pair[1]
+    lay.right = pair[2]
     return lay
 end
 
@@ -67,13 +66,8 @@ func titleLayout(viewH, levelCount, resumable)
     var top = (viewH - VIEW_MIN) // 2
     var x = BOARD_X
     var w = BOARD_W
-    var lay = {titleY: top + 96, subtitleY: top + 144, levels: []}
-    var half = (w - GAP) // 2
-    lay.modes = [rectOf(x, top + 190, half, 52), rectOf(x + half + GAP, top + 190, half, 52)]
-    var each = (w - (levelCount - 1) * GAP) // levelCount
-    for i = 1, levelCount do
-        lay.levels.push(rectOf(x + (i - 1) * (each + GAP), top + 256, each, 52))
-    end
+    var lay = {titleY: top + 96, subtitleY: top + 144, modes: rowOf(x, top + 190, w, 52, 2, GAP),
+        levels: rowOf(x, top + 256, w, 52, levelCount, GAP)}
     lay.first = rectOf(x, top + 322, w, 48)
     lay.scores = rectOf(x, top + 386, w, 112)
     if resumable then
@@ -124,12 +118,7 @@ end
 
 ## The tray (1 for White's, 2 for Black's) that x, y is in, or nil.
 func trayAt(lay, x, y)
-    for p = 1, 2 do
-        if inRect(x, y, lay.trays[p]) then
-            return p
-        end
-    end
-    return nil
+    return rectIndexAt(lay.trays, x, y)
 end
 
 ## The centre of the k-th checker (from 0, from the edge) of the `n` that a point holds. A row too short for them lets them overlap.

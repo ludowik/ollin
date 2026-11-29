@@ -19,15 +19,15 @@ const OFF_WEIGHT = 4            ## what a checker borne off is worth on top of i
 const EXPOSED_TO_MOVE = 0.4     ## how much of a blot's cost counts when its owner is the one to move: there is a turn to put it right
 const BLOT_BASE = 10            ## what a blot loses when it is hit, on top of the pips it was worth (the checker goes back to the bar)
 
-## The levels. `noise` is added to what a position is worth, at random, so that the best one is not always the one played; `plies` is
-## how far it looks (1: the position after the turn, 2: and the other side's reply to each roll), `top` how many of the best turns
-## are looked at that far. Measured over 100 games a side, as a share of the games the first one wins: Medium beats Easy 85 times, and
-## wins 38 against the same search with no noise; that search beats a player at random in 39 games of 40, and the 2-ply search
-## wins 64 of 120 against it. The levels are told apart by their noise, much more than by the second ply.
+## The levels. `noise` is added to what a position is worth, at random, so that the best one is not always the one played; `top` is how
+## many of the best turns also get a second ply (the other side's reply to each of the 21 rolls), none meaning that the position after the
+## turn is all that is seen. Measured over 100 games a side, as a share of the games the first one wins: Medium beats Easy 85 times,
+## and wins 38 against the same search with no noise; that search beats a player at random in 39 games of 40, and the 2-ply search wins
+## 64 of 120 against it. The levels are told apart by their noise, much more than by the second ply.
 const LEVELS = [
-    {name: "Easy",   noise: 300.0, plies: 1, top: 0},
-    {name: "Medium", noise: 40.0, plies: 1, top: 0},
-    {name: "Hard",   noise: 0.0,  plies: 2, top: 5}
+    {name: "Easy",   noise: 300.0, top: 0},
+    {name: "Medium", noise: 40.0, top: 0},
+    {name: "Hard",   noise: 0.0,  top: 5}
 ]
 
 ## The rolls, each with the number of ways to throw it, out of 36.
@@ -182,21 +182,6 @@ func evaluate(b, p, toMove)
     return score
 end
 
-## Plays a turn on the board, and gives the hits to take it back with.
-func playTurn(b, p, turn)
-    var hits = []
-    for m in turn do
-        hits.push(applyMove(b, p, m))
-    end
-    return hits
-end
-
-func takeBack(b, p, turn, hits)
-    for i = #turn, 1, -1 do
-        undoMove(b, p, turn[i], hits[i])
-    end
-end
-
 ## What the position after `mover` played `turn` is worth to `viewer`, the board being left as it was.
 func valueAfter(b, mover, turn, viewer)
     var hits = playTurn(b, mover, turn)
@@ -247,7 +232,7 @@ func chooseTurn(b, p, dice, level, rng)
         ranked.push({turn: turn, value: v})
     end
     ranked.sort(func(x, y) return x.value > y.value end)
-    if level.plies < 2 then
+    if level.top == 0 then
         return ranked[1].turn
     end
     var best = nil

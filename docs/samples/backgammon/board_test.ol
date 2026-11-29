@@ -137,9 +137,7 @@ func finalsOf(b, p, list)
     var keys = {}
     for t in list do
         var c = copyBoard(b)
-        for m in t do
-            applyMove(c, p, m)
-        end
+        playTurn(c, p, t)
         keys[boardKey(c)] = true
     end
     return keysOf(keys)

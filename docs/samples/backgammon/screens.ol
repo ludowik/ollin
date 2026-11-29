@@ -16,31 +16,29 @@ func chooseMode(m)
     playSound(sndClick)
 end
 
+## Who plays first is only asked in a game against the computer.
 func toggleFirst()
-    humanFirst = not humanFirst
-    playSound(sndClick)
+    if mode == "computer" then
+        humanFirst = not humanFirst
+        playSound(sndClick)
+    end
 end
 
 ## A press on the title.
 func pressTitle(x, y)
     var lay = titleLay()
-    if inRect(x, y, lay.modes[1]) then
-        chooseMode("computer")
-        return
-    elseif inRect(x, y, lay.modes[2]) then
-        chooseMode("two")
+    var way = rectIndexAt(lay.modes, x, y)
+    if way <> nil then
+        chooseMode(["computer", "two"][way])
         return
     end
-    for i, r in lay.levels do
-        if inRect(x, y, r) then
-            chooseLevel(i)
-            return
-        end
+    var level = rectIndexAt(lay.levels, x, y)
+    if level <> nil then
+        chooseLevel(level)
+        return
     end
     if inRect(x, y, lay.first) then
-        if mode == "computer" then
-            toggleFirst()
-        end
+        toggleFirst()
     elseif lay.cont <> nil and inRect(x, y, lay.cont) then
         continueGame()
     elseif inRect(x, y, lay.start) then
@@ -92,9 +90,7 @@ func pressPlay(x, y)
     elseif inRect(x, y, lay.right) then
         goTitle()
     elseif inRect(x, y, lay.dice) then
-        if not humanRoll() then
-            skipPass()
-        end
+        advance()
     elseif humansTurn() then
         touchBoard(lay, x, y)
     elseif phase == "pass" then
@@ -143,9 +139,7 @@ func keyTitle(key)
     elseif key == "t" then
         chooseMode(mode == "two" and "computer" or "two")
     elseif key == "up" or key == "down" or key == "f" then
-        if mode == "computer" then
-            toggleFirst()
-        end
+        toggleFirst()
     elseif key == "c" and resumable <> nil then
         continueGame()
     elseif key == "space" or key == "return" then
@@ -155,9 +149,7 @@ end
 
 func keyPlay(key)
     if key == "space" or key == "return" then
-        if not humanRoll() then
-            skipPass()
-        end
+        advance()
     elseif key == "u" or key == "backspace" then
         takeBackMove()
     elseif key == "escape" or key == "m" then

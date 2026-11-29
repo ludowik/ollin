@@ -8,8 +8,8 @@ import "backgammon_testlib.ol"
 const EASY = LEVELS[1]
 const MEDIUM = LEVELS[2]
 const HARD = LEVELS[3]
-const RANDOM = {name: "Random", noise: 100000.0, plies: 1, top: 0}     ## so much noise that the position counts for nothing
-const BEST = {name: "Best", noise: 0.0, plies: 1, top: 0}               ## the search of Medium, and of Easy, with no noise to it
+const RANDOM = {name: "Random", noise: 100000.0, top: 0}     ## so much noise that the position counts for nothing
+const BEST = {name: "Best", noise: 0.0, top: 0}               ## the search of Medium, and of Easy, with no noise to it
 
 func turnText(turn)
     if turn == nil then
@@ -19,9 +19,7 @@ func turnText(turn)
 end
 
 func play(b, p, turn)
-    for m in turn do
-        applyMove(b, p, m)
-    end
+    playTurn(b, p, turn)
 end
 
 ## ── What a position is worth ─────────────────────────────────────────────────────────────────────────────────────────────

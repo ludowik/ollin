@@ -27,11 +27,10 @@ end
 ## A press on the title.
 func pressTitle(x, y)
     var lay = titleLay()
-    for i, r in lay.levels do
-        if inRect(x, y, r) then
-            chooseLevel(i)
-            return
-        end
+    var level = rectIndexAt(lay.levels, x, y)
+    if level <> nil then
+        chooseLevel(level)
+        return
     end
     if inRect(x, y, lay.first) then
         toggleFirst()

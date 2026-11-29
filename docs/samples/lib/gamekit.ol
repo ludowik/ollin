@@ -1,6 +1,7 @@
-## What the board games against the computer share (connect4, backgammon): playing a sound that may not have been built, the search the
-## computer runs in a coroutine and is given a few milliseconds of a frame, the dots of "Thinking...", a text placed by its middle, and a
-## button. Imported with a path relative to the importing file, "../lib/gamekit.ol".
+## What the board games against the computer share (connect4, backgammon): playing a sound that may not have been built, two sounds the
+## games make alike, the search the computer runs in a coroutine and is given a few milliseconds of a frame, the dots of "Thinking...", a
+## text placed by its middle, and a button. The sounds and the drawing need the engine (`sound`, `gfx`, `elapsedTime`); `checkpoint` and
+## `thinkFor` need none, which is what a test runs. Imported with a path relative to the importing file, "../lib/gamekit.ol".
 
 ## Plays a buffer; the tests, which build none, play nothing.
 func playSound(snd)
@@ -30,6 +31,19 @@ func thinkFor(thinker, seconds)
         end
     end
     return nil
+end
+
+## The click of a button of a menu.
+func clickSound()
+    return sound.tone(640, 0.04, "square").envelope(0.002, 0.01, 0.4, 0.015).volume(0.1)
+end
+
+## A buffer of `dur` seconds that steps from the pitch `base` by `step` Hz, `rate` times a second, and dies away: a rising run for a win, a falling
+## one for a loss.
+func arpeggioSound(dur, base, step, rate, decay)
+    return sound.generate(dur, func(t)
+        return math.sin(t * math.TAU * (base + step * math.floor(t * rate))) * math.exp(-t * decay)
+    end)
 end
 
 func dots()

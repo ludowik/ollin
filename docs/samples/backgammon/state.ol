@@ -22,9 +22,7 @@ global done = []            ## the moves made in this turn, each {move, hit}, to
 global legal = []           ## the moves that can be made now (see nextMoves)
 global selected = nil       ## the point (or BAR) of the checker the human has chosen
 global flight = nil         ## the checker in the air: {move, who, hit, t, dur}
-global rollTime = 0.0       ## how long the dice have been in the air
-global waitTime = 0.0       ## how long the game has waited for the next step of the computer, or of a turn that cannot be played
-global autoTime = 0.0       ## how long the only move that can be made has been waiting to be made
+global phaseTime = 0.0      ## how long the game has been in its phase: the dice in the air, the wait for the computer's next step, the only move waiting to be made
 global noAuto = false       ## a move was taken back: the human is in charge of the rest of the turn
 global thinker = nil        ## the computer's search, a coroutine
 global thinkTime = 0.0
@@ -65,6 +63,65 @@ end
 ## Whether the last move of the turn can be taken back now.
 func canUndo()
     return humansTurn() and phase == "move" and #done > 0
+end
+
+## The result for the player whose scores the game counts in: the human's against the computer, White's between two people.
+func resultFor(winner)
+    var mine = human
+    if mode == "two" then
+        mine = 1
+    end
+    return winner == mine and "win" or "loss"
+end
+
+func isThinking()
+    return thinker <> nil and plan == nil
+end
+
+## The destinations of the checker that is chosen.
+func destinations()
+    var list = []
+    if selected == nil then
+        return list
+    end
+    for m in legal do
+        if m.from == selected and not list.has(m.to) then
+            list.push(m.to)
+        end
+    end
+    return list
+end
+
+## How many checkers a point shows: the one that is flying to it is not there yet (the board already holds the position it lands in).
+func shownCount(a)
+    var n = countAt(board, a)
+    if flight <> nil and flight.move.to == a then
+        n -= 1
+    end
+    return n
+end
+
+func shownOff(p)
+    var n = board.off[p]
+    if flight <> nil and flight.move.to == OFF and flight.who == p then
+        n -= 1
+    end
+    return n
+end
+
+## Which of the `count` dice shown (two, or four for a double) have been played.
+func diceUsed(count)
+    var used = []
+    for i = 1, count do
+        if phase == "pass" then
+            used.push(true)
+        elseif count == 4 then
+            used.push(i > #left)
+        else
+            used.push(not left.has(dice[i]))
+        end
+    end
+    return used
 end
 
 func playerName(p)

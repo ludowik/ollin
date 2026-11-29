@@ -4,7 +4,7 @@
 ## as the games' saves do. Imported with a path relative to the importing file, "../lib/scorebook.ol".
 ##
 ## A book is made once, `newBook(key, version, levels, extra)`: `extra` is a map from the name of a field the game keeps to its
-## [low, high], and each such field starts at 0. `book.entries` holds one map of counts a level, in the order of the levels.
+## [low, high] (COUNT_MAX, which this file defines, is the one for a count), and each such field starts at 0. `book.entries` holds one map of counts a level, in the order of the levels.
 
 import "keep.ol"
 
