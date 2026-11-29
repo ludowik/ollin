@@ -1,5 +1,5 @@
 ## What backgammon looks like: a case of light ash wood opened on a field of cork, its points cut as rows of strokes that taper to the middle,
-## the hinge across it, the checkers, the trays, the dice, and what says whose move it is and how a game ended. It only reads the state.
+## the fold across it, the checkers, the trays, the dice, and what says whose move it is and how a game ended. It only reads the state.
 
 import "state.ol"
 import "layout.ol"
@@ -18,6 +18,8 @@ const POINT_B   = Color(0.2, 0.23, 0.2)
 const HINGE     = Color(0.42, 0.3, 0.18)
 const HINGE_LO  = Color(0.3, 0.21, 0.12)
 const PIN       = Color(0.8, 0.7, 0.45)
+const BRASS     = Color(0.78, 0.63, 0.3)
+const BRASS_LO  = Color(0.5, 0.38, 0.16)
 const TRAY      = Color(0.27, 0.19, 0.12)
 const WHITE_CH  = Color(0.96, 0.93, 0.85)
 const WHITE_RING = Color(0.74, 0.68, 0.55)
@@ -84,9 +86,8 @@ func drawChecker(x, y, r, p)
     gfx.noStroke()
 end
 
-## The wood, the cork and the strokes of the grain.
-func drawCase(lay)
-    var b = lay.board
+## One half of the case: its wood, with the grain, and the field of cork in it. `b` is the wood and `f` the cork.
+func drawHalf(b, f)
     gfx.noStroke()
     gfx.fill(Color(0, 0, 0, 0.35))
     gfx.rect(b.x + 3, b.y + 5, b.w, b.h, 14)
@@ -94,12 +95,11 @@ func drawCase(lay)
     gfx.rect(b.x, b.y, b.w, b.h, 14)
     gfx.stroke(GRAIN)
     gfx.strokeSize(1)
-    for i = 1, 16 do
+    for i = 1, 8 do
         var y = b.y + (i * 41) % b.h
         gfx.line(b.x + 6, y, b.x + b.w - 6, y + (i % 3) - 1)
     end
     gfx.noStroke()
-    var f = lay.field
     gfx.fill(ASH_EDGE)
     gfx.rect(f.x - 3, f.y - 3, f.w + 6, f.h + 6, 8)
     gfx.fill(CORK)
@@ -112,6 +112,17 @@ func drawCase(lay)
         end
         gfx.rect(f.x + s.x * (f.w - s.w), f.y + s.y * (f.h - s.h), s.w, s.h)
     end
+end
+
+## The case: two halves that are alike, each with its own wood, cork and shadow, with the slot of the fold between them.
+func drawCase(lay)
+    var b = lay.board
+    var f = lay.field
+    var h = lay.hinge
+    var top = rectOf(b.x, b.y, b.w, h.y + HINGE_RIM - b.y)
+    var bottom = rectOf(b.x, h.y + h.h - HINGE_RIM, b.w, b.y + b.h - (h.y + h.h - HINGE_RIM))
+    drawHalf(top, rectOf(f.x, f.y, f.w, h.y - f.y))
+    drawHalf(bottom, rectOf(f.x, h.y + h.h, f.w, f.y + f.h - h.y - h.h))
 end
 
 ## A point: a row of strokes that grows shorter towards the middle, in one of two dark tones.
@@ -134,16 +145,30 @@ func drawPoint(lay, a)
     end
 end
 
+## The fold: the dark slot between the halves, which the checkers on the bar sit in, and a brass hinge at each end of it.
 func drawHinge(lay)
+    var b = lay.board
     var h = lay.hinge
+    var slotY = h.y + HINGE_RIM
+    var slotH = h.h - 2 * HINGE_RIM
     gfx.noStroke()
     gfx.fill(HINGE_LO)
-    gfx.rect(h.x - 3, h.y + 3, h.w + 6, h.h - 2, 3)
+    gfx.rect(b.x + 4, slotY, b.w - 8, slotH)
     gfx.fill(HINGE)
-    gfx.rect(h.x - 3, h.y, h.w + 6, h.h - 3, 3)
-    gfx.fill(PIN)
-    for i = 0, 3 do
-        gfx.circle(h.x + h.w * (0.12 + i * 0.253), h.y + h.h - 5, 2)
+    gfx.rect(b.x + 4, slotY + 2, b.w - 8, slotH - 4)
+    for side = 0, 1 do
+        var x = b.x - 3 + side * (b.w - 6)
+        var y = slotY - 5
+        var hh = slotH + 10
+        gfx.fill(Color(0, 0, 0, 0.3))
+        gfx.rect(x + 1, y + 2, 9, hh, 2)
+        gfx.fill(BRASS)
+        gfx.rect(x, y, 9, hh, 2)
+        gfx.fill(BRASS_LO)
+        gfx.rect(x, y + hh / 2 - 1, 9, 2)
+        gfx.fill(PIN)
+        gfx.circle(x + 4.5, y + 3.5, 1.6)
+        gfx.circle(x + 4.5, y + hh - 3.5, 1.6)
     end
 end
 
