@@ -30,7 +30,6 @@ end
 
 func window.resized(w, h)
     fitView(w, h)
-    gfx.redraw()                ## a page drawn once (lib/helppage.ol) is laid out for a size
 end
 
 func keyboard.pressed(key)

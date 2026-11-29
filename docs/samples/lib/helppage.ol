@@ -23,8 +23,8 @@ global helpOpen = false
 global helpFit = {lang: "", width: 0, height: 0, size: HELP_SIZE, lines: []}     ## the paragraphs of a language, cut for a room
 
 ## The page is a still picture: nothing on it changes until a touch or a key closes it, so it is drawn ONCE (noLoop, with the one draw it
-## owes) and the engine goes on with the rest of the frame without calling draw(). A game that follows the size of the area asks for gfx.redraw()
-## in window.resized: the picture is laid out for a size. Where there is no screen (the tests) there is nothing to hold.
+## owes) and the engine goes on with the rest of the frame without calling draw(). A new size of the area, like a new canvas, is a new render
+## target, which the engine draws on again by itself. Where there is no screen (the tests) there is nothing to hold.
 func holdPicture(still)
     if gfx == nil then
         return
