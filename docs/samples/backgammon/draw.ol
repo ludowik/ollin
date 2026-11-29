@@ -9,6 +9,10 @@ import "../lib/helppage.ol"
 const BG        = Color(0.11, 0.085, 0.075)
 const ASH       = Color(0.87, 0.77, 0.6)
 const ASH_EDGE  = Color(0.6, 0.48, 0.32)
+const ASH_TOP   = Color(0.8, 0.69, 0.52)         ## the half that is shaded by the fold is a little darker wood
+const ASH_EDGE_TOP = Color(0.52, 0.41, 0.27)
+const SLOT      = Color(0.36, 0.25, 0.15)
+const SLOT_LIT  = Color(0.55, 0.42, 0.27)
 const GRAIN     = Color(0.7, 0.58, 0.4, 0.35)
 const CORK      = Color(0.78, 0.6, 0.38)
 const SPECK_A   = Color(0.58, 0.42, 0.24, 0.55)
@@ -84,11 +88,11 @@ func drawChecker(x, y, r, p)
 end
 
 ## One half of the case: its wood, with the grain, and the field of cork in it. `b` is the wood and `f` the cork.
-func drawHalf(b, f)
+func drawHalf(b, f, wood, edge)
     gfx.noStroke()
     gfx.fill(Color(0, 0, 0, 0.35))
     gfx.rect(b.x + 3, b.y + 5, b.w, b.h, 14)
-    gfx.fill(ASH)
+    gfx.fill(wood)
     gfx.rect(b.x, b.y, b.w, b.h, 14)
     gfx.stroke(GRAIN)
     gfx.strokeSize(1)
@@ -97,7 +101,7 @@ func drawHalf(b, f)
         gfx.line(b.x + 6, y, b.x + b.w - 6, y + (i % 3) - 1)
     end
     gfx.noStroke()
-    gfx.fill(ASH_EDGE)
+    gfx.fill(edge)
     gfx.rect(f.x - 3, f.y - 3, f.w + 6, f.h + 6, 8)
     gfx.fill(CORK)
     gfx.rect(f.x, f.y, f.w, f.h, 6)
@@ -118,8 +122,8 @@ func drawCase(lay)
     var h = lay.hinge
     var top = rectOf(b.x, b.y, b.w, h.y + HINGE_RIM - b.y)
     var bottom = rectOf(b.x, h.y + h.h - HINGE_RIM, b.w, b.y + b.h - (h.y + h.h - HINGE_RIM))
-    drawHalf(top, rectOf(f.x, f.y, f.w, h.y - f.y))
-    drawHalf(bottom, rectOf(f.x, h.y + h.h, f.w, f.y + f.h - h.y - h.h))
+    drawHalf(top, rectOf(f.x, f.y, f.w, h.y - f.y), ASH_TOP, ASH_EDGE_TOP)
+    drawHalf(bottom, rectOf(f.x, h.y + h.h, f.w, f.y + f.h - h.y - h.h), ASH, ASH_EDGE)
 end
 
 ## A point: a row of strokes that grows shorter towards the middle, in one of two dark tones.
@@ -142,17 +146,24 @@ func drawPoint(lay, a)
     end
 end
 
-## The fold: the dark slot between the halves, which the checkers on the bar sit in.
+## The fold: a deep dark slot between the halves, which the checkers on the bar sit in. The half above throws its shadow into it, and the
+## edge of the half below catches the light.
 func drawHinge(lay)
     var b = lay.board
     var h = lay.hinge
     var slotY = h.y + HINGE_RIM
     var slotH = h.h - 2 * HINGE_RIM
+    var x = b.x + 4
+    var w = b.w - 8
     gfx.noStroke()
-    gfx.fill(HINGE_LO)
-    gfx.rect(b.x + 4, slotY, b.w - 8, slotH)
-    gfx.fill(HINGE)
-    gfx.rect(b.x + 4, slotY + 2, b.w - 8, slotH - 4)
+    gfx.fill(SLOT)
+    gfx.rect(x, slotY, w, slotH)
+    for i = 0, 3 do
+        gfx.fill(Color(0, 0, 0, 0.34 - i * 0.08))
+        gfx.rect(x, slotY + i * 2, w, 2)
+    end
+    gfx.fill(SLOT_LIT)
+    gfx.rect(x, slotY + slotH - 1, w, 1)
 end
 
 func drawStack(lay, a)
