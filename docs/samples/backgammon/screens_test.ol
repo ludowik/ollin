@@ -109,6 +109,14 @@ begun("computer", nil, nil, nil)
 tapPoint(8)
 assert(phase == "roll", "a point is not the dice")
 
+## ── Both dice with one touch ──────────────────────────────────────────────────────────────────────────────────────────────
+begun("computer", nil, 3, 1)
+tapPoint(8)
+tapPoint(4)
+assert(board.pts[8] == 2 and board.pts[5] == 1 and chainNext <> nil and flight <> nil, "the point both dice reach takes the checker there, the first move at once")
+landed()
+assert(board.pts[5] == 0 and board.pts[4] == 1 and left.len() == 0, "and the second when it has landed")
+
 ## ── Choosing a checker and moving it ─────────────────────────────────────────────────────────────────────────────────────
 begun("computer", nil, 3, 1)
 tapPoint(1)
