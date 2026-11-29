@@ -3,6 +3,7 @@
 ## progress and the scores are kept between two runs.
 
 import "layout.ol"
+import "texts.ol"
 import "scores.ol"
 import "save.ol"
 import "sounds.ol"
@@ -15,6 +16,7 @@ func setup()
     gfx.fitArea()
     fitView(window.width, window.height)
     followPointers()
+    restoreLanguage()
     loadBook(book)
     loadGame()
     buildSounds()

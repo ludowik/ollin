@@ -21,6 +21,7 @@ const TRAY_H = 34
 const DICE_H = 66
 const BUTTON_H = 50
 const GAP = 8
+const LANGUAGE_W = 176          ## the row of language buttons, which is centred
 const ROWS_HIGH = 13            ## twelve rows of points and the hinge, which is as high as one and a little more
 const FIXED_H = HEADER_H + 2 * FRAME + GAP + TRAY_H + GAP + DICE_H + GAP + BUTTON_H + 2 * GAP
 
@@ -59,22 +60,24 @@ func playLayout(viewH)
     return lay
 end
 
-## The screen before a game: the title, the two ways to play, a button for each of `levelCount` levels, who plays first, the scores of
+## The screen before a game: the title, the two ways to play, a button for each of `levelCount` levels, who plays first, a button for each of
+## `languageCount` languages, the scores of
 ## what is chosen, and the buttons. `hasSave` says whether there is a game to go on with, which then has a button of its own above the
 ## one for a new game.
-func titleLayout(viewH, levelCount, hasSave)
+func titleLayout(viewH, levelCount, languageCount, hasSave)
     var top = (viewH - VIEW_MIN) // 2
     var x = BOARD_X
     var w = BOARD_W
     var lay = {titleY: top + 96, subtitleY: top + 144, modes: rowOf(x, top + 190, w, 52, 2, GAP),
         levels: rowOf(x, top + 256, w, 52, levelCount, GAP)}
     lay.first = rectOf(x, top + 322, w, 48)
-    lay.scores = rectOf(x, top + 386, w, 112)
+    lay.languages = rowOf(x + (w - LANGUAGE_W) // 2, top + 378, LANGUAGE_W, 40, languageCount, GAP)
+    lay.scores = rectOf(x, top + 430, w, 112)
     if hasSave then
-        lay.cont = rectOf(x, top + 520, w, 56)
-        lay.start = rectOf(x, top + 588, w, 56)
+        lay.cont = rectOf(x, top + 562, w, 56)
+        lay.start = rectOf(x, top + 626, w, 56)
     else
-        lay.start = rectOf(x, top + 540, w, 64)
+        lay.start = rectOf(x, top + 566, w, 64)
     end
     return lay
 end

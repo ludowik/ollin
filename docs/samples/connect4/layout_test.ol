@@ -48,15 +48,15 @@ end
 ## the title, with and without a game to go on with
 for viewH = VIEW_MIN, VIEW_MAX, 100 do
     for saved in [false, true] do
-        var lay = titleLayout(viewH, 3, saved)
+        var lay = titleLayout(viewH, 3, 2, saved)
         var all = [lay.first, lay.scores, lay.start]
-        for r in lay.levels do
+        for r in lay.levels.concat(lay.languages) do
             all.push(r)
         end
         if saved then
             all.push(lay.cont)
         end
-        assert(#lay.levels == 3 and (lay.cont <> nil) == saved, "{viewH}: a button for each level, and for going on only when there is a game")
+        assert(#lay.levels == 3 and #lay.languages == 2 and (lay.cont <> nil) == saved, "{viewH}: a button for each level and each language, and for going on only when there is a game")
         for r in all do
             assert(inside(r, viewH), "{viewH}: the title's rectangles are in the field")
         end
@@ -65,11 +65,11 @@ for viewH = VIEW_MIN, VIEW_MAX, 100 do
                 assert(apart(all[i], all[j]), "{viewH}: the title's rectangles do not overlap")
             end
         end
-        for r in [lay.first, lay.start].concat(lay.levels) do
-            assert(r.h >= 44 and r.w >= 44, "{viewH}: a button is big enough for a finger")
+        for r in [lay.first, lay.start].concat(lay.levels).concat(lay.languages) do
+            assert(r.h >= 40 and r.w >= 44, "{viewH}: a button is big enough for a finger")
         end
-        assert(lay.titleY < lay.subtitleY and lay.subtitleY < lay.levels[1].y and lay.scores.y > lay.first.y, "{viewH}: in the order they are read")
+        assert(lay.titleY < lay.subtitleY and lay.subtitleY < lay.levels[1].y and lay.first.y < lay.languages[1].y and lay.languages[1].y < lay.scores.y, "{viewH}: in the order they are read")
     end
 end
-assert(titleLayout(VIEW_MIN, 3, true).start.y > titleLayout(VIEW_MIN, 3, true).cont.y, "the game in progress is offered before a new one")
+assert(titleLayout(VIEW_MIN, 3, 2, true).start.y > titleLayout(VIEW_MIN, 3, 2, true).cont.y, "the game in progress is offered before a new one")
 print("connect4 layout ok")

@@ -5,6 +5,7 @@ import "board.ol"
 import "ai.ol"
 import "scores.ol"
 import "layout.ol"
+import "texts.ol"
 
 const FLIGHT_TIME = 0.28        ## how long a checker takes to go from one point to another
 
@@ -38,8 +39,13 @@ global viewH = VIEW_MIN     ## the height of the field: it follows the shape of 
 global playCache = {h: -1, lay: nil}                    ## what was laid out for a height, which is laid out again only when it changes
 global titleCache = {h: -1, kept: false, lay: nil}
 
+## What a level is called in the language of the moment.
+func levelLabel(i)
+    return tr("levels")[LEVELS[i].name]
+end
+
 func levelName()
-    return LEVELS[levelIdx].name
+    return levelLabel(levelIdx)
 end
 
 ## The row of the scores the game in progress counts in.
@@ -142,11 +148,12 @@ func diceUsed()
     return used
 end
 
+## What a side is called in the language of the moment.
 func playerName(p)
     if p == 1 then
-        return "White"
+        return tr("white")
     end
-    return "Black"
+    return tr("black")
 end
 
 ## Where everything is on the screen of a game and on the title, for the field the area has now (layout.ol).
@@ -160,7 +167,7 @@ end
 func titleLay()
     var kept = resumable <> nil
     if titleCache.h <> viewH or titleCache.kept <> kept then
-        titleCache = {h: viewH, kept: kept, lay: titleLayout(viewH, #LEVELS, kept)}
+        titleCache = {h: viewH, kept: kept, lay: titleLayout(viewH, #LEVELS, #i18n.languages, kept)}
     end
     return titleCache.lay
 end
