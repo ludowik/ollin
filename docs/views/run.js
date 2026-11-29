@@ -33,16 +33,6 @@ export async function init(ctx) {
   canvasEl.style.display = 'none'
   pane.appendChild(canvasEl)
   const unwatchArea = watchRenderArea(pane)   // a rotation resizes the pane: the engine follows (gfx.fitArea)
-  // The log of the layout and of the touches (lib/pg-diag.js), shown while the offset between the picture and the touches is looked for.
-  let stopLayoutLog = () => {}
-  let gone = false
-  import('../lib/pg-diag.js?v=' + ctx.v)
-    .then((m) => {
-      const stop = m.installLayoutLog(null, { visible: true })
-      if (gone) stop()
-      else stopLayoutLog = stop
-    })
-    .catch((e) => console.error('layout log:', e))
 
   function showText(text) {
     outEl.style.display    = 'block'
@@ -209,8 +199,6 @@ export async function init(ctx) {
   const stop = () => {
     if (cancelThumb) cancelThumb()
     unwatchArea()
-    gone = true
-    stopLayoutLog()
     releaseProgramHolds()
     try { mod && mod.pauseMainLoop && mod.pauseMainLoop() } catch (_) {}
     window.__ollinFrameError = undefined
