@@ -20,6 +20,7 @@ export async function init(ctx) {
   const { sampleFromAnchor, fetchSample, loadProjectIntoRuntime, launchProgram, preloadProgramAssets, resumeLoop,
           isStandaloneApp, watchRenderArea, releaseProgramHolds } = await import('../lib/pg-run.js?v=' + ctx.v)
   const Samples = await import('../lib/pg-samples.js?v=' + ctx.v)
+  const { keepPageAtTop } = await import('../lib/pg-viewport.js?v=' + ctx.v)
 
   const $ = (id) => document.getElementById(id)
   const gate = $('gate')
@@ -33,6 +34,7 @@ export async function init(ctx) {
   canvasEl.style.display = 'none'
   pane.appendChild(canvasEl)
   const unwatchArea = watchRenderArea(pane)
+  const unscroll = keepPageAtTop()
   // Five taps on the title show a log of the layout around a rotation (lib/pg-diag.js): the measure to ask a phone for. Loaded
   // behind the launch screen, and optional: if it cannot be loaded the kiosk starts without it.
   let stopLayoutLog = () => {}
@@ -306,6 +308,7 @@ export async function init(ctx) {
   // the contract's cleanup, not a path that runs, which is why the manifest swap is not undone here.
   function cleanup() {
     unwatchArea()
+    unscroll()
     gone = true
     stopLayoutLog()
     listeners.forEach((off) => off())

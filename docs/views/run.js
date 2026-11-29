@@ -14,7 +14,7 @@ export async function init(ctx) {
   const Store = await (await import('../lib/pg-provider.js?v=' + ctx.v)).getProvider(ctx.v)
   const Thumb = await import('../lib/pg-thumb.js?v=' + ctx.v)   // the picture of a project's tile
   const { loadProjectIntoRuntime, launchProgram, resumeLoop, sampleFromAnchor, fetchSample, watchRenderArea, releaseProgramHolds } = await import('../lib/pg-run.js?v=' + ctx.v)
-  const { pinToVisualViewport } = await import('../lib/pg-viewport.js?v=' + ctx.v)
+  const { pinToVisualViewport, keepPageAtTop } = await import('../lib/pg-viewport.js?v=' + ctx.v)
 
   // The full-screen bar sticks to the top of the visible area when the keyboard opens. PHONES
   // only, not tablets or iPads, which get the desktop interface: a coarse pointer AND a small
@@ -22,6 +22,7 @@ export async function init(ctx) {
   const isPhone = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
                && Math.min(window.screen.width, window.screen.height) < 600
   const unpinViewport = isPhone ? pinToVisualViewport() : () => {}
+  const unscroll = keepPageAtTop()
 
   const statusEl = document.getElementById('status')
   const outEl    = document.getElementById('out')
@@ -216,6 +217,7 @@ export async function init(ctx) {
     window.__ollinRenderW = undefined   // a size hint private to this view: it must not leak
     window.__ollinRenderH = undefined
     unpinViewport()
+    unscroll()
   }
 
   // Two sources: either a SAMPLE read straight from the repository (the #/run/sample/<file>
