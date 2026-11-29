@@ -18,7 +18,21 @@ export function pinToVisualViewport() {
         return () => {};
     }
     const body = document.body;
+    // Whether something that takes the keyboard has the focus: the only time the visible area really differs from the page.
+    const typing = () => {
+        const el = document.activeElement;
+        return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+    };
     const sync = () => {
+        if (!typing()) {
+            // No keyboard: the visible area IS the page, and position:fixed already fills it. The offset iOS reports after a
+            // rotation is not to be followed here: it is about the height of the status bar (-53 once, +56 another time,
+            // measured on a device) while nothing has scrolled, and following it left a strip above the toolbar and cut the
+            // bottom of the page.
+            body.style.height = '';
+            body.style.transform = '';
+            return;
+        }
         body.style.height = vv.height + 'px';
         // Never negative: iOS reports an offset of about -53 right after a rotation, the visible area then
         // reaching above the top of the page. Nothing is painted up there, and following it would slide the
@@ -36,8 +50,12 @@ export function pinToVisualViewport() {
         settle = [100, 300, 700, 1200].map((ms) => setTimeout(sync, ms));
     };
     const turn = screen.orientation;
+    // The focus moves after the event that caused it, so it is read once the event has been handled.
+    const refocus = () => setTimeout(sync, 0);
     vv.addEventListener('resize', sync);
     vv.addEventListener('scroll', sync);
+    document.addEventListener('focusin', refocus);
+    document.addEventListener('focusout', refocus);
     window.addEventListener('resize', resync);
     window.addEventListener('orientationchange', resync);
     if (turn) {
@@ -47,6 +65,8 @@ export function pinToVisualViewport() {
     return () => {
         vv.removeEventListener('resize', sync);
         vv.removeEventListener('scroll', sync);
+        document.removeEventListener('focusin', refocus);
+        document.removeEventListener('focusout', refocus);
         window.removeEventListener('resize', resync);
         window.removeEventListener('orientationchange', resync);
         if (turn) {
