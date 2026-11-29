@@ -246,8 +246,9 @@ Le site (`docs/`) est une **SPA** : une seule page hôte, plusieurs vues montée
   une rotation un `offsetTop` faux, de l'ordre de la hauteur de la barre d'état (−53 une fois, +56 une autre), alors que rien n'a
   défilé. Ce décalage n'est donc suivi que quand un champ de saisie a le FOCUS (le clavier est la seule raison pour laquelle la zone
   visible diffère de la page) ; sans lui le corps reste à `position: fixed` plein cadre. Vérifié au navigateur avec un faux
-  `visualViewport` (décalage ignoré sans focus, suivi avec focus) ; ⚠ **non vérifié sur un iPhone** (`#/perf` affiche la zone sûre
-  rapportée, « safe area reported »). Les marges `env()` de `run.html` et `play.html` (côtés, bas) restent.
+  `visualViewport` (décalage ignoré sans focus, suivi avec focus) ET **confirmé sur l'iPhone de l'utilisateur** : la bande a disparu
+  (`#/perf` affiche aussi la zone sûre rapportée, « safe area reported »). ⚠ Le retrait de `env(safe-area-inset-top)` de
+  `--inset-top` a été livré AVANT ce correctif : on ne sait pas s'il était nécessaire, il est cohérent avec le viewport et reste. Les marges `env()` de `run.html` et `play.html` (côtés, bas) restent.
   Pistes fausses, à ne pas refaire : réserver la place selon l'ÉTAT (mode d'affichage, plein écran
   deviné par des seuils) — chaque version corrigeait un cas en cassant l'autre, parce que l'état ne
   dit rien de la disposition choisie par Safari ; et ne rien réserver du tout, ce qui laissait les
