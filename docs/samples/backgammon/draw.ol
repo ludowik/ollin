@@ -17,9 +17,6 @@ const POINT_A   = Color(0.31, 0.2, 0.13)
 const POINT_B   = Color(0.2, 0.23, 0.2)
 const HINGE     = Color(0.42, 0.3, 0.18)
 const HINGE_LO  = Color(0.3, 0.21, 0.12)
-const PIN       = Color(0.8, 0.7, 0.45)
-const BRASS     = Color(0.78, 0.63, 0.3)
-const BRASS_LO  = Color(0.5, 0.38, 0.16)
 const TRAY      = Color(0.27, 0.19, 0.12)
 const WHITE_CH  = Color(0.96, 0.93, 0.85)
 const WHITE_RING = Color(0.74, 0.68, 0.55)
@@ -145,7 +142,7 @@ func drawPoint(lay, a)
     end
 end
 
-## The fold: the dark slot between the halves, which the checkers on the bar sit in, and a brass hinge at each end of it.
+## The fold: the dark slot between the halves, which the checkers on the bar sit in.
 func drawHinge(lay)
     var b = lay.board
     var h = lay.hinge
@@ -156,20 +153,6 @@ func drawHinge(lay)
     gfx.rect(b.x + 4, slotY, b.w - 8, slotH)
     gfx.fill(HINGE)
     gfx.rect(b.x + 4, slotY + 2, b.w - 8, slotH - 4)
-    for side = 0, 1 do
-        var x = b.x - 3 + side * (b.w - 6)
-        var y = slotY - 5
-        var hh = slotH + 10
-        gfx.fill(Color(0, 0, 0, 0.3))
-        gfx.rect(x + 1, y + 2, 9, hh, 2)
-        gfx.fill(BRASS)
-        gfx.rect(x, y, 9, hh, 2)
-        gfx.fill(BRASS_LO)
-        gfx.rect(x, y + hh / 2 - 1, 9, 2)
-        gfx.fill(PIN)
-        gfx.circle(x + 4.5, y + 3.5, 1.6)
-        gfx.circle(x + 4.5, y + hh - 3.5, 1.6)
-    end
 end
 
 func drawStack(lay, a)
