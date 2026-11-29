@@ -11,10 +11,7 @@ global sndClick  = nil
 
 func buildSounds()
     sndDrop = sound.tone(300, 0.05, "triangle").envelope(0.002, 0.02, 0.4, 0.02).volume(0.12)
-    sndLand = sound.generate(0.14, func(t)
-        var n = math.rand() * 2 - 1
-        return (n * 0.35 + math.sin(t * math.TAU * (220 - 80 * t))) * math.exp(-t * 28)
-    end).volume(0.22)
+    sndLand = thudSound(0.14, 220, 80, 1.0, 0.35, 28).volume(0.22)
     sndWin = arpeggioSound(0.7, 392, 98, 7, 2.2).volume(0.2)
     sndLose = arpeggioSound(0.7, 330, -60, 6, 2.5).volume(0.2)
     sndDraw = sound.tone(260, 0.35, "triangle").envelope(0.005, 0.05, 0.5, 0.2).volume(0.16)

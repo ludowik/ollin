@@ -2,22 +2,9 @@
 ## game that could have been played is refused whole.
 
 import "play.ol"
-import "backgammon_testlib.ol"
+import "play_testlib.ol"
 
-func begin()
-    data.delete(GAME_KEY)
-    data.delete(SCORES_KEY)
-    resetBook(book)
-    rng = Random(3)
-    resumable = nil
-    mode = "computer"
-    levelIdx = 2
-    humanFirst = true
-    state = "title"
-    newGame()
-end
-
-begin()
+startGame()
 assert(resumable == nil and data.get(GAME_KEY) == nil, "nothing is kept of a game that has not begun")
 dice = [4, 2]
 phase = "rolling"
@@ -25,7 +12,7 @@ afterRoll()
 assert(resumable <> nil and data.get(GAME_KEY) <> nil, "a game with a throw is kept")
 var t = gameSaveState()
 assert(t.v == GAME_VERSION and t.mode == "computer" and t.level == 2 and t.who == 1 and t.turns == 0 and t.dice[1] == 4 and t.dice[2] == 2)
-assert(boardKey({pts: t.board.pts, bar: t.board.bar, off: t.board.off}) == boardKey(newBoard()), "the position as the turn began")
+assert(boardKey(t.board) == boardKey(newBoard()), "the position as the turn began")
 board.pts[24] = 0
 t = gameSaveState()
 assert(t.board.pts[24] == 2, "and not as the turn goes on")
@@ -37,10 +24,6 @@ loadGame()
 assert(resumable == nil, "nothing kept, nothing to go on with")
 
 ## What is read back is trusted only when it is a game.
-func goodSave()
-    return {v: GAME_VERSION, mode: "two", level: 1, human: 1, who: 2, turns: 7, board: {pts: newBoard().pts.copy(), bar: [0, 0], off: [0, 0]}, dice: [1, 6]}
-end
-
 func refused(t, why)
     data.set(GAME_KEY, t)
     loadGame()

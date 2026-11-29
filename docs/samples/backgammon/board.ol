@@ -7,7 +7,10 @@
 ## player 2; `bar` and `off` hold what is on the bar and what has been borne off, a count for each player.
 ##
 ## A move is {from, to}: `from` is a point or BAR, `to` a point or OFF. A turn must use as many of the dice as it can (and the larger one
-## when only one can be used); `nextMoves` gives the moves that keep to that, and `legalTurns` all the ways of playing a roll.
+## when only one can be used); `nextMoves` gives the moves that keep to that, and `legalTurns` all the ways of playing a roll. The gamekit
+## library is imported for `checkpoint` alone: the search gives the screen back there when it runs in a coroutine.
+
+import "../lib/gamekit.ol"
 
 const POINTS = 24
 const CHECKERS = 15
@@ -73,6 +76,41 @@ end
 ## The moves of one die for a player (what they are without the rest of the roll): from the bar when there are checkers on it, and
 ## otherwise from every point the player holds, to a point that the other side does not hold with two checkers or more, or off when all
 ## the player's checkers are home and the die is the distance to go, or more with no checker further back.
+## Whether a die has a move at all: what singleMoves finds, without making the list.
+func hasMove(b, p, d)
+    var pts = b.pts
+    var s = SIGN[p]
+    if b.bar[p] > 0 then
+        return pts[rel(p, POINTS + 1 - d)] * s >= -1
+    end
+    var base = 0
+    var dir = 1
+    if p == 2 then
+        base = POINTS + 1
+        dir = -1
+    end
+    var highest = 0
+    for r = POINTS, 1, -1 do
+        if pts[base + dir * r] * s > 0 then
+            highest = r
+            break
+        end
+    end
+    for r = highest, 1, -1 do
+        if pts[base + dir * r] * s > 0 then
+            var t = r - d
+            if t >= 1 then
+                if pts[base + dir * t] * s >= -1 then
+                    return true
+                end
+            elseif highest <= 6 and (t == 0 or r == highest) then
+                return true
+            end
+        end
+    end
+    return false
+end
+
 func singleMoves(b, p, d)
     var moves = []
     var pts = b.pts
@@ -84,19 +122,25 @@ func singleMoves(b, p, d)
         end
         return moves
     end
-    var highest = 0                       ## the relative number of the checker that has furthest to go
+    var base = 0
+    var dir = 1
+    if p == 2 then
+        base = POINTS + 1
+        dir = -1
+    end
+    var highest = 0
     for r = POINTS, 1, -1 do
-        if pts[rel(p, r)] * s > 0 then
+        if pts[base + dir * r] * s > 0 then
             highest = r
             break
         end
     end
     for r = highest, 1, -1 do
-        var from = rel(p, r)
+        var from = base + dir * r
         if pts[from] * s > 0 then
             var t = r - d
             if t >= 1 then
-                var to = rel(p, t)
+                var to = base + dir * t
                 if pts[to] * s >= -1 then
                     moves.push({from: from, to: to})
                 end
@@ -168,6 +212,12 @@ func playable(b, p, dice, memo)
     if n == 0 then
         return 0
     end
+    if n == 1 then
+        if hasMove(b, p, dice[1]) then
+            return 1
+        end
+        return 0
+    end
     var key = "{boardKey(b)}/{dice.join("")}"
     var known = memo[key]
     if known <> nil then
@@ -213,6 +263,13 @@ func nextMoves(b, p, dice, needed, memo = nil)
         memo = {}
     end
     var moves = []
+    if #dice == 1 then
+        for m in singleMoves(b, p, dice[1]) do
+            m.die = dice[1]
+            moves.push(m)
+        end
+        return moves
+    end
     var tried = []
     for i, d in dice do
         if tried.has(d) then
@@ -258,6 +315,7 @@ func legalTurns(b, p, dice)
     var path = []
     var total = playable(b, p, dice, memo)
     func walk(left, needed)
+        checkpoint()                    ## a search that runs in a coroutine gives the screen back here: a double has hundreds of turns
         if needed == 0 then
             var key = boardKey(b)
             if finals[key] == nil then

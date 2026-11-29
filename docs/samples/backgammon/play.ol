@@ -12,19 +12,15 @@ const COMPUTER_PAUSE = 0.55     ## seconds before the computer throws the dice, 
 const MIN_THINK = 0.3           ## seconds before the computer plays, however quick the search: a reply that is seen to come
 const THINK_BUDGET = 0.006      ## seconds a frame the search may take; the rest of the frame is the game's
 const MOVE_GAP = 0.45           ## seconds between two moves of the computer's
-const FLIGHT_TIME = 0.28        ## how long a checker takes to go from one point to another
 const PASS_TIME = 1.4           ## how long "no move" is shown before the turn goes to the other side
 const AUTO_TIME = 0.5           ## how long the only move that can be made waits before it is made
 
 func refreshLegal()
-    legal = []
-    if phase == "move" and outcome == nil then
-        legal = nextMoves(board, who, left, needed)
-    end
+    legal = outcome == nil and nextMoves(board, who, left, needed) or []
 end
 
 func beginThinking()
-    thinker = startThinking(board, who, turnDice(dice[1], dice[2]), LEVELS[levelIdx], rng)
+    thinker = startThinking(board, who, thrownDice(), LEVELS[levelIdx], rng)
 end
 
 func stopThinking()
@@ -73,7 +69,7 @@ func continueGame()
     settle()
     if resumable.dice <> nil then
         dice = resumable.dice.copy()
-        afterRoll(false)
+        afterRoll()
     end
 end
 
@@ -87,7 +83,7 @@ func rollDice()
 end
 
 ## The dice have settled: the moves that can be played are known, and a turn that has none is given up.
-func afterRoll(keep = true)
+func afterRoll()
     rebuildLeft()
     needed = diceToPlay(board, who, left)
     phaseTime = 0.0
@@ -97,9 +93,7 @@ func afterRoll(keep = true)
         phase = "move"
         refreshLegal()
     end
-    if keep then
-        saveGame()
-    end
+    saveGame()
 end
 
 ## A turn is over: it goes to the other side, and the game is kept as it stands.
@@ -137,7 +131,7 @@ func makeMove(m)
     needed -= 1
     selected = nil
     phaseTime = 0.0
-    flight = {move: m, who: who, hit: hit, t: 0.0, dur: FLIGHT_TIME}
+    flight = {move: m, t: 0.0}
     playSoundFor(m, hit)
     if isOver(board) then
         endGame(winner(board))
@@ -159,7 +153,7 @@ end
 
 ## The human moves the checker on `from` to `to`. Whether it went: it is refused outside the human's turn, and when it is not a move.
 func humanMove(from, to)
-    if not humansTurn() or phase <> "move" then
+    if not canMove() then
         return false
     end
     var m = pickMove(from, to)
@@ -181,7 +175,7 @@ end
 
 ## Chooses the checker the human moves next, or lets it go; only a point with a move from it can be chosen. Whether it is chosen.
 func select(from)
-    if not humansTurn() or phase <> "move" then
+    if not canMove() then
         return false
     end
     for m in legal do
@@ -196,7 +190,7 @@ end
 
 ## The dice still to play: the thrown ones less those the turn has played. The order of `left` is not the order they were thrown in.
 func rebuildLeft()
-    left = turnDice(dice[1], dice[2])
+    left = thrownDice()
     for d in done do
         left.remove(d.move.die)
     end
@@ -280,7 +274,7 @@ func updateFrame(dt)
     end
     if flight <> nil then
         flight.t += dt
-        if flight.t >= flight.dur then
+        if flight.t >= FLIGHT_TIME then
             land()
         end
         return

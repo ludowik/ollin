@@ -35,10 +35,10 @@ func gameSaveValid(t)
     if typeof(t) <> "map" or t.v <> GAME_VERSION then
         return false
     end
-    if not isOneOf(t.mode, ["computer", "two"]) or not isWhole(t.level, 1, #LEVELS) or not isWhole(t.human, 1, 2) then
+    if not isOneOf(t.mode, ["computer", "two"]) or not inRanges(t, {level: [1, #LEVELS], human: [1, 2], who: [1, 2], turns: [0, 1000000]}, {}) then
         return false
     end
-    if not isWhole(t.who, 1, 2) or not isWhole(t.turns, 0, 1000000) or not boardSaveValid(t.board) then
+    if not boardSaveValid(t.board) then
         return false
     end
     return t.dice == nil or isArrayOf(t.dice, 2, 2, func(d) return isWhole(d, 1, 6) end)

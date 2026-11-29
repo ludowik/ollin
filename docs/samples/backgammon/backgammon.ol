@@ -2,6 +2,10 @@
 ## off before the other side does. The computer looks at every way of playing a roll and picks the position it likes best; the game in
 ## progress and the scores are kept between two runs.
 
+import "layout.ol"
+import "scores.ol"
+import "save.ol"
+import "sounds.ol"
 import "play.ol"
 import "screens.ol"
 import "draw.ol"

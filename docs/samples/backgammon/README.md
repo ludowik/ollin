@@ -66,6 +66,7 @@ Black's under it on the right, and a tray under each for the checkers that are b
 | `screens.ol` | what a touch, a click and a key do on each screen (`screens_test.ol`) |
 | `draw.ol`, `sounds.ol` | the drawing and the sounds |
 | `backgammon_testlib.ol` | what the tests share, and the plain enumeration of the rules |
+| `play_testlib.ol` | what the tests of a game in progress share: a fresh game, time going by, a turn thrown as two chosen dice |
 
 It shares `lib/scorebook.ol` (the scores), `lib/pointer.ol` (the fingers and the mouse), `lib/gamekit.ol` (the thinking, the text and
 the buttons) and `lib/keep.ol` with Connect Four.
