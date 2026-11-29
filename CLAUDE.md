@@ -1909,6 +1909,8 @@ bloque notre boucle (constaté par la mesure : un gel de 4 s par `SIGSTOP` sous 
 `deltaTime` de 4,009 s). Aucune API ne le rapporte, et un seuil qui le devinerait serait justement
 la bidouille écartée ci-dessus.
 
+**`gfx.noLoop()`, `gfx.loop()` et `gfx.redraw()`** (noms de Processing, choisis par l'utilisateur) : le moteur cesse d'appeler `draw()` à chaque image, et RIEN d'autre ne change — `update()`, les entrées, les tweens, la composition, l'interface `ui` et le relevé tournent comme avant, le canvas persistant gardant l'image que `draw()` a laissée. `update()` s'exécutant avant `draw()` dans l'image, un `noLoop()` posé dans `update()` supprime le `draw()` de cette même image ; posé dans `draw()`, il en est le dernier. Un programme démarre avec UN `draw()` dû (`s_redraw_pending`) : un `noLoop()` écrit dans `setup()` peint donc quand même sa première image. Rien ne rappelle `redraw` tout seul (Processing le fait après chaque événement : pas ici, décision de l'utilisateur, « tout le reste doit fonctionner de la même manière »). Les deux réglages se remettent à zéro dans `gfx_program_reset`, comme `fitArea`. Gardé par `tests/gfx_loop_test.ol` (Xvfb), dont l'attendu a été vérifié par mutation.
+
 **Règle d'animation** : utiliser `elapsedTime` (ou `deltaTime` accumulé manuellement) plutôt que `time()`. `time()` utilise `Date.now()` dans le navigateur (précision réduite) ; les globales moteur sont basées sur `GetFrameTime()` / `performance.now()`, plus précis et sans artefact.
 
 ## Classes natives globales (`native_classes()`, modules.cpp)
