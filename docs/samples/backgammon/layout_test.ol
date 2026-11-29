@@ -114,7 +114,7 @@ end
 
 ## ── The page of rules ────────────────────────────────────────────────────────────────────────────────────────────────────
 for viewH in [VIEW_MIN, 800, VIEW_MAX] do
-    var lay = helpLayout(viewH)
+    var lay = helpArea(viewH)
     assert(within(lay.text, viewH) and lay.headingY < lay.text.y and lay.text.y + lay.text.h < lay.hintY and lay.hintY < viewH, "{viewH}: heading, text and hint in order, in the field")
     assert(lay.text.h >= 500, "{viewH}: room for the rules")
 end

@@ -471,8 +471,8 @@ end
 func drawScreen()
     gfx.clear(BG)
     gfx.segments(24)
-    if helpPage.open then
-        drawHelpPage(helpLayout(viewH), tr("howTo"), tr("help"), tr("tapBack"), {ink: TEXT, muted: DIM})
+    if helpOpen then
+        drawHelpPage(helpArea(viewH), TEXT, DIM)
     elseif state == "title" then
         drawTitle()
     else

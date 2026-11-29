@@ -3,6 +3,7 @@
 
 import "board.ol"
 import "../lib/area.ol"
+import "../lib/helppage.ol"
 
 const VIEW_W = 400
 const VIEW_MIN = 600
@@ -69,9 +70,9 @@ func titleLayout(viewH, levelCount, languageCount, hasSave)
     return lay
 end
 
-## The page of rules: the middle of its heading, the rectangle of its text and the middle of the line at its foot.
-func helpLayout(viewH)
-    return {headingY: 44, text: rectOf(MARGIN, 84, VIEW_W - 2 * MARGIN, viewH - 84 - 64), hintY: viewH - 34}
+## The page of rules in a field `viewH` tall: its text is as wide as the field inside the margins.
+func helpArea(viewH)
+    return helpPageLayout(MARGIN, VIEW_W - 2 * MARGIN, viewH)
 end
 
 ## The column that an x in the field is over, or nil when it is past the grid on either side. It does not depend on the height of the

@@ -75,7 +75,7 @@ assert(titleLayout(VIEW_MIN, 3, 2, true).start.y > titleLayout(VIEW_MIN, 3, 2, t
 
 ## the page of rules: its text is in the field, between the heading and the line at its foot
 for viewH = VIEW_MIN, VIEW_MAX, 100 do
-    var lay = helpLayout(viewH)
+    var lay = helpArea(viewH)
     assert(inside(lay.text, viewH) and lay.headingY < lay.text.y and lay.text.y + lay.text.h < lay.hintY and lay.hintY < viewH, "{viewH}: heading, text and hint in order, in the field")
     assert(lay.text.h >= 400, "{viewH}: room for the rules")
 end
