@@ -196,6 +196,15 @@ static void size_canvas_element(int w, int h) {
 // shimmer frame to frame — never seen on a Retina/iPhone screen, where devicePixelRatio already
 // made that floor a no-op. Capped: a very large logical canvas at high density could still ask
 // for more than the GPU allows.
+// gfx.noLoop / loop / redraw: whether the engine calls draw() on every frame. Everything else about a frame
+// goes on as it did — update(), the input, the tweens, the composition, the interface — and the render
+// target is persistent, so the picture draw() left is what stays on the screen. A program starts with ONE draw
+// owed (s_redraw_pending), so that a noLoop() written in setup() still gets its picture drawn once.
+// A new render target is blank: create_render_target owes a draw too, whoever asked for it (gfx.canvas, a resize of the area).
+// Settings of THIS program, reset by gfx_program_reset (the implicit canvas is created after setup()).
+static bool s_looping = true;
+static bool s_redraw_pending = true;
+
 static void create_render_target() {
     const int MAX_RT = 4096;   // a safe bound, at most GL_MAX_TEXTURE_SIZE on most GPUs
     s_targetW = s_physW;
@@ -218,6 +227,7 @@ static void create_render_target() {
         EndTextureMode();
         load_fxaa_shader();
     }
+    s_redraw_pending = true;
 }
 
 // The size a script reads back as window.width and window.height.
@@ -233,14 +243,6 @@ static void publish_window_size(int w, int h) {
 // divider. A setting of THIS program, reset when a program starts (gfx_program_reset) and NOT by
 // gfx.canvas: the implicit canvas is created AFTER setup(), where a script has already turned it on.
 static bool s_fit_area = false;
-
-// gfx.noLoop / loop / redraw: whether the engine calls draw() on every frame. Everything else about a frame
-// goes on as it did — update(), the input, the tweens, the composition, the interface — and the render
-// target is persistent, so the picture draw() left is what stays on the screen. A program starts with ONE draw
-// owed (s_redraw_pending), so that a noLoop() written in setup() still gets its picture drawn once.
-// Settings of THIS program, reset by gfx_program_reset (the implicit canvas is created after setup()).
-static bool s_looping = true;
-static bool s_redraw_pending = true;
 
 // A program that did not ask to follow the area keeps the shape it started in, in two steps. The engine
 // first asks the browser to lock the current orientation. The browser decides — Android Chrome grants it
@@ -1718,7 +1720,8 @@ static void run_user_callbacks(const Value& draw_fn) {
     // in the frame they arrived.
     https_poll();
     call_update_if_any();
-    bool draw_now = s_looping || s_redraw_pending;
+    // Without a persistent target (render_frame's direct fallback) nothing stays on the screen between two frames: draw every time.
+    bool draw_now = s_looping || s_redraw_pending || !s_target_ready;
     s_redraw_pending = false;
     if (draw_now)
         VM::current()->call_value(const_cast<Value&>(draw_fn));

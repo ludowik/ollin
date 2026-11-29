@@ -36,6 +36,11 @@ func update(dt)
         gfx.loop()
     elseif frames == 17 then
         assert(drawn - mark == 1, "a draw() that calls noLoop() ends its own frame, and is the last: {drawn - mark}")
+        mark = drawn
+        stopInDraw = false
+        gfx.canvas(200, 100)            ## a new render target is blank: the engine owes a draw() for it, with the loop stopped
+    elseif frames == 20 then
+        assert(drawn - mark == 1, "a new canvas gets exactly one draw() while the loop is stopped: {drawn - mark}")
         gfx.quit()
     end
 end

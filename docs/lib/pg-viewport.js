@@ -19,9 +19,12 @@ export function pinToVisualViewport() {
     }
     const body = document.body;
     // Whether something that takes the keyboard has the focus: the only time the visible area really differs from the page.
+    // An element taken with inputmode="none" (the text sink of lib/pg-text-input.js, armed before a keyboard is asked for) has the
+    // focus WITHOUT a keyboard: nothing has shrunk, and the offset iOS reports must not be followed.
     const typing = () => {
         const el = document.activeElement;
-        return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+        return !!el && el.getAttribute('inputmode') !== 'none'
+            && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
     };
     const sync = () => {
         if (!typing()) {
