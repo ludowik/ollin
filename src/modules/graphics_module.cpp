@@ -234,6 +234,14 @@ static void publish_window_size(int w, int h) {
 // gfx.canvas: the implicit canvas is created AFTER setup(), where a script has already turned it on.
 static bool s_fit_area = false;
 
+// gfx.noLoop / loop / redraw: whether the engine calls draw() on every frame. Everything else about a frame
+// goes on as it did — update(), the input, the tweens, the composition, the interface — and the render
+// target is persistent, so the picture draw() left is what stays on the screen. A program starts with ONE draw
+// owed (s_redraw_pending), so that a noLoop() written in setup() still gets its picture drawn once.
+// Settings of THIS program, reset by gfx_program_reset (the implicit canvas is created after setup()).
+static bool s_looping = true;
+static bool s_redraw_pending = true;
+
 // A program that did not ask to follow the area keeps the shape it started in, in two steps. The engine
 // first asks the browser to lock the current orientation. The browser decides — Android Chrome grants it
 // only in full screen or an installed app, iOS Safari has no lock() — so where it refuses the page still turns, and
@@ -295,6 +303,8 @@ static void lock_orientation(bool lock) {
 
 void gfx_program_reset() {
     s_fit_area = false;
+    s_looping = true;
+    s_redraw_pending = true;
     lock_orientation(false);
 }
 
@@ -373,6 +383,25 @@ static int gfx_fit_area(CallCtx& ctx) {
     s_fit_area = (ctx.argc > 0) ? !is_falsy(ctx.args[0]) : true;
     if (IsWindowReady())   // before the canvas exists, gfx.canvas decides
         lock_orientation(!s_fit_area);
+    return ctx.ret(Value{});
+}
+
+// gfx.noLoop(): draw() is no longer called on every frame, until gfx.loop() or gfx.redraw().
+static int gfx_no_loop(CallCtx& ctx) {
+    s_looping = false;
+    return ctx.ret(Value{});
+}
+
+// gfx.loop(): draw() is called on every frame again.
+static int gfx_loop(CallCtx& ctx) {
+    s_looping = true;
+    return ctx.ret(Value{});
+}
+
+// gfx.redraw(): draw() is called once, in the frame that comes next — this one when it is asked before draw()
+// runs (from update() or an input callback). With the loop on, draw() is called anyway.
+static int gfx_redraw(CallCtx& ctx) {
+    s_redraw_pending = true;
     return ctx.ret(Value{});
 }
 
@@ -1689,7 +1718,10 @@ static void run_user_callbacks(const Value& draw_fn) {
     // in the frame they arrived.
     https_poll();
     call_update_if_any();
-    VM::current()->call_value(const_cast<Value&>(draw_fn));
+    bool draw_now = s_looping || s_redraw_pending;
+    s_redraw_pending = false;
+    if (draw_now)
+        VM::current()->call_value(const_cast<Value&>(draw_fn));
     end3d_internal();   // a no-op outside 3D; otherwise it flushes and closes, should draw() have forgotten end3d
     engine_text_run_end();   // likewise for the text shader: the composition and the overlay must not read through it
 }
@@ -2073,6 +2105,9 @@ Value make_graphics_module() {
     m.map_set(Value(std::string("antialias")), Value::make_builtin(gfx_antialias));
     m.map_set(Value(std::string("stats")), Value::make_builtin(gfx_stats));
     m.map_set(Value(std::string("fitArea")), Value::make_builtin(gfx_fit_area));
+    m.map_set(Value(std::string("noLoop")), Value::make_builtin(gfx_no_loop));
+    m.map_set(Value(std::string("loop")), Value::make_builtin(gfx_loop));
+    m.map_set(Value(std::string("redraw")), Value::make_builtin(gfx_redraw));
     m.map_set(Value(std::string("strokeSize")), Value::make_builtin(gfx_stroke_size));
     m.map_set(Value(std::string("segments")), Value::make_builtin(gfx_segments));
     m.map_set(Value(std::string("stroke")), Value::make_builtin(gfx_stroke));
