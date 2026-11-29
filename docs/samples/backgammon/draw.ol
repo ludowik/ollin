@@ -390,19 +390,19 @@ end
 func drawHeader(lay)
     var text, col = statusText()
     var y = lay.headerY
-    label(text, VIEW_W / 2, y + 22, 23, col, "center")
+    label(text, VIEW_W / 2, y + 16, 23, col, "center")
     for p = 1, 2 do
         var x = p == 1 and 96 or 232
         var active = state == "play" and outcome == nil and who == p
-        drawChecker(x, y + 48, 7, p)
+        drawChecker(x, y + 41, 7, p)
         if active then
             gfx.noFill()
             gfx.stroke(SELECT)
             gfx.strokeSize(2)
-            gfx.circle(x, y + 48, 10.5)
+            gfx.circle(x, y + 41, 10.5)
             gfx.noStroke()
         end
-        label("{playerName(p)} {pipCount(board, p)}", x + 15, y + 48, 14, active and TEXT or DIM, "left")
+        label("{playerName(p)} {pipCount(board, p)}", x + 15, y + 41, 14, active and TEXT or DIM, "left")
     end
 end
 
