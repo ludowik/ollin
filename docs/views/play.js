@@ -39,7 +39,7 @@ export async function init(ctx) {
   let gone = false
   import('../lib/pg-diag.js?v=' + ctx.v)
     .then((m) => {
-      const stop = m.installLayoutLog($('gate-title'))
+      const stop = m.installLayoutLog($('gate-title'), { visible: true })
       if (gone) stop()
       else stopLayoutLog = stop
     })

@@ -6,8 +6,12 @@
 //
 import { safeAreaProbe } from './pg-viewport.js';
 
+// Each touch is logged with where the browser puts it, next to where the canvas is and the point of the canvas that comes to, and a
+// red dot is drawn at that place for a moment: when the picture is offset from where the touches are taken, the dot is not on the
+// thing that was touched. `options.visible` shows the log from the start, with no five taps.
+//
 // Returns a disposer.
-export function installLayoutLog(toggleEl) {
+export function installLayoutLog(toggleEl, options = {}) {
     const t0 = performance.now();
     const lines = [];
     let last = '';
@@ -16,7 +20,7 @@ export function installLayoutLog(toggleEl) {
     const pre = document.createElement('pre');
     pre.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99;margin:0;padding:6px;pointer-events:none;'
         + 'font:9px/1.25 ui-monospace,Menlo,monospace;color:#9f9;background:rgba(0,0,0,0.72);white-space:pre-wrap';
-    pre.hidden = true;
+    pre.hidden = !options.visible;
     document.body.appendChild(pre);
 
     const safe = safeAreaProbe();
@@ -30,12 +34,13 @@ export function installLayoutLog(toggleEl) {
         const r = el.getBoundingClientRect();
         return n(r.top) + '+' + n(r.height);
     };
+    const vv = window.visualViewport;
     const snapshot = () => {
-        const vv = window.visualViewport;
         return [
             'ang ' + (screen.orientation ? screen.orientation.angle : '-'),
             'win ' + window.innerWidth + 'x' + window.innerHeight,
             'vv ' + (vv ? Math.round(vv.width) + 'x' + Math.round(vv.height) + '@' + n(vv.offsetTop) : '-'),
+            'scroll ' + Math.round(window.scrollX) + ',' + Math.round(window.scrollY) + ' vvpage ' + (vv ? n(vv.pageTop) : '-'),
             'stage ' + rect('stage'),
             'canvas ' + rect('canvas'),
             'safe ' + safe.top() + '/' + safe.bottom(),
@@ -89,8 +94,25 @@ export function installLayoutLog(toggleEl) {
         }
     };
 
+    // A touch: where the browser says it is, where the canvas is, and the point of the canvas that corresponds.
+    const onTouch = (event) => {
+        const canvas = document.getElementById('canvas');
+        const r = canvas ? canvas.getBoundingClientRect() : null;
+        const where = r && r.width > 0
+            ? ' canvas ' + n(r.left) + ',' + n(r.top) + ' ' + n(r.width) + 'x' + n(r.height)
+              + ' -> ' + Math.round((event.clientX - r.left) * canvas.width / r.width) + ','
+              + Math.round((event.clientY - r.top) * canvas.height / r.height) + ' of ' + canvas.width + 'x' + canvas.height
+            : '';
+        lines.push(((performance.now() - t0) / 1000).toFixed(2) + ' TAP ' + Math.round(event.clientX) + ',' + Math.round(event.clientY) + where);
+        render();
+        const dot = document.createElement('div');
+        dot.style.cssText = 'position:fixed;z-index:100;pointer-events:none;width:18px;height:18px;margin:-9px 0 0 -9px;'
+            + 'border-radius:50%;background:rgba(255,0,0,0.75);left:' + event.clientX + 'px;top:' + event.clientY + 'px';
+        document.body.appendChild(dot);
+        setTimeout(() => dot.remove(), 1500);
+    };
+
     const turn = screen.orientation;
-    const vv = window.visualViewport;
     const stop = new AbortController();
     const opts = { signal: stop.signal };
     window.addEventListener('resize', burstSample, opts);
@@ -105,6 +127,7 @@ export function installLayoutLog(toggleEl) {
     if (toggleEl) {
         toggleEl.addEventListener('click', toggle, opts);
     }
+    window.addEventListener('pointerdown', onTouch, { capture: true, signal: stop.signal });
     sample();
 
     return () => {
