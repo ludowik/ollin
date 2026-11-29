@@ -26,6 +26,8 @@ global legal = []           ## the moves that can be made now (see nextMoves)
 global selected = nil       ## the point (or BAR) of the checker the human has chosen
 global flight = nil         ## the checker in the air: {move, t}, for the player whose turn it is
 global phaseTime = 0.0      ## how long the game has been in its phase: the dice in the air, the wait for the computer's next step, the only move waiting to be made
+global chainNext = nil      ## the second move of two the human chained, made when the first has landed: {from, to, die}
+global chainCache = {key: "", list: []}   ## the chained moves of the checker that is chosen, worked out again only when the position or the choice changes
 global noAuto = false       ## a move was taken back: the human is in charge of the rest of the turn
 global thinker = nil        ## the computer's search, a coroutine
 global thinkTime = 0.0
@@ -108,6 +110,52 @@ func destinations()
         end
     end
     return list
+end
+
+## What the chosen checker can reach by playing two dice one after the other, where one die alone does not take it: a list of {to, first,
+## second}, the two moves that take it there. When both orders get there, the one that hits is preferred, then the larger die first.
+func chainTargets()
+    if selected == nil or needed < 2 or #left < 2 then
+        return []
+    end
+    var key = "{selected}|{left.join(",")}|{needed}|{boardKey(board)}"
+    if chainCache.key == key then
+        return chainCache.list
+    end
+    var singles = destinations()
+    var best = {}
+    for m1 in legal do
+        if m1.from <> selected or m1.to == OFF then
+            continue
+        end
+        var rest = without(left, left.indexOf(m1.die))
+        var hit = applyMove(board, who, m1)
+        var follow = nextMoves(board, who, rest, needed - 1)
+        undoMove(board, who, m1, hit)
+        var score = (hit and 10 or 0) + m1.die
+        for m2 in follow do
+            if m2.from == m1.to and not singles.has(m2.to) and (best[m2.to] == nil or best[m2.to].score < score) then
+                best[m2.to] = {to: m2.to, first: m1, second: m2, score: score}
+            end
+        end
+    end
+    var list = []
+    for to, c in best do
+        list.push(c)
+    end
+    list.sort(func(a, b) return a.to < b.to end)
+    chainCache = {key: key, list: list}
+    return list
+end
+
+## Whether the chosen checker can be taken to `to` by two dice, one after the other.
+func chainsTo(to)
+    for c in chainTargets() do
+        if c.to == to then
+            return true
+        end
+    end
+    return false
 end
 
 ## How many checkers a point shows: the one that is flying to it is not there yet (the board already holds the position it lands in).

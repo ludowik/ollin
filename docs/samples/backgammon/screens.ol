@@ -78,6 +78,8 @@ func touchBoard(lay, x, y)
     end
     if selected <> nil and destinations().has(to) then
         humanMove(selected, to)
+    elseif selected <> nil and chainsTo(to) then
+        humanChain(to)
     elseif spot <> nil and spot == selected then
         if destinations().has(OFF) then
             humanMove(selected, OFF)     ## the chosen checker touched again is borne off, when it can be

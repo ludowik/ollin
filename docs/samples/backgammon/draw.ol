@@ -29,6 +29,7 @@ const BLACK_RING = Color(0.45, 0.4, 0.36)
 const TEXT      = Color(0.97, 0.94, 0.87)
 const DIM       = Color(0.74, 0.67, 0.55)
 const GOOD      = Color(0.56, 0.86, 0.46)
+const CHAIN     = Color(0.95, 0.32, 0.28)
 const SELECT    = Color(1.0, 0.84, 0.3)
 const KEYS = {
     ink: TEXT, primary: Color(0.55, 0.35, 0.16), fill: Color(0.24, 0.18, 0.14), edge: Color(0.74, 0.62, 0.42),
@@ -208,7 +209,31 @@ func drawTray(lay, p)
     end
 end
 
-## What the human can do next: the checkers that can move are ringed, the one that is chosen is lit, and where it can go is marked.
+## Marks where the chosen checker can go: a point (or the tray) in the colour given.
+func drawTarget(lay, to, col, pulse)
+    if to == OFF then
+        var t = lay.trays[who]
+        gfx.noFill()
+        gfx.stroke(withAlpha(col, 0.5 + 0.5 * pulse))
+        gfx.strokeSize(3)
+        gfx.rect(t.x, t.y, t.w, t.h, 8)
+        gfx.noStroke()
+        return
+    end
+    var r = pointRect(lay, to)
+    gfx.fill(withAlpha(col, 0.22 + 0.16 * pulse))
+    gfx.rect(r.x, r.y, r.w, r.h, 4)
+    var n = ownerAt(board, to) == who and countAt(board, to) or 0     ## a blot that is hit is not there when the checker lands
+    var x, y = checkerSlot(lay, to, n, n + 1)
+    gfx.noFill()
+    gfx.stroke(withAlpha(col, 0.7 + 0.3 * pulse))
+    gfx.strokeSize(2.5)
+    gfx.circle(x, y, lay.radius - 2)
+    gfx.noStroke()
+end
+
+## What the human can do next: the checkers that can move are ringed, the one that is chosen is lit, where it can go with one die is marked
+## in green, and where it can go with both of them one after the other in red.
 func drawHints(lay)
     if not canMove() then
         return
@@ -217,25 +242,10 @@ func drawHints(lay)
     gfx.noStroke()
     if selected <> nil then
         for to in destinations() do
-            if to == OFF then
-                var t = lay.trays[who]
-                gfx.noFill()
-                gfx.stroke(withAlpha(GOOD, 0.5 + 0.5 * pulse))
-                gfx.strokeSize(3)
-                gfx.rect(t.x, t.y, t.w, t.h, 8)
-                gfx.noStroke()
-            else
-                var r = pointRect(lay, to)
-                gfx.fill(withAlpha(GOOD, 0.22 + 0.16 * pulse))
-                gfx.rect(r.x, r.y, r.w, r.h, 4)
-                var n = ownerAt(board, to) == who and countAt(board, to) or 0     ## a blot that is hit is not there when the checker lands
-                var x, y = checkerSlot(lay, to, n, n + 1)
-                gfx.noFill()
-                gfx.stroke(withAlpha(GOOD, 0.7 + 0.3 * pulse))
-                gfx.strokeSize(2.5)
-                gfx.circle(x, y, lay.radius - 2)
-                gfx.noStroke()
-            end
+            drawTarget(lay, to, GOOD, pulse)
+        end
+        for c in chainTargets() do
+            drawTarget(lay, c.to, CHAIN, pulse)
         end
     end
     var shown = {}

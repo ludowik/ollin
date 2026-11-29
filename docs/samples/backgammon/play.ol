@@ -40,6 +40,7 @@ func beginTurn()
     legal = []
     selected = nil
     noAuto = false
+    chainNext = nil
     phaseTime = 0.0
     turnStart = copyBoard(board)
     stopThinking()
@@ -164,6 +165,22 @@ func humanMove(from, to)
     return true
 end
 
+## The human takes the chosen checker to `to` with two dice, one after the other: the first move now, and the second when it has landed.
+## Whether it went.
+func humanChain(to)
+    if not canMove() then
+        return false
+    end
+    for c in chainTargets() do
+        if c.to == to then
+            chainNext = {from: c.second.from, to: c.second.to, die: c.second.die}
+            makeMove(c.first)
+            return true
+        end
+    end
+    return false
+end
+
 ## The human throws the dice.
 func humanRoll()
     if not canRoll() then
@@ -202,6 +219,7 @@ func takeBackMove()
         return false
     end
     var d = done.pop()
+    chainNext = nil
     undoMove(board, who, d.move, d.hit)
     needed += 1
     rebuildLeft()
@@ -228,6 +246,8 @@ end
 
 func land()
     flight = nil
+    var next = chainNext
+    chainNext = nil
     if outcome <> nil then
         state = "over"
         if outcome.result == "win" then
@@ -236,6 +256,14 @@ func land()
             playSound(sndLose)
         end
         return
+    end
+    if next <> nil then
+        for m in legal do
+            if m.from == next.from and m.to == next.to and m.die == next.die then
+                makeMove(m)
+                return
+            end
+        end
     end
     if needed == 0 then
         endTurn()
