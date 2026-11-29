@@ -5,6 +5,7 @@
 import "state.ol"
 import "save.ol"
 import "sounds.ol"
+import "../lib/gamekit.ol"
 
 const ROLL_TIME = 0.55          ## seconds the dice take to settle
 const COMPUTER_PAUSE = 0.55     ## seconds before the computer throws the dice, so that its turn is seen to begin
@@ -24,8 +25,6 @@ end
 
 func beginThinking()
     thinker = startThinking(board, who, turnDice(dice[1], dice[2]), LEVELS[levelIdx], rng)
-    thought = nil
-    plan = nil
 end
 
 func stopThinking()
@@ -45,8 +44,7 @@ func beginTurn()
     legal = []
     selected = nil
     noAuto = false
-    waitTime = 0.0
-    autoTime = 0.0
+    phaseTime = 0.0
     turnStart = copyBoard(board)
     stopThinking()
 end
@@ -71,17 +69,10 @@ end
 
 ## Goes on with the game that was kept: the turn it was kept at, with the dice that were thrown.
 func continueGame()
-    var t = resumable
-    mode = t.mode
-    levelIdx = t.level
-    human = t.human
-    humanFirst = human == 1
-    who = t.who
-    turns = t.turns
-    board = {pts: t.board.pts.copy(), bar: t.board.bar.copy(), off: t.board.off.copy()}
+    applySave(resumable)
     settle()
-    if t.dice <> nil then
-        dice = t.dice.copy()
+    if resumable.dice <> nil then
+        dice = resumable.dice.copy()
         afterRoll(false)
     end
 end
@@ -90,17 +81,16 @@ end
 func rollDice()
     dice = [rng.randInt(1, 6), rng.randInt(1, 6)]
     phase = "rolling"
-    rollTime = 0.0
+    phaseTime = 0.0
     playSound(sndDice)
     saveGame()                      ## the throw is kept at once: leaving while the dice are in the air must not throw them again
 end
 
 ## The dice have settled: the moves that can be played are known, and a turn that has none is given up.
 func afterRoll(keep = true)
-    left = turnDice(dice[1], dice[2])
+    rebuildLeft()
     needed = diceToPlay(board, who, left)
-    waitTime = 0.0
-    autoTime = 0.0
+    phaseTime = 0.0
     if needed == 0 then
         phase = "pass"
     else
@@ -123,14 +113,7 @@ end
 ## The game ended with `winner`: it is worth what it is worth at once, and the screen follows when the checker lands.
 func endGame(winner)
     var value = gameValue(board, winner)
-    var result = "loss"
-    if mode == "two" then
-        if winner == 1 then
-            result = "win"
-        end
-    elseif winner == human then
-        result = "win"
-    end
+    var result = resultFor(winner)
     outcome = {winner: winner, value: value, result: result}
     recordResult(scoreRow(), result, value)
     forgetGame()
@@ -150,10 +133,10 @@ end
 func makeMove(m)
     var hit = applyMove(board, who, m)
     done.push({move: m, hit: hit})
-    left.remove(m.die)
+    rebuildLeft()
     needed -= 1
     selected = nil
-    autoTime = 0.0
+    phaseTime = 0.0
     flight = {move: m, who: who, hit: hit, t: 0.0, dur: FLIGHT_TIME}
     playSoundFor(m, hit)
     if isOver(board) then
@@ -211,20 +194,6 @@ func select(from)
     return false
 end
 
-## The destinations of the checker that is chosen.
-func destinations()
-    var list = []
-    if selected == nil then
-        return list
-    end
-    for m in legal do
-        if m.from == selected and not list.has(m.to) then
-            list.push(m.to)
-        end
-    end
-    return list
-end
-
 ## The dice still to play: the thrown ones less those the turn has played. The order of `left` is not the order they were thrown in.
 func rebuildLeft()
     left = turnDice(dice[1], dice[2])
@@ -244,7 +213,7 @@ func takeBackMove()
     rebuildLeft()
     selected = nil
     noAuto = true
-    autoTime = 0.0
+    phaseTime = 0.0
     refreshLegal()
     playSound(sndClick)
     return true
@@ -282,9 +251,9 @@ end
 ## The computer's turn, once the dice have settled: the search, then the moves it found, one every MOVE_GAP.
 func computerStep(dt)
     if plan <> nil then
-        waitTime += dt
-        if waitTime >= MOVE_GAP and #plan > 0 then
-            waitTime = 0.0
+        phaseTime += dt
+        if phaseTime >= MOVE_GAP and #plan > 0 then
+            phaseTime = 0.0
             makeMove(plan.dequeue())
         end
         return
@@ -300,7 +269,7 @@ func computerStep(dt)
         plan = thought
         thought = nil
         thinker = nil
-        waitTime = MOVE_GAP
+        phaseTime = MOVE_GAP
     end
 end
 
@@ -321,28 +290,38 @@ func updateFrame(dt)
     end
     if phase == "roll" then
         if not isHuman(who) then
-            waitTime += dt
-            if waitTime >= COMPUTER_PAUSE then
+            phaseTime += dt
+            if phaseTime >= COMPUTER_PAUSE then
                 rollDice()
             end
         end
     elseif phase == "rolling" then
-        rollTime += dt
-        if rollTime >= ROLL_TIME then
+        phaseTime += dt
+        if phaseTime >= ROLL_TIME then
             afterRoll()
         end
     elseif phase == "pass" then
-        waitTime += dt
-        if waitTime >= PASS_TIME then
+        phaseTime += dt
+        if phaseTime >= PASS_TIME then
             endTurn()
         end
     elseif not isHuman(who) then
         computerStep(dt)
-    elseif not noAuto and onlyMove() <> nil then
-        autoTime += dt
-        if autoTime >= AUTO_TIME then
-            makeMove(onlyMove())
+    elseif not noAuto then
+        var only = onlyMove()
+        if only <> nil then
+            phaseTime += dt
+            if phaseTime >= AUTO_TIME then
+                makeMove(only)
+            end
         end
+    end
+end
+
+## What a touch on the dice, or the space key, does: throws them, or gives up a turn that cannot be played.
+func advance()
+    if not humanRoll() then
+        skipPass()
     end
 end
 

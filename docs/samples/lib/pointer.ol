@@ -1,5 +1,6 @@
 ## The fingers and the mouse of a game that follows ONE pointer at a time (connect4, backgammon). The game defines pointerDown(id, x, y),
-## pointerMove(id, x, y) and pointerUp(id, x, y), and calls followPointers() in setup() and releaseLostPointer in update(). A finger also
+## pointerMove(id, x, y) and pointerUp(id, x, y) (all three, even if one does nothing), calls followPointers() in setup() and
+## releaseLostPointer in update(), and keeps `pointerId` itself: it sets it when it takes a pointer and clears it when that one lifts. A finger also
 ## emulates the mouse, and touch.count() tells the two apart (it is already counted when the mouse callback runs), so each gesture is
 ## followed by the path that knows about every finger. The callbacks are installed by a function and not declared here: `mouse` is nil
 ## where there is no screen, and a test must be able to import this file. Imported with "../lib/pointer.ol".

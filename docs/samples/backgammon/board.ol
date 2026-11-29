@@ -16,7 +16,7 @@ const OFF = 25
 const SIGN = [1, -1]            ## the sign of a player's checkers on the board
 
 func newBoard()
-    var pts = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    var pts = [0].repeat(POINTS)
     pts[24] = 2
     pts[13] = 5
     pts[8] = 3
@@ -78,10 +78,7 @@ func singleMoves(b, p, d)
     var pts = b.pts
     var s = SIGN[p]
     if b.bar[p] > 0 then
-        var to = d
-        if p == 1 then
-            to = POINTS + 1 - d
-        end
+        var to = rel(p, POINTS + 1 - d)
         if pts[to] * s >= -1 then
             moves.push({from: BAR, to: to})
         end
@@ -290,10 +287,6 @@ func legalTurns(b, p, dice)
     return turns
 end
 
-func isOver(b)
-    return b.off[1] == CHECKERS or b.off[2] == CHECKERS
-end
-
 ## The player who has borne all fifteen checkers off, 0 while nobody has.
 func winner(b)
     if b.off[1] == CHECKERS then
@@ -302,6 +295,39 @@ func winner(b)
         return 2
     end
     return 0
+end
+
+func isOver(b)
+    return winner(b) > 0
+end
+
+## Who holds point a (1 or 2, 0 for nobody) and how many checkers they have there.
+func ownerAt(b, a)
+    if b.pts[a] > 0 then
+        return 1
+    elseif b.pts[a] < 0 then
+        return 2
+    end
+    return 0
+end
+
+func countAt(b, a)
+    return math.abs(b.pts[a])
+end
+
+## Plays a list of moves for player p, and gives the hits to take them back with.
+func playTurn(b, p, turn)
+    var hits = []
+    for m in turn do
+        hits.push(applyMove(b, p, m))
+    end
+    return hits
+end
+
+func takeBack(b, p, turn, hits)
+    for i = #turn, 1, -1 do
+        undoMove(b, p, turn[i], hits[i])
+    end
 end
 
 ## What a won game is worth: 1, 2 for a gammon (the loser has borne nothing off) and 3 for a backgammon (and still has a checker on the

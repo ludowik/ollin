@@ -60,22 +60,23 @@ func withAlpha(c, alpha)
     return Color(c.r, c.g, c.b, c.a * alpha)
 end
 
+## The body, the ring and the ink (what is written on it) of a player's checkers and dice.
 func checkerColours(p)
     if p == 1 then
-        return WHITE_CH, WHITE_RING
+        return WHITE_CH, WHITE_RING, BLACK_CH
     end
-    return BLACK_CH, BLACK_RING
+    return BLACK_CH, BLACK_RING, WHITE_CH
 end
 
-func drawChecker(x, y, r, p, alpha = 1.0)
+func drawChecker(x, y, r, p)
     var body, ring = checkerColours(p)
     gfx.noStroke()
-    gfx.fill(Color(0, 0, 0, 0.28 * alpha))
+    gfx.fill(Color(0, 0, 0, 0.28))
     gfx.circle(x + 1.5, y + 2.5, r)
-    gfx.fill(withAlpha(body, alpha))
+    gfx.fill(body)
     gfx.circle(x, y, r)
     gfx.noFill()
-    gfx.stroke(withAlpha(ring, alpha))
+    gfx.stroke(ring)
     gfx.strokeSize(2)
     gfx.circle(x, y, r - 4.5)
     gfx.noStroke()
@@ -144,36 +145,20 @@ func drawHinge(lay)
     end
 end
 
-## How many checkers a point shows: the one that is flying to it is not there yet.
-func shownCount(a)
-    var n = math.abs(board.pts[a])
-    if flight <> nil and flight.move.to == a then
-        n -= 1
-    end
-    return n
-end
-
-func shownOff(p)
-    var n = board.off[p]
-    if flight <> nil and flight.move.to == OFF and flight.who == p then
-        n -= 1
-    end
-    return n
-end
-
 func drawStack(lay, a)
     var n = shownCount(a)
     if n <= 0 then
         return
     end
-    var p = board.pts[a] > 0 and 1 or 2
+    var p = ownerAt(board, a)
     for k = 0, n - 1 do
         var x, y = checkerSlot(lay, a, k, n)
         drawChecker(x, y, lay.radius, p)
     end
     if n >= 6 then
         var x, y = checkerSlot(lay, a, n - 1, n)
-        label("{n}", x, y, 15, p == 1 and BLACK_CH or WHITE_CH, "center")
+        var body, ring, ink = checkerColours(p)
+        label("{n}", x, y, 15, ink, "center")
     end
 end
 
@@ -214,21 +199,18 @@ func drawHints(lay)
             if to == OFF then
                 var t = lay.trays[who]
                 gfx.noFill()
-                gfx.stroke(Color(GOOD.r, GOOD.g, GOOD.b, 0.5 + 0.5 * pulse))
+                gfx.stroke(withAlpha(GOOD, 0.5 + 0.5 * pulse))
                 gfx.strokeSize(3)
                 gfx.rect(t.x, t.y, t.w, t.h, 8)
                 gfx.noStroke()
             else
                 var r = pointRect(lay, to)
-                gfx.fill(Color(GOOD.r, GOOD.g, GOOD.b, 0.22 + 0.16 * pulse))
+                gfx.fill(withAlpha(GOOD, 0.22 + 0.16 * pulse))
                 gfx.rect(r.x, r.y, r.w, r.h, 4)
-                var n = math.abs(board.pts[to])
-                if to == BAR or board.pts[to] * SIGN[who] < 0 then
-                    n = 0
-                end
+                var n = ownerAt(board, to) == who and countAt(board, to) or 0     ## a blot that is hit is not there when the checker lands
                 var x, y = checkerSlot(lay, to, n, n + 1)
                 gfx.noFill()
-                gfx.stroke(Color(GOOD.r, GOOD.g, GOOD.b, 0.7 + 0.3 * pulse))
+                gfx.stroke(withAlpha(GOOD, 0.7 + 0.3 * pulse))
                 gfx.strokeSize(2.5)
                 gfx.circle(x, y, lay.radius - 2)
                 gfx.noStroke()
@@ -251,7 +233,7 @@ func drawHints(lay)
                 gfx.stroke(SELECT)
                 gfx.strokeSize(4)
             else
-                gfx.stroke(Color(SELECT.r, SELECT.g, SELECT.b, 0.25 + 0.4 * pulse))
+                gfx.stroke(withAlpha(SELECT, 0.25 + 0.4 * pulse))
                 gfx.strokeSize(2.5)
             end
             gfx.circle(x, y, lay.radius + 2)
@@ -271,7 +253,7 @@ func drawFlight(lay)
     if m.from == BAR then
         x0, y0 = barSlot(lay, p, board.bar[p], board.bar[p] + 1)
     else
-        var n = math.abs(board.pts[m.from])
+        var n = countAt(board, m.from)
         x0, y0 = checkerSlot(lay, m.from, n, n + 1)
     end
     var x1, y1
@@ -280,7 +262,7 @@ func drawFlight(lay)
         x1 = c.x + c.w / 2
         y1 = c.y + c.h / 2
     else
-        var n = math.abs(board.pts[m.to])
+        var n = countAt(board, m.to)
         x1, y1 = checkerSlot(lay, m.to, n - 1, n)
     end
     var e = math.min(flight.t / flight.dur, 1.0)
@@ -290,8 +272,7 @@ func drawFlight(lay)
 end
 
 func drawDie(x, y, size, value, p, alpha)
-    var body, ring = checkerColours(p)
-    var ink = p == 1 and BLACK_CH or WHITE_CH
+    var body, ring, ink = checkerColours(p)
     gfx.noStroke()
     gfx.fill(Color(0, 0, 0, 0.3 * alpha))
     gfx.rect(x - size / 2 + 2, y - size / 2 + 3, size, size, size * 0.2)
@@ -310,21 +291,6 @@ func drawDie(x, y, size, value, p, alpha)
     end
 end
 
-## Which of the dice have been played, from the ones that are left.
-func usedDice(count)
-    var used = []
-    for i = 1, count do
-        if phase == "pass" then
-            used.push(true)
-        elseif count == 4 then
-            used.push(i > #left)
-        else
-            used.push(not left.has(dice[i]))
-        end
-    end
-    return used
-end
-
 func drawDice(lay)
     var r = lay.dice
     var cx = r.x + r.w / 2
@@ -335,14 +301,14 @@ func drawDice(lay)
         end
         if canRoll() then
             var pulse = 0.65 + 0.35 * math.sin(elapsedTime * 5)
-            label("Tap to throw", cx + 84, cy, 16, Color(TEXT.r, TEXT.g, TEXT.b, pulse), "center")
+            label("Tap to throw", cx + 84, cy, 16, withAlpha(TEXT, pulse), "center")
         end
         return
     end
     var count = dice[1] == dice[2] and 4 or 2
     var size = count == 4 and 46 or 54
     var gap = count == 4 and 56 or 76
-    var used = usedDice(count)
+    var used = diceUsed(count)
     for i = 1, count do
         var x = cx + (i - (count + 1) / 2) * gap
         var y = cy
@@ -375,7 +341,7 @@ func statusText()
     if outcome <> nil or phase == "rolling" then
         return "", TEXT
     end
-    var mine = mode == "two" or isHuman(who)
+    var mine = isHuman(who)
     var name = mode == "two" and playerName(who) or "You"
     if phase == "pass" then
         if mine then
@@ -389,7 +355,7 @@ func statusText()
         return "The computer's turn", DIM
     elseif mine then
         return mode == "two" and "{playerName(who)} to move" or "Your move", TEXT
-    elseif plan == nil then
+    elseif isThinking() then
         return "Thinking" + dots(), DIM
     end
     return "The computer plays", DIM
@@ -402,7 +368,7 @@ func drawHeader(lay)
     for p = 1, 2 do
         var x = p == 1 and 96 or 232
         var active = state == "play" and outcome == nil and who == p
-        drawChecker(x, y + 48, 7, p, 1.0)
+        drawChecker(x, y + 48, 7, p)
         if active then
             gfx.noFill()
             gfx.stroke(SELECT)
@@ -424,7 +390,7 @@ func drawResult(lay)
     gfx.noStroke()
     gfx.fill(Color(0.08, 0.06, 0.05, 0.84))
     gfx.rect(lay.field.x + 20, h.y - 26, lay.field.w - 40, h.h + 52, 14)
-    label(text, VIEW_W / 2, h.y + h.h / 2 - 8, 30, col == GOOD and GOOD or TEXT, "center")
+    label(text, VIEW_W / 2, h.y + h.h / 2 - 8, 30, col, "center")
     label("{outcome.value} point{outcome.value == 1 and "" or "s"}", VIEW_W / 2, h.y + h.h / 2 + 22, 15, DIM, "center")
 end
 
@@ -465,7 +431,7 @@ func drawScores(r)
     if mode == "two" then
         label("Two players", mid, r.y + 22, 16, DIM, "center")
         label("White {s.wins}    Black {s.losses}", mid, r.y + 56, 21, TEXT, "center")
-        label("{s.wins + s.losses} games", mid, r.y + 90, 15, DIM, "center")
+        label("{gamesPlayed(book, row)} games", mid, r.y + 90, 15, DIM, "center")
         return
     end
     label("{levelName()} level", mid, r.y + 22, 16, DIM, "center")
@@ -476,14 +442,14 @@ end
 func drawTitle()
     var lay = titleLay()
     for i = 1, 6 do
-        drawChecker(VIEW_W / 2 + (i - 3.5) * 40, lay.titleY - 56, 17, 2 - i % 2, 1.0)
+        drawChecker(VIEW_W / 2 + (i - 3.5) * 40, lay.titleY - 56, 17, 2 - i % 2)
     end
     label("Backgammon", VIEW_W / 2, lay.titleY, 40, TEXT, "center")
     label("Bring your checkers home first", VIEW_W / 2, lay.subtitleY, 16, DIM, "center")
     drawButton(lay.modes[1], "The computer", true, mode == "computer")
     drawButton(lay.modes[2], "Two players", true, mode == "two")
     for i, r in lay.levels do
-        drawButton(r, LEVELS[i].name, mode == "computer", mode == "computer" and i == levelIdx)
+        drawButton(r, LEVELS[i].name, true, mode == "computer" and i == levelIdx)
     end
     if mode == "two" then
         drawButton(lay.first, "White plays first", false, false)

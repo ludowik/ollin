@@ -11,6 +11,12 @@ var list = [{name: "a", x: 0, y: 0, w: 10, h: 10}, {name: "b", x: 20, y: 0, w: 1
 assert(rectAt(list, 5, 5).name == "a" and rectAt(list, 25, 5).name == "b", "the rectangle that holds the point")
 assert(rectAt(list, 15, 5) == nil and rectAt([], 5, 5) == nil, "none when the point is in no rectangle")
 
+assert(rectIndexAt(list, 25, 5) == 2 and rectIndexAt(list, 5, 5) == 1 and rectIndexAt(list, 15, 5) == nil and rectIndexAt([], 5, 5) == nil, "and its place in the list")
+
+var row = rowOf(10, 20, 100, 30, 3, 5)
+assert(#row == 3 and row[1].x == 10 and row[1].w == 30 and row[2].x == 45 and row[3].x == 80 and row[3].x + row[3].w == 110, "three of 30 and two gaps of 5 fill 100, with the remainder at the right edge")
+assert(row[1].y == 20 and row[3].h == 30 and rowOf(0, 0, 10, 4, 1, 3)[1].w == 10, "a row of one is the whole width")
+
 var cache = {w: -1, h: -1}
 assert(areaChanged(cache) and cache.w == W and cache.h == H, "the first look at an area is a change")
 assert(not areaChanged(cache), "and the same area is none")

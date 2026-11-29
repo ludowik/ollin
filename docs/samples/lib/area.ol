@@ -8,6 +8,26 @@ func inRect(x, y, r)
     return x >= r.x and x <= r.x + r.w and y >= r.y and y <= r.y + r.h
 end
 
+## `n` rectangles side by side in a row `w` wide, `gap` apart, each as high as `h`: a pair of buttons, a choice of levels.
+func rowOf(x, y, w, h, n, gap)
+    var each = (w - (n - 1) * gap) // n
+    var list = []
+    for i = 1, n do
+        list.push(rectOf(x + (i - 1) * (each + gap), y, each, h))
+    end
+    return list
+end
+
+## The place in a list of rectangles of the first that holds the point, or nil.
+func rectIndexAt(list, x, y)
+    for i, r in list do
+        if inRect(x, y, r) then
+            return i
+        end
+    end
+    return nil
+end
+
 ## The first of a list of rectangles that holds the point, or nil.
 func rectAt(list, x, y)
     for r in list do
