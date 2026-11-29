@@ -9,14 +9,16 @@
    exist nowhere else). */
 
 :root {
-  /* What the PLATFORM takes above the bar, in one place because the three views all need it: the
-     notch and status bar on iOS, and — only sometimes — the title bar of a macOS app window.
-     Sometimes, because Safari lays that window out in two DIFFERENT ways: at launch the page fills
-     the window and the title bar sits over it, while after a full-screen round trip the page is
-     put below the bar and the window is 32 px taller than it. app.js measures which of the two is
-     in force and writes --mac-titlebar-measured, which the display-mode rule below turns into
-     --mac-titlebar-h so that a browser tab can never inherit it. */
-  --inset-top: calc(env(safe-area-inset-top) + var(--mac-titlebar-h, 0px));
+  /* What the PLATFORM takes above the bar, in one place because the views all need it: only
+     sometimes the title bar of a macOS app window. Sometimes, because Safari lays that window out in
+     two DIFFERENT ways: at launch the page fills the window and the title bar sits over it, while
+     after a full-screen round trip the page is put below the bar and the window is 32 px taller than
+     it. app.js measures which of the two is in force and writes --mac-titlebar-measured, which the
+     display-mode rule below turns into --mac-titlebar-h so that a browser tab can never inherit it.
+     The notch and the status bar of an iPhone are NOT added: the viewport has no viewport-fit=cover,
+     so iOS already lays the page out below them, and adding env(safe-area-inset-top) a second time
+     left a useless band above the bar after a change of orientation (seen on an iPhone). */
+  --inset-top: var(--mac-titlebar-h, 0px);
   --bar-h: 48px;
   --bar-bg: #1a1d2e;
   --bar-border: #3a3f63;
