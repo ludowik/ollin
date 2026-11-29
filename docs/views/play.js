@@ -33,6 +33,9 @@ export async function init(ctx) {
   canvasEl.style.display = 'none'
   pane.appendChild(canvasEl)
   const unwatchArea = watchRenderArea(pane)
+  // Five taps on the title show a log of the layout around a rotation (lib/pg-diag.js): the measure to ask a phone for.
+  const { installLayoutLog } = await import('../lib/pg-diag.js?v=' + ctx.v)
+  const stopLayoutLog = installLayoutLog($('gate-title'))
 
   const file = sampleFromAnchor(ctx.anchor)
   let mod = null
@@ -295,6 +298,7 @@ export async function init(ctx) {
   // the contract's cleanup, not a path that runs, which is why the manifest swap is not undone here.
   function cleanup() {
     unwatchArea()
+    stopLayoutLog()
     listeners.forEach((off) => off())
     releaseScreen()
     releaseProgramHolds()
