@@ -250,6 +250,11 @@ Le site (`docs/`) est une **SPA** : une seule page hôte, plusieurs vues montée
   plein cadre. Confirmé sur l'iPhone de l'utilisateur (`#/perf` affiche la zone sûre rapportée, « safe area reported »). **Décision de
   l'utilisateur, sans défaut observé** : le kiosque (`play.html`) n'a AUCUNE marge `env(safe-area-inset-*)`, le programme remplit tout
   l'écran, sous l'encoche et la barre d'accueil ; `run.html` garde les siennes (côtés, bas).
+  ⚠ **Après une rotation portrait → paysage → portrait, iOS laisse la page DÉFILÉE de la hauteur de la barre d'état** (mesuré par le
+  journal de `lib/pg-diag.js` : `scrollY` 53, canvas à −5 au lieu de 48) alors que le corps est en `position: fixed; overflow: hidden` : l'image
+  est peinte à un endroit et les contacts lus à un autre (« je clique au-dessus du bouton et il s'active »), dans `run` comme dans `play`.
+  `keepPageAtTop` (`lib/pg-viewport.js`) remet le défilement à zéro à chaque `scroll`/`resize`/rotation puis à 100, 300, 700 et 1200 ms, sauf
+  quand un champ qui ouvre un clavier a le focus. Logique vérifiée au navigateur sur une page haute ; ⚠ **non vérifié sur l'iPhone**.
   Pistes fausses, à ne pas refaire : réserver la place selon l'ÉTAT (mode d'affichage, plein écran
   deviné par des seuils) — chaque version corrigeait un cas en cassant l'autre, parce que l'état ne
   dit rien de la disposition choisie par Safari ; et ne rien réserver du tout, ce qui laissait les

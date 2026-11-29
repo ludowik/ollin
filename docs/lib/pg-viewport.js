@@ -11,6 +11,15 @@
 // offset = vv.offsetTop. The bar then stays against the top edge of the visible area, keyboard up or not. Without such a
 // field the visible area IS the page and nothing is followed: iOS reports a wrong offset after a rotation (see sync).
 //
+// Whether something that takes the keyboard has the focus: the only time the visible area really differs from the page. An element
+// taken with inputmode="none" (the text sink of lib/pg-text-input.js, armed before a keyboard is asked for) has the focus WITHOUT a
+// keyboard: nothing has shrunk, and the offset iOS reports must not be followed.
+function keyboardUp() {
+    const el = document.activeElement;
+    return !!el && el.getAttribute('inputmode') !== 'none'
+        && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+}
+
 // Returns a disposer, which removes the listeners and lays the body flat again.
 export function pinToVisualViewport() {
     const vv = window.visualViewport;
@@ -18,19 +27,11 @@ export function pinToVisualViewport() {
         return () => {};
     }
     const body = document.body;
-    // Whether something that takes the keyboard has the focus: the only time the visible area really differs from the page.
-    // An element taken with inputmode="none" (the text sink of lib/pg-text-input.js, armed before a keyboard is asked for) has the
-    // focus WITHOUT a keyboard: nothing has shrunk, and the offset iOS reports must not be followed.
-    const typing = () => {
-        const el = document.activeElement;
-        return !!el && el.getAttribute('inputmode') !== 'none'
-            && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
-    };
     const sync = () => {
         // Without a keyboard the visible area IS the page, and position:fixed already fills it. The offset iOS reports after a
         // rotation is not to be followed then: it is about the height of the status bar (-53 once, +56 another time, measured on a
         // device) while nothing has scrolled, and following it left a strip above the toolbar and cut the bottom of the page.
-        const keyboard = typing();
+        const keyboard = keyboardUp();
         body.style.height = keyboard ? vv.height + 'px' : '';
         // Never negative: a rotation during the typing can report about -53, the visible area then reaching above the top of the
         // page. Nothing is painted up there, and following it would slide the toolbar into that strip (`vv 375@-53`, toolbar lost).
@@ -91,5 +92,44 @@ export function safeAreaProbe() {
         top: () => getComputedStyle(el).paddingTop,
         bottom: () => getComputedStyle(el).paddingBottom,
         remove: () => el.remove(),
+    };
+}
+
+// Keeps the page scrolled to the top. The app is a body in position:fixed with nothing to scroll, yet after a rotation iOS leaves the page
+// scrolled by about the height of the status bar (scrollY 53 measured on an iPhone, the canvas then reading 48 -> -5): the picture is
+// painted in one place and the touches are taken in another. Put back at once, and again as the sizes settle. Not while a keyboard is up:
+// iOS scrolls the page itself to show the field, and the pin above follows that.
+//
+// Returns a disposer.
+export function keepPageAtTop() {
+    const vv = window.visualViewport;
+    const reset = () => {
+        if ((window.scrollX !== 0 || window.scrollY !== 0) && !keyboardUp()) {
+            window.scrollTo(0, 0);
+        }
+    };
+    let settle = [];
+    const resync = () => {
+        reset();
+        settle.forEach(clearTimeout);
+        settle = [100, 300, 700, 1200].map((ms) => setTimeout(reset, ms));
+    };
+    const turn = screen.orientation;
+    const stop = new AbortController();
+    const opts = { signal: stop.signal };
+    window.addEventListener('scroll', reset, opts);
+    window.addEventListener('resize', resync, opts);
+    window.addEventListener('orientationchange', resync, opts);
+    if (turn) {
+        turn.addEventListener('change', resync, opts);
+    }
+    if (vv) {
+        vv.addEventListener('resize', resync, opts);
+        vv.addEventListener('scroll', reset, opts);
+    }
+    reset();
+    return () => {
+        stop.abort();
+        settle.forEach(clearTimeout);
     };
 }
