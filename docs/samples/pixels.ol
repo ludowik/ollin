@@ -1,6 +1,6 @@
 ## Perlin noise drawn pixel by pixel: a buffer of square cells (math.noise, the third dimension being
 ## time) recomputed every frame, then scaled up to the window: a smooth animated field.
-const CELL = 7            ## the smallest side of a cell of the buffer, in pixels of the window: cells are square, whatever the shape of the window
+const CELL = 6            ## the smallest side of a cell of the buffer, in pixels of the window: cells are square, whatever the shape of the window
 const MAX_CELLS = 12288   ## the most cells the buffer has, which is what the noise costs each frame: on a big window the cells grow instead
 const SCALE = 0.044   ## small = broader blobs
 
