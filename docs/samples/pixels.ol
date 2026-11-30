@@ -1,19 +1,22 @@
 ## Perlin noise drawn pixel by pixel: a buffer of square cells (math.noise, the third dimension being
 ## time) recomputed every frame, then scaled up to the window: a smooth animated field.
-const CELL = 7        ## the side of a cell of the buffer in pixels of the window: square, whatever the shape of the window
+const CELL = 7            ## the smallest side of a cell of the buffer, in pixels of the window: cells are square, whatever the shape of the window
+const MAX_CELLS = 12288   ## the most cells the buffer has, which is what the noise costs each frame: on a big window the cells grow instead
 const SCALE = 0.044   ## small = broader blobs
 
 global canvas = nil
 global lowW = 0
 global lowH = 0
+global cell = CELL
 
-## The buffer for a window of w x h, one cell for each CELL pixels each way, so that the noise is as tall as it is wide.
+## The buffer for a window of w x h, with square cells so that the noise is as tall as it is wide.
 func makeBuffer(w, h)
     if canvas <> nil then
         image.free(canvas)
     end
-    lowW = math.ceil(w / CELL)
-    lowH = math.ceil(h / CELL)
+    cell = math.max(CELL, math.sqrt(w * h / MAX_CELLS))
+    lowW = math.ceil(w / cell)
+    lowH = math.ceil(h / cell)
     canvas = image.create(lowW, lowH)
 end
 
@@ -43,7 +46,7 @@ func draw()
     image.endPixels(canvas)
 
     gfx.clear(palette.BLACK)
-    image.draw(canvas, 0, 0, lowW * CELL, lowH * CELL)
+    image.draw(canvas, 0, 0, lowW * cell, lowH * cell)
     gfx.stroke(Color(1, 1, 1))
     gfx.text("Perlin per pixel", 12, 12)
 end

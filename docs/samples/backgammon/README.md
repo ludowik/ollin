@@ -38,7 +38,8 @@ Black's under it on the right, and a tray under each for the checkers that are b
 ## Playing it
 
 - Tap the dice to throw them, a checker to choose it, and a lit point to send it there; a checker borne off goes into its own tray, or
-  is touched a second time. A move that can only be made one way is made by itself after half a second. **Undo** takes back a move of the
+  is touched a second time. A **red** point is where the chosen checker lands with both dice one after the other, and touching it plays the two moves.
+  A move that can only be made one way is made by itself after half a second. **Undo** takes back a move of the
   turn, and is not offered for the last one, which ends it.
 - **Two people** at one screen take the turns in turn; nothing is hidden from either, and the scores have a row of their own.
 - A turn that cannot be played says so and is given up after a moment, or at a touch.
