@@ -50,6 +50,7 @@ func startGame()
     hushUfo()
     popup = nil
     marchStep = 0
+    marchWait = 0
     acc = 0.0        ## the previous game's leftover would be spent on this one's first frame
     newWave()
 end
@@ -147,6 +148,17 @@ func bombsFall(dt)
     end
 end
 
+## The march: a note each time the countdown runs out, and the next wait comes from the number of aliens left (marchDelay),
+## so the beat slows and quickens with the fleet's thinning but does not follow its speed.
+func marchBeat()
+    marchWait -= 1
+    if marchWait <= 0 then
+        marchStep = marchStep % #sndMarch + 1
+        sndMarch[marchStep].play()
+        marchWait = marchDelay(alive)
+    end
+end
+
 ## One tick: the next LIVING alien advances. A dead one costs nothing, and that is the whole
 ## mechanism of the acceleration. Reaching the end of the fleet ends the pass.
 func fleetTick()
@@ -156,8 +168,6 @@ func fleetTick()
         if cursor > #fleet then
             cursor = 1
             frame = 3 - frame            ## the pass is over: the fleet changes frame
-            marchStep = marchStep % #sndMarch + 1
-            sndMarch[marchStep].play()   ## one note per pass: the beat IS the fleet's speed
             if turning then
                 turning = false
                 heading = -heading
