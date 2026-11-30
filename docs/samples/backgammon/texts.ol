@@ -63,7 +63,7 @@ const TEXTS = {
             "Un pion sur la barre doit rentrer avant tout autre coup. Il faut jouer autant de dés que possible, et le plus grand si un seul peut l'être. Sans coup possible, on passe son tour.",
             "Quand tous vos pions sont dans votre jan intérieur (en bas à gauche pour les Blancs, en bas à droite pour les Noirs), vous pouvez les sortir avec le nombre exact, ou avec un plus grand si aucun pion n'est plus loin.",
             "Une partie vaut 1 point ; 2 pour un gammon (le perdant n'a rien sorti) ; 3 pour un backgammon (il a encore un pion sur la barre ou dans le jan du gagnant).",
-            "Touchez les dés pour les lancer, un pion pour le choisir, puis une pointe éclairée pour l'y envoyer. Touchez de nouveau un pion choisi pour le sortir. Un coup qui n'a qu'une façon d'être joué est joué pour vous. Annuler reprend un coup du tour."
+            "Touchez les dés pour les lancer, un pion pour le choisir, puis une pointe éclairée pour l'y envoyer. Touchez de nouveau un pion choisi pour le sortir. Un coup qui n'a qu'une façon d'être joué est joué pour vous. Une pointe rouge montre où il arrive en jouant les deux dés l'un après l'autre : la toucher joue les deux coups. Annuler reprend un coup du tour."
         ]
     },
     en: {
@@ -120,7 +120,7 @@ const TEXTS = {
             "A checker on the bar must come back in before anything else moves. You must play as many dice as you can, and the larger one if only one can be played. With no move possible, the turn is passed.",
             "Once all your checkers are in your home board (the bottom left for White, the bottom right for Black), you can bear them off with the exact number, or with a larger one when no checker is further back.",
             "A game is worth 1 point; 2 for a gammon (the loser has borne nothing off); 3 for a backgammon (they still have a checker on the bar or in the winner's home board).",
-            "Touch the dice to throw them, a checker to choose it, then a lit point to send it there. Touch a chosen checker again to bear it off. A move that can only be played one way is played for you. Undo takes back a move of the turn."
+            "Touch the dice to throw them, a checker to choose it, then a lit point to send it there. Touch a chosen checker again to bear it off. A move that can only be played one way is played for you. A red point shows where it lands with both dice, one after the other: touch it to play both moves. Undo takes back a move of the turn."
         ]
     }
 }
