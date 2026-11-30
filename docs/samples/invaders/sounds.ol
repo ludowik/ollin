@@ -24,6 +24,11 @@ const UFO_RATE    = 14.0        ## and how fast, in swings per second
 ## The march's four notes, descending — the loop the fleet walks to.
 const MARCH_NOTES = [110, 98, 87, 78]
 
+## How long a note sounds before the arcade cuts it: four video interrupts, which is four of our ticks. The shortest wait
+## between two notes is five ticks, so even the last alien's beat leaves a gap and never overlaps. The envelope keeps
+## the proportions it had on a longer note.
+const MARCH_HOLD = 4.0 / 60.0
+
 ## The march's tempo is a TABLE, as in the arcade original (its two lists at address 1A11 and 1A21 of the ROM), not
 ## the fleet's own speed: one alien moves per tick, so a note per pass would reach sixty a second for the last alien
 ## and turn into a rattle. Each row says: from this many aliens remaining and below, wait this many ticks between two
@@ -44,7 +49,7 @@ end
 func buildSounds()
     sndMarch = []
     for f in MARCH_NOTES do
-        sndMarch.push(sound.tone(f, 0.11, "square").envelope(0.005, 0.03, 0.7, 0.04).volume(0.25))
+        sndMarch.push(sound.tone(f, MARCH_HOLD, "square").envelope(0.003, 0.02, 0.7, 0.025).volume(0.25))
     end
     ## The cannon's shot: a tone falling as it leaves, which is what makes it read as departing.
     sndShoot = sound.generate(0.16, func(t)

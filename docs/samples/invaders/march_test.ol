@@ -45,4 +45,6 @@ end
 
 ## The point of the table: the last alien walks sixty steps a second, but the beat stays an audible twelve notes a second.
 assert(60.0 / marchDelay(1) <= 12.0, "the last alien's beat is no rattle")
+## A note is cut before the next one starts, even at the fastest beat (five ticks): no overlap, so no rattle.
+assert(MARCH_HOLD < marchDelay(1) / 60.0, "a note outlasts the shortest wait between two notes")
 print("invaders march: ALL GREEN")
