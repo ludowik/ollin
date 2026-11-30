@@ -3,7 +3,7 @@
 ## The rule that makes the genre: the fleet does not move as a block. ONE alien advances per tick, so fifty-five aliens
 ## take fifty-five ticks to complete a pass and three take three. The game accelerates as it empties — a consequence of the
 ## rule, never a setting — and the wave only drops and reverses at the end of a pass, which keeps the formation square.
-## The march sound plays one note per pass, so its beat follows the fleet's speed with nothing to time it.
+## The march sound is timed apart from that speed, by the arcade's table of delays (sounds.ol).
 
 import "sprites.ol"
 import "sounds.ol"
@@ -195,6 +195,7 @@ func update(dt)
         ticks += 1
         if alive > 0 then
             fleetTick()
+            marchBeat()
             dropBomb()
         end
     end
