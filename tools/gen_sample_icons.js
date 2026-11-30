@@ -42,11 +42,32 @@ const FLAT = 3                         // a picture whose brightness varies less
 // Examples whose icon is not the plain square picture of a fresh run. `viewport` is the area the example
 // draws in (CSS px), `seed` the `data` entries stored before it starts (project scope, encoded as the
 // engine writes them: 's' + text), and `crop` the square kept, in CSS px of that area. The crop is
-// measured against the example's own layout, so it must be redone when that layout changes.
+// measured against the example's own layout, so it must be redone when that layout changes. All three are
+// optional: without `viewport` the example draws in the plain square, without `crop` the picture is
+// centre-cropped. `play(page)` drives the example after it has loaded and before the picture is taken, for one
+// whose title screen is not the picture worth showing.
 //   Blockudoku: at W = H the game picks its side-by-side layout, with the score and the buttons in a
 //   column; this wider-than-tall area gives the column layout instead, and the crop keeps the grid and the
 //   three pieces on offer, without the header. The saved game fills the grid with a few placed pieces.
 const SPECS = {
+  //   Invaders: the title screen would hide the game, so the picture is taken a few seconds into a game —
+  //   space starts it, then a few shots from a cannon that creeps sideways thin the fleet and score a little.
+  'invaders/invaders.ol': {
+    async play(page) {
+      const tap = async (key, ms) => {
+        await page.keyboard.down(key)
+        await page.waitForTimeout(ms)
+        await page.keyboard.up(key)
+      }
+      await tap('Space', 150)
+      await page.waitForTimeout(500)
+      for (let i = 0; i < 7; i++) {
+        await tap('Space', 150)
+        await page.waitForTimeout(900)
+        await tap(i < 4 ? 'ArrowRight' : 'ArrowLeft', 220)
+      }
+    },
+  },
   'blockudoku/blockudoku.ol': {
     viewport: { width: 600, height: 640 },
     seed: {
@@ -112,11 +133,12 @@ async function toIcon(tool, pngBase64, spec) {
 
 async function capture(browser, base, tool, file) {
   const spec = SPECS[file]
-  const area = spec ? spec.viewport : { width: AREA, height: AREA }
-  const ctx = await browser.newContext({ viewport: { width: area.width, height: area.height + BAR }, deviceScaleFactor: spec ? 2 : 1 })
+  const sized = spec && spec.viewport
+  const area = sized ? spec.viewport : { width: AREA, height: AREA }
+  const ctx = await browser.newContext({ viewport: { width: area.width, height: area.height + BAR }, deviceScaleFactor: sized ? 2 : 1 })
   const page = await ctx.newPage()
   try {
-    if (spec) {
+    if (spec && spec.seed) {
       // The key and the encoding are the host's (dataKey in lib/pg-run.js, the 'sample:' scope in
       // views/playground.js, the type prefixes of src/modules/data_module.cpp): redo this if they change.
       await page.addInitScript(([key, seed]) => {
@@ -141,10 +163,11 @@ async function capture(browser, base, tool, file) {
       return { skip: 'draws nothing (no canvas)' }
     }
     await page.waitForTimeout(SETTLE_LONG[file] || SETTLE)
+    if (spec && spec.play) await spec.play(page)
     const errs = await page.evaluate(() => window.__errs)
     if (errs.length) return { skip: 'error: ' + errs[0] }
     const png = (await page.locator('#canvas').screenshot()).toString('base64')
-    const icon = await toIcon(tool, png, spec)
+    const icon = await toIcon(tool, png, spec && { viewport: spec.viewport, crop: spec.crop })
     if (icon.spread < FLAT) return { skip: 'flat picture (spread ' + icon.spread.toFixed(1) + ')' }
     return { url: icon.url }
   } finally {
