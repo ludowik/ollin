@@ -1,7 +1,9 @@
 # Vectrex (work in progress)
 
 A Vectrex console written entirely in Ollin. So far: the memory bus (`bus.ol`), the Motorola 6809 (`cpu.ol`), the 6522 VIA
-(`via.ol`) and the beam that draws the vectors (`beam.ol`, shown by `vectrex.ol`). The inputs, the cartridge selection and the sound come later.
+(`via.ol`), the beam that draws the vectors (`beam.ol`), the controls (`controls.ol`: joysticks, buttons, a register file standing in
+for the sound chip) and `machine.ol`, which resets them together. `vectrex.ol` shows the screen and reads the keyboard: the arrows are
+joystick 1, A S D F its four buttons. The sound comes later; there is no cartridge selection yet (`game.bin` is the cartridge).
 
 ## The system ROM
 
@@ -25,6 +27,8 @@ could be read, so the following come from the author's knowledge of the machine:
   is a guess), the interrupt flags;
 - the analog side: port A as the DAC, the mux selects, the ramp on PB7, CA2 as zero, CB2 as blank, one unit of position per cycle per
   unit of velocity, and the screen size (about 33000 x 41000 of those units: a guess);
+- the controls: the comparator on PB5, the joystick channels, the buttons as register 14 of the sound chip (active low), and the bus
+  lines PB3 (BC1) and PB4 (BDIR) (read from the system ROM's own code, which reads the buttons with PB3 alone);
 - the Vectrex memory map: cartridge at 0000-7FFF, 1 KB of RAM at C800-CFFF seen twice, the 6522 at D000-DFFF, the system ROM
   at E000-FFFF, and the 0xFF a read gives where nothing answers.
 
@@ -32,9 +36,11 @@ What does give some confidence is the real system ROM: it runs 8 million instruc
 the model assumes (ACR 0x98: PB7 driven by T1 and a shift register shifting out under the system clock; PCR 0xCC), waits for T2 in its
 frame loop, and ends up in the Mine Storm code at E016. That shows the pieces fit together, not that every flag or cycle is exact. With the beam, the system ROM draws its power-up screen
 (the two dashed frames, the VECTREX logo, "GCE ENTERTAINING NEW IDEAS") with the right shapes and proportions: a wrong sign, axis or
-blanking level would have made it unreadable. That is a check by eye, not a measurement.
+blanking level would have made it unreadable. That is a check by eye, not a measurement. Likewise the controls: the cartridge's
+own source (Vexpawn) uses the system ROM's joystick and button routines, and in the emulator a press of button 4 takes its intro
+screen to the board with its six pawns.
 
-`bus_test.ol`, `cpu_test.ol`, `via_test.ol` and `beam_test.ol` check that the code does what those beliefs say. They cannot tell a wrong belief: an error of
+`bus_test.ol`, `cpu_test.ol`, `via_test.ol`, `beam_test.ol` and `controls_test.ol` check that the code does what those beliefs say. They cannot tell a wrong belief: an error of
 understanding sits in the code and in the test alike.
 
 **The VIA moves forward after each instruction**, not during it: a register read or written by an instruction sees the chip as it stood at
@@ -59,3 +65,4 @@ emulator), and a real system ROM that reaches its title screen.
     ./build/ollin docs/samples/vectrex/cpu_test.ol
     ./build/ollin docs/samples/vectrex/via_test.ol
     ./build/ollin docs/samples/vectrex/beam_test.ol
+    ./build/ollin docs/samples/vectrex/controls_test.ol

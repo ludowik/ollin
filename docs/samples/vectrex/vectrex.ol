@@ -1,11 +1,10 @@
-## A Vectrex console in Ollin, work in progress: so far the memory bus (bus.ol), the 6809 processor (cpu.ol), the 6522 VIA (via.ol) and the beam (beam.ol); no controls, no sound yet.
+## A Vectrex console in Ollin, work in progress: so far the memory bus (bus.ol), the 6809 processor (cpu.ol), the 6522 VIA (via.ol), the beam (beam.ol) and the controls (controls.ol); no sound yet.
 ##
 ## It runs on the console's own system ROM, bios.bin (8 KB, beside this file; its provenance is in README.md), and on a cartridge,
 ## game.bin, a cartridge (Vexpawn, under the GPL: see README.md).
 
 import "bus.ol"
-import "cpu.ol"
-import "beam.ol"
+import "machine.ol"
 
 const BIOS_FILE = "bios.bin"
 const GAME_FILE = "game.bin"
@@ -19,8 +18,6 @@ func loadRoms()
         try
             loadBios(file.read(BIOS_FILE))
             biosLoaded = true
-            cpuReset()
-            beamReset()
         catch e
             problem = e
         end
@@ -43,12 +40,40 @@ func setup()
     gfx.canvas(480, 640, "Ollin Vectrex")
     busReset()
     loadRoms()
+    if biosLoaded then
+        machineReset()
+    end
+end
+
+## Keyboard as joystick 1: the arrows, and A S D F for its four buttons.
+const BUTTON_KEYS = ["a", "s", "d", "f"]
+
+func readKeyboard()
+    var x = 0
+    var y = 0
+    if keyboard.isDown("left") then
+        x -= 128
+    end
+    if keyboard.isDown("right") then
+        x += 127
+    end
+    if keyboard.isDown("down") then
+        y -= 128
+    end
+    if keyboard.isDown("up") then
+        y += 127
+    end
+    joystick(1, x, y)
+    for i = 1, 4 do
+        button(1, i, keyboard.isDown(BUTTON_KEYS[i]))
+    end
 end
 
 func update()
     if not biosLoaded or problem <> nil then
         return
     end
+    readKeyboard()
     try
         cpuRun(math.min(math.floor(CPU_HZ * deltaTime), MAX_CYCLES_PER_FRAME))
     catch e
