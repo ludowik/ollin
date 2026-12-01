@@ -452,6 +452,7 @@ pre:hover .code-actions,
   <a href="#date">The date module</a>
   <a href="#https">The https module</a>
   <a href="#json">The json module</a>
+  <a href="#file">The file module</a>
   <a href="#image">The image module</a>
   <a href="#window">The window module</a>
 </nav>
@@ -3068,6 +3069,28 @@ bell.volume(<span class="num">0.4</span>).play()</code></pre>
 <span class="kw">var</span> back = <span class="bi">json</span>.parse(text)
 <span class="bi">print</span>(back.days[<span class="num">1</span>])               <span class="cmt">## 12.5</span></code></pre>
 <div class="callout"><code>stringify</code> writes the keys of a map <strong>in alphabetical order</strong> — a map has none of its own, and the same value must give the same text. An instance is written by its fields. A function, a number that is not finite or a map whose key is not a string cannot be written, and a value that contains itself is refused. A string literal cannot hold a double quote, so a JSON text written by hand is usually built with <code>string.fromCode(34)</code> or comes from a service.</div>
+</section>
+
+<section id="file">
+<h2>The <code>file</code> module</h2>
+<p>Reads the bytes of a binary file — a ROM, a data table, any file that is not text. Available without any <code>import</code>.</p>
+<table>
+  <thead><tr><th>Function</th><th>Description</th></tr></thead>
+  <tbody>
+    <tr><td><code>file.read(name)</code></td><td>The bytes of the file, as an <strong>array of integers from 0 to 255</strong>. The byte at offset 0 is element <strong>1</strong>, like every array. A file that cannot be found is an error that lists the places looked at</td></tr>
+    <tr><td><code>file.exists(name)</code></td><td><code>true</code> when <code>file.read</code> would find the file, <code>false</code> otherwise — a program can ask for a missing ROM instead of stopping</td></tr>
+  </tbody>
+</table>
+<pre><code><span class="kw">if not</span> file.exists(<span class="str">"bios.bin"</span>) <span class="kw">then</span>
+    <span class="bi">print</span>(<span class="str">"put bios.bin beside the program"</span>)
+<span class="kw">else</span>
+    <span class="kw">var</span> rom = file.read(<span class="str">"bios.bin"</span>)
+    <span class="bi">print</span>(#rom, rom[<span class="num">1</span>])          <span class="cmt">## the size, and the first byte</span>
+    <span class="kw">var</span> address = <span class="num">0x1000</span>
+    <span class="bi">print</span>(rom[address + <span class="num">1</span>])        <span class="cmt">## the byte at offset 0x1000: add 1</span>
+<span class="kw">end</span></code></pre>
+<div class="callout"><strong>Where the file is looked for.</strong> Like the other resources: <strong>beside the program</strong> first, then under the name as written (an absolute path is taken as it is). In the <strong>browser</strong> there is no directory to look in: the page hands the engine the files the program needs. A file is recognised by its name — a string in the code ending in <code>.bin</code>, <code>.rom</code> or <code>.dat</code> — and is downloaded from beside the example like a model or a picture; a file added through the playground's <strong>Resources</strong> picker (any extension) is a resource of the project. A name <strong>built at run time</strong> is not seen: write it out whole at least once.</div>
+<div class="callout"><strong>No size limit — and what it costs.</strong> Each byte of the file is an element of the array, which takes sixteen bytes of memory: a 64 KB ROM is 1 MB, a 100 MB file would not fit in a browser. <strong>Pictures and models are read by <code>image</code> and <code>gfx</code></strong>, not by this module, when running in the browser.</div>
 </section>
 
 <section id="image">

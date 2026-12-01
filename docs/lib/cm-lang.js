@@ -17,7 +17,7 @@ export const KEYWORDS = new Set([
 export const BUILTINS = new Set([
   'print', 'printf', 'time', 'assert', 'len', 'typeof', 'classOf', 'instanceOf', 'Color', 'Random', 'Tween', 'Osc', 'Request', 'Camera', 'Light', 'Quat',
   'math', 'gfx', 'string', 'map', 'array', 'palette', 'blend', 'window', 'image', 'keyboard', 'mouse', 'data', 'ui',
-  'tween', 'webcam', 'motion', 'https', 'json', 'coroutine',
+  'tween', 'webcam', 'motion', 'https', 'json', 'file', 'coroutine',
 ])
 
 export const ollinLang = StreamLanguage.define({

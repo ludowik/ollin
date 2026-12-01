@@ -152,7 +152,7 @@ ollin/
 │   ├── shaders/       lit.vert / lit.frag (la 3D), fxaa.frag (la composition), sdf.frag (le texte) — le GLSL, EMBARQUÉ (cf. « Shaders »)
 │   ├── modules/       modules natifs : core, math, string, color, date, window, mouse, keyboard,
 │   │                  gfx (fichiers graphics_* ; graphics_module = 2D/fenêtre/boucle + graphics3d = 3D + graphics_quat = classe Quat, frontière graphics_internal.h ; graphics_stub = nil sans raylib),
-│   │                  image (+ image_stub), ui (+ ui_stub), tween, https (+ https_internal.h : moteur web ou stub), json, + modules.h/.cpp, module_utils.h
+│   │                  image (+ image_stub), ui (+ ui_stub), tween, https (+ https_internal.h : moteur web ou stub), json, file, + modules.h/.cpp, module_utils.h
 │   │                  array_module = pseudo-méthodes des tableaux ET module global `array` (le même objet)
 │   ├── main.cpp       point d'entrée natif — pipeline Lexer | Parser | Compiler | VM
 │   └── wasm_main.cpp  point d'entrée WASM (playground)
@@ -189,6 +189,9 @@ ollin/
 │                      gltf_util.py (plomberie glTF partagée par les trois convertisseurs),
 │                      test-https-browser.js (essaie le moteur WASM du module https contre un vrai serveur HTTPS local, dans
 │                      Chromium — à la MAIN, cf. « Modules `https` et `json` »),
+│                      test-file-browser.js (essaie `file.read` dans Chromium : un exemple, le sélecteur du playground, la remise à zéro
+│                      entre deux programmes — à la MAIN) et test-github-roundtrip.js (envoie puis relit un projet par un GitHub FACTICE en
+│                      mémoire : une ressource binaire doit revenir octet pour octet — à la MAIN, sans navigateur),
 │                      test-keyboard-browser.js (essaie `keyboard.typed`, `show` et `hide` dans Chromium, clavier de
 │                      bureau puis écran tactile émulé — à la MAIN, cf. « Texte saisi »),
 │                      gen_cpp_source.py (engendre docs/samples/{lexer,parser}/cpp_source.ol — le texte des fonctions de
@@ -1713,6 +1716,15 @@ conteneur, et GitHub y est bloqué (pas de `FetchContent`).
   sur des réponses fabriquées d'après la documentation du service, et le CORS du service est supposé.
 - ⚠ **`Playwright route.fulfill` contourne CORS** : un test par `page.route` ne peut pas prouver qu'une réponse sans
   en-tête CORS est refusée ; il faut un vrai serveur (ce qu'est le script ci-dessus).
+
+## Module `file` (implémentation)
+
+> API : voir le tutoriel (section « The file module »). `file.read(nom)` rend un tableau d'entiers 0..255 (indexé à partir de 1), `file.exists(nom)` un booléen.
+
+- **Aucun plafond de taille (décision de l'utilisateur)**, donc 16 octets de mémoire par octet lu (une `Value` par élément). Un type « tampon d'octets » a été écarté : il toucherait aux tags de `Value`, au hachage, à l'égalité et à l'affichage, pour un gain nul à l'échelle d'une ROM de 64 Ko.
+- Sans raylib, donc testé en natif (`tests/regressions/modules/file.ol`, avec ses fixtures `file_*.bin` posées à côté : une ressource se cherche à côté du programme). Les octets préchargés par l'hôte (`preloadFile`) l'emportent sur le disque ; la table est vidée par `resetFiles` au début de `loadProjectIntoRuntime`, sinon un programme lirait ce que le précédent a reçu (mutation vérifiée : sans l'appel, `test-file-browser.js` échoue).
+- ⚠ **Au navigateur, un fichier n'arrive que s'il est reconnu par son NOM** (`findAssets` : une chaîne du code finissant par `.bin`, `.rom` ou `.dat`) ou s'il est une ressource du projet. Un nom construit à l'exécution n'est jamais téléchargé. Images et modèles vont dans les registres d'`image` et de `gfx.model` : `file.read` ne les lit pas sur le web, alors qu'en natif il lit n'importe quel fichier.
+- ⚠ **`pullProject` décide par une liste de TEXTE** (`TEXT_EXTS` : `ol`, `json`, `md`, `txt`), pas par une liste d'extensions binaires : tout le reste est une ressource. L'ancien code ne reconnaissait que six formats d'image et décodait le reste en UTF-8, ce qui altérait aussi les modèles `.glb` (reproduit par `tools/test-github-roundtrip.js` : échec avant, succès après). Une liste de binaires corromprait chaque format oublié.
 
 ## Polices du moteur (`engine_font.h`)
 
