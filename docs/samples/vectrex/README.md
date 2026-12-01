@@ -2,8 +2,9 @@
 
 A Vectrex console written entirely in Ollin. So far: the memory bus (`bus.ol`), the Motorola 6809 (`cpu.ol`), the 6522 VIA
 (`via.ol`), the beam that draws the vectors (`beam.ol`), the controls (`controls.ol`: joysticks, buttons, a register file standing in
-for the sound chip) and `machine.ol`, which resets them together. `vectrex.ol` shows the screen and reads the keyboard: the arrows are
-joystick 1, A S D F its four buttons. The sound comes later; there is no cartridge selection yet (`game.bin` is the cartridge).
+for the sound chip) and `machine.ol`, which resets them together. `vectrex.ol` shows the screen and reads the keyboard (the arrows are
+joystick 1, A S D F its four buttons) and the touch screen (`touchpad.ol`: an analogue stick on the left half, four buttons at the
+bottom right; they appear at the first touch, and a keyboard axis wins over the stick). The sound comes later; there is no cartridge selection yet (`game.bin` is the cartridge).
 
 ## The system ROM
 
@@ -52,6 +53,13 @@ with the code; nine were mistakes of the test, one was a real bug of the code (a
 What would settle it: running the processor against a trusted reference (a published test suite of the 6809, or a reference
 emulator), and a real system ROM that reaches its title screen.
 
+## Speed
+
+Measured on 6 million cycles of the system ROM and Vexpawn: **1.7 million cycles a second natively** and **0.66 million in the browser
+(Chromium, WebAssembly)**, against the 1.5 million a real Vectrex runs at. In the browser the console therefore runs at less than half
+speed, which a turn-based game like Vexpawn hides and an action game would not. The program caps the work of a frame
+(`MAX_CYCLES_PER_FRAME`), so a slow machine plays in slow motion instead of freezing.
+
 ## Choices the processor makes where the hardware is not defined
 
 - An illegal opcode, an illegal indexed post-byte, or EXG/TFR between an 8-bit and a 16-bit register stops with an error naming
@@ -66,3 +74,4 @@ emulator), and a real system ROM that reaches its title screen.
     ./build/ollin docs/samples/vectrex/via_test.ol
     ./build/ollin docs/samples/vectrex/beam_test.ol
     ./build/ollin docs/samples/vectrex/controls_test.ol
+    ./build/ollin docs/samples/vectrex/touchpad_test.ol

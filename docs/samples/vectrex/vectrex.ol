@@ -5,6 +5,7 @@
 
 import "bus.ol"
 import "machine.ol"
+import "touchpad.ol"
 
 const BIOS_FILE = "bios.bin"
 const GAME_FILE = "game.bin"
@@ -38,6 +39,7 @@ const MAX_CYCLES_PER_FRAME = 100000
 
 func setup()
     gfx.canvas(480, 640, "Ollin Vectrex")
+    gfx.fitArea()
     busReset()
     loadRoms()
     if biosLoaded then
@@ -45,10 +47,11 @@ func setup()
     end
 end
 
-## Keyboard as joystick 1: the arrows, and A S D F for its four buttons.
+## Joystick 1 from the keyboard (the arrows, and A S D F for the four buttons) and from the touch pad: what the keyboard says wins on
+## an axis it moves, a button is down if either holds it.
 const BUTTON_KEYS = ["a", "s", "d", "f"]
 
-func readKeyboard()
+func readControls()
     var x = 0
     var y = 0
     if keyboard.isDown("left") then
@@ -63,17 +66,29 @@ func readKeyboard()
     if keyboard.isDown("up") then
         y += 127
     end
-    joystick(1, x, y)
+    joystick(1, x <> 0 and x or stickX(), y <> 0 and y or stickY())
     for i = 1, 4 do
-        button(1, i, keyboard.isDown(BUTTON_KEYS[i]))
+        button(1, i, keyboard.isDown(BUTTON_KEYS[i]) or buttonHeld(i))
     end
+end
+
+func touch.pressed(id, x, y)
+    padPressed(id, x, y)
+end
+
+func touch.moved(id, x, y)
+    padMoved(id, x, y)
+end
+
+func touch.released(id, x, y)
+    padReleased(id)
 end
 
 func update()
     if not biosLoaded or problem <> nil then
         return
     end
-    readKeyboard()
+    readControls()
     try
         cpuRun(math.min(math.floor(CPU_HZ * deltaTime), MAX_CYCLES_PER_FRAME))
     catch e
@@ -88,12 +103,26 @@ func line(text, y, size, color)
     gfx.text(text, CX, y)
 end
 
+## The picture's place: the largest 33 x 41 rectangle the area holds, centred, or at the top while the touch controls need the room below.
+func screenRect()
+    var w = math.min(W, H * SCREEN_W / SCREEN_H)
+    var h = w * SCREEN_H / SCREEN_W
+    var y = (H - h) / 2
+    if touchSeen and H - h >= 150 then
+        y = 0
+    end
+    return (W - w) / 2, y, w, h
+end
+
 func drawBeam()
-    var k = math.min(W / SCREEN_W, H / SCREEN_H)
+    var left, top, w, h = screenRect()
+    var k = w / SCREEN_W
+    var cx = left + w / 2
+    var cy = top + h / 2
     for ln in beamLines do
         var v = ln[5] / 127
         gfx.stroke(Color(v, v, v), 2)
-        gfx.line(CX + ln[1] * k, CY - ln[2] * k, CX + ln[3] * k, CY - ln[4] * k)
+        gfx.line(cx + ln[1] * k, cy - ln[2] * k, cx + ln[3] * k, cy - ln[4] * k)
     end
 end
 
@@ -101,6 +130,13 @@ func draw()
     gfx.clear(palette.BLACK)
     if biosLoaded and problem == nil then
         drawBeam()
+        drawPad()
+        if not touchSeen and elapsedTime < 8 then
+            gfx.noStroke()
+            gfx.fontSize(13)
+            gfx.fill(Color(1, 1, 1, 0.5))
+            gfx.text("arrows and A S D F, or touch the screen", CX, H - 16)
+        end
         return
     end
     line("OLLIN VECTREX", 90, 32, palette.WHITE)
