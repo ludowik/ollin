@@ -1061,8 +1061,6 @@ async function setEntry(path) {
 }
 
 // Resources (images, models…).
-const IMG_EXT = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp']
-
 function resMime(ext) {
   const e = (ext || '').toLowerCase()
   return e === 'jpg' ? 'image/jpeg' : 'image/' + e
@@ -1095,7 +1093,7 @@ function showResource(name) {
   head.appendChild(close)
   resView.appendChild(head)
 
-  if (IMG_EXT.includes(ext)) {
+  if (Run.IMAGE_EXTS.includes(ext)) {
     const frame = document.createElement('div'); frame.className = 'res-frame'
     const img = document.createElement('img')
     img.src = 'data:' + resMime(ext) + ';base64,' + (r.b64 || '')
