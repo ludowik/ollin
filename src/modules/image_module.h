@@ -13,6 +13,9 @@ void image_preload(const std::string& name, const std::vector<uint8_t>& bytes,
 // Convenience: decode base64 then preload. ext without dot, e.g. "png".
 void image_preload_b64(const std::string& name, const std::string& b64, const std::string& ext);
 
+// Forgets the preloaded bytes: the host empties them before each run, so a program never loads what the previous one was given.
+void image_preload_reset();
+
 // Shared base64 codec: the decoder preloads every kind of resource (images, 3D models), the
 // encoder hands a screenshot to the JS host — a raw binary string would be re-encoded as UTF-8 by
 // embind, and thus corrupted.

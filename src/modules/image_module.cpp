@@ -176,6 +176,10 @@ void image_preload_b64(const std::string& name, const std::string& b64, const st
     image_preload(name, b64decode(b64), dot_ext);
 }
 
+void image_preload_reset() {
+    s_preloaded.clear();
+}
+
 void image_reset() {
     bool gl = IsWindowReady();
     for (auto& [id, h] : s_images) {

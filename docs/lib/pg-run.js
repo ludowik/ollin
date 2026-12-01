@@ -66,8 +66,8 @@ export function loadProjectIntoRuntime(m, project) {
     // otherwise, in the shared WASM instance, the sources of a previously run project would
     // stay importable, and the imports would be stale.
     if (m.resetSources) m.resetSources()
-    // The data files too: a program never reads what the previous one was given.
-    if (m.resetFiles) m.resetFiles()
+    // The pictures, models and data files too: a program never loads what the previous one was given.
+    if (m.resetResources) m.resetResources()
     if (!project) return
     for (const path in (project.files || {})) {
       if (path === MANIFEST) continue
