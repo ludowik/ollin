@@ -9,7 +9,11 @@ A Vectrex console written entirely in Ollin. So far: the memory bus (`bus.ol`), 
 from `rom.dat` in the vecx emulator's repository (github.com/jhawthorn/vecx); SHA-1 `65d07426b520ddd3115d40f255511e0fd2e20ae7`.
 It is not our work: the Vectrex belongs to its rights holders. RetroPie reports that Smith Engineering allowed the free,
 non-commercial distribution of the original Vectrex ROMs in 1992; this was not checked at the source, and it covers neither
-commercial use nor third-party games. Put a cartridge as `game.bin` beside it to run a game.
+commercial use nor third-party games. ## The cartridge
+
+`game.bin` is **Vexpawn**, a game of Hexpawn (pawns on a 3x3 board, the Vectrex learns from its games) by Kokovec, taken as
+`Binary/Vexpawn.bin` from github.com/Kokovec/Vexpawn at commit `ea0e40a5b37ea98bea533361d7ce01ccac7bc2c3`; SHA-1 `7287b93dd150bb15ab4cb8536ee4d0262a6bce67`. It is released under the GNU GPL
+version 3, whose text is in `LICENSE-vexpawn`; the sources are in that repository. Any other cartridge of up to 32 KB can replace it.
 
 ## What is verified, and what is not
 
