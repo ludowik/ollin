@@ -230,6 +230,8 @@ export async function init(ctx) {
           return
         }
         canvas.style.display = 'none'
+        // An empty engine, as for any run: the sources and the data files the previous program was given are not this one's.
+        Run.loadProjectIntoRuntime(ollin, null)
         // Shared execution: it handles try/catch, graphics frame errors and a top-level error
         // arising after the canvas is open.
         Run.runProgram(ollin, text, canvas, {

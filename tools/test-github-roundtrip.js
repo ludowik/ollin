@@ -80,6 +80,10 @@ const project = {
     'noext': { b64: b64(everyByte), ext: 'noext' },
     'ship.glb': { b64: b64(everyByte.subarray(3, 90)), ext: 'glb' },
     'logo.png': { b64: b64(Buffer.from([0x89, 0x50, 0x4E, 0x47, 0, 255])), ext: 'png' },
+    // Resources that LOOK like text: what makes a file a source is the role it was pushed in, not its extension.
+    'level.txt': { b64: b64(Buffer.from([0x31, 0xFF, 0xFE, 0x0A])), ext: 'txt' },
+    'map.json': { b64: b64(Buffer.from('{"w":3}\n')), ext: 'json' },
+    'notes.md': { b64: b64(Buffer.from('# caf\u00e9 \xff')), ext: 'md' },
   },
 }
 
@@ -100,6 +104,6 @@ const project = {
     const r = back.resources[name]
     check(name + ' comes back as a resource, byte for byte', !!r && r.b64 === project.resources[name].b64 && !(name in back.files))
   }
-  check('nothing else came back', Object.keys(back.files).length === 2 && Object.keys(back.resources).length === 5)
+  check('nothing else came back', Object.keys(back.files).length === 2 && Object.keys(back.resources).length === 8)
   process.exit(failed ? 1 : 0)
 })().catch((e) => { console.log('FAIL ' + e.message); process.exit(1) })
