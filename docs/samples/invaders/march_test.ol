@@ -42,6 +42,9 @@ delays(3, 9)
 delays(2, 7)
 delays(1, 5)
 
+## With no alien left the wait is the last row's: the table never answers nothing (marchBeat does not ask then, but a caller may).
+assert(marchDelay(0) == 5, "no alien left still has a wait")
+
 ## The beat only ever speeds up as the fleet thins out.
 var last = marchDelay(55)
 for n = 54, 1, -1 do
