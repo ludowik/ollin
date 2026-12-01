@@ -31,8 +31,9 @@ const MARCH_HOLD = 4.0 / 60.0
 
 ## The march's tempo is a TABLE, as in the arcade original (its two lists at address 1A11 and 1A21 of the ROM), not
 ## the fleet's own speed: one alien moves per tick, so a note per pass would reach sixty a second for the last alien
-## and turn into a rattle. Each row says: from this many aliens remaining and below, wait this many ticks between two
-## notes. The first row that fits wins, which is how the ROM searches it, and the last alien still gets twelve notes a second.
+## and turn into a rattle. Each row says: with at least this many aliens remaining (and fewer than the row above asks), wait
+## this many ticks between two notes. The first row that fits wins, which is how the ROM searches it, and the last alien
+## still gets twelve notes a second.
 const MARCH_ALIVE = [50, 43, 36, 28, 22, 17, 13, 10, 8, 7, 6, 5, 4, 3, 2, 1]
 const MARCH_DELAY = [52, 46, 39, 34, 28, 24, 21, 19, 16, 14, 13, 12, 11, 9, 7, 5]
 
