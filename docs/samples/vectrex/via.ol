@@ -198,11 +198,36 @@ func advanceSr(n)
     end
 end
 
-## Moves the chip forward by `n` cycles.
+## The beam's hooks: a function the owner of the screen sets (beam.ol), or nil. The tick hook is called with the number of cycles about
+## to pass during which no pin changes, BEFORE the chip moves; the write hook after a write to a port or a direction register.
+global viaTickHook = nil
+global viaWriteHook = nil
+
+## The cycles before something a pin shows can change: a T1 underflow drives PB7, a shifted bit drives CB2.
+func cyclesToPinChange(n)
+    var step = n
+    if (viaAcr & 0x80) <> 0 then
+        var t1 = viaT1Reload and 1 or viaT1 + 1
+        step = math.min(step, t1)
+    end
+    if viaSrLeft > 0 and shiftsOut() then
+        step = math.min(step, SR_CYCLES_PER_BIT - viaSrCycles)
+    end
+    return step
+end
+
+## Moves the chip forward by `n` cycles, in pieces over which the pins stay as they are.
 func viaAdvance(n)
-    advanceT1(n)
-    advanceT2(n)
-    advanceSr(n)
+    while n > 0 do
+        var step = cyclesToPinChange(n)
+        if viaTickHook <> nil then
+            viaTickHook(step)
+        end
+        advanceT1(step)
+        advanceT2(step)
+        advanceSr(step)
+        n -= step
+    end
 end
 
 ## ── The registers ────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -304,5 +329,8 @@ func viaWrite(reg, v)
         else
             viaIer = viaIer & ~v & 0x7F
         end
+    end
+    if viaWriteHook <> nil and (reg <= REG_DDRA or reg == REG_ORA2) then
+        viaWriteHook()
     end
 end
