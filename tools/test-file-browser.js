@@ -4,6 +4,7 @@
 //    with a plain Content-Type, so the check is also that no text decoding has touched it.
 //  - A file uploaded through the playground's Resources picker (any extension) reaches file.read, and is the project's
 //    own resource.
+//  - The picker refuses a resource named like a source file or the manifest (it would come back from a sync as one).
 //  - What one program was given, the next does not see: a sample run afterwards in the same page finds nothing, and neither does
 //    an example of the tutorial (the tutorial runs a program without going through a project).
 // By hand, like test-https-browser.js (no browser in tests/run.sh):  NODE_PATH=$(npm root -g) node tools/test-file-browser.js
@@ -122,6 +123,13 @@ server.listen(0, '127.0.0.1', async () => {
     await pg.waitForTimeout(5000)
     await hook(pg)
     check('a file picked in the playground reaches file.read', await message(pg), expected)
+
+    // A resource called like a source file would come back from a sync as a source: the picker refuses it.
+    let refusal = ''
+    pg.once('dialog', (d) => { refusal = d.message(); d.dismiss() })
+    await pg.setInputFiles('#img-file-input', { name: 'data.ol', mimeType: 'text/plain', buffer: Buffer.from('print(1)') })
+    await pg.waitForTimeout(500)
+    check('a resource named like a source file is refused', refusal.includes('"data.ol" cannot be a resource') && !(await pg.evaluate(() => (document.getElementById('res-list')?.textContent || '').includes('data.ol'))) ? 'refused' : refusal || 'accepted', 'refused')
 
     // 3. The tutorial runs its examples on the same engine and does not go through a project (it comes right after the playground's run: a sample run in between would empty the table itself): it must not see the file either.
     // The example of the file module asks for bios.bin and prints what it finds.

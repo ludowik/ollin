@@ -28,21 +28,32 @@ export function loadDataInto(m) {
   m.dataLoad(p, g)
 }
 
-// The pictures the engine decodes: the extensions image.load accepts, the ones findImages looks for, and the ones the
-// playground shows as a picture.
-export const IMAGE_EXTS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp']
+// What the engine makes of a resource is decided by its extension, here and nowhere else: the router below, the recognition
+// of the names a program writes (findAssets) and the playground's preview all read these three lists.
+const MODEL_EXTS = ['obj', 'gltf', 'glb']
+const IMAGE_EXTS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp']
+const DATA_EXTS  = ['bin', 'rom', 'dat']     // the ones a name alone gives away; any other extension reaches file.read only as a resource
+
+// 'model', 'image', or 'file' (any other data).
+export function resourceKind(ext) {
+  ext = (ext || '').toLowerCase()
+  if (MODEL_EXTS.includes(ext)) return 'model'
+  return IMAGE_EXTS.includes(ext) ? 'image' : 'file'
+}
 
 // Hands the engine one resource under the name a script will ask for: 3D models (OBJ, GLTF, GLB) go to
 // preloadModel, pictures to preloadImage, and anything else — a ROM, any data file — to preloadFile, where
 // file.read finds its bytes. Shared by every way a resource reaches the engine.
 export function preloadResource(m, name, b64, ext) {
-  ext = (ext || '').toLowerCase()
-  if (['obj', 'gltf', 'glb'].includes(ext)) {
-    if (m.preloadModel) m.preloadModel(name, b64, ext)
-  } else if (IMAGE_EXTS.includes(ext)) {
-    if (m.preloadImage) m.preloadImage(name, b64, ext)
-  } else if (m.preloadFile) {
-    m.preloadFile(name, b64)
+  switch (resourceKind(ext)) {
+    case 'model':
+      if (m.preloadModel) m.preloadModel(name, b64, ext.toLowerCase())
+      break
+    case 'image':
+      if (m.preloadImage) m.preloadImage(name, b64, ext.toLowerCase())
+      break
+    default:
+      if (m.preloadFile) m.preloadFile(name, b64)
   }
 }
 
@@ -347,11 +358,10 @@ function findAssets(code, exts) {
   return out
 }
 
-const findModels = (code) => findAssets(code, 'obj|glb|gltf')
+const findModels = (code) => findAssets(code, MODEL_EXTS.join('|'))
 // image.loadData (embedded base64) has no asset to collect, and so is not concerned.
 const findImages = (code) => findAssets(code, IMAGE_EXTS.join('|'))
-// The data files a script reads with file.read: only these extensions are recognised by their name alone.
-const findDataFiles = (code) => findAssets(code, 'bin|rom|dat')
+const findDataFiles = (code) => findAssets(code, DATA_EXTS.join('|'))
 // Every binary asset a code names, once each, and the extension of one of them.
 const assetNames = (code) => [...new Set([...findModels(code), ...findImages(code), ...findDataFiles(code)])]
 export const assetExt = (name) => name.split('.').pop().toLowerCase()
