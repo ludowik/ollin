@@ -1,0 +1,136 @@
+// Tries the file module against the WASM engine in Chromium.
+//  - A data file a program names (a literal "…bin" in its code) is downloaded beside the program, like a model or a picture,
+//    and file.read gives its bytes exactly: every value 0..255 and a NUL, nothing converted. The file is served from memory
+//    with a plain Content-Type, so the check is also that no text decoding has touched it.
+//  - A file uploaded through the playground's Resources picker (any extension) reaches file.read, and is the project's
+//    own resource.
+//  - What one program was given, the next does not see: a sample run afterwards in the same page finds nothing.
+// By hand, like test-https-browser.js (no browser in tests/run.sh):  NODE_PATH=$(npm root -g) node tools/test-file-browser.js
+// The programs and the data are served from memory, so nothing is added to docs/samples.
+const { chromium } = require('playwright')
+const http = require('http')
+const fs = require('fs')
+const path = require('path')
+
+const root = path.join(__dirname, '..', 'docs')
+const mime = { '.js': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.html': 'text/html',
+               '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ol': 'text/plain' }
+
+// Every byte once, then a NUL and 0xFF again: a text decoding would change the high ones, and a C string would stop at the NUL.
+const DATA = Buffer.from([...Array(256).keys(), 0, 255])
+const SUM = DATA.reduce((a, b) => a + b, 0)
+
+// Reads the file and reports on a click (the harness reads the message of the frame error).
+const program = (name) => `
+global report = ""
+func setup()
+    var bytes = file.read("${name}")
+    var sum = 0
+    for b in bytes do
+        sum += b
+    end
+    report = "N=" + #bytes + " SUM=" + sum + " FIRST=" + bytes[1] + " HIGH=" + bytes[256] + " LAST=" + bytes[#bytes]
+end
+func mouse.pressed(x, y)
+    assert(false, report)
+end
+func draw()
+    gfx.clear(palette.BLACK)
+end
+`
+const absent = `
+global report = ""
+func setup()
+    report = "EXISTS=" + file.exists("upload.rom")
+end
+func mouse.pressed(x, y)
+    assert(false, report)
+end
+func draw()
+    gfx.clear(palette.BLACK)
+end
+`
+const PROBE = '/samples/_file_probe.ol'
+const ABSENT = '/samples/_file_absent.ol'
+
+const server = http.createServer((req, res) => {
+  const url = decodeURIComponent(req.url.split('?')[0])
+  const served = {
+    [PROBE]: ['text/plain', program('_file_probe.bin')],
+    [ABSENT]: ['text/plain', absent],
+    '/samples/_file_probe.bin': ['application/octet-stream', DATA],
+  }
+  if (served[url]) {
+    res.writeHead(200, { 'content-type': served[url][0] })
+    return res.end(served[url][1])
+  }
+  const file = path.join(root, url.endsWith('/') ? url + 'index.html' : url)
+  fs.readFile(file, (err, data) => {
+    if (err) {
+      res.writeHead(404)
+      return res.end()
+    }
+    res.writeHead(200, { 'content-type': mime[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' })
+    res.end(data)
+  })
+})
+
+const expected = `N=258 SUM=${SUM} FIRST=0 HIGH=255 LAST=255`
+
+server.listen(0, '127.0.0.1', async () => {
+  const base = `http://127.0.0.1:${server.address().port}/index.html`
+  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--no-sandbox'] })
+  let failed = false
+  const check = (name, got, want) => {
+    const ok = got === want
+    console.log((ok ? 'OK   ' : 'FAIL ') + name + (ok ? '' : `\n     expected: ${want}\n     got:      ${got}`))
+    if (!ok) failed = true
+  }
+  const hook = (page) => page.evaluate(() => { window.__message = null; window.__ollinFrameError = (m) => { window.__message = m } })
+  const message = async (page) => {
+    await page.locator('#canvas').click({ delay: 150 })
+    await page.waitForTimeout(400)
+    const m = await page.evaluate(() => window.__message)
+    return m && m.replace(/^.*?: /, '')
+  }
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 900, height: 600 } })).newPage()
+
+    // 1. A sample: the data file is found beside the program and handed over before the run.
+    await page.goto(`${base}#/run${PROBE.replace('/samples/', '/sample/')}`)
+    await page.waitForTimeout(5000)
+    await hook(page)
+    check('a data file beside a sample reaches file.read, byte for byte', await message(page), expected)
+
+    // 2. A file uploaded through the playground's picker, whatever its extension, is a resource of the project.
+    // A page of its own: the playground's run must start from a fresh engine, as a visitor's does.
+    const pg = await (await browser.newContext({ viewport: { width: 900, height: 600 } })).newPage()
+    await pg.goto(`${base}#/playground`)
+    await pg.waitForFunction(() => window.__ollinView, null, { timeout: 20000 })
+    await pg.setInputFiles('#img-file-input', { name: 'upload.rom', mimeType: 'application/octet-stream', buffer: DATA })
+    await pg.waitForTimeout(500)
+    await pg.evaluate((code) => {
+      const v = window.__ollinView
+      v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: code } })
+    }, program('upload.rom'))
+    await pg.waitForSelector('#run-btn:not([disabled])', { timeout: 30000 })
+    await pg.click('#run-btn')
+    await pg.waitForTimeout(5000)
+    await hook(pg)
+    check('a file picked in the playground reaches file.read', await message(pg), expected)
+
+    // 3. What that program was given is gone for the next one: a sample run next, in the SAME page (one shared engine),
+    // finds nothing of the project's upload.
+    await pg.evaluate((hash) => { location.hash = hash }, `#/run${ABSENT.replace('/samples/', '/sample/')}`)
+    await pg.waitForTimeout(5000)
+    await hook(pg)
+    check('a program does not see the file the previous one was given', await message(pg), 'EXISTS=false')
+  } catch (e) {
+    console.log('FAIL ' + e.message)
+    failed = true
+  } finally {
+    await browser.close()
+    server.close()
+    process.exit(failed ? 1 : 0)
+  }
+})

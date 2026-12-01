@@ -28,14 +28,20 @@ export function loadDataInto(m) {
   m.dataLoad(p, g)
 }
 
+// The pictures the engine decodes: the extensions image.load accepts, and the ones findImages looks for.
+const IMAGE_EXTS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp']
+
 // Hands the engine one resource under the name a script will ask for: 3D models (OBJ, GLTF, GLB) go to
-// preloadModel, anything else is an image. Shared by every way a resource reaches the engine.
+// preloadModel, pictures to preloadImage, and anything else — a ROM, any data file — to preloadFile, where
+// file.read finds its bytes. Shared by every way a resource reaches the engine.
 export function preloadResource(m, name, b64, ext) {
   ext = (ext || '').toLowerCase()
   if (['obj', 'gltf', 'glb'].includes(ext)) {
     if (m.preloadModel) m.preloadModel(name, b64, ext)
-  } else if (m.preloadImage) {
-    m.preloadImage(name, b64, ext)
+  } else if (IMAGE_EXTS.includes(ext)) {
+    if (m.preloadImage) m.preloadImage(name, b64, ext)
+  } else if (m.preloadFile) {
+    m.preloadFile(name, b64)
   }
 }
 
@@ -48,6 +54,8 @@ export function loadProjectIntoRuntime(m, project) {
     // otherwise, in the shared WASM instance, the sources of a previously run project would
     // stay importable, and the imports would be stale.
     if (m.resetSources) m.resetSources()
+    // The data files too: a program never reads what the previous one was given.
+    if (m.resetFiles) m.resetFiles()
     if (!project) return
     for (const path in (project.files || {})) {
       if (path === MANIFEST) continue
@@ -340,9 +348,11 @@ function findAssets(code, exts) {
 
 const findModels = (code) => findAssets(code, 'obj|glb|gltf')
 // image.loadData (embedded base64) has no asset to collect, and so is not concerned.
-const findImages = (code) => findAssets(code, 'png|jpg|jpeg|gif|webp|bmp')
+const findImages = (code) => findAssets(code, IMAGE_EXTS.join('|'))
+// The data files a script reads with file.read: only these extensions are recognised by their name alone.
+const findDataFiles = (code) => findAssets(code, 'bin|rom|dat')
 // Every binary asset a code names, once each, and the extension of one of them.
-const assetNames = (code) => [...new Set([...findModels(code), ...findImages(code)])]
+const assetNames = (code) => [...new Set([...findModels(code), ...findImages(code), ...findDataFiles(code)])]
 export const assetExt = (name) => name.split('.').pop().toLowerCase()
 
 // Builds a complete PROJECT from a sample of the repository: the entry file, all its transitive

@@ -2374,12 +2374,13 @@ helpOverlay?.addEventListener('click', e => { if (e.target === helpOverlay) clos
 const reloadBtn = document.getElementById('reload-btn')
 reloadBtn.addEventListener('click', hardReload)   // the shared hard reload (pg-run.js, through ctx)
 
-// Image upload. Images are handled ONLY through the rail's "Resources" section, as the files are:
+// Resource upload — pictures, models, and any data file (a ROM) that file.read will read. They are handled
+// ONLY through the rail's "Resources" section, as the files are:
 // the "＋" opens this hidden picker. There is no dedicated button in the toolbar, which keeps it
 // consistent with the files, resources being used less often.
 const imgFileInput = document.getElementById('img-file-input')
 
-// The images loaded become RESOURCES of the active project, and are persisted.
+// The files loaded become RESOURCES of the active project, and are persisted.
 imgFileInput.addEventListener('change', () => {
   const files = Array.from(imgFileInput.files)
   if (!files.length || !currentProject || isExample()) return
