@@ -28,8 +28,9 @@ export function loadDataInto(m) {
   m.dataLoad(p, g)
 }
 
-// The pictures the engine decodes: the extensions image.load accepts, and the ones findImages looks for.
-const IMAGE_EXTS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp']
+// The pictures the engine decodes: the extensions image.load accepts, the ones findImages looks for, and the ones the
+// playground shows as a picture.
+export const IMAGE_EXTS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp']
 
 // Hands the engine one resource under the name a script will ask for: 3D models (OBJ, GLTF, GLB) go to
 // preloadModel, pictures to preloadImage, and anything else — a ROM, any data file — to preloadFile, where
