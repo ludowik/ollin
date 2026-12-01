@@ -13,19 +13,15 @@
 //
 // The Open-Meteo service the weather sample asks is NOT reached: there is no network in the usual container, so what
 // the sample does with a real answer is only tried on answers written to look like the service's.
-const http = require('http')
 const https = require('https')
 const fs = require('fs')
 const os = require('os')
 const path = require('path')
 const { execFileSync } = require('child_process')
 const { chromium } = require('playwright')
+const { serveDocs } = require('./serve-docs')
 
 const ROOT = path.resolve(__dirname, '..', 'docs')
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
-               '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.png': 'image/png', '.ol': 'text/plain',
-               '.webmanifest': 'application/json' }
-
 function certificate() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ollin-https-'))
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', path.join(dir, 'k.pem'),
@@ -34,15 +30,7 @@ function certificate() {
   return { key: fs.readFileSync(path.join(dir, 'k.pem')), cert: fs.readFileSync(path.join(dir, 'c.pem')) }
 }
 
-const site = http.createServer((req, res) => {
-  let p = decodeURIComponent(req.url.split('?')[0])
-  if (p.endsWith('/')) p += 'index.html'
-  fs.readFile(path.join(ROOT, p), (err, data) => {
-    if (err) { res.writeHead(404); res.end(); return }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' })
-    res.end(data)
-  })
-})
+const site = serveDocs()
 
 const api = https.createServer(certificate(), (req, res) => {
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }

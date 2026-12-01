@@ -189,6 +189,8 @@ ollin/
 │                      gltf_util.py (plomberie glTF partagée par les trois convertisseurs),
 │                      test-https-browser.js (essaie le moteur WASM du module https contre un vrai serveur HTTPS local, dans
 │                      Chromium — à la MAIN, cf. « Modules `https` et `json` »),
+│                      serve-docs.js (le serveur statique de `docs/` que partagent les outils à la main : un seul tableau de types, des contenus
+│                      servis de la mémoire pour les programmes d'essai),
 │                      test-file-browser.js (essaie `file.read` dans Chromium : un exemple, le sélecteur du playground, la remise à zéro
 │                      entre deux programmes — à la MAIN) et test-github-roundtrip.js (envoie puis relit un projet par un GitHub FACTICE en
 │                      mémoire : une ressource binaire doit revenir octet pour octet — à la MAIN, sans navigateur),
