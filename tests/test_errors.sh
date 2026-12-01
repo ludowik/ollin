@@ -514,6 +514,11 @@ check_error "json.stringify of a function" \
     'json.stringify(func() return 1 end)' \
     "cannot write a function"
 
+check_error "file.read of a missing file, with its line" \
+    'var rom = 1
+file.read("no_such_rom.bin")' \
+    "no_such_rom.bin' not found"
+
 check_error "tween.to with zero duration" \
     'global o = {x: 0}
 tween.to(o, {x: 1}, 0)' \
