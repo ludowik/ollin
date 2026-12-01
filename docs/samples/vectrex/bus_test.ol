@@ -59,11 +59,12 @@ assert(read8(0x9000) == UNMAPPED, "a write to nowhere is lost")
 
 ## ── The VIA: D000-DFFF, sixteen registers that repeat ────────────────────────────────────────────────────────────────────
 busReset()
-write8(0xD005, 0x77)
-assert(read8(0xD005) == 0x77 and viaRegs[6] == 0x77, "the register is the low four bits of the address")
-assert(read8(0xD015) == 0x77 and read8(0xDFF5) == 0x77, "and the sixteen repeat all through D000-DFFF")
-write8(0xD80F, 0x01)
-assert(read8(0xD00F) == 0x01)
+write8(0xD003, 0xFF)       ## DDRA: port A all output
+write8(0xD001, 0x5A)
+assert(read8(0xD001) == 0x5A, "an output register reads back through its pins")
+assert(read8(0xD011) == 0x5A and read8(0xDFF1) == 0x5A, "the sixteen registers repeat all through D000-DFFF")
+write8(0xD81F, 0x00)       ## D81F is register F: port A again
+assert(read8(0xD001) == 0x00, "and the repeats are the same registers")
 assert(read8(0xCFFF) == 0x00 and read8(0xE000) == 0xCC, "the neighbours are not the VIA")
 
 ## ── Sixteen bits, big endian ─────────────────────────────────────────────────────────────────────────────────────────────

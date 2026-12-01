@@ -14,27 +14,16 @@ const BIOS_BASE  = 0xE000
 const BIOS_SIZE  = 0x2000
 const UNMAPPED   = 0xFF        ## what the bus gives where nothing is wired: not known
 
+import "via.ol"
+
 global mem = [0].repeat(0x10000 + 1)
 
-## Stands in for the 6522 until it exists (via.ol): sixteen plain bytes.
-global viaRegs = [0].repeat(16)
-
-func viaRead(reg)
-    return viaRegs[reg + 1]
-end
-
-func viaWrite(reg, value)
-    viaRegs[reg + 1] = value
-end
-
-## Power on: the RAM and the VIA stand at zero; the ROMs stay where they were loaded.
+## Power on: the RAM stands at zero and the VIA is reset; the ROMs stay where they were loaded.
 func busReset()
     for i = RAM_BASE, RAM_END - 1 do
         mem[i + 1] = 0
     end
-    for i = 1, 16 do
-        viaRegs[i] = 0
-    end
+    viaReset()
 end
 
 func loadBios(bytes)

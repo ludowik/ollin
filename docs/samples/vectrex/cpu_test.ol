@@ -725,6 +725,19 @@ irqLine = false
 step()
 checkHex("RTI after CWAI", regPC, START + 2)
 
+## The VIA's interrupt reaches the processor, and time passes in the VIA as instructions run.
+boot([0x86, 0xC0, 0xB7, 0xD0, 0x0E, 0x86, 0x04, 0xB7, 0xD0, 0x04, 0x7F, 0xD0, 0x05, 0x12, 0x12])   ## enable T1, load 4, start, NOPs
+handler(0xCA00, [0x3B])
+step()
+step()
+step()
+step()
+check("T1 not started yet", viaIrq(), false)
+cycles("CLR T1 high starts T1", 7)
+check("the instruction's cycles moved the VIA on: T1 has underflowed", viaIrq(), true)
+cycles("the VIA's IRQ is taken before the next instruction", 19)
+checkHex("the IRQ vector", regPC, 0xCA00)
+
 ## ── Reset, and what is refused ───────────────────────────────────────────────────────────────────────────────────────────────
 boot([0x12])
 cpuReset()
