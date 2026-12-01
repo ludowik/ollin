@@ -20,6 +20,35 @@ function keyboardUp() {
         && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 }
 
+// Runs `action` as the sizes settle after a rotation, the case the visualViewport events do not cover: iOS may fire neither of
+// them, or fire them with the sizes of the orientation just left, and whatever `action` lays out would keep the old ones. The
+// window's own events catch the turn, and the sizes are read again at 100, 300, 700 and 1200 ms. Nothing runs now: the caller
+// does its first pass itself. Returns `resync` (the action at once, then again as the sizes settle) for any other event that
+// means the same, and `dispose`, which removes the listeners and the pending timers. One place for the delays: the two uses
+// below must keep the same pace.
+function settleAfterTurn(action) {
+    let settle = [];
+    const resync = () => {
+        action();
+        settle.forEach(clearTimeout);
+        settle = [100, 300, 700, 1200].map((ms) => setTimeout(action, ms));
+    };
+    const stop = new AbortController();
+    const opts = { signal: stop.signal };
+    window.addEventListener('resize', resync, opts);
+    window.addEventListener('orientationchange', resync, opts);
+    if (screen.orientation) {
+        screen.orientation.addEventListener('change', resync, opts);
+    }
+    return {
+        resync,
+        dispose: () => {
+            stop.abort();
+            settle.forEach(clearTimeout);
+        },
+    };
+}
+
 // Returns a disposer, which removes the listeners and lays the body flat again.
 export function pinToVisualViewport() {
     const vv = window.visualViewport;
@@ -37,17 +66,7 @@ export function pinToVisualViewport() {
         // page. Nothing is painted up there, and following it would slide the toolbar into that strip (`vv 375@-53`, toolbar lost).
         body.style.transform = keyboard ? 'translateY(' + Math.max(0, vv.offsetTop) + 'px)' : '';
     };
-    // A rotation is the case the two visualViewport events do not cover: iOS may fire neither, or fire them
-    // with the sizes of the orientation just left, and the app would keep the old height and offset — the
-    // toolbar above the screen and an empty strip below. The window's own events catch the turn, and the
-    // sizes are read again as they settle.
-    let settle = [];
-    const resync = () => {
-        sync();
-        settle.forEach(clearTimeout);
-        settle = [100, 300, 700, 1200].map((ms) => setTimeout(sync, ms));
-    };
-    const turn = screen.orientation;
+    const turned = settleAfterTurn(sync);
     // The focus moves after the event that caused it, so it is read once the event has been handled.
     let refocusTimer = 0;
     const refocus = () => {
@@ -58,23 +77,13 @@ export function pinToVisualViewport() {
     vv.addEventListener('scroll', sync);
     document.addEventListener('focusin', refocus);
     document.addEventListener('focusout', refocus);
-    window.addEventListener('resize', resync);
-    window.addEventListener('orientationchange', resync);
-    if (turn) {
-        turn.addEventListener('change', resync);
-    }
     sync();
     return () => {
         vv.removeEventListener('resize', sync);
         vv.removeEventListener('scroll', sync);
         document.removeEventListener('focusin', refocus);
         document.removeEventListener('focusout', refocus);
-        window.removeEventListener('resize', resync);
-        window.removeEventListener('orientationchange', resync);
-        if (turn) {
-            turn.removeEventListener('change', resync);
-        }
-        settle.forEach(clearTimeout);
+        turned.dispose();
         clearTimeout(refocusTimer);
         body.style.height = '';
         body.style.transform = '';
@@ -108,28 +117,17 @@ export function keepPageAtTop() {
             window.scrollTo(0, 0);
         }
     };
-    let settle = [];
-    const resync = () => {
-        reset();
-        settle.forEach(clearTimeout);
-        settle = [100, 300, 700, 1200].map((ms) => setTimeout(reset, ms));
-    };
-    const turn = screen.orientation;
+    const turned = settleAfterTurn(reset);
     const stop = new AbortController();
     const opts = { signal: stop.signal };
     window.addEventListener('scroll', reset, opts);
-    window.addEventListener('resize', resync, opts);
-    window.addEventListener('orientationchange', resync, opts);
-    if (turn) {
-        turn.addEventListener('change', resync, opts);
-    }
     if (vv) {
-        vv.addEventListener('resize', resync, opts);
+        vv.addEventListener('resize', turned.resync, opts);
         vv.addEventListener('scroll', reset, opts);
     }
     reset();
     return () => {
         stop.abort();
-        settle.forEach(clearTimeout);
+        turned.dispose();
     };
 }
