@@ -11,10 +11,10 @@
 // program), fails, or renders a flat picture gets NO icon, and its catalogue entry loses the `icon` field:
 // the home screen then draws a generated tile for it. The catalogue is edited as text, one line at a time,
 // so its alignment and its blank lines between groups stay as they are.
-const http = require('http')
 const fs = require('fs')
 const path = require('path')
 const { chromium } = require('playwright')
+const { serveDocs } = require('./serve-docs')
 
 const ROOT = path.resolve(__dirname, '..', 'docs')
 const CATALOGUE = path.join(ROOT, 'samples', 'index.json')
@@ -78,26 +78,6 @@ const SPECS = {
     },
     crop: { x: 61, y: 122, side: 475 },
   },
-}
-
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
-               '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.png': 'image/png', '.ol': 'text/plain',
-               '.glb': 'model/gltf-binary', '.obj': 'text/plain', '.webmanifest': 'application/json' }
-
-function serve() {
-  return http.createServer((req, res) => {
-    let p = decodeURIComponent(req.url.split('?')[0])
-    if (p.endsWith('/')) p += 'index.html'
-    fs.readFile(path.join(ROOT, p), (err, data) => {
-      if (err) {
-        res.writeHead(404)
-        res.end()
-        return
-      }
-      res.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' })
-      res.end(data)
-    })
-  })
 }
 
 // Centre-crops a picture to a square and scales it, in a page of its own so the example's page is not
@@ -193,7 +173,7 @@ async function main() {
     process.exit(2)
   }
   fs.mkdirSync(ICONS, { recursive: true })
-  const server = serve()
+  const server = serveDocs()
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok))
   const base = 'http://127.0.0.1:' + server.address().port
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--no-sandbox'] })

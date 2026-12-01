@@ -18,13 +18,8 @@
 // By hand, like test-https-browser.js (no browser in tests/run.sh):  NODE_PATH=$(npm root -g) node tools/test-keyboard-browser.js
 // The program is served from memory, so nothing is added to docs/samples.
 const { chromium } = require('playwright')
-const http = require('http')
-const fs = require('fs')
-const path = require('path')
+const { serveDocs } = require('./serve-docs')
 
-const root = path.join(__dirname, '..', 'docs')
-const mime = { '.js': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.html': 'text/html',
-               '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ol': 'text/plain' }
 const PROBE = '/samples/_keyboard_probe.ol'
 const PROBE_TOUCH = '/samples/_keyboard_probe_touch.ol'
 const FIELD = '/samples/_keyboard_field.ol'
@@ -114,22 +109,10 @@ func draw()
 end
 `
 
-const server = http.createServer((req, res) => {
-  const url = decodeURIComponent(req.url.split('?')[0])
-  const programs = { [PROBE]: program, [PROBE_TOUCH]: programTouch, [FIELD]: programField, [FIELD_TOUCH]: programFieldTouch, [FIELD_FIT]: programFieldFit }
-  if (programs[url]) {
-    res.writeHead(200, { 'content-type': 'text/plain' })
-    return res.end(programs[url])
-  }
-  const file = path.join(root, url.endsWith('/') ? url + 'index.html' : url)
-  fs.readFile(file, (err, data) => {
-    if (err) {
-      res.writeHead(404)
-      return res.end()
-    }
-    res.writeHead(200, { 'content-type': mime[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' })
-    res.end(data)
-  })
+const asProgram = (text) => ['text/plain', text]
+const server = serveDocs({
+  [PROBE]: asProgram(program), [PROBE_TOUCH]: asProgram(programTouch), [FIELD]: asProgram(programField),
+  [FIELD_TOUCH]: asProgram(programFieldTouch), [FIELD_FIT]: asProgram(programFieldFit),
 })
 
 server.listen(0, '127.0.0.1', async () => {

@@ -10,13 +10,7 @@
 // By hand, like test-https-browser.js (no browser in tests/run.sh):  NODE_PATH=$(npm root -g) node tools/test-file-browser.js
 // The programs and the data are served from memory, so nothing is added to docs/samples.
 const { chromium } = require('playwright')
-const http = require('http')
-const fs = require('fs')
-const path = require('path')
-
-const root = path.join(__dirname, '..', 'docs')
-const mime = { '.js': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.html': 'text/html',
-               '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ol': 'text/plain' }
+const { serveDocs } = require('./serve-docs')
 
 // Every byte once, then a NUL and 0xFF again: a text decoding would change the high ones, and a C string would stop at the NUL.
 const DATA = Buffer.from([...Array(256).keys(), 0, 255])
@@ -55,26 +49,10 @@ end
 const PROBE = '/samples/_file_probe.ol'
 const ABSENT = '/samples/_file_absent.ol'
 
-const server = http.createServer((req, res) => {
-  const url = decodeURIComponent(req.url.split('?')[0])
-  const served = {
-    [PROBE]: ['text/plain', program('_file_probe.bin')],
-    [ABSENT]: ['text/plain', absent],
-    '/samples/_file_probe.bin': ['application/octet-stream', DATA],
-  }
-  if (served[url]) {
-    res.writeHead(200, { 'content-type': served[url][0] })
-    return res.end(served[url][1])
-  }
-  const file = path.join(root, url.endsWith('/') ? url + 'index.html' : url)
-  fs.readFile(file, (err, data) => {
-    if (err) {
-      res.writeHead(404)
-      return res.end()
-    }
-    res.writeHead(200, { 'content-type': mime[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' })
-    res.end(data)
-  })
+const server = serveDocs({
+  [PROBE]: ['text/plain', program('_file_probe.bin')],
+  [ABSENT]: ['text/plain', absent],
+  '/samples/_file_probe.bin': ['application/octet-stream', DATA],
 })
 
 const expected = `N=258 SUM=${SUM} FIRST=0 HIGH=255 LAST=255`
