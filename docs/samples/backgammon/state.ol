@@ -148,14 +148,19 @@ func chainTargets()
     return list
 end
 
-## Whether the chosen checker can be taken to `to` by two dice, one after the other.
-func chainsTo(to)
+## The chain of two dice that takes the chosen checker to `to`, {first, second, to}, or nil.
+func chainFor(to)
     for c in chainTargets() do
         if c.to == to then
-            return true
+            return c
         end
     end
-    return false
+    return nil
+end
+
+## Whether the chosen checker can be taken to `to` by two dice, one after the other.
+func chainsTo(to)
+    return chainFor(to) <> nil
 end
 
 ## How many checkers a point shows: the one that is flying to it is not there yet (the board already holds the position it lands in).
