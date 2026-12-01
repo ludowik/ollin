@@ -1,7 +1,7 @@
 ## A Vectrex console in Ollin, work in progress: so far the memory bus (bus.ol) and the 6809 processor; no screen, no sound yet.
 ##
-## It runs on the console's own ROMs, which this repository does not carry: put bios.bin (the 8 KB system ROM) beside this file, and
-## game.bin (a cartridge) if you have one.
+## It runs on the console's own system ROM, bios.bin (8 KB, beside this file; its provenance is in README.md), and on a cartridge,
+## game.bin, if you put one there.
 
 import "bus.ol"
 import "cpu.ol"
