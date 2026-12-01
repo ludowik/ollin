@@ -121,3 +121,5 @@ void gfx3d_set_texture(unsigned int id);
 // External models: the bytes are preloaded, the GPU load deferred.
 #include <vector>
 void model_preload_bytes(const std::string& name, std::vector<unsigned char> bytes, const std::string& ext);
+// Forgets the preloaded bytes, as the host empties them before each run (the models already on the GPU go at gfx.canvas).
+void model_preload_reset();

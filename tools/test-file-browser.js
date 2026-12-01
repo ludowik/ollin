@@ -5,7 +5,7 @@
 //  - A file uploaded through the playground's Resources picker (any extension) reaches file.read, and is the project's
 //    own resource.
 //  - The picker refuses a resource named like a source file or the manifest (it would come back from a sync as one).
-//  - What one program was given, the next does not see: a sample run afterwards in the same page finds nothing, and neither does
+//  - What one program was given — data file, picture, model — the next does not see: a sample run afterwards in the same page finds nothing, and neither does
 //    an example of the tutorial (the tutorial runs a program without going through a project).
 // By hand, like test-https-browser.js (no browser in tests/run.sh):  NODE_PATH=$(npm root -g) node tools/test-file-browser.js
 // The programs and the data are served from memory, so nothing is added to docs/samples.
@@ -34,10 +34,21 @@ func draw()
     gfx.clear(palette.BLACK)
 end
 `
-const absent = `
+// What a program can load, reported on a click: the data file, a picture and a model (the last two need the canvas first).
+const loads = `
 global report = ""
+func found(f)
+    var ok = true
+    try
+        f()
+    catch e
+        ok = false
+    end
+    return ok
+end
 func setup()
-    report = "EXISTS=" + file.exists("bios.bin")
+    gfx.canvas(64, 64)
+    report = "EXISTS=" + file.exists("bios.bin") + " IMG=" + found(func() image.load("dot.png") end) + " OBJ=" + found(func() gfx.model("dot.obj") end)
 end
 func mouse.pressed(x, y)
     assert(false, report)
@@ -46,12 +57,14 @@ func draw()
     gfx.clear(palette.BLACK)
 end
 `
+const DOT_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+const DOT_OBJ = Buffer.from('v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n')
 const PROBE = '/samples/_file_probe.ol'
 const ABSENT = '/samples/_file_absent.ol'
 
 const server = serveDocs({
   [PROBE]: ['text/plain', program('_file_probe.bin')],
-  [ABSENT]: ['text/plain', absent],
+  [ABSENT]: ['text/plain', loads],
   '/samples/_file_probe.bin': ['application/octet-stream', DATA],
 })
 
@@ -109,6 +122,20 @@ server.listen(0, '127.0.0.1', async () => {
     await pg.waitForTimeout(500)
     check('a resource named like a source file is refused', refusal.includes('"data.ol" cannot be a resource') && !(await pg.evaluate(() => (document.getElementById('res-list')?.textContent || '').includes('data.ol'))) ? 'refused' : refusal || 'accepted', 'refused')
 
+    // The pictures and the models of a project are preloaded like the data files, and emptied with them (checked below).
+    await pg.setInputFiles('#img-file-input', [{ name: 'dot.png', mimeType: 'image/png', buffer: DOT_PNG }, { name: 'dot.obj', mimeType: 'text/plain', buffer: DOT_OBJ }])
+    await pg.waitForFunction(() => { const t = document.getElementById('res-list')?.textContent || ''; return t.includes('dot.png') && t.includes('dot.obj') }, null, { timeout: 20000 })
+    await pg.evaluate((code) => {
+      const v = window.__ollinView
+      v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: code } })
+    }, loads)
+    await pg.click('#run-btn')   // the button is also the stop button: the program of the previous step is still running
+    await pg.waitForTimeout(500)
+    await pg.click('#run-btn')
+    await pg.waitForTimeout(4000)
+    await hook(pg)
+    check('a picture and a model picked in the playground load', await message(pg), 'EXISTS=true IMG=true OBJ=true')
+
     // 3. The tutorial runs its examples on the same engine and does not go through a project (it comes right after the playground's run: a sample run in between would empty the table itself): it must not see the file either.
     // The example of the file module asks for bios.bin and prints what it finds.
     await pg.evaluate(() => { location.hash = '#/tutorial/file' })
@@ -122,7 +149,7 @@ server.listen(0, '127.0.0.1', async () => {
     await pg.evaluate((hash) => { location.hash = hash }, `#/run${ABSENT.replace('/samples/', '/sample/')}`)
     await pg.waitForTimeout(5000)
     await hook(pg)
-    check('a program does not see the file the previous one was given', await message(pg), 'EXISTS=false')
+    check('a program does not see the file, the picture or the model the previous one was given', await message(pg), 'EXISTS=false IMG=false OBJ=false')
   } catch (e) {
     console.log('FAIL ' + e.message)
     failed = true

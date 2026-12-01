@@ -69,6 +69,13 @@ static void preload_file_js(const std::string& name, const std::string& b64) {
     file_preload(name, image_b64_decode(b64));
 }
 
+// The host empties what it preloaded, before each run: the pictures, the models and the data files of the previous program.
+static void reset_resources_js() {
+    image_preload_reset();
+    model_preload_reset();
+    file_preload_reset();
+}
+
 // Preload a .ol source file from JS so `import "path"` resolves against it
 // (used to run multi-file projects in the playground). Key = project-relative
 // path, e.g. "utils.ol" or "lib/helper.ol".
@@ -111,7 +118,7 @@ EMSCRIPTEN_BINDINGS(ollin) {
     emscripten::function("preloadImage", &preload_image_js);
     emscripten::function("preloadModel", &preload_model_js);
     emscripten::function("preloadFile", &preload_file_js);
-    emscripten::function("resetFiles", &file_preload_reset);
+    emscripten::function("resetResources", &reset_resources_js);
     emscripten::function("preloadSource", &preload_source_js);
     emscripten::function("resetSources", &source_reset);
     emscripten::function("dataLoad", &data_load_js);

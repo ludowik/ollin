@@ -1302,6 +1302,10 @@ void model_preload_bytes(const std::string& name, std::vector<unsigned char> byt
     s_model_bytes[name] = PendingModel{std::move(bytes), ext};
 }
 
+void model_preload_reset() {
+    s_model_bytes.clear();
+}
+
 // Fetches the model `name`, loading it into the GPU on demand. It looks in the cache,
 // then in the preloaded bytes (write to the FS, then LoadModel), then as a direct file
 // path (native, or an asset written into MEMFS). Returns nullptr if not found or unreadable.
