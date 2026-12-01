@@ -1,7 +1,13 @@
-## The march's tempo (docs/samples/invaders/sounds.ol): the delay between two notes follows the arcade's table of the
+## The march's tempo (docs/samples/invaders/sounds.ol, play.ol): the delay between two notes follows the arcade's table of the
 ## number of aliens remaining, and never the fleet's speed.
 
+import "sprites.ol"
 import "sounds.ol"
+import "field.ol"
+import "state.ol"
+import "shields.ol"
+import "ufo.ol"
+import "play.ol"
 
 assert(#MARCH_ALIVE == #MARCH_DELAY, "one delay for each threshold")
 
@@ -47,4 +53,53 @@ end
 assert(60.0 / marchDelay(1) <= 12.0, "the last alien's beat is no rattle")
 ## A note is cut before the next one starts, even at the fastest beat (five ticks): no overlap, so no rattle.
 assert(MARCH_HOLD < marchDelay(1) / 60.0, "a note outlasts the shortest wait between two notes")
+## ── marchBeat: one call is one tick ───────────────────────────────────────────────────────────────
+
+## The ticks, among the next `count` ones, on which a note sounds.
+func noteTicks(count)
+    var notes = []
+    for t = 1, count do
+        var before = marchStep
+        marchBeat()
+        if marchStep <> before then
+            notes.push(t)
+        end
+    end
+    return notes
+end
+
+buildSounds()
+
+## A game starts with its countdown at zero: the first tick sounds, then one note every 52 ticks while the fleet is whole.
+marchStep = 0
+marchWait = 0
+alive = 55
+assert(noteTicks(160).join(",") == "1,53,105,157", "a whole fleet marches at 52 ticks a note")
+
+## The four notes come round: one step each, back to the first after the fourth.
+marchStep = 0
+marchWait = 0
+var steps = []
+for i = 1, 5 do
+    marchWait = 0
+    marchBeat()
+    steps.push(marchStep)
+end
+assert(steps.join(",") == "1,2,3,4,1", "four notes, then round again")
+
+## The wait is read when a note sounds, not before: a fleet thinned during a wait finishes it at the old pace, and the
+## next one comes at the new.
+marchStep = 0
+marchWait = 0
+alive = 55
+assert(noteTicks(1).join(",") == "1")
+alive = 3
+assert(noteTicks(61).join(",") == "52,61", "the old wait ends at tick 52, the next note is nine ticks later")
+
+## The last alien: a note every five ticks.
+marchWait = 0
+alive = 1
+marchBeat()
+assert(marchWait == 5)
+
 print("invaders march: ALL GREEN")
