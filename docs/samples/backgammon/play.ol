@@ -171,14 +171,13 @@ func humanChain(to)
     if not canMove() then
         return false
     end
-    for c in chainTargets() do
-        if c.to == to then
-            chainNext = {from: c.second.from, to: c.second.to, die: c.second.die}
-            makeMove(c.first)
-            return true
-        end
+    var c = chainFor(to)
+    if c == nil then
+        return false
     end
-    return false
+    chainNext = c.second
+    makeMove(c.first)
+    return true
 end
 
 ## The human throws the dice.
