@@ -1093,7 +1093,7 @@ function showResource(name) {
   head.appendChild(close)
   resView.appendChild(head)
 
-  if (Run.IMAGE_EXTS.includes(ext)) {
+  if (Run.resourceKind(ext) === 'image') {
     const frame = document.createElement('div'); frame.className = 'res-frame'
     const img = document.createElement('img')
     img.src = 'data:' + resMime(ext) + ';base64,' + (r.b64 || '')
@@ -2385,6 +2385,12 @@ imgFileInput.addEventListener('change', () => {
   files.forEach(file => {
     const ext  = Run.assetExt(file.name)
     const name = file.name
+    // What makes a file a source or the manifest is its role in the project, which GitHub tells back by its name alone
+    // (pg-github.js, isProjectFile): a resource called like one would come back from a sync as the other.
+    if (ext === 'ol' || name === Run.MANIFEST) {
+      alert(`"${name}" cannot be a resource: that name is a source file's or the project's manifest.`)
+      return
+    }
     const reader = new FileReader()
     reader.onload = async e => {
       const b64 = (e.target.result.split(',')[1]) ?? ''   // "data:...;base64,xxxx"

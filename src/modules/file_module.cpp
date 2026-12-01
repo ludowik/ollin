@@ -24,6 +24,20 @@ std::unordered_map<std::string, std::vector<uint8_t>>& preloaded() {
     return table;
 }
 
+// The first place `name` is a regular file, beside the program or as written (asset_candidates), and the places looked at
+// on the way: what `read` finds and what `exists` says are one question, asked here.
+bool find_path(const std::string& name, std::string& found, std::vector<std::string>& tried) {
+    for (const std::string& path : asset_candidates(name)) {
+        tried.push_back(path);
+        std::error_code ec;
+        if (std::filesystem::is_regular_file(path, ec)) {
+            found = path;
+            return true;
+        }
+    }
+    return false;
+}
+
 // The bytes of `name`, or false with the places that were looked at. An unreadable file is an error, not a miss:
 // it is there, and saying "not found" would send the author looking in the wrong direction.
 bool find_bytes(const std::string& name, std::vector<uint8_t>& out, std::vector<std::string>& tried) {
@@ -32,20 +46,16 @@ bool find_bytes(const std::string& name, std::vector<uint8_t>& out, std::vector<
         out = it->second;
         return true;
     }
-    for (const std::string& path : asset_candidates(name)) {
-        tried.push_back(path);
-        std::error_code ec;
-        if (!std::filesystem::is_regular_file(path, ec)) {
-            continue;
-        }
-        std::ifstream in(path, std::ios::binary);
-        if (!in) {
-            throw std::runtime_error("file.read: cannot open '" + path + "'");
-        }
-        out.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
-        return true;
+    std::string path;
+    if (!find_path(name, path, tried)) {
+        return false;
     }
-    return false;
+    std::ifstream in(path, std::ios::binary);
+    if (!in) {
+        throw std::runtime_error("file.read: cannot open '" + path + "'");
+    }
+    out.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    return true;
 }
 
 int file_read(CallCtx& ctx) {
@@ -68,16 +78,9 @@ int file_read(CallCtx& ctx) {
 
 int file_exists(CallCtx& ctx) {
     const std::string& name = str_arg(ctx.args, ctx.argc, 0, "file.exists");
-    if (preloaded().count(name)) {
-        return ctx.ret(Value::make_bool(true));
-    }
-    for (const std::string& path : asset_candidates(name)) {
-        std::error_code ec;
-        if (std::filesystem::is_regular_file(path, ec)) {
-            return ctx.ret(Value::make_bool(true));
-        }
-    }
-    return ctx.ret(Value::make_bool(false));
+    std::string path;
+    std::vector<std::string> tried;
+    return ctx.ret(Value::make_bool(preloaded().count(name) > 0 || find_path(name, path, tried)));
 }
 
 } // namespace
