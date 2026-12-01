@@ -1,7 +1,7 @@
 ## A Vectrex console in Ollin, work in progress: so far the memory bus (bus.ol), the 6809 processor (cpu.ol), the 6522 VIA (via.ol) and the beam (beam.ol); no controls, no sound yet.
 ##
 ## It runs on the console's own system ROM, bios.bin (8 KB, beside this file; its provenance is in README.md), and on a cartridge,
-## game.bin, if you put one there.
+## game.bin, a cartridge (Vexpawn, under the GPL: see README.md).
 
 import "bus.ol"
 import "cpu.ol"
