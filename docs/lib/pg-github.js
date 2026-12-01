@@ -15,7 +15,11 @@ const API        = 'https://api.github.com'
 const TOKEN_KEY  = 'ollin-gh-token'
 const REPO_KEY   = 'ollin-gh-repo'
 const MANIFEST   = 'ollin.project.json'
-const IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'])
+// What a project holds as TEXT: its sources and the manifest. Anything else was a RESOURCE when it was pushed (a picture,
+// a model, a ROM, any data file), and only its bytes bring it back unchanged: decoded as UTF-8, a binary comes out
+// altered. So text is the NAMED exception and binary the default — a list of binary extensions would corrupt every
+// format it forgot.
+const TEXT_EXTS = new Set(['ol', 'json', 'md', 'txt'])
 
 // Token.
 export function setToken(t) {
@@ -285,8 +289,8 @@ export async function pullProject(slug) {
     const blob = await ghJson(`${base}/git/blobs/${e.sha}`)
     const b64 = (blob.content || '').replace(/\n/g, '')
     const ext = rel.includes('.') ? rel.split('.').pop().toLowerCase() : ''
-    if (IMAGE_EXTS.has(ext)) resources[rel] = { b64, ext }
-    else files[rel] = decodeUtf8(b64)
+    if (TEXT_EXTS.has(ext)) files[rel] = decodeUtf8(b64)
+    else resources[rel] = { b64, ext }
   }
   let name = slug, entry = 'main.ol'
   try {
