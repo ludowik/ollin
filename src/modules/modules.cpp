@@ -40,6 +40,7 @@ Value make_touch_module();
 Value make_motion_module();
 Value make_date_module();
 Value make_json_module();
+Value make_file_module();
 Value make_https_module();
 Value make_coroutine_module();
 
@@ -76,6 +77,7 @@ static const struct { const char* name; Value(*make)(); void(*reset)(); } k_modu
     { "motion",   make_motion_module,   motion_reset     },   // a program asks for the sensors itself
     { "date",     make_date_module,     nullptr          },
     { "json",     make_json_module,     nullptr          },
+    { "file",     make_file_module,     nullptr          },
     { "coroutine", make_coroutine_module, nullptr         },
     { "https",    make_https_module,    https_reset      },   // an answer still on its way would reach the wrong program
 };

@@ -71,6 +71,7 @@ set(OLLIN_SOURCES
     src/modules/tween_module.cpp
     src/modules/sound_module.cpp
     src/modules/json_module.cpp
+    src/modules/file_module.cpp
     src/modules/https_module.cpp
 )
 
