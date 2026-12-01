@@ -3,8 +3,13 @@
 A Vectrex console written entirely in Ollin. So far: the memory bus (`bus.ol`) and the Motorola 6809 (`cpu.ol`).
 The 6522 VIA, the beam and the screen, the inputs and the sound come later.
 
-The console's ROMs are not part of this repository. Put the 8 KB system ROM as `bios.bin` beside `vectrex.ol`, and a cartridge
-as `game.bin` if you have one.
+## The system ROM
+
+`bios.bin` is the console's 8 KB system ROM (it holds Mine Storm), kept in the repository at the owner's request. It was taken
+from `rom.dat` in the vecx emulator's repository (github.com/jhawthorn/vecx); SHA-1 `65d07426b520ddd3115d40f255511e0fd2e20ae7`.
+It is not our work: the Vectrex belongs to its rights holders. RetroPie reports that Smith Engineering allowed the free,
+non-commercial distribution of the original Vectrex ROMs in 1992; this was not checked at the source, and it covers neither
+commercial use nor third-party games. Put a cartridge as `game.bin` beside it to run a game.
 
 ## What is verified, and what is not
 
