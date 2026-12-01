@@ -47,6 +47,7 @@ func cpuReset()
     syncing = false
     waitingCwai = false
     totalCycles = 0
+    viaReset()
     regPC = read16(0xFFFE)
 end
 
@@ -855,7 +856,7 @@ func pendingInterrupt()
     if firqLine and (regCC & CC_F) == 0 then
         return 2
     end
-    if irqLine and (regCC & CC_I) == 0 then
+    if (irqLine or viaIrq()) and (regCC & CC_I) == 0 then
         return 3
     end
     return 0
@@ -1033,47 +1034,44 @@ func prefixedOp(prefix)
     illegal(op, prefix)
 end
 
-## Runs the next instruction, or services an interrupt, and returns the cycles it took.
+## Runs the next instruction, or services an interrupt, and returns the cycles it took (the VIA moves forward by as many).
 func step()
+    var cycles = stepCore()
+    totalCycles += cycles
+    viaAdvance(cycles)
+    return cycles
+end
+
+func stepCore()
     var kind = pendingInterrupt()
     if syncing then
-        if kind == 0 and not nmiPending and not firqLine and not irqLine then
-            totalCycles += 2
+        if kind == 0 and not nmiPending and not firqLine and not irqLine and not viaIrq() then
             return 2
         end
         syncing = false
     end
-    if waitingCwai then
-        if kind == 0 then
-            totalCycles += 2
-            return 2
-        end
+    if waitingCwai and kind == 0 then
+        return 2
     end
     if kind <> 0 then
-        var taken = takeInterrupt(kind)
-        totalCycles += taken
-        return taken
+        return takeInterrupt(kind)
     end
     instrPC = regPC
     var op = fetch8()
-    var cycles = 0
     if op == 0x10 or op == 0x11 then
-        cycles = prefixedOp(op)
+        return prefixedOp(op)
     elseif op < 0x10 then
-        cycles = memoryOp(op)
+        return memoryOp(op)
     elseif op < 0x40 then
-        cycles = miscOp(op)
+        return miscOp(op)
     elseif op < 0x60 then
-        cycles = registerOp(op)
+        return registerOp(op)
     elseif op < 0x80 then
-        cycles = memoryOp(op)
+        return memoryOp(op)
     elseif op < 0xC0 then
-        cycles = aluA(op, 0)
-    else
-        cycles = aluB(op, 0)
+        return aluA(op, 0)
     end
-    totalCycles += cycles
-    return cycles
+    return aluB(op, 0)
 end
 
 ## Runs instructions until at least `budget` cycles have gone by; returns the cycles actually run.

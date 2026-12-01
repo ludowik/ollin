@@ -1,7 +1,7 @@
 # Vectrex (work in progress)
 
-A Vectrex console written entirely in Ollin. So far: the memory bus (`bus.ol`) and the Motorola 6809 (`cpu.ol`).
-The 6522 VIA, the beam and the screen, the inputs and the sound come later.
+A Vectrex console written entirely in Ollin. So far: the memory bus (`bus.ol`), the Motorola 6809 (`cpu.ol`) and the 6522 VIA
+(`via.ol`). The beam and the screen, the inputs and the sound come later.
 
 ## The system ROM
 
@@ -17,11 +17,21 @@ commercial use nor third-party games. Put a cartridge as `game.bin` beside it to
 could be read, so the following come from the author's knowledge of the machine:
 
 - the 6809 opcode map, the flag rules and the cycle counts (the indexed adders, the pushes, the interrupt entries);
+- the 6522: register behaviour, the timers' periods (T1 free-running: latch + 2), the shift register (one bit per 2 cycles
+  is a guess), the interrupt flags;
 - the Vectrex memory map: cartridge at 0000-7FFF, 1 KB of RAM at C800-CFFF seen twice, the 6522 at D000-DFFF, the system ROM
   at E000-FFFF, and the 0xFF a read gives where nothing answers.
 
-`bus_test.ol` and `cpu_test.ol` check that the code does what those beliefs say. They cannot tell a wrong belief: an error of
-understanding sits in the code and in the test alike. While writing `cpu_test.ol`, ten expectations written by hand disagreed
+What does give some confidence is the real system ROM: it runs 8 million instructions without an illegal opcode, programs the VIA the way
+the model assumes (ACR 0x98: PB7 driven by T1 and a shift register shifting out under the system clock; PCR 0xCC), waits for T2 in its
+frame loop, and ends up in the Mine Storm code at E016. That shows the pieces fit together, not that every flag or cycle is exact.
+
+`bus_test.ol`, `cpu_test.ol` and `via_test.ol` check that the code does what those beliefs say. They cannot tell a wrong belief: an error of
+understanding sits in the code and in the test alike.
+
+**The VIA moves forward after each instruction**, not during it: a timer read in the middle of a long instruction sees the value from the
+start of that instruction, and a timer written in it starts counting from the start of that instruction. That is a few cycles of error,
+which will matter when the beam is drawn. While writing `cpu_test.ol`, ten expectations written by hand disagreed
 with the code; nine were mistakes of the test, one was a real bug of the code (a stale cycle count).
 
 What would settle it: running the processor against a trusted reference (a published test suite of the 6809, or a reference
@@ -38,3 +48,4 @@ emulator), and a real system ROM that reaches its title screen.
 
     ./build/ollin docs/samples/vectrex/bus_test.ol
     ./build/ollin docs/samples/vectrex/cpu_test.ol
+    ./build/ollin docs/samples/vectrex/via_test.ol

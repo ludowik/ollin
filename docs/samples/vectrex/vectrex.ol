@@ -1,4 +1,4 @@
-## A Vectrex console in Ollin, work in progress: so far the memory bus (bus.ol) and the 6809 processor; no screen, no sound yet.
+## A Vectrex console in Ollin, work in progress: so far the memory bus (bus.ol), the 6809 processor (cpu.ol) and the 6522 VIA (via.ol); no screen, no sound yet.
 ##
 ## It runs on the console's own system ROM, bios.bin (8 KB, beside this file; its provenance is in README.md), and on a cartridge,
 ## game.bin, if you put one there.
@@ -48,7 +48,7 @@ end
 func draw()
     gfx.clear(palette.BLACK)
     line("OLLIN VECTREX", 90, 32, palette.WHITE)
-    line("a work in progress: the memory bus and the 6809", 135, 15, palette.GRAY)
+    line("a work in progress: the bus, the 6809 and the VIA", 135, 15, palette.GRAY)
     line("system ROM ({BIOS_FILE}): {biosLoaded and "loaded" or "not found"}", 230, 18, biosLoaded and palette.GREEN or palette.ORANGE)
     line("cartridge ({GAME_FILE}): {gameLoaded and "loaded" or "none"}", 262, 18, gameLoaded and palette.GREEN or palette.GRAY)
     if biosLoaded then

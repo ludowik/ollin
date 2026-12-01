@@ -38,7 +38,7 @@
     "description": "The Earth seen from space, with its clouds, its atmosphere, the lights of its cities and the Sun where it really is on the date shown.",
     "controls": "Drag or use the arrow keys to turn the globe, wheel or pinch to zoom; the menu sets the time and the layers." },
   { "group": "Simulations", "name": "Vectrex (work in progress)", "file": "vectrex/vectrex.ol",
-    "description": "A Vectrex console emulated in Ollin: for now its memory bus and its 6809 processor, with no screen yet. It needs the console's own ROMs, which are not provided." },
+    "description": "A Vectrex console emulated in Ollin: for now its memory bus, its 6809 processor and its 6522 VIA, with no screen yet. The system ROM is included; a cartridge (game.bin) is not." },
 
   { "group": "Language", "name": "Hello world", "file": "hello_world.ol",
     "description": "The smallest program: it prints a line." },

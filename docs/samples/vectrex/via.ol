@@ -1,0 +1,308 @@
+## The 6522 VIA of the Vectrex: two 8-bit ports, two timers, a shift register and an interrupt line, driven one instruction at a time
+## (viaAdvance, called with the cycles the instruction took).
+##
+## Written from the author's knowledge of the chip, NOT checked against the datasheet or another emulator. README.md lists what is
+## verified. Two things are known to be simplified:
+##  - the timers move forward AFTER each instruction, so a read in the middle of a long instruction sees the value from its start;
+##  - what is supported is what the Vectrex uses: ports A and B, T1 (one-shot and free-running, PB7 output), T2 (one-shot) and the
+##    shift register shifting out under the system clock (mode 110). The handshake lines CA1, CA2, CB1 and the other shift modes are
+##    not modelled: their interrupt flags never rise.
+##
+## The register numbers are the low four bits of the address. A register that is "read" is read through viaRead, which has the side
+## effects a read has on the chip (clearing a flag).
+
+const REG_ORB   = 0x0
+const REG_ORA   = 0x1
+const REG_DDRB  = 0x2
+const REG_DDRA  = 0x3
+const REG_T1CL  = 0x4
+const REG_T1CH  = 0x5
+const REG_T1LL  = 0x6
+const REG_T1LH  = 0x7
+const REG_T2CL  = 0x8
+const REG_T2CH  = 0x9
+const REG_SR    = 0xA
+const REG_ACR   = 0xB
+const REG_PCR   = 0xC
+const REG_IFR   = 0xD
+const REG_IER   = 0xE
+const REG_ORA2  = 0xF     ## port A again, without the handshake
+
+## The interrupt flags, in IFR and IER.
+const IRQ_CA2 = 0x01
+const IRQ_CA1 = 0x02
+const IRQ_SR  = 0x04
+const IRQ_CB2 = 0x08
+const IRQ_CB1 = 0x10
+const IRQ_T2  = 0x20
+const IRQ_T1  = 0x40
+
+## Cycles one bit takes to shift out under the system clock. A guess: 8 bits in 16 cycles.
+const SR_CYCLES_PER_BIT = 2
+
+global viaOrb = 0
+global viaOra = 0
+global viaDdrb = 0
+global viaDdra = 0
+global viaT1Latch = 0xFFFF
+global viaT1 = 0xFFFF
+global viaT1Armed = false      ## a one-shot T1 that has not fired since it was loaded
+global viaT1Reload = false     ## a free-running T1 reloads on the cycle after it underflows
+global viaPb7 = 1              ## the level T1 puts on PB7 when ACR bit 7 asks for it
+global viaT2Latch = 0xFF       ## only the low byte of T2 has a latch
+global viaT2 = 0xFFFF
+global viaT2Armed = false
+global viaSr = 0
+global viaSrLeft = 0           ## bits still to shift out
+global viaSrCycles = 0         ## cycles gone since the last bit moved
+global viaCb2Out = 1           ## the last bit the shift register put on CB2
+global viaAcr = 0
+global viaPcr = 0
+global viaIfr = 0
+global viaIer = 0
+
+## What the outside drives on the ports' input pins: the Vectrex's controllers, the comparator on PB5.
+global viaInA = 0
+global viaInB = 0
+
+func viaReset()
+    viaOrb = 0
+    viaOra = 0
+    viaDdrb = 0
+    viaDdra = 0
+    viaT1Latch = 0xFFFF
+    viaT1 = 0xFFFF
+    viaT1Armed = false
+    viaT1Reload = false
+    viaPb7 = 1
+    viaT2Latch = 0xFF
+    viaT2 = 0xFFFF
+    viaT2Armed = false
+    viaSr = 0
+    viaSrLeft = 0
+    viaSrCycles = 0
+    viaCb2Out = 1
+    viaAcr = 0
+    viaPcr = 0
+    viaIfr = 0
+    viaIer = 0
+end
+
+## ── The pins ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+## The levels on port A and port B: an output pin shows its register, an input pin shows what the outside drives.
+func viaPinsA()
+    return (viaOra & viaDdra) | (viaInA & ~viaDdra & 0xFF)
+end
+
+func viaPinsB()
+    var pins = (viaOrb & viaDdrb) | (viaInB & ~viaDdrb & 0xFF)
+    if (viaAcr & 0x80) <> 0 then
+        pins = (pins & 0x7F) | (viaPb7 << 7)
+    end
+    return pins
+end
+
+func shiftsOut()
+    return ((viaAcr >> 2) & 7) == 6
+end
+
+## CB2: the shift register's output while it shifts, else what PCR makes of it (110 low, 111 high; the input modes read as high).
+func viaCb2()
+    if shiftsOut() then
+        return viaCb2Out
+    end
+    if ((viaPcr >> 5) & 7) == 6 then
+        return 0
+    end
+    return 1
+end
+
+func viaCa2()
+    if ((viaPcr >> 1) & 7) == 6 then
+        return 0
+    end
+    return 1
+end
+
+## ── Interrupts ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+func viaIrq()
+    return (viaIfr & viaIer & 0x7F) <> 0
+end
+
+func raise(bits)
+    viaIfr = viaIfr | bits
+end
+
+func clearFlags(bits)
+    viaIfr = viaIfr & ~bits & 0x7F
+end
+
+## ── Time ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+## T1 counts down once per cycle. The cycle after 0 is the underflow: the flag rises there, and the counter goes to 0xFFFF and keeps
+## counting (one-shot) or, a cycle later, takes the latch again (free-running): a period of the latch + 2.
+func advanceT1(n)
+    while n > 0 do
+        if viaT1Reload then
+            viaT1 = viaT1Latch
+            viaT1Reload = false
+            n -= 1
+        elseif viaT1 >= n then
+            viaT1 -= n
+            n = 0
+        else
+            n -= viaT1 + 1
+            viaT1 = 0xFFFF
+            if (viaAcr & 0x40) <> 0 then
+                raise(IRQ_T1)
+                viaPb7 = 1 - viaPb7
+                viaT1Reload = true
+            elseif viaT1Armed then
+                raise(IRQ_T1)
+                viaT1Armed = false
+                viaPb7 = 1
+            end
+        end
+    end
+end
+
+func advanceT2(n)
+    if viaT2 >= n then
+        viaT2 -= n
+        return
+    end
+    n -= viaT2 + 1
+    viaT2 = (0xFFFF - n) & 0xFFFF
+    if viaT2Armed then
+        raise(IRQ_T2)
+        viaT2Armed = false
+    end
+end
+
+func advanceSr(n)
+    if viaSrLeft == 0 or not shiftsOut() then
+        return
+    end
+    viaSrCycles += n
+    while viaSrCycles >= SR_CYCLES_PER_BIT and viaSrLeft > 0 do
+        viaSrCycles -= SR_CYCLES_PER_BIT
+        viaCb2Out = (viaSr >> 7) & 1
+        viaSr = ((viaSr << 1) & 0xFF) | viaCb2Out
+        viaSrLeft -= 1
+        if viaSrLeft == 0 then
+            raise(IRQ_SR)
+            viaSrCycles = 0
+        end
+    end
+end
+
+## Moves the chip forward by `n` cycles.
+func viaAdvance(n)
+    advanceT1(n)
+    advanceT2(n)
+    advanceSr(n)
+end
+
+## ── The registers ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+## Reading or writing the shift register starts a byte going out and clears its flag.
+func startShift()
+    clearFlags(IRQ_SR)
+    viaSrCycles = 0
+    viaSrLeft = shiftsOut() and 8 or 0
+end
+
+func viaRead(reg)
+    switch reg
+    case REG_ORB
+        clearFlags(IRQ_CB1 | IRQ_CB2)
+        return viaPinsB()
+    case REG_ORA, REG_ORA2
+        if reg == REG_ORA then
+            clearFlags(IRQ_CA1 | IRQ_CA2)
+        end
+        return viaPinsA()
+    case REG_DDRB
+        return viaDdrb
+    case REG_DDRA
+        return viaDdra
+    case REG_T1CL
+        clearFlags(IRQ_T1)
+        return viaT1 & 0xFF
+    case REG_T1CH
+        return viaT1 >> 8
+    case REG_T1LL
+        return viaT1Latch & 0xFF
+    case REG_T1LH
+        return viaT1Latch >> 8
+    case REG_T2CL
+        clearFlags(IRQ_T2)
+        return viaT2 & 0xFF
+    case REG_T2CH
+        return viaT2 >> 8
+    case REG_SR
+        var v = viaSr
+        startShift()
+        return v
+    case REG_ACR
+        return viaAcr
+    case REG_PCR
+        return viaPcr
+    case REG_IFR
+        return viaIfr | (viaIrq() and 0x80 or 0)
+    else                        ## REG_IER: bit 7 always reads as 1
+        return viaIer | 0x80
+    end
+end
+
+func viaWrite(reg, v)
+    switch reg
+    case REG_ORB
+        viaOrb = v
+        clearFlags(IRQ_CB1 | IRQ_CB2)
+    case REG_ORA, REG_ORA2
+        viaOra = v
+        if reg == REG_ORA then
+            clearFlags(IRQ_CA1 | IRQ_CA2)
+        end
+    case REG_DDRB
+        viaDdrb = v
+    case REG_DDRA
+        viaDdra = v
+    case REG_T1CL, REG_T1LL
+        viaT1Latch = (viaT1Latch & 0xFF00) | v
+    case REG_T1CH               ## loads the counter from the latch and starts it
+        viaT1Latch = (v << 8) | (viaT1Latch & 0xFF)
+        viaT1 = viaT1Latch
+        viaT1Reload = false
+        viaT1Armed = true
+        viaPb7 = 0
+        clearFlags(IRQ_T1)
+    case REG_T1LH
+        viaT1Latch = (v << 8) | (viaT1Latch & 0xFF)
+        clearFlags(IRQ_T1)
+    case REG_T2CL
+        viaT2Latch = v
+    case REG_T2CH
+        viaT2 = (v << 8) | viaT2Latch
+        viaT2Armed = true
+        clearFlags(IRQ_T2)
+    case REG_SR
+        viaSr = v
+        startShift()
+    case REG_ACR
+        viaAcr = v
+    case REG_PCR
+        viaPcr = v
+    case REG_IFR                ## a 1 clears the flag
+        clearFlags(v)
+    else                        ## REG_IER: bit 7 says whether the 1s enable or disable
+        if (v & 0x80) <> 0 then
+            viaIer = viaIer | (v & 0x7F)
+        else
+            viaIer = viaIer & ~v & 0x7F
+        end
+    end
+end
