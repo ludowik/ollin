@@ -2,6 +2,7 @@
 #include "lexer.h"
 #include "modules/engine_font.h"
 #include "modules/data_module.h"
+#include "modules/file_module.h"
 #include "modules/graphics_internal.h"
 #include "modules/image_module.h"
 #include "modules/modules.h"
@@ -63,6 +64,11 @@ static void preload_model_js(const std::string& name, const std::string& b64, co
     model_preload_bytes(name, image_b64_decode(b64), std::string(".") + ext);
 }
 
+// Preload the bytes of a data file from JS so file.read(name) works on WASM (a ROM, any binary).
+static void preload_file_js(const std::string& name, const std::string& b64) {
+    file_preload(name, image_b64_decode(b64));
+}
+
 // Preload a .ol source file from JS so `import "path"` resolves against it
 // (used to run multi-file projects in the playground). Key = project-relative
 // path, e.g. "utils.ol" or "lib/helper.ol".
@@ -104,6 +110,8 @@ EMSCRIPTEN_BINDINGS(ollin) {
     emscripten::function("execute", &ollin_run);  // execute(source, filename)
     emscripten::function("preloadImage", &preload_image_js);
     emscripten::function("preloadModel", &preload_model_js);
+    emscripten::function("preloadFile", &preload_file_js);
+    emscripten::function("resetFiles", &file_preload_reset);
     emscripten::function("preloadSource", &preload_source_js);
     emscripten::function("resetSources", &source_reset);
     emscripten::function("dataLoad", &data_load_js);
