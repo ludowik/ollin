@@ -4,7 +4,8 @@
 //    with a plain Content-Type, so the check is also that no text decoding has touched it.
 //  - A file uploaded through the playground's Resources picker (any extension) reaches file.read, and is the project's
 //    own resource.
-//  - What one program was given, the next does not see: a sample run afterwards in the same page finds nothing.
+//  - What one program was given, the next does not see: a sample run afterwards in the same page finds nothing, and neither does
+//    an example of the tutorial (the tutorial runs a program without going through a project).
 // By hand, like test-https-browser.js (no browser in tests/run.sh):  NODE_PATH=$(npm root -g) node tools/test-file-browser.js
 // The programs and the data are served from memory, so nothing is added to docs/samples.
 const { chromium } = require('playwright')
@@ -41,7 +42,7 @@ end
 const absent = `
 global report = ""
 func setup()
-    report = "EXISTS=" + file.exists("upload.rom")
+    report = "EXISTS=" + file.exists("bios.bin")
 end
 func mouse.pressed(x, y)
     assert(false, report)
@@ -88,6 +89,7 @@ server.listen(0, '127.0.0.1', async () => {
   }
   const hook = (page) => page.evaluate(() => { window.__message = null; window.__ollinFrameError = (m) => { window.__message = m } })
   const message = async (page) => {
+    await page.waitForSelector('#canvas', { state: 'visible', timeout: 30000 })
     await page.locator('#canvas').click({ delay: 150 })
     await page.waitForTimeout(400)
     const m = await page.evaluate(() => window.__message)
@@ -107,19 +109,29 @@ server.listen(0, '127.0.0.1', async () => {
     const pg = await (await browser.newContext({ viewport: { width: 900, height: 600 } })).newPage()
     await pg.goto(`${base}#/playground`)
     await pg.waitForFunction(() => window.__ollinView, null, { timeout: 20000 })
-    await pg.setInputFiles('#img-file-input', { name: 'upload.rom', mimeType: 'application/octet-stream', buffer: DATA })
-    await pg.waitForTimeout(500)
+    // The picker does nothing until the playground has its project: wait for the run button, which enables with it.
+    await pg.waitForSelector('#run-btn:not([disabled])', { timeout: 30000 })
+    await pg.setInputFiles('#img-file-input', { name: 'bios.bin', mimeType: 'application/octet-stream', buffer: DATA })
+    // The picker reads the file asynchronously: the run must wait until the resource is the project's.
+    await pg.waitForFunction(() => (document.getElementById('res-list')?.textContent || '').includes('bios.bin'), null, { timeout: 20000 })
     await pg.evaluate((code) => {
       const v = window.__ollinView
       v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: code } })
-    }, program('upload.rom'))
-    await pg.waitForSelector('#run-btn:not([disabled])', { timeout: 30000 })
+    }, program('bios.bin'))
     await pg.click('#run-btn')
     await pg.waitForTimeout(5000)
     await hook(pg)
     check('a file picked in the playground reaches file.read', await message(pg), expected)
 
-    // 3. What that program was given is gone for the next one: a sample run next, in the SAME page (one shared engine),
+    // 3. The tutorial runs its examples on the same engine and does not go through a project (it comes right after the playground's run: a sample run in between would empty the table itself): it must not see the file either.
+    // The example of the file module asks for bios.bin and prints what it finds.
+    await pg.evaluate(() => { location.hash = '#/tutorial/file' })
+    await pg.waitForSelector('#file .code-btn.run', { state: 'attached', timeout: 20000 })
+    await pg.evaluate(() => document.querySelector('#file .code-btn.run').click())   // the buttons only show on hover
+    await pg.waitForTimeout(1500)
+    const shown = await pg.evaluate(() => document.querySelector('#file .inline-output')?.textContent || '')
+    check('an example of the tutorial does not see the file the project was given', shown.trim(), 'put bios.bin beside the program')
+    // 4. What that program was given is gone for the next one: a sample run next, in the SAME page (one shared engine),
     // finds nothing of the project's upload.
     await pg.evaluate((hash) => { location.hash = hash }, `#/run${ABSENT.replace('/samples/', '/sample/')}`)
     await pg.waitForTimeout(5000)
