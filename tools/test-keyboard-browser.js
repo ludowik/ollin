@@ -68,7 +68,7 @@ func draw()
 end
 `
 const FIELD_FIT = '/samples/_keyboard_field_fit.ol'
-const programFieldFit = programFieldTouch.replace('ui.open()\n', 'ui.open()\ngraphics.fitArea()\n')
+const programFieldFit = programFieldTouch.replace('ui.open()\n', 'ui.open()\ngfx.fitArea()\n')
 const programTouch = `
 global typedLog = ""
 global keyLog = ""
