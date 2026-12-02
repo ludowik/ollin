@@ -35,8 +35,8 @@ Downloaded code was only read, never run. Where this file says "equal", the comp
   for every value of A and both carries in, DAA for every A, H and C, ADDD, SUBD and CMPD over thousands of pairs, and MUL, are equal to
   the rules of the manual's text (ASL's V is bit 7 XOR bit 6, DEC's V is "the operand was $80", C is a borrow after a subtraction...) and to
   the standard definitions of the others. The status of the other instructions rests on the tests of `cpu_test.ol` only.
-- Not equal, and left as they are: SYNC takes 2 cycles here and 4 in MAME's table; the resumption of a CWAI by an interrupt takes 4 cycles here
-  (a guess) and 7 in the old MAME core; illegal opcodes that MAME treats as no-ops stop the emulation with an error here.
+- SYNC takes 4 cycles and the resumption of a CWAI by an interrupt 7, as in MAME. Illegal opcodes that MAME treats as no-ops stop the
+  emulation with an error here.
 
 **The 6522.** Compared with the data sheet and `6522via.cpp`: the register map, the T1 latch and the free-running period (latch + 2: figure 2-4 and
 MAME), T2 as a one-shot that keeps counting down from $FFFF, which accesses clear which flags, IER bit 7, the PB7 output replacing bit 7 of port B,
@@ -131,7 +131,6 @@ general path.
 - An illegal opcode, an illegal indexed post-byte, or EXG/TFR between an 8-bit and a 16-bit register stops with an error naming
   the address, instead of guessing.
 - NMI is never masked (the real chip ignores it until the stack pointer is first loaded).
-- CWAI, once an interrupt arrives, takes 4 cycles in this emulation: that figure is a guess.
 
 ## Running the tests
 

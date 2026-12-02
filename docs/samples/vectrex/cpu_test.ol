@@ -691,7 +691,7 @@ checkHex("SWI3 vector", regPC, 0xCA30)
 
 ## SYNC waits for a line, even a masked one; a masked line only lets the program go on.
 boot([0x13, 0x86, 0x42])
-step()
+cycles("SYNC", 4)
 cycles("SYNC waits", 2)
 cycles("SYNC keeps waiting", 2)
 checkHex("SYNC holds the PC", regPC, START + 1)
@@ -715,7 +715,7 @@ cycles("CWAI", 20)
 checkHex("CWAI stacked 12 bytes", rg[RS], sBefore - 12)
 cycles("CWAI waits", 2)
 irqLine = true
-cycles("CWAI released by an IRQ", 4)
+cycles("CWAI released by an IRQ", 7)
 checkHex("CWAI vector", regPC, 0xCA00)
 checkHex("CWAI pushed nothing more", rg[RS], sBefore - 12)
 irqLine = false
