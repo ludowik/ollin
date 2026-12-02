@@ -316,3 +316,19 @@ for name in ["queued", "write", "clear"] do
     assert(soundFailure(func() detached() end) == "sound.{name}: expected a stream", "{name} with no receiver")
     assert(soundFailure(func() detached(soundOther) end) == "sound.{name}: expected a stream", "{name} on a tween")
 end
+
+## ── A voice taken again starts from the defaults, the envelope included ──────
+## The sixteen voices are recycled by creation rank: the envelope an earlier owner wrote must not come back from `envelope()`.
+var soundOwner = sound.osc(220).envelope(1, 2, 0.1, 3)
+soundOwner.free()
+for i = 1, 17 do
+    var taken = sound.osc(330)
+    if i == 17 then
+        var e = taken.envelope()
+        assert(e.attack == 0.01 and e.decay == 0.05 and e.sustain == 0.7 and e.release == 0.2, "a recycled voice has the default envelope")
+    end
+end
+
+## ── A formula that gives NaN is silence, not a poisoned sound ────────────────
+var soundNanBuffer = sound.generate(0.01, func(t) return math.sqrt(-1) end)
+assert(soundNanBuffer.peak() == 0, "NaN from a formula counts as zero")

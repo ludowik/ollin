@@ -21,6 +21,41 @@ constexpr int k_max_voices = 16;
 // Every voice and every tone starts its noise from the same seed: the noise is the same sequence each time.
 constexpr uint64_t k_noise_seed = 0x9e3779b9u;
 
+// The exposed names live in string literals (hence camelCase, see sound_check.h); this order is the one the mixer's shape switch relies on.
+enum SoundShape { SHAPE_SINE = 0, SHAPE_SQUARE, SHAPE_SAW, SHAPE_TRIANGLE, SHAPE_NOISE, SHAPE_COUNT };
+
+// What the mixer does to a sound's level, whatever the sound is.
+// Pan without a dip at the centre: each side stays at full volume until the middle is passed.
+inline void pan_gains(float pan, float& left, float& right) {
+    left = pan > 0.0f ? 1.0f - pan : 1.0f;
+    right = pan < 0.0f ? 1.0f + pan : 1.0f;
+}
+
+// Gain ramp, in seconds. Starting or stopping a sound abruptly produces a very audible click, so the gain reaches its target over a
+// few milliseconds — too fast to be heard as a fade, slow enough to remove the discontinuity. Below `k_silent_gain` it counts as zero.
+constexpr double k_gain_ramp_seconds = 0.005;
+constexpr float k_silent_gain = 0.0001f;
+
+// Is it safe to reuse a slot given back at mix epoch `since`? The mixer may have read it in the block that was under way: once a whole block
+// has gone by since, it cannot. Without a mixer running nothing reads a slot, and the epoch never moves (a browser before its first gesture),
+// so the answer is yes — waiting for it would refuse every slot.
+bool sound_block_elapsed(uint64_t since);
+uint64_t sound_mix_epoch();
+
+// A slot given back to its table. `wait` is whether the mixer could have seen it in use (it was played or started since it was taken): a
+// slot that was never played cannot be under a block's read, so it is free at once. The stamp is the epoch it was given back at.
+struct Retired {
+    bool wait = false;
+    uint64_t epoch = 0;
+    void give_back(bool mixed) {
+        wait = mixed;
+        epoch = sound_mix_epoch();
+    }
+    bool clear() const {
+        return !wait || sound_block_elapsed(epoch);
+    }
+};
+
 struct Voice {
     // Written by the script, read by the audio thread.
     std::atomic<bool> active{false};
@@ -38,6 +73,22 @@ struct Voice {
     std::atomic<double> env_decay{0.05};
     std::atomic<double> env_sustain{0.7};
     std::atomic<double> env_release{0.2};
+    // Back to what a new voice has, for a slot that is taken again: every parameter the script can write, so that a recycled voice does
+    // not hand its previous owner's envelope to the next.
+    void reset_params() {
+        active.store(false, std::memory_order_relaxed);
+        shape.store(0, std::memory_order_relaxed);
+        freq.store(440.0, std::memory_order_relaxed);
+        volume.store(0.5, std::memory_order_relaxed);
+        pan.store(0.0, std::memory_order_relaxed);
+        env_used.store(false, std::memory_order_relaxed);
+        env_attack.store(0.01, std::memory_order_relaxed);
+        env_decay.store(0.05, std::memory_order_relaxed);
+        env_sustain.store(0.7, std::memory_order_relaxed);
+        env_release.store(0.2, std::memory_order_relaxed);
+        env_hold.store(-1.0, std::memory_order_relaxed);
+        gate.store(false, std::memory_order_relaxed);
+    }
     // Time before the automatic release, as passed to trigger(duration); a negative value means
     // the note is held until release().
     std::atomic<double> env_hold{-1.0};
@@ -64,10 +115,6 @@ Voice* sound_voices();
 // too early simply waits — it is already active and will sound as soon as the stream exists.
 // Called every frame and when an oscillator starts.
 void sound_output_ensure();
-
-// Silences the output without tearing it down: the device and the stream outlive the program,
-// since in the playground the page stays loaded.
-void sound_output_silence();
 
 // Is a mix actually running? Only then does a released voice keep sounding on its own, and only
 // then is its slot worth protecting: with no output (a headless build, or the browser before the
@@ -100,7 +147,8 @@ struct Buf {
     // Private to the main thread.
     uint32_t gen = 1;
     bool used = false;
-    uint64_t retired_epoch = 0;   // the mix block in which the slot was given back
+    bool played = false;          // play() was called since the slot was taken: a block may have read the samples
+    Retired retired;
 };
 
 Buf* sound_buffers();
@@ -140,8 +188,7 @@ struct PcmStream {
     uint32_t gen = 1;
     bool used = false;
     bool started = false;                   // start() was called since the slot was taken: a mix block may have seen it active
-    bool wait_block = false;                // given back after that: a block may still be reading, so wait for one to go by
-    uint64_t retired_epoch = 0;             // the mix block in which the slot was given back
+    Retired retired;
 };
 
 PcmStream* sound_streams();
@@ -159,6 +206,4 @@ uint32_t stream_queued(const PcmStream& s);
 bool sound_paused();
 void sound_set_paused(bool paused);
 
-// How many mix blocks have been produced. It is the single synchronization point between the main
-// thread and the audio thread for reusing a buffer slot.
-uint64_t sound_mix_epoch();
+

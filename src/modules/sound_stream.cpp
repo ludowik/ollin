@@ -5,9 +5,6 @@
 
 namespace {
 
-// Gain ramp, in seconds: starting or stopping a stream at once would click, as for a voice.
-constexpr double k_stream_ramp = 0.005;
-
 // The queue must hold this much before playing starts, in seconds of the stream's own samples. It is the latency the stream pays
 // for riding out a frame that comes late.
 constexpr double k_prebuffer_seconds = 0.04;
@@ -24,14 +21,24 @@ uint32_t stream_queued(const PcmStream& s) {
     return distance(s.tail.load(std::memory_order_acquire), s.head.load(std::memory_order_acquire));
 }
 
-// What a stream that is stopped and silent must look like to the next one to take its slot.
-static void rest(PcmStream& s) {
-    s.gain = 0.0f;
+// The mixer's side of a stream, back to where a stream that has not played yet is: waiting for its queue to fill, from silence.
+static void restart(PcmStream& s) {
     s.buffering = true;
     s.starving = false;
     s.prev = 0.0f;
     s.cur = 0.0f;
     s.frac = 0.0;
+}
+
+// Stopped and faded out, so that nothing of the stream is left in the mixer. Written so that a gain that is NaN counts as faded.
+static bool faded(const PcmStream& s, bool active) {
+    return !active && !(s.gain > k_silent_gain);
+}
+
+// What a stream that is stopped and silent must look like to the next one to take its slot.
+static void rest(PcmStream& s) {
+    restart(s);
+    s.gain = 0.0f;
     s.idle.store(true, std::memory_order_release);
 }
 
@@ -45,25 +52,21 @@ void stream_mix(PcmStream& s, float* out, unsigned int frames, double device_rat
         uint32_t tail = s.tail.load(std::memory_order_relaxed);
         if ((int32_t)distance(tail, to) > 0)
             s.tail.store(to, std::memory_order_release);
-        s.buffering = true;
-        s.starving = false;
-        s.prev = 0.0f;
-        s.cur = 0.0f;
-        s.frac = 0.0;
+        restart(s);
         s.seen_flush.store(flush, std::memory_order_release);   // after the tail moved: the script then reads an empty queue
     }
-    // Stopped and faded out: nothing of the stream is left in the mixer. The test is written so that a gain that is NaN counts as faded.
-    if (!active && !(s.gain > 0.0001f)) {
+    if (faded(s, active)) {
         rest(s);
         return;
     }
     s.idle.store(false, std::memory_order_relaxed);
     float volume = (float)s.volume.load(std::memory_order_relaxed);
     float pan = (float)s.pan.load(std::memory_order_relaxed);
-    float g_left = pan > 0.0f ? 1.0f - pan : 1.0f;
-    float g_right = pan < 0.0f ? 1.0f + pan : 1.0f;
+    float g_left;
+    float g_right;
+    pan_gains(pan, g_left, g_right);
     float target = active ? volume : 0.0f;
-    const float ramp = (float)(1.0 / (device_rate * k_stream_ramp));
+    const float ramp = (float)(1.0 / (device_rate * k_gain_ramp_seconds));
     const double step = s.rate / device_rate;
     uint32_t prebuffer = (uint32_t)(s.rate * k_prebuffer_seconds);
     if (prebuffer > k_stream_capacity / 2)
@@ -115,6 +118,6 @@ void stream_mix(PcmStream& s, float* out, unsigned int frames, double device_rat
     }
     s.tail.store(tail, std::memory_order_release);
     // A stream that stopped during this block and has faded out is put back to rest now, not at the next block.
-    if (!active && !(s.gain > 0.0001f))
+    if (faded(s, active))
         rest(s);
 }
