@@ -209,4 +209,21 @@ check("CA2 low", viaCa2(), 0)
 viaWrite(REG_PCR, 0x0E)
 check("CA2 high", viaCa2(), 1)
 
+## ── The time a byte has been shifting does not depend on how the time is cut ───────────────────────────────────────────────
+## The mode is changed mid-byte (nothing shifts), time goes by, the mode comes back: the phase of the bit must be the same whether the
+## time went by in one piece or one cycle at a time.
+func srPhaseAfter(parts)
+    viaReset()
+    viaWrite(REG_ACR, 0x18)
+    viaWrite(REG_SR, 0xA5)
+    viaWrite(REG_ACR, 0x00)
+    for p in parts do
+        viaAdvance(p)
+    end
+    viaWrite(REG_ACR, 0x18)
+    viaAdvance(15)
+    return "{viaSrLeft} {flagSet(IRQ_SR)} {viaSrCycles}"
+end
+check("the shift register, in one piece or cycle by cycle", srPhaseAfter([1, 1, 1]), srPhaseAfter([3]))
+
 print("vectrex via: ALL GREEN")
