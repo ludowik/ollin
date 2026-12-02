@@ -4,6 +4,12 @@
 
 import "beam.ol"
 
+## Moves the VIA forward and tells the beam about the cycles at once: the VIA keeps them back until something changes a pin.
+func advance(n)
+    viaAdvance(n)
+    viaFlush()
+end
+
 func check(name, got, want)
     assert(got == want, "{name}: got {got}, expected {want}")
 end
@@ -18,7 +24,7 @@ func powerOn()
     viaWrite(REG_PCR, 0xCE)     ## CA2 high (not zeroing), CB2 low (blanked)
     viaWrite(REG_ORB, 0x81)     ## mux off, ramp off
     viaWrite(REG_SR, 0x00)      ## the shift register puts a 0 on CB2: blanked
-    viaAdvance(16)
+    advance(16)
     beamLines = []
 end
 
@@ -51,7 +57,7 @@ hold(1, 0)
 hold(2, 100)
 viaWrite(REG_ORA, 3)                            ## X velocity: the DAC itself
 viaWrite(REG_SR, 0xFF)                          ## CB2 unblanked
-viaAdvance(2)
+advance(2)
 check("CB2 high after the first bit", viaCb2(), 1)
 viaWrite(REG_T1CL, 10)
 viaWrite(REG_T1CH, 0)                           ## the ramp starts
@@ -59,7 +65,7 @@ check("the ramp is on", viaPinsB() >> 7, 0)
 beamLines = []
 beamX = 0
 beamY = 0
-viaAdvance(11)
+advance(11)
 check("the ramp is off at the timeout", viaPinsB() >> 7, 1)
 check("the beam moved 11 cycles in X", beamX, 33)
 check("and in Y", beamY, 44)
@@ -79,7 +85,7 @@ hold(2, 100)
 viaWrite(REG_ORA, 3)
 viaWrite(REG_T1CL, 10)
 viaWrite(REG_T1CH, 0)
-viaAdvance(11)
+advance(11)
 check("blanked: the beam moved", beamX, 33)
 check("blanked: and drew nothing", #beamLines, 0)
 
@@ -88,10 +94,10 @@ hold(0, 4)
 hold(2, 0)
 viaWrite(REG_ORA, 3)
 viaWrite(REG_SR, 0xFF)
-viaAdvance(2)
+advance(2)
 viaWrite(REG_T1CL, 10)
 viaWrite(REG_T1CH, 0)
-viaAdvance(11)
+advance(11)
 check("brightness 0: the beam moved", beamX, 33)
 check("brightness 0: and drew nothing", #beamLines, 0)
 
@@ -102,11 +108,11 @@ hold(0, 6)
 viaWrite(REG_ORA, 5)
 viaWrite(REG_T1CL, 3)
 viaWrite(REG_T1CH, 0)
-viaAdvance(4)
+advance(4)
 check("X velocity 5 - offset 2, for 4 cycles", beamX, 12)
 check("Y velocity 6 - offset 2, for 4 cycles", beamY, 16)
 viaWrite(REG_PCR, 0xCC)                         ## CA2 low: zero
-viaAdvance(1)
+advance(1)
 check("CA2 low centres X", beamX, 0)
 check("CA2 low centres Y", beamY, 0)
 
@@ -118,7 +124,7 @@ viaWrite(REG_ORA, 1)
 viaWrite(REG_SR, 0xAA)                          ## 1 0 1 0 1 0 1 0, two cycles a bit
 viaWrite(REG_T1CL, 14)
 viaWrite(REG_T1CH, 0)                           ## the ramp runs 15 cycles
-viaAdvance(15)
+advance(15)
 check("the beam ran the 15 cycles", beamX, 15)
 var drawn = 0
 for ln in beamLines do

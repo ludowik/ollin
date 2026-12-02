@@ -44,8 +44,8 @@ screen to the board with its six pawns.
 `bus_test.ol`, `cpu_test.ol`, `via_test.ol`, `beam_test.ol` and `controls_test.ol` check that the code does what those beliefs say. They cannot tell a wrong belief: an error of
 understanding sits in the code and in the test alike.
 
-**The VIA moves forward after each instruction**, not during it: a register read or written by an instruction sees the chip as it stood at
-the start of that instruction, not at the end where the real access happens. That is a few cycles of error, which shows as a slightly
+**The VIA is brought up to date before each access**, but an access sees the chip as it stood at the start of the instruction that makes it,
+not at the end where the real access happens. That is a few cycles of error, which shows as a slightly
 wrong length of a vector drawn right after a velocity change. Within an instruction the beam does stop at each change of a pin
 (a timer underflow, a shifted bit), so a ramp lasts exactly as long as T1 says. While writing `cpu_test.ol`, ten expectations written by hand disagreed
 with the code; nine were mistakes of the test, one was a real bug of the code (a stale cycle count).
@@ -55,10 +55,19 @@ emulator), and a real system ROM that reaches its title screen.
 
 ## Speed
 
-Measured on 6 million cycles of the system ROM and Vexpawn: **1.7 million cycles a second natively** and **0.66 million in the browser
-(Chromium, WebAssembly)**, against the 1.5 million a real Vectrex runs at. In the browser the console therefore runs at less than half
-speed, which a turn-based game like Vexpawn hides and an action game would not. The program caps the work of a frame
-(`MAX_CYCLES_PER_FRAME`), so a slow machine plays in slow motion instead of freezing.
+Measured on the first 6 million cycles of the system ROM and Vexpawn: **3.0 million cycles a second natively** and **1.26 million in the
+browser (Chromium, WebAssembly)**, against the 1.5 million a real Vectrex runs at: the browser gets 84 % of the speed of the console.
+The program caps the work of a frame (`MAX_CYCLES_PER_FRAME`), so a slower machine plays in slow motion instead of freezing.
+Before the work below the figures were 1.7 million and 0.66 million.
+
+What was done, each time checked to leave the result unchanged: the VIA is brought up to date only when an event is due or a register is
+touched (it was moved forward after every instruction); the beam is told of the elapsed cycles only when a pin it sees changes;
+**waiting loops are skipped**. A loop of a few bytes that polls the VIA for a flag, or that only counts a register down, does the same
+thing on each trip: once a trip is seen to leave registers and memory as they were (or, for a countdown, to only decrement the register),
+the clock is moved over the remaining trips up to the next VIA event or the end of the run. The cycles are counted as the loop would have
+counted them. Check: the 450 000 port writes of the first 23 million cycles, with their times, and every line the beam draws, come out
+identical to the version without any of this (`cpu_test.ol` also runs small programs both ways). What is still slow is the real work:
+decoding and running instructions at 1 to 2 microseconds each natively, and the VIA and beam bookkeeping while a vector is drawn.
 
 ## Choices the processor makes where the hardware is not defined
 

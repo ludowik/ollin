@@ -450,6 +450,16 @@ check("BGT clear", branches(0xE, 0), true)
 check("BGT with Z", branches(0xE, CC_Z), false)
 check("BLE with Z", branches(0xF, CC_Z), true)
 check("BLE N and V", branches(0xF, CC_N | CC_V), false)
+check("BGE N and V", branches(0xC, CC_N | CC_V), true)
+check("BGE V only", branches(0xC, CC_V), false)
+check("BLT V only", branches(0xD, CC_V), true)
+check("BLT N and V", branches(0xD, CC_N | CC_V), false)
+check("BGT N and V", branches(0xE, CC_N | CC_V), true)
+check("BGT V only", branches(0xE, CC_V), false)
+check("BLE V only", branches(0xF, CC_V), true)
+check("BHI with Z", branches(2, CC_Z), false)
+check("BLS with C", branches(3, CC_C), true)
+check("BLS with neither", branches(3, 0), false)
 
 boot([0x16, 0x01, 0x00])                                       ## LBRA +$100
 cycles("LBRA", 5)
@@ -737,6 +747,47 @@ cycles("CLR T1 high starts T1", 7)
 check("the instruction's cycles moved the VIA on: T1 has underflowed", viaIrq(), true)
 cycles("the VIA's IRQ is taken before the next instruction", 19)
 checkHex("the IRQ vector", regPC, 0xCA00)
+
+## ── Waiting loops are skipped without changing the outcome ────────────────────────────────────────────────────────────────────
+## The same program run instruction by instruction and through cpuRun, which skips idle and delay loops, must end alike: the same
+## registers, the same memory and the same clock.
+func finalState()
+    return "A{regA} B{regB} CC{regCC} PC{regPC} cycles{totalCycles} mem{read8(SCRATCH)}"
+end
+
+func bothWays(name, program, budget)
+    boot(program)
+    while totalCycles < budget do
+        step()
+    end
+    var slow = finalState()
+    boot(program)
+    skippedCycles = 0
+    cpuRun(budget)
+    check(name + ": cpuRun ends where stepping ends", finalState(), slow)
+    return slow
+end
+
+## NOP, DECB, BNE: a delay loop; B counts 200 down, and the program then stores a marker
+bothWays("delay loop", [0xC6, 200, 0x12, 0x5A, 0x26, 0xFC, 0x86, 0x42, 0xB7, 0xC9, 0x00, 0x20, 0xFE], 3000)
+assert(skippedCycles > 1000, "the delay loop was skipped, not run: {skippedCycles}")
+bothWays("delay loop of DECA", [0x86, 77, 0x4A, 0x26, 0xFD, 0xC6, 0x42, 0xF7, 0xC9, 0x00, 0x20, 0xFE], 3000)
+bothWays("a delay loop cut short by the end of the run", [0xC6, 250, 0x12, 0x5A, 0x26, 0xFC, 0x20, 0xFE], 500)
+bothWays("a delay count across the sign boundary", [0xC6, 0x90, 0x5A, 0x26, 0xFD, 0x86, 0x42, 0x20, 0xFE], 2000)
+
+## polling T2: start it, then BITA the flag register until it is up
+var pollT2 = [0x86, 0x05, 0xB7, 0xD0, 0x08, 0x7F, 0xD0, 0x09, 0x86, 0x20, 0xB5, 0xD0, 0x0D, 0x27, 0xFB, 0x86, 0x42, 0xB7, 0xC9, 0x00, 0x20, 0xFE]
+bothWays("polling a VIA flag", pollT2, 600)
+var longPoll = [0x86, 0xFF, 0xB7, 0xD0, 0x08, 0x86, 0x10, 0xB7, 0xD0, 0x09, 0x86, 0x20, 0xB5, 0xD0, 0x0D, 0x27, 0xFB, 0x86, 0x42, 0xB7, 0xC9, 0x00, 0x20, 0xFE]
+bothWays("polling a long wait", longPoll, 6000)
+assert(skippedCycles > 3000, "the wait was skipped, not run: {skippedCycles}")
+check("after the wait the marker is stored", read8(SCRATCH), 0x42)
+bothWays("polling a long wait, run ends first", longPoll, 3000)
+check("the skip does not run past the end of the run: T2 is not due, nothing stored", read8(SCRATCH), 0)
+
+## a loop that writes each trip is not idle: all its trips must run
+bothWays("a loop with a write in it", [0x86, 0x01, 0xB7, 0xC9, 0x00, 0x4C, 0x26, 0xFA, 0x20, 0xFE], 400)
+check("a loop that writes is never skipped", skippedCycles, 0)
 
 ## ── Reset, and what is refused ───────────────────────────────────────────────────────────────────────────────────────────────
 boot([0x12])

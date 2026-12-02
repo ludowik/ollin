@@ -1,12 +1,13 @@
-## The 6522 VIA of the Vectrex: two 8-bit ports, two timers, a shift register and an interrupt line, driven one instruction at a time
-## (viaAdvance, called with the cycles the instruction took).
+## The 6522 VIA of the Vectrex: two 8-bit ports, two timers, a shift register and an interrupt line.
+##
+## The chip is not moved forward cycle by cycle. The processor moves the console's clock (totalCycles); the chip is brought up to it
+## (viaSync) when an event is due (viaDue: a timer underflows, a bit is shifted) or when a register is read or written, and in between it
+## is left alone. A register access sees the chip as it stood at the START of the instruction that makes it, which is a few cycles of error.
 ##
 ## Written from the author's knowledge of the chip, NOT checked against the datasheet or another emulator. README.md lists what is
-## verified. Two things are known to be simplified:
-##  - the timers move forward AFTER each instruction, so a read in the middle of a long instruction sees the value from its start;
-##  - what is supported is what the Vectrex uses: ports A and B, T1 (one-shot and free-running, PB7 output), T2 (one-shot) and the
-##    shift register shifting out under the system clock (mode 110). The handshake lines CA1, CA2, CB1 and the other shift modes are
-##    not modelled: their interrupt flags never rise.
+## verified. What is supported is what the Vectrex uses: ports A and B, T1 (one-shot and free-running, PB7 output), T2 (one-shot) and the
+## shift register shifting out under the system clock (mode 110). The handshake lines CA1, CA2, CB1 and the other shift modes are
+## not modelled: their interrupt flags never rise.
 ##
 ## The register numbers are the low four bits of the address. A register that is "read" is read through viaRead, which has the side
 ## effects a read has on the chip (clearing a flag).
@@ -61,6 +62,14 @@ global viaPcr = 0
 global viaIfr = 0
 global viaIer = 0
 
+## The console's clock, in cycles, which the processor moves on. The chip is only brought up to it when something needs to know: an event
+## is due (a timer underflows, a bit is shifted) or a register is read or written. viaClock is the time the chip has been brought to,
+## viaDue the time of the next event.
+const NEVER = 1 << 60
+global totalCycles = 0
+global viaClock = 0
+global viaDue = NEVER
+
 ## What the outside drives on the ports' input pins: the Vectrex's controllers, the comparator on PB5.
 global viaInA = 0
 global viaInB = 0
@@ -86,6 +95,9 @@ func viaReset()
     viaPcr = 0
     viaIfr = 0
     viaIer = 0
+    viaDebt = 0
+    viaClock = totalCycles
+    viaDue = NEVER
 end
 
 ## ── The pins ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -181,53 +193,124 @@ func advanceT2(n)
     end
 end
 
-func advanceSr(n)
-    if viaSrLeft == 0 or not shiftsOut() then
-        return
-    end
-    viaSrCycles += n
-    while viaSrCycles >= SR_CYCLES_PER_BIT and viaSrLeft > 0 do
-        viaSrCycles -= SR_CYCLES_PER_BIT
-        viaCb2Out = (viaSr >> 7) & 1
-        viaSr = ((viaSr << 1) & 0xFF) | viaCb2Out
-        viaSrLeft -= 1
-        if viaSrLeft == 0 then
-            raise(IRQ_SR)
-            viaSrCycles = 0
-        end
-    end
-end
-
 ## The beam's hooks: a function the owner of the screen sets (beam.ol), or nil. The tick hook is called with the number of cycles about
 ## to pass during which no pin changes, BEFORE the chip moves; the write hook after a write to a port or a direction register.
 global viaTickHook = nil
 global viaWriteHook = nil
 
-## The cycles before something a pin shows can change: a T1 underflow drives PB7, a shifted bit drives CB2.
-func cyclesToPinChange(n)
-    var step = n
+## Whether the ramp is on: PB7 low, from T1 when ACR asks for it, else from port B.
+func viaRampOn()
     if (viaAcr & 0x80) <> 0 then
-        var t1 = viaT1Reload and 1 or viaT1 + 1
-        step = math.min(step, t1)
+        return viaPb7 == 0
     end
-    if viaSrLeft > 0 and shiftsOut() then
-        step = math.min(step, SR_CYCLES_PER_BIT - viaSrCycles)
-    end
-    return step
+    return (((viaOrb & viaDdrb) | (viaInB & ~viaDdrb)) & 0x80) == 0
 end
 
-## Moves the chip forward by `n` cycles, in pieces over which the pins stay as they are.
+## Cycles gone by since the tick hook last heard of the pins: while nothing the beam sees can change (a shifted bit only matters while the
+## ramp is on) the hook is not called, the cycles are counted here and handed over in one go (viaFlush). A write to a register flushes first, so the old pins are what the elapsed time saw.
+global viaDebt = 0
+
+func viaFlush()
+    if viaDebt > 0 and viaTickHook <> nil then
+        viaTickHook(viaDebt)
+    end
+    viaDebt = 0
+end
+
+## Moves the chip forward by `n` cycles. The usual case, in which no timer underflows and no bit is shifted, only counts down. Otherwise
+## the time is cut where a pin the beam sees may change (a T1 underflow moves PB7, a shifted bit may move CB2) and the tick hook is told
+## of what went before; the rest of the time only the counters are moved. The loop is written out by hand, its calls being too many
+## otherwise: it runs for most of the time a program spends drawing.
 func viaAdvance(n)
-    while n > 0 do
-        var step = cyclesToPinChange(n)
-        if viaTickHook <> nil then
-            viaTickHook(step)
+    if viaT1 >= n and viaT2 >= n and not viaT1Reload and (viaSrLeft == 0 or viaSrCycles + n < SR_CYCLES_PER_BIT) then
+        viaT1 -= n
+        viaT2 -= n
+        if viaSrLeft > 0 then
+            viaSrCycles += n
         end
-        advanceT1(step)
-        advanceT2(step)
-        advanceSr(step)
+        viaDebt += n
+        return
+    end
+    var shifting = viaSrLeft > 0 and shiftsOut()
+    var drivesPb7 = (viaAcr & 0x80) <> 0
+    var ramp = viaRampOn()
+    while n > 0 do
+        var t1 = drivesPb7 and (viaT1Reload and 1 or viaT1 + 1) or NEVER
+        var bit = shifting and SR_CYCLES_PER_BIT - viaSrCycles or NEVER
+        var step = math.min(n, math.min(t1, bit))
+        var pb7Moves = drivesPb7 and not viaT1Reload and step == t1
+        var cb2Moves = ramp and shifting and step == bit and ((viaSr >> 7) & 1) <> viaCb2Out
+        if viaTickHook <> nil and (pb7Moves or cb2Moves) then
+            viaTickHook(viaDebt + step)
+            viaDebt = 0
+        else
+            viaDebt += step
+        end
+        if viaT1 >= step and not viaT1Reload then
+            viaT1 -= step
+        else
+            advanceT1(step)
+        end
+        if viaT2 >= step then
+            viaT2 -= step
+        else
+            advanceT2(step)
+        end
+        if shifting then
+            viaSrCycles += step
+            if viaSrCycles >= SR_CYCLES_PER_BIT then
+                viaSrCycles = 0
+                viaCb2Out = (viaSr >> 7) & 1
+                viaSr = ((viaSr << 1) & 0xFF) | viaCb2Out
+                viaSrLeft -= 1
+                if viaSrLeft == 0 then
+                    raise(IRQ_SR)
+                    shifting = false
+                end
+            end
+        end
+        if pb7Moves then
+            ramp = viaRampOn()
+        end
         n -= step
     end
+end
+
+## The cycles until something happens that the program or the beam can see, or NEVER. A timer that is not armed does nothing when it
+## underflows but wrap around, which the next advance takes care of.
+func viaCyclesToEvent()
+    var t = NEVER
+    if viaT1Reload then
+        t = 1
+    elseif viaT1Armed or (viaAcr & 0x40) <> 0 then
+        t = viaT1 + 1
+    end
+    if viaT2Armed then
+        t = math.min(t, viaT2 + 1)
+    end
+    if viaSrLeft > 0 and ((viaAcr >> 2) & 7) == 6 then       ## shiftsOut, written out: this runs at every event
+        t = math.min(t, SR_CYCLES_PER_BIT - viaSrCycles)
+    end
+    return t
+end
+
+## Brings the chip up to the console's clock, and says when it will next need attention.
+func viaSync()
+    var n = totalCycles - viaClock
+    if n > 0 then
+        var eventsPassed = totalCycles >= viaDue
+        viaClock = totalCycles
+        viaAdvance(n)
+        if eventsPassed then
+            viaDue = viaClock + viaCyclesToEvent()
+        end
+    end
+end
+
+## Up to date, and the beam told of every cycle: for a host that is about to look at the screen.
+func viaCatchUp()
+    viaSync()
+    viaFlush()
 end
 
 ## ── The registers ────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -239,7 +322,12 @@ func startShift()
     viaSrLeft = shiftsOut() and 8 or 0
 end
 
+## A read needs the chip brought up to date only when an event is due (a flag may have risen) or the register is a counter or the shift
+## register, whose value moves with time.
 func viaRead(reg)
+    if totalCycles >= viaDue then
+        viaSync()
+    end
     switch reg
     case REG_ORB
         clearFlags(IRQ_CB1 | IRQ_CB2)
@@ -254,22 +342,28 @@ func viaRead(reg)
     case REG_DDRA
         return viaDdra
     case REG_T1CL
+        viaSync()
         clearFlags(IRQ_T1)
         return viaT1 & 0xFF
     case REG_T1CH
+        viaSync()
         return viaT1 >> 8
     case REG_T1LL
         return viaT1Latch & 0xFF
     case REG_T1LH
         return viaT1Latch >> 8
     case REG_T2CL
+        viaSync()
         clearFlags(IRQ_T2)
         return viaT2 & 0xFF
     case REG_T2CH
+        viaSync()
         return viaT2 >> 8
     case REG_SR
+        viaSync()
         var v = viaSr
         startShift()
+        viaDue = viaClock + viaCyclesToEvent()
         return v
     case REG_ACR
         return viaAcr
@@ -283,6 +377,10 @@ func viaRead(reg)
 end
 
 func viaWrite(reg, v)
+    viaSync()
+    if viaDebt > 0 then
+        viaFlush()
+    end
     switch reg
     case REG_ORB
         viaOrb = v
@@ -333,4 +431,5 @@ func viaWrite(reg, v)
     if viaWriteHook <> nil and (reg <= REG_DDRA or reg == REG_ORA2) then
         viaWriteHook()
     end
+    viaDue = viaClock + viaCyclesToEvent()
 end
