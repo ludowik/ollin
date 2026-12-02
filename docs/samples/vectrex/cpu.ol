@@ -731,7 +731,7 @@ func resumeFromCwai(vector, masks)
     regCC = regCC | masks
     regPC = read16(vector)
     waitingCwai = false
-    return 4
+    return 7
 end
 
 const INT_NONE = 0
@@ -815,7 +815,7 @@ func miscOp(op)
     case 0x13                   ## SYNC
         syncing = true
         attention = true
-        return 2
+        return 4
     case 0x16                   ## LBRA
         var off = fetch16()
         regPC = (regPC + off) & 0xFFFF
