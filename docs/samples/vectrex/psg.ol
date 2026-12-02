@@ -22,6 +22,8 @@
 ## output over its four ticks, a box filter that keeps a high tone from folding back as a lower one. A write lands on the sample it
 ## falls in, a quantisation of 21 microseconds.
 
+import "via.ol"        ## the pins the chip hangs on, and the console clock
+
 const PSG_CLOCK = 1500000
 const PSG_CYCLES_PER_SAMPLE = 32
 const PSG_RATE = PSG_CLOCK // PSG_CYCLES_PER_SAMPLE
@@ -69,7 +71,13 @@ global psgEnvHolding = false
 global psgHpIn = 0.0
 global psgHpOut = 0.0
 
+## The chip's bus, as the VIA's pins drive it: the register number latched, and the bus state the last write to port B asked for.
+global psgLatch = 0
+global psgBus = 0
+
 func psgReset()
+    psgLatch = 0
+    psgBus = 0
     psgRegs = [0].repeat(16)
     psgClock = 0
     psgOut = []
@@ -133,9 +141,7 @@ func psgPut(reg, v)
     switch reg
     case 1, 3, 5, 13
         v = v & 0x0F
-    case 6
-        v = v & 0x1F
-    case 8, 9, 10
+    case 6, 8, 9, 10
         v = v & 0x1F
     end
     psgRegs[reg + 1] = v
@@ -152,6 +158,27 @@ func psgGet(reg, pins)
         return pins
     end
     return psgRegs[reg + 1]
+end
+
+## What a write to a port means to the chip, given the pins of port B (b) and port A (a); `pins` is what the controllers put on register 14. PB4 (BDIR)
+## and PB3 (BC1) ask for a bus state: 3 latches a register number from port A, 2 writes port A to it, 1 reads it back onto port A, 0 does nothing.
+## It acts when the state CHANGES: that is when the strobe happens on the chip. Returns the pins A, which a read has changed.
+func psgBusStep(b, a, pins)
+    var state = (b >> 3) & 3
+    if state == psgBus then
+        return a
+    end
+    psgBus = state
+    switch state
+    case 3
+        psgLatch = a & 0xF
+    case 2
+        psgWriteAt(totalCycles, psgLatch, a)
+    case 1
+        viaInA = psgGet(psgLatch, pins)
+        return viaPinsA()
+    end
+    return a
 end
 
 ## Runs `n` output samples with the registers as they are, and appends them to psgOut. The state is taken into locals and given back at
@@ -305,18 +332,25 @@ func psgWriteAt(cycle, reg, v)
     psgPut(reg, v)
 end
 
+## Forgets the samples produced since the last call, for a host that is not playing them: nothing is filtered or scaled.
+func psgDiscard()
+    psgOut = []
+end
+
 ## The samples produced since the last call, ready for a stream at PSG_RATE: what is below the coupling's cut removed and the level scaled into [-1;1].
 func psgTake()
     var samples = psgOut
     psgOut = []
     var x1 = psgHpIn
     var y1 = psgHpOut
+    var pole = PSG_HIGH_PASS
+    var gain = PSG_GAIN
     for i = 1, #samples do
         var x = samples[i]
-        var y = x - x1 + PSG_HIGH_PASS * y1
+        var y = x - x1 + pole * y1
         x1 = x
         y1 = y
-        samples[i] = y * PSG_GAIN
+        samples[i] = y * gain
     end
     psgHpIn = x1
     psgHpOut = y1

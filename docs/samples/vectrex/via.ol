@@ -243,6 +243,7 @@ func viaAdvance(n)
         viaDebt += n
         return
     end
+    var perBit = SR_CYCLES_PER_BIT       ## a local: the constant is a GET_UPVAL in a function, and this loop runs once per bit
     var shifting = viaSrLeft > 0 and ((viaAcr >> 2) & 7) == 6
     var drivesPb7 = (viaAcr & 0x80) <> 0
     var ramp = viaRampOn()
@@ -257,7 +258,7 @@ func viaAdvance(n)
             if viaT2 < room then
                 room = viaT2
             end
-            bits = room // SR_CYCLES_PER_BIT
+            bits = room // perBit
             if viaSrLeft < bits then
                 bits = viaSrLeft
             end
@@ -270,15 +271,15 @@ func viaAdvance(n)
                 var b = (sr >> 7) & 1
                 if ramp and b <> out and viaTickHook <> nil then
                     viaCb2Out = out
-                    viaTickHook(debt + SR_CYCLES_PER_BIT)
+                    viaTickHook(debt + perBit)
                     debt = 0
                 else
-                    debt += SR_CYCLES_PER_BIT
+                    debt += perBit
                 end
                 out = b
                 sr = ((sr << 1) & 0xFF) | b
             end
-            var cycles = bits * SR_CYCLES_PER_BIT
+            var cycles = bits * perBit
             viaSr = sr
             viaCb2Out = out
             viaDebt = debt
@@ -301,7 +302,7 @@ func viaAdvance(n)
             end
             var bit = NEVER
             if shifting then
-                bit = SR_CYCLES_PER_BIT - viaSrCycles
+                bit = perBit - viaSrCycles
                 if bit < step then
                     step = bit
                 end
@@ -326,7 +327,7 @@ func viaAdvance(n)
             end
             if shifting then
                 viaSrCycles += step
-                if viaSrCycles >= SR_CYCLES_PER_BIT then
+                if viaSrCycles >= perBit then
                     viaSrCycles = 0
                     viaCb2Out = (viaSr >> 7) & 1
                     viaSr = ((viaSr << 1) & 0xFF) | viaCb2Out
@@ -391,10 +392,15 @@ func startShift()
     viaSrLeft = shiftsOut() and 8 or 0
 end
 
+const TIMED_READ_REGS = (1 << REG_T1CL) | (1 << REG_T1CH) | (1 << REG_T2CL) | (1 << REG_T2CH) | (1 << REG_SR)
+
 ## A read needs the chip brought up to date only when an event is due (a flag may have risen) or the register is a counter or the shift
 ## register, whose value moves with time.
 func viaRead(reg)
-    if totalCycles >= viaDue then
+    if ((1 << reg) & TIMED_READ_REGS) <> 0 then
+        viaTimedReads += 1
+        viaSync()
+    elseif totalCycles >= viaDue then
         viaSync()
     end
     switch reg
@@ -411,30 +417,20 @@ func viaRead(reg)
     case REG_DDRA
         return viaDdra
     case REG_T1CL
-        viaTimedReads += 1
-        viaSync()
         clearFlags(IRQ_T1)
         return viaT1 & 0xFF
     case REG_T1CH
-        viaTimedReads += 1
-        viaSync()
         return viaT1 >> 8
     case REG_T1LL
         return viaT1Latch & 0xFF
     case REG_T1LH
         return viaT1Latch >> 8
     case REG_T2CL
-        viaTimedReads += 1
-        viaSync()
         clearFlags(IRQ_T2)
         return viaT2 & 0xFF
     case REG_T2CH
-        viaTimedReads += 1
-        viaSync()
         return viaT2 >> 8
     case REG_SR
-        viaTimedReads += 1
-        viaSync()
         var v = viaSr
         startShift()
         viaDue = viaClock + viaCyclesToEvent()

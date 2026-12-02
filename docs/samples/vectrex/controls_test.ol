@@ -6,6 +6,7 @@ import "vectrex_testlib.ol"
 
 func powerOn()
     viaReset()
+    psgReset()
     controlsReset()
     viaWriteHook = func() controlsPins(viaPinsB(), viaPinsA()) end
     viaWrite(REG_DDRB, 0x9F)        ## PB5 and PB6 are inputs, as the system ROM sets them

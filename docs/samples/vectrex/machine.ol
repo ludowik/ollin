@@ -18,6 +18,7 @@ func machineReset()
     busReset()
     cpuReset()
     beamReset()
+    psgReset()
     controlsReset()
     viaTickHook = beamRun
     viaWriteHook = portWritten

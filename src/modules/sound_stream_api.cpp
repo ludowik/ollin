@@ -52,18 +52,8 @@ int make_stream(const Value* args, int argc, const char* fn) {
     int slot = alloc_stream();
     PcmStream& s = sound_streams()[slot];
     s.used = true;
-    s.started = false;
     s.retired = Retired();
-    s.active.store(false, std::memory_order_relaxed);
-    s.volume.store(0.5, std::memory_order_relaxed);
-    s.pan.store(0.0, std::memory_order_relaxed);
-    s.head.store(0, std::memory_order_relaxed);
-    s.tail.store(0, std::memory_order_relaxed);
-    s.flush_id.store(0, std::memory_order_relaxed);
-    s.flush_to.store(0, std::memory_order_relaxed);
-    s.seen_flush.store(0, std::memory_order_relaxed);
-    s.underruns.store(0, std::memory_order_relaxed);
-    s.rate = rate;
+    s.reset_params(rate);
     return slot;
 }
 
@@ -76,7 +66,7 @@ int stream_init(CallCtx& ctx) {
 int stream_start(CallCtx& ctx) {
     int i = stream_slot(ctx.args[0], "sound.start");
     sound_request_output();
-    sound_streams()[i].started = true;
+    sound_streams()[i].retired.mark_mixed();
     sound_streams()[i].active.store(true, std::memory_order_release);
     return ctx.ret(ctx.args[0]);
 }
@@ -170,8 +160,7 @@ void retire_stream(PcmStream& s) {
     s.active.store(false, std::memory_order_release);
     s.used = false;
     s.gen++;
-    s.retired.give_back(s.started);
-    s.started = false;
+    s.retired.give_back();
 }
 
 // free() gives the slot back; the stream fades out first, and the slot is only reused once it is silent (alloc_stream).

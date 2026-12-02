@@ -36,23 +36,30 @@ inline void pan_gains(float pan, float& left, float& right) {
 constexpr double k_gain_ramp_seconds = 0.005;
 constexpr float k_silent_gain = 0.0001f;
 
-// Is it safe to reuse a slot given back at mix epoch `since`? The mixer may have read it in the block that was under way: once a whole block
-// has gone by since, it cannot. Without a mixer running nothing reads a slot, and the epoch never moves (a browser before its first gesture),
-// so the answer is yes — waiting for it would refuse every slot.
-bool sound_block_elapsed(uint64_t since);
+// Is a mix actually running? Only then does a released voice keep sounding on its own, and only then is its slot worth protecting: with no
+// output (a headless build, or the browser before the first gesture opens the device) nothing ever finishes an envelope, so a slot given
+// back by free() would never come back into use.
+bool sound_output_running();
+
+// How many blocks the mixer has mixed.
 uint64_t sound_mix_epoch();
 
-// A slot given back to its table. `wait` is whether the mixer could have seen it in use (it was played or started since it was taken): a
-// slot that was never played cannot be under a block's read, so it is free at once. The stamp is the epoch it was given back at.
+// A slot given back to its table. `wait` is whether the mixer could have seen it in use: mark_mixed() says it was played or started since it
+// was taken, and only taking the slot again (a fresh Retired) forgets it, so giving back twice (free(), then the reset of a program) cannot
+// lose it. A slot that was never played cannot be under a block's read, so it is free at once. The stamp is the epoch it was given back at:
+// the mixer may have read the slot in the block then under way, and once a whole block has gone by since, it cannot. Without a mixer
+// running nothing reads a slot, and the epoch never moves (a browser before its first gesture), so the answer is yes.
 struct Retired {
     bool wait = false;
     uint64_t epoch = 0;
-    void give_back(bool mixed) {
-        wait = mixed;
+    void mark_mixed() {
+        wait = true;
+    }
+    void give_back() {
         epoch = sound_mix_epoch();
     }
     bool clear() const {
-        return !wait || sound_block_elapsed(epoch);
+        return !wait || !sound_output_running() || sound_mix_epoch() > epoch;
     }
 };
 
@@ -116,12 +123,6 @@ Voice* sound_voices();
 // Called every frame and when an oscillator starts.
 void sound_output_ensure();
 
-// Is a mix actually running? Only then does a released voice keep sounding on its own, and only
-// then is its slot worth protecting: with no output (a headless build, or the browser before the
-// first gesture opens the device) nothing ever finishes an envelope, so a slot given back by
-// free() would never come back into use.
-bool sound_output_running();
-
 // Buffers: a COMPUTED (or loaded) sound, triggered on demand.
 // The samples are written once, by the main thread, then only READ by the mixer — and only while
 // `playing` is true. That invariant is what makes the memory safe without a lock: reusing a slot
@@ -147,8 +148,15 @@ struct Buf {
     // Private to the main thread.
     uint32_t gen = 1;
     bool used = false;
-    bool played = false;          // play() was called since the slot was taken: a block may have read the samples
     Retired retired;
+    // Back to what a new buffer has, for a slot that is taken again.
+    void reset_params() {
+        playing.store(false, std::memory_order_relaxed);
+        loop.store(false, std::memory_order_relaxed);
+        volume.store(0.5, std::memory_order_relaxed);
+        pan.store(0.0, std::memory_order_relaxed);
+        rate.store(1.0, std::memory_order_relaxed);
+    }
 };
 
 Buf* sound_buffers();
@@ -187,11 +195,31 @@ struct PcmStream {
     // Private to the main thread.
     uint32_t gen = 1;
     bool used = false;
-    bool started = false;                   // start() was called since the slot was taken: a mix block may have seen it active
     Retired retired;
+    // Back to what a new stream has, for a slot that is taken again (the mixer's own state is `rest` in sound_stream.cpp).
+    void reset_params(double stream_rate) {
+        active.store(false, std::memory_order_relaxed);
+        volume.store(0.5, std::memory_order_relaxed);
+        pan.store(0.0, std::memory_order_relaxed);
+        head.store(0, std::memory_order_relaxed);
+        tail.store(0, std::memory_order_relaxed);
+        flush_id.store(0, std::memory_order_relaxed);
+        flush_to.store(0, std::memory_order_relaxed);
+        seen_flush.store(0, std::memory_order_relaxed);
+        underruns.store(0, std::memory_order_relaxed);
+        rate = stream_rate;
+    }
 };
 
 PcmStream* sound_streams();
+
+// The stream API lives in sound_stream_api.cpp: its factory (sound.stream) and the reset of its slots.
+struct CallCtx;
+int sound_stream_factory(CallCtx& ctx);
+void sound_stream_reset();
+
+// What every sound that starts asks of the output: the device (in a browser, only after the user's first gesture), and its stream.
+void sound_request_output();
 
 // Mixes `frames` stereo frames of the stream into `out` (interleaved, ADDED to what is there), at the device's sample rate.
 // Compiled in every build, so the ring and the resampling are testable without a device (tests/unit/sound_stream_test.cpp).
