@@ -32,7 +32,6 @@ global firqLine = false
 global nmiPending = false    ## an edge: taken once
 global syncing = false       ## SYNC: waiting for any interrupt line
 global waitingCwai = false   ## CWAI: the state is already stacked, waiting for an interrupt
-global totalCycles = 0
 global extraCycles = 0       ## what an indexed address adds, set by indexedEA
 
 func cpuReset()
@@ -53,10 +52,15 @@ end
 
 ## ── The pieces every instruction is made of ──────────────────────────────────────────────────────────────────────────────────
 
+## The byte at the PC, and the PC on. A byte of the cartridge or of the system ROM, which is nearly every one, is read from memory
+## directly instead of through the bus.
 func fetch8()
-    var v = read8(regPC)
-    regPC = (regPC + 1) & 0xFFFF
-    return v
+    var a = regPC
+    regPC = (a + 1) & 0xFFFF
+    if a < CART_END or a >= BIOS_BASE then
+        return mem[a + 1]
+    end
+    return read8(a)
 end
 
 func fetch16()
@@ -189,14 +193,24 @@ end
 
 ## N and Z of a result, V cleared, C kept: what a load, a store, AND, OR, EOR and BIT do.
 func logicFlags8(v)
-    setNZ8(v)
-    regCC = regCC & 0xFD
+    var cc = regCC & 0xF1
+    if v == 0 then
+        cc = cc | CC_Z
+    elseif v >= 0x80 then
+        cc = cc | CC_N
+    end
+    regCC = cc
     return v
 end
 
 func logicFlags16(v)
-    setNZ16(v)
-    regCC = regCC & 0xFD
+    var cc = regCC & 0xF1
+    if v == 0 then
+        cc = cc | CC_Z
+    elseif v >= 0x8000 then
+        cc = cc | CC_N
+    end
+    regCC = cc
     return v
 end
 
@@ -312,43 +326,40 @@ end
 
 ## The sixteen conditions, by the low nibble of the branch opcode.
 func condition(n)
-    var c = flag(CC_C)
-    var z = flag(CC_Z)
-    var nn = flag(CC_N)
-    var v = flag(CC_V)
+    var cc = regCC
     switch n
     case 0
         return true
     case 1
         return false
-    case 2
-        return not c and not z
-    case 3
-        return c or z
+    case 2                      ## BHI: neither C nor Z
+        return (cc & (CC_C | CC_Z)) == 0
+    case 3                      ## BLS
+        return (cc & (CC_C | CC_Z)) <> 0
     case 4
-        return not c
+        return (cc & CC_C) == 0
     case 5
-        return c
+        return (cc & CC_C) <> 0
     case 6
-        return not z
+        return (cc & CC_Z) == 0
     case 7
-        return z
+        return (cc & CC_Z) <> 0
     case 8
-        return not v
+        return (cc & CC_V) == 0
     case 9
-        return v
+        return (cc & CC_V) <> 0
     case 0xA
-        return not nn
+        return (cc & CC_N) == 0
     case 0xB
-        return nn
-    case 0xC
-        return nn == v
+        return (cc & CC_N) <> 0
+    case 0xC                    ## BGE: N equals V
+        return (((cc >> 3) ~ (cc >> 1)) & 1) == 0
     case 0xD
-        return nn <> v
-    case 0xE
-        return not z and nn == v
-    else
-        return z or nn <> v
+        return (((cc >> 3) ~ (cc >> 1)) & 1) <> 0
+    case 0xE                    ## BGT: Z clear and N equals V
+        return (cc & CC_Z) == 0 and (((cc >> 3) ~ (cc >> 1)) & 1) == 0
+    else                        ## BLE
+        return (cc & CC_Z) <> 0 or (((cc >> 3) ~ (cc >> 1)) & 1) <> 0
     end
 end
 
@@ -471,14 +482,6 @@ const T16L  = [3, 5, 5, 6]    ## LDD LDX LDU
 const T16S  = [0, 5, 5, 6]    ## STD STX STU (no immediate form)
 const TJSR  = [7, 7, 7, 8]
 
-## A page-1 or page-2 opcode costs one cycle more than its page-0 sibling: the prefix is read.
-func prefixCost(prefix)
-    if prefix == 0 then
-        return 0
-    end
-    return 1
-end
-
 ## 0x80-0xBF: the operations on A, and the 16-bit ones on D (SUBD), X, Y, U and S that sit in the same columns.
 func aluA(op, prefix)
     var mode = (op >> 4) & 3
@@ -577,7 +580,10 @@ func aluA(op, prefix)
         end
         cost = T16S[mode + 1]
     end
-    return cost + extraCycles + prefixCost(prefix)
+    if prefix <> 0 then
+        cost += 1             ## the prefix byte is read
+    end
+    return cost + extraCycles
 end
 
 ## 0xC0-0xFF: the operations on B, ADDD, and LDD, STD, LDU, STU (LDS, STS on page 1).
@@ -657,7 +663,10 @@ func aluB(op, prefix)
         end
         cost = T16S[mode + 1]
     end
-    return cost + extraCycles + prefixCost(prefix)
+    if prefix <> 0 then
+        cost += 1             ## the prefix byte is read
+    end
+    return cost + extraCycles
 end
 
 ## ── Registers by their number in EXG and TFR ─────────────────────────────────────────────────────────────────────────────────
@@ -1001,6 +1010,12 @@ func miscOp(op)
             var rel = sx8(fetch8())
             if condition(op & 0xF) then
                 regPC = (regPC + rel) & 0xFFFF
+                if rel < 0 and rel >= -8 then
+                    if op == 0x26 then
+                        skipDelayLoop()
+                    end
+                    skipIdleLoop()
+                end
             end
             return 3
         end
@@ -1034,15 +1049,122 @@ func prefixedOp(prefix)
     illegal(op, prefix)
 end
 
-## Runs the next instruction, or services an interrupt, and returns the cycles it took (the VIA moves forward by as many).
+## ── Waiting loops ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+## A program spends much of its time in a short loop that polls the VIA for a flag (`BITA flags; BEQ`). When one trip round such a loop
+## leaves every register and all of memory as it found them, the next trip is the same, and so is every trip until something
+## outside changes what the loop reads: the VIA, which only changes at an event (viaDue) or through a register access. So the clock is
+## moved on over whole trips, up to one trip short of the event or of the end of the run, and the loop goes on from there as if it had
+## done the work: the cycles are counted as the loop would have counted them. The loop is recognised at a taken short backward branch
+## whose registers, memory-write count and next VIA event are the same as at the previous visit of the same branch (an event in between may have
+## changed what the loop reads, so the trip that follows it is not known to repeat).
+global skippedCycles = 0       ## the cycles moved over without running them, for the tests and for curiosity
+global runLimit = 0            ## the clock value at which cpuRun stops; 0 outside cpuRun, which forbids skipping
+global idleBranch = -1
+global idleRegs1 = 0
+global idleRegs2 = 0
+global idleWrites = 0
+global idleDue = 0
+global idleTime = 0
+
+## A delay loop counts a register down to zero and does nothing else: `NOP`s and one DECA or DECB, closed by a BNE. Its trips are all
+## alike but for the register, so they are skipped the same way, the register being set to what it would hold: the last trips are
+## left to run, so the flags and the exit are the loop's own. The branch has just been taken, with the register already decremented.
+func skipDelayLoop()
+    var cost = 3                ## a trip: the branch, and 2 cycles for each NOP and the DEC
+    var decs = 0
+    var counter = 0
+    for a = regPC, instrPC - 1 do
+        var b = read8(a)
+        if b == 0x12 then
+            cost += 2
+        elseif b == 0x4A or b == 0x5A then
+            cost += 2
+            decs += 1
+            counter = b
+        else
+            return
+        end
+    end
+    if decs <> 1 then
+        return
+    end
+    var value = counter == 0x4A and regA or regB
+    var room = math.min(viaDue, runLimit) - totalCycles - 3 - cost
+    var trips = math.min(value - 1, room // cost)
+    if trips < 1 then
+        return
+    end
+    value -= trips
+    totalCycles += trips * cost
+    skippedCycles += trips * cost
+    if counter == 0x4A then
+        regA = value
+    else
+        regB = value
+    end
+    regCC = regCC & 0xF1
+    if value >= 0x80 then
+        regCC = regCC | CC_N
+    end
+    if value == 0x7F then
+        regCC = regCC | CC_V
+    end
+end
+
+## The registers of the visit, packed in two integers: cheap to compare, but not to build, so they are only built once the cheaper tests
+## say a loop may be idle (the same branch, no write, no VIA event since the last visit).
+func packedRegs1()
+    return regA | (regB << 8) | (regDP << 16) | (regCC << 24) | (rg[RX] << 32)
+end
+
+func packedRegs2()
+    return rg[RY] | (rg[RU] << 16) | (rg[RS] << 32)
+end
+
+global idleArmed = false       ## the registers of the previous visit are kept in idleRegs1/2
+
+func skipIdleLoop()
+    if instrPC == idleBranch and busWrites == idleWrites and viaDue == idleDue then
+        var regs1 = packedRegs1()
+        var regs2 = packedRegs2()
+        if idleArmed and regs1 == idleRegs1 and regs2 == idleRegs2 then
+            var period = totalCycles - idleTime
+            var room = math.min(viaDue, runLimit) - totalCycles - period
+            if period > 0 and room >= period then
+                totalCycles += (room // period) * period
+                skippedCycles += (room // period) * period
+            end
+        end
+        idleArmed = true
+        idleRegs1 = regs1
+        idleRegs2 = regs2
+    else
+        idleArmed = false
+        idleBranch = instrPC
+        idleWrites = busWrites
+        idleDue = viaDue
+    end
+    idleTime = totalCycles
+end
+
+## Runs the next instruction, or services an interrupt, and returns the cycles it took. The VIA is brought up to date when it has something due.
 func step()
-    var cycles = stepCore()
+    var cycles = 0
+    if irqLine or firqLine or nmiPending or syncing or waitingCwai or (viaIfr & viaIer & 0x7F) <> 0 then
+        cycles = stepWithInterrupts()
+    else
+        cycles = execute()
+    end
     totalCycles += cycles
-    viaAdvance(cycles)
+    if totalCycles >= viaDue then
+        viaSync()
+    end
     return cycles
 end
 
-func stepCore()
+## What a step does when something may need the processor's attention: an interrupt line is up, or SYNC or CWAI is waiting.
+func stepWithInterrupts()
     var kind = pendingInterrupt()
     if syncing then
         if kind == 0 and not nmiPending and not firqLine and not irqLine and not viaIrq() then
@@ -1056,6 +1178,11 @@ func stepCore()
     if kind <> 0 then
         return takeInterrupt(kind)
     end
+    return execute()
+end
+
+## Fetches the instruction at the PC and runs it; returns its cycles.
+func execute()
     instrPC = regPC
     var op = fetch8()
     if op == 0x10 or op == 0x11 then
@@ -1076,9 +1203,12 @@ end
 
 ## Runs instructions until at least `budget` cycles have gone by; returns the cycles actually run.
 func cpuRun(budget)
-    var done = 0
-    while done < budget do
-        done += step()
+    var start = totalCycles
+    runLimit = start + budget
+    while totalCycles < runLimit do
+        step()
     end
-    return done
+    runLimit = 0
+    viaCatchUp()
+    return totalCycles - start
 end

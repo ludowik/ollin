@@ -72,14 +72,15 @@ func beamRun(ticks)
         beamY = 0
         return
     end
-    var pinsB = viaPinsB()
-    if (pinsB & 0x80) <> 0 then
+    if not viaRampOn() then
         return
     end
-    var x1 = beamX + (signed8(viaPinsA()) - beamZero) * ticks
-    var y1 = beamY + (beamYHold - beamZero) * ticks
-    if viaCb2() == 1 and beamBright > 0 then
-        addLine(x1, y1, (signed8(viaPinsA()) - beamZero), (beamYHold - beamZero))
+    var dx = signed8(viaPinsA()) - beamZero
+    var dy = beamYHold - beamZero
+    var x1 = beamX + dx * ticks
+    var y1 = beamY + dy * ticks
+    if beamBright > 0 and viaCb2() == 1 then
+        addLine(x1, y1, dx, dy)
     end
     beamX = x1
     beamY = y1

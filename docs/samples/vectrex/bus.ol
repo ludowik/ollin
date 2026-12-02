@@ -17,6 +17,7 @@ const UNMAPPED   = 0xFF        ## what the bus gives where nothing is wired: not
 import "via.ol"
 
 global mem = [0].repeat(0x10000 + 1)
+global busWrites = 0          ## writes so far, which a waiting loop must not have made (cpu.ol)
 
 ## Power on: the RAM stands at zero and the VIA is reset; the ROMs stay where they were loaded.
 func busReset()
@@ -66,6 +67,7 @@ func read8(a)
 end
 
 func write8(a, value)
+    busWrites += 1
     if a >= RAM_BASE and a < RAM_END then
         mem[ramIndex(a)] = value
     elseif a >= VIA_BASE and a < VIA_END then
