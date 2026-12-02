@@ -64,13 +64,14 @@ with the code; nine were mistakes of the test, one was a real bug of the code (a
 same kind (BSR taking the cycles of an earlier indexed instruction), which no hand-derived test had looked for.
 
 **The sound is an emulated chip, not a recording.** The sources are the General Instrument data manual (a reprint, cdn.hackaday.io/files/1689687229126912/AY-3-8910-manual.pdf), the Vectrex service manual (gtoal.com/vectrex/repair/Vectrex-Service_Manual.pdf), MAME's `ay8910.cpp` and the vecx emulator, all on GitHub or the sites named. `psg.ol` runs the chip in output samples of 32 console cycles (46,875 a second), each the
-mean of four chip ticks, and `psgTake` removes what the coupling capacitor would. What the real system ROM and Vexpawn write to it is
+mean of four chip ticks, and `psgTake` applies the speaker's coupling capacitor. What the real system ROM and Vexpawn write to it is
 plausible: at power-up the ROM sets the three tones to periods 120, 160 and 239, that is 781, 586 and 392 Hz, which are G5, D5 and G4, a
 chord, and the game's music mixes tones with the noise. Measured in the browser (an analyser on the page's output) the stream is there, with
 the level the chip gives, and the engine's queue ran dry zero times in the test of the stream (a 440 Hz tone, two seconds). Whether it SOUNDS
 like a Vectrex is a question for an ear that knows one: the volume curve is the nominal one of the manual, not the measure of a real converter, the phase the counters start in is an assumption, and
-the path from the chip to the speaker (a volume control, then an amplifier whose output goes through a 220 uF capacitor into 8 ohms, which cuts
-below about 90 Hz) is not emulated: `psgTake` only removes the constant part, at 4 Hz. `psg_test.ol` checks the optimised loop against a plain model written tick by tick
+the path from the chip to the speaker is only partly modelled: the 220 uF into 8 ohms that cuts below about 90 Hz is (the service manual's power
+board schematic), the volume control, the amplifier's response and the speaker are not.
+`psg_test.ol` checks the optimised loop against a plain model written tick by tick
 (random registers, rewritten mid-run), the noise against the 17 bits moved one by one, the ten envelope shapes against the figure of the
 manual, and the volume levels against its formula.
 

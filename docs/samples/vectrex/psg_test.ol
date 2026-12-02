@@ -391,6 +391,26 @@ for i = 10001, 20000 do
     peak = math.max(peak, math.abs(taken[i]))
 end
 assert(math.abs(sum / 10000) < 0.01, "a square tone is centred on zero once the transient is over: mean {sum / 10000}")
-assert(peak > 0.45 * PSG_GAIN and peak < 0.51 * PSG_GAIN, "and swings by half of one channel's level, scaled, on each side: {peak}")
+## A square wave of half period h through the coupling (time constant tau) peaks at 1 / (1 + exp(-h / tau)) of the step, here a full level.
+var halfPeriod = 1 / (2 * PSG_CLOCK / (16 * 40))
+var tau = 1 / (math.TAU * PSG_COUPLING_HZ)
+var expectedPeak = PSG_GAIN / (1 + math.exp(-halfPeriod / tau))
+assert(math.abs(peak - expectedPeak) < 0.03 * expectedPeak, "and peaks where the coupling's droop puts it: {peak}, expected {expectedPeak}")
+
+## The coupling cuts below about 90 Hz: a tone far under it only gives a spike at each edge, and one far above it passes whole.
+func loudShare(period)
+    toneOnly(period)
+    render(60000)
+    var heard = psgTake()
+    var loud = 0
+    for i = 30001, 60000 do
+        if math.abs(heard[i]) > 0.1 * PSG_GAIN then
+            loud += 1
+        end
+    end
+    return loud / 30000
+end
+assert(loudShare(40) > 0.9, "a tone of 2.3 kHz is heard throughout")
+assert(loudShare(4095) < 0.3, "a tone of 23 Hz is only heard for a few milliseconds after each edge: {loudShare(4095)}")
 
 print("vectrex psg: ALL GREEN")

@@ -14,8 +14,9 @@
 ##  - the envelope has 16 steps. Register 13 picks one of ten shapes and restarts it; at each end of a ramp it holds, repeats or
 ##    reverses, and the extreme level is played twice when it reverses (the counter has 16 values each way).
 ##  - the 16 volume levels are the table PSG_DAC, the nominal steps of 3 dB of the data manual.
-##  - the output of the three channels is summed, then the capacitor that couples the chip to the amplifier removes what is constant:
-##    a first-order high pass at about 4 Hz (psgTake), then the level is scaled by PSG_GAIN into [-1;1].
+##  - the output of the three channels is summed, then the capacitor that couples the amplifier to the speaker removes what is low: a
+##    first-order high pass at 90 Hz, from the 220 uF into 8 ohms of the service manual's power board schematic (psgTake). The rest of the
+##    path (the volume control, the amplifier's own response, the speaker) is not modelled; the level is scaled by PSG_GAIN into [-1;1].
 ##
 ## The chip is run in whole OUTPUT SAMPLES of 32 console cycles (PSG_RATE, 46,875 per second): a sample is the mean of the chip's
 ## output over its four ticks, a box filter that keeps a high tone from folding back as a lower one. A write lands on the sample it
@@ -24,7 +25,9 @@
 const PSG_CLOCK = 1500000
 const PSG_CYCLES_PER_SAMPLE = 32
 const PSG_RATE = PSG_CLOCK // PSG_CYCLES_PER_SAMPLE
-const PSG_GAIN = 0.5            ## the sum of three channels at full level swings over 0..3: after the high pass, three quarters of full scale at most
+const PSG_COUPLING_HZ = 90      ## 1 / (2 pi * 8 ohms * 220 uF)
+const PSG_HIGH_PASS = math.exp(-math.TAU * PSG_COUPLING_HZ / PSG_RATE)
+const PSG_GAIN = 1 / 3          ## the sum of three channels at full level is 3: scaled so that the step it makes when the coupling sees it first is 1
 
 ## The 16 volume levels: steps of 3 dB, 2^((level - 15) / 2) with level 0 silent, as figure 9 of the data manual draws them (1 V, 0.707, 0.5,
 ## 0.354, 0.25, 0.177, 0.125...). A real chip's converter is not exactly this: it is the nominal curve, not a measurement.
@@ -302,7 +305,7 @@ func psgWriteAt(cycle, reg, v)
     psgPut(reg, v)
 end
 
-## The samples produced since the last call, ready for a stream at PSG_RATE: the constant part removed and the level scaled into [-1;1].
+## The samples produced since the last call, ready for a stream at PSG_RATE: what is below the coupling's cut removed and the level scaled into [-1;1].
 func psgTake()
     var samples = psgOut
     psgOut = []
@@ -310,7 +313,7 @@ func psgTake()
     var y1 = psgHpOut
     for i = 1, #samples do
         var x = samples[i]
-        var y = x - x1 + 0.9995 * y1
+        var y = x - x1 + PSG_HIGH_PASS * y1
         x1 = x
         y1 = y
         samples[i] = y * PSG_GAIN
