@@ -1,16 +1,18 @@
-## A Vectrex console in Ollin, work in progress, with no sound yet: this file is the screen and the keyboard; README.md says what the
+## A Vectrex console in Ollin, work in progress: this file is the screen, the keyboard and the sound output; README.md says what the
 ## other files are, which ROMs it runs on and what is verified.
 
 import "bus.ol"
 import "machine.ol"
 import "beam.ol"
 import "controls.ol"
+import "psg.ol"
 import "touchpad.ol"
 import "../lib/gamekit.ol"
 
 const BIOS_FILE = "bios.bin"
 const GAME_FILE = "game.bin"
 
+global audioOut = nil          ## the stream the chip's samples go to
 global biosLoaded = false
 global gameLoaded = false
 global problem = nil
@@ -47,6 +49,8 @@ func setup()
     gfx.canvas(480, 640, "Ollin Vectrex")
     gfx.fitArea()
     loadRoms()
+    audioOut = sound.stream(PSG_RATE)
+    audioOut.start()
     if biosLoaded then
         machineReset()
     end
@@ -89,6 +93,16 @@ func touch.released(id, x, y)
     padReleased(id)
 end
 
+## The samples are queued only once the device plays, and only while the queue is short: before the first gesture of a browser nobody reads
+## it, and what piled up would play late for good, the queue staying as long as it was when playing began.
+const MAX_QUEUED_SECONDS = 0.25
+
+func sendSound(samples)
+    if audio.isReady() and audioOut.queued() < PSG_RATE * MAX_QUEUED_SECONDS then
+        audioOut.write(samples)
+    end
+end
+
 func update()
     if not running() then
         return
@@ -99,6 +113,8 @@ func update()
     catch e
         problem = e
     end
+    psgRun(totalCycles)
+    sendSound(psgTake())
     beamForget(PERSISTENCE)
 end
 

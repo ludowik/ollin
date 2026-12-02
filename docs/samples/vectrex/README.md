@@ -1,10 +1,9 @@
 # Vectrex (work in progress)
 
 A Vectrex console written entirely in Ollin. So far: the memory bus (`bus.ol`), the Motorola 6809 (`cpu.ol`), the 6522 VIA
-(`via.ol`), the beam that draws the vectors (`beam.ol`), the controls (`controls.ol`: joysticks, buttons, a register file standing in
-for the sound chip) and `machine.ol`, which resets them together and wires the VIA's two hooks to the beam and the controls. `vectrex.ol` shows the screen and reads the keyboard (the arrows are
+(`via.ol`), the beam that draws the vectors (`beam.ol`), the controls (`controls.ol`: joysticks, buttons, the bus the sound chip hangs on), the sound chip itself (`psg.ol`) and `machine.ol`, which resets them together and wires the VIA's two hooks to the beam and the controls. `vectrex.ol` shows the screen and reads the keyboard (the arrows are
 joystick 1, A S D F its four buttons) and the touch screen (`touchpad.ol`: an analogue stick on the left half, four buttons at the
-bottom right; they appear at the first touch, and a keyboard axis wins over the stick). The sound comes later; there is no cartridge selection yet (`game.bin` is the cartridge).
+bottom right; they appear at the first touch, and a keyboard axis wins over the stick). The chip's samples go to the engine's `sound.stream`; there is no cartridge selection yet (`game.bin` is the cartridge).
 
 ## The system ROM
 
@@ -32,6 +31,10 @@ could be read, so the following come from the author's knowledge of the machine:
   unit of velocity, and the screen size (about 33000 x 41000 of those units: a guess);
 - the controls: the comparator on PB5, the joystick channels, the buttons as register 14 of the sound chip (active low), and the bus
   lines PB3 (BC1) and PB4 (BDIR) (read from the system ROM's own code, which reads the buttons with PB3 alone);
+- the sound chip, an AY-3-8912: the register map and masks, the counters ticking every 8 console cycles (a tone is the clock over 16 times its
+  period), the 17-bit noise register with taps on bits 0 and 3, the ten envelope shapes with their extremes repeated when a ramp reverses, the
+  mixer's rule, and the 16 volume levels (the table in `psg.ol` is from memory of published measurements, and the test only checks that it
+  rises, not its digits);
 - the Vectrex memory map: cartridge at 0000-7FFF, 1 KB of RAM at C800-CFFF seen twice, the 6522 at D000-DFFF, the system ROM
   at E000-FFFF, and the 0xFF a read gives where nothing answers.
 
@@ -43,7 +46,7 @@ blanking level would have made it unreadable. That is a check by eye, not a meas
 own source (Vexpawn) uses the system ROM's joystick and button routines, and in the emulator a press of button 4 takes its intro
 screen to the board with its six pawns.
 
-`bus_test.ol`, `cpu_test.ol`, `via_test.ol`, `beam_test.ol`, `controls_test.ol`, `touchpad_test.ol` and `machine_test.ol` check that the code does what those beliefs say. They cannot tell a wrong belief: an error of
+`bus_test.ol`, `cpu_test.ol`, `via_test.ol`, `beam_test.ol`, `controls_test.ol`, `psg_test.ol`, `touchpad_test.ol` and `machine_test.ol` check that the code does what those beliefs say. They cannot tell a wrong belief: an error of
 understanding sits in the code and in the test alike.
 
 **The VIA is brought up to date when an event is due or when a register is touched**, and an access sees the chip as it stood at the start
@@ -52,6 +55,15 @@ wrong length of a vector drawn right after a velocity change. Within an instruct
 (a timer underflow, a shifted bit), so a ramp lasts exactly as long as T1 says. While writing `cpu_test.ol`, ten expectations written by hand disagreed
 with the code; nine were mistakes of the test, one was a real bug of the code (a stale cycle count). A later review found another of the
 same kind (BSR taking the cycles of an earlier indexed instruction), which no hand-derived test had looked for.
+
+**The sound is a measured chip, not a recorded one.** `psg.ol` runs the chip in output samples of 32 console cycles (46,875 a second), each the
+mean of four chip ticks, and `psgTake` removes what the coupling capacitor would. What the real system ROM and Vexpawn write to it is
+plausible: at power-up the ROM sets the three tones to periods 120, 160 and 239, that is 781, 586 and 392 Hz, which are G5, D5 and G4, a
+chord, and the game's music mixes tones with the noise. Measured in the browser (an analyser on the page's output) the stream is there, with
+the level the chip gives, and the engine's queue ran dry zero times in the test of the stream (a 440 Hz tone, two seconds). Whether it SOUNDS like a Vectrex is a question for an ear that knows one: the level table, the
+extremes of the envelope and the phase the counters start in are the author's assumptions. `psg_test.ol` checks the optimised loop against a
+plain model written tick by tick (random registers, rewritten mid-run), the noise against the 17 bits moved one by one, and the ten envelope
+shapes against their pictures.
 
 What would settle it: running the processor against a trusted reference (a published test suite of the 6809, or a reference
 emulator), and a real system ROM that reaches its title screen.
