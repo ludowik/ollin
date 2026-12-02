@@ -3,8 +3,8 @@
 ## call to something that merely sounds alike. A write reaches the chip at the console cycle it happened at, so the music and the
 ## game stay in step.
 ##
-## Written from the author's knowledge of the chip, NOT checked against a datasheet or another emulator; README.md says what is
-## verified. What the model assumes:
+## Checked against the General Instrument data manual and MAME's source; README.md says what is verified and what is not. What the model
+## assumes:
 ##  - the chip's counters tick every 8 console cycles. A tone toggles when its counter reaches its period (the 12 bits of registers
 ##    0-1, 2-3, 4-5; a period of 0 acts as 1), so a tone is console clock / (16 * period) hertz. The noise shift register and the
 ##    envelope count every other tick: a shift every `noise period` of those, an envelope step every `envelope period`.

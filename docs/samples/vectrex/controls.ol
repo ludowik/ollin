@@ -1,7 +1,7 @@
 ## What the player touches: the joysticks, read through an analog comparator, and the buttons, read through the sound chip's I/O port.
 ##
-## Written from the author's knowledge of the machine, NOT checked against a schematic or another emulator; README.md says what is
-## verified. What the model assumes:
+## The bus pins and the wiring of the buttons are checked against the schematic of the Vectrex service manual; the comparator is the author's own
+## model, NOT checked; README.md says what is verified. What the model assumes:
 ##  - a joystick axis is a potentiometer. The mux (PB1-PB2) picks one of four (0 joystick 1 X, 1 joystick 1 Y, 2 joystick 2 X, 3 joystick
 ##    2 Y) and a comparator tells PB5 whether that axis is higher than the DAC (port A, a signed byte): the program finds the position
 ##    by trying DAC values. Right and up are high; 0 is the centre.
