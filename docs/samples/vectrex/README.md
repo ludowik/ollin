@@ -58,19 +58,21 @@ emulator), and a real system ROM that reaches its title screen.
 
 ## Speed
 
-Measured on the first 6 million cycles of the system ROM and Vexpawn: **3.0 million cycles a second natively** and **1.26 million in the
-browser (Chromium, WebAssembly)**, against the 1.5 million a real Vectrex runs at: the browser gets 84 % of the speed of the console.
-The program caps the work of a frame (`MAX_CYCLES_PER_FRAME`), so a slower machine plays in slow motion instead of freezing.
-Before the work below the figures were 1.7 million and 0.66 million.
+Measured on the first 6 million cycles of the system ROM and Vexpawn: **about 4 million cycles a second natively** and **1.58 million in
+the browser (Chromium, WebAssembly)**, against the 1.5 million a real Vectrex runs at: the browser keeps up with the console, with a margin
+of about 5 %. The program caps the work of a frame (`MAX_CYCLES_PER_FRAME`), so a slower machine plays in slow motion instead of freezing.
+At the start of the work the figures were 1.7 million and 0.66 million.
 
 What was done, each time checked to leave the result unchanged: the VIA is brought up to date only when an event is due or a register is
-touched (it was moved forward after every instruction); the beam is told of the elapsed cycles only when a pin it sees changes;
-**waiting loops are skipped**. A loop of a few bytes that polls the VIA for a flag, or that only counts a register down, does the same
+touched (it was moved forward after every instruction), and the end of a byte in the shift register is an event, not each of its bits;
+the beam is told of the elapsed cycles only when a pin it sees changes, and a shifted byte reaches it in one piece; hot functions
+(`step` and `execute`, `beamRun`, the slow loop of `viaAdvance`, the fetch of a byte) are written out instead of calling small ones;
+and **waiting loops are skipped**. A loop of a few bytes that polls the VIA for a flag, or that only counts a register down, does the same
 thing on each trip: once a trip is seen to leave registers and memory as they were (or, for a countdown, to only decrement the register),
 the clock is moved over the remaining trips up to the next VIA event or the end of the run. The cycles are counted as the loop would have
-counted them. Check: the 450 000 port writes of the first 23 million cycles, with their times, and every line the beam draws, come out
-identical to the version without any of this (`cpu_test.ol` also runs small programs both ways). What is still slow is the real work:
-decoding and running instructions at 1 to 2 microseconds each natively, and the VIA and beam bookkeeping while a vector is drawn.
+counted them. Checks: the 450 000 port writes of the first 23 million cycles, with their times, every line the beam draws over 24 million
+cycles, and the state after one instruction of every opcode (three pages, tens of thousands of random states) come out identical to
+the version without any of this; `cpu_test.ol` also runs small programs both ways.
 
 ## Choices the processor makes where the hardware is not defined
 

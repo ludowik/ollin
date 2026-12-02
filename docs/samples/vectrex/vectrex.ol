@@ -117,13 +117,20 @@ func screenRect()
     return (W - w) / 2, y, w, h
 end
 
+## One grey for each brightness a line can have (1 to 127), built once: a colour is an object, and a frame draws hundreds of lines.
+global lineColors = []
+for b = 0, 127 do
+    lineColors.push(Color(b / 127))
+end
+
 func drawBeam()
     var left, top, w, h = screenRect()
     var k = w / SCREEN_W
     var cx = left + w / 2
     var cy = top + h / 2
+    gfx.strokeSize(2)
     for ln in beamLines do
-        gfx.stroke(Color(ln[5] / 127), 2)
+        gfx.stroke(lineColors[ln[5] + 1])
         gfx.line(cx + ln[1] * k, cy - ln[2] * k, cx + ln[3] * k, cy - ln[4] * k)
     end
 end
