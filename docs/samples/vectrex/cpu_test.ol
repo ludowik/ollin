@@ -60,6 +60,10 @@ func failure(f)
     return message
 end
 
+func flag(bit)
+    return (regCC & bit) <> 0
+end
+
 ## The flags as a string, N Z V C, for a compact check.
 func flags()
     return (flag(CC_N) and "N" or "-") + (flag(CC_Z) and "Z" or "-") + (flag(CC_V) and "V" or "-") + (flag(CC_C) and "C" or "-")

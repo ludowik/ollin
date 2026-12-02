@@ -45,6 +45,31 @@ viaWrite(REG_T1LH, 0x12)
 check("T1 latch low", viaRead(REG_T1LL), 0x34)
 check("T1 latch high", viaRead(REG_T1LH), 0x12)
 
+## ── The chip follows the console's clock, and is brought up to it only when something is due or touched ─────────────────────────
+viaReset()
+viaWrite(REG_T1CL, 10)
+viaWrite(REG_T1CH, 0)
+check("the next event is the underflow, 11 cycles on", viaDue, 11)
+totalCycles = 10
+viaSync()
+check("at 10 cycles T1 has not underflowed", flagSet(IRQ_T1), false)
+totalCycles = 11
+viaSync()
+check("at 11 it has", flagSet(IRQ_T1), true)
+check("the one-shot has nothing more to wait for", viaDue >= NEVER, true)
+
+viaReset()
+viaWrite(REG_T1CL, 10)
+viaWrite(REG_T1CH, 0)
+totalCycles = 4
+viaRead(REG_IFR)
+check("reading a flag register before anything is due does not move the chip", viaClock, 0)
+check("reading the counter does, and gives the value at that time", viaRead(REG_T1CL), 6)
+check("the chip is now at the clock", viaClock, 4)
+totalCycles = 20
+check("a read after the due time brings the flag up", viaRead(REG_IFR) & IRQ_T1, IRQ_T1)
+totalCycles = 0
+
 ## ── T1, free-running: a period of the latch + 2 ──────────────────────────────────────────────────────────────────────────────
 viaReset()
 viaWrite(REG_ACR, 0x40)

@@ -1,11 +1,16 @@
-## A Vectrex console in Ollin, work in progress: so far the memory bus (bus.ol), the 6809 processor (cpu.ol), the 6522 VIA (via.ol), the beam (beam.ol) and the controls (controls.ol); no sound yet.
+## A Vectrex console in Ollin, work in progress: the memory bus (bus.ol), the 6809 processor (cpu.ol), the 6522 VIA (via.ol), the beam
+## (beam.ol), the controls (controls.ol) and the touch pad (touchpad.ol), assembled by machine.ol; no sound yet. This file is the screen and
+## the keyboard.
 ##
-## It runs on the console's own system ROM, bios.bin (8 KB, beside this file; its provenance is in README.md), and on a cartridge,
-## game.bin, a cartridge (Vexpawn, under the GPL: see README.md).
+## It runs on the console's own system ROM, bios.bin (8 KB, beside this file; its provenance is in README.md), and on the cartridge
+## game.bin (Vexpawn, under the GPL: see README.md).
 
 import "bus.ol"
 import "machine.ol"
+import "beam.ol"
+import "controls.ol"
 import "touchpad.ol"
+import "../lib/gamekit.ol"
 
 const BIOS_FILE = "bios.bin"
 const GAME_FILE = "game.bin"
@@ -14,23 +19,28 @@ global biosLoaded = false
 global gameLoaded = false
 global problem = nil
 
+## Loads the file `name` through `loader` when it exists; true when something was loaded.
+func tryLoad(name, loader)
+    if not file.exists(name) then
+        return false
+    end
+    try
+        loader(file.read(name))
+    catch e
+        problem = e
+        return false
+    end
+    return true
+end
+
 func loadRoms()
-    if file.exists(BIOS_FILE) then
-        try
-            loadBios(file.read(BIOS_FILE))
-            biosLoaded = true
-        catch e
-            problem = e
-        end
-    end
-    if file.exists(GAME_FILE) then
-        try
-            loadCartridge(file.read(GAME_FILE))
-            gameLoaded = true
-        catch e
-            problem = e
-        end
-    end
+    biosLoaded = tryLoad(BIOS_FILE, loadBios)
+    gameLoaded = tryLoad(GAME_FILE, loadCartridge)
+end
+
+## The console runs once it has its system ROM and nothing has gone wrong.
+func running()
+    return biosLoaded and problem == nil
 end
 
 const CPU_HZ = 1500000
@@ -40,7 +50,6 @@ const MAX_CYCLES_PER_FRAME = 100000
 func setup()
     gfx.canvas(480, 640, "Ollin Vectrex")
     gfx.fitArea()
-    busReset()
     loadRoms()
     if biosLoaded then
         machineReset()
@@ -67,7 +76,7 @@ func readControls()
         y += 127
     end
     joystick(1, x <> 0 and x or stickX(), y <> 0 and y or stickY())
-    for i = 1, 4 do
+    for i = 1, BUTTON_COUNT do
         button(1, i, keyboard.isDown(BUTTON_KEYS[i]) or buttonHeld(i))
     end
 end
@@ -85,7 +94,7 @@ func touch.released(id, x, y)
 end
 
 func update()
-    if not biosLoaded or problem <> nil then
+    if not running() then
         return
     end
     readControls()
@@ -95,12 +104,6 @@ func update()
         problem = e
     end
     beamForget(PERSISTENCE)
-end
-
-func line(text, y, size, color)
-    gfx.fontSize(size)
-    gfx.fill(color)
-    gfx.text(text, CX, y)
 end
 
 ## The picture's place: the largest 33 x 41 rectangle the area holds, centred, or at the top while the touch controls need the room below.
@@ -120,29 +123,25 @@ func drawBeam()
     var cx = left + w / 2
     var cy = top + h / 2
     for ln in beamLines do
-        var v = ln[5] / 127
-        gfx.stroke(Color(v, v, v), 2)
+        gfx.stroke(Color(ln[5] / 127), 2)
         gfx.line(cx + ln[1] * k, cy - ln[2] * k, cx + ln[3] * k, cy - ln[4] * k)
     end
 end
 
 func draw()
     gfx.clear(palette.BLACK)
-    if biosLoaded and problem == nil then
+    if running() then
         drawBeam()
         drawPad()
         if not touchSeen and elapsedTime < 8 then
-            gfx.noStroke()
-            gfx.fontSize(13)
-            gfx.fill(Color(1, 1, 1, 0.5))
-            gfx.text("arrows and A S D F, or touch the screen", CX, H - 16)
+            label("arrows and A S D F, or touch the screen", CX, H - 16, 13, Color(1, 0.5), "center")
         end
         return
     end
-    line("OLLIN VECTREX", 90, 32, palette.WHITE)
-    line("system ROM ({BIOS_FILE}): {biosLoaded and "loaded" or "not found"}", 230, 18, biosLoaded and palette.GREEN or palette.ORANGE)
-    line("cartridge ({GAME_FILE}): {gameLoaded and "loaded" or "none"}", 262, 18, gameLoaded and palette.GREEN or palette.GRAY)
+    label("OLLIN VECTREX", CX, 90, 32, palette.WHITE, "center")
+    label("system ROM ({BIOS_FILE}): {biosLoaded and "loaded" or "not found"}", CX, 230, 18, biosLoaded and palette.GREEN or palette.ORANGE, "center")
+    label("cartridge ({GAME_FILE}): {gameLoaded and "loaded" or "none"}", CX, 262, 18, gameLoaded and palette.GREEN or palette.GRAY, "center")
     if problem <> nil then
-        line("{problem}", 330, 14, palette.RED)
+        label("{problem}", CX, 330, 14, palette.RED, "center")
     end
 end

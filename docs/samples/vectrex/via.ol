@@ -9,8 +9,7 @@
 ## shift register shifting out under the system clock (mode 110). The handshake lines CA1, CA2, CB1 and the other shift modes are
 ## not modelled: their interrupt flags never rise.
 ##
-## The register numbers are the low four bits of the address. A register that is "read" is read through viaRead, which has the side
-## effects a read has on the chip (clearing a flag).
+## The register numbers are the low four bits of the address.
 
 const REG_ORB   = 0x0
 const REG_ORA   = 0x1
@@ -75,6 +74,7 @@ global viaInA = 0
 global viaInB = 0
 
 func viaReset()
+    totalCycles = 0
     viaOrb = 0
     viaOra = 0
     viaDdrb = 0
@@ -96,13 +96,21 @@ func viaReset()
     viaIfr = 0
     viaIer = 0
     viaDebt = 0
-    viaClock = totalCycles
+    viaClock = 0
     viaDue = NEVER
 end
 
 ## ── The pins ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 ## The levels on port A and port B: an output pin shows its register, an input pin shows what the outside drives.
+## A byte as a signed number, -128 to 127.
+func signed8(v)
+    if v >= 0x80 then
+        return v - 0x100
+    end
+    return v
+end
+
 func viaPinsA()
     return (viaOra & viaDdra) | (viaInA & ~viaDdra & 0xFF)
 end
@@ -193,17 +201,18 @@ func advanceT2(n)
     end
 end
 
-## The beam's hooks: a function the owner of the screen sets (beam.ol), or nil. The tick hook is called with the number of cycles about
-## to pass during which no pin changes, BEFORE the chip moves; the write hook after a write to a port or a direction register.
+## The two hooks the console's assembly (machine.ol) sets, or nil. The tick hook is handed the cycles during which the pins did not change
+## before a pin changes or a register is written; the write hook is called after a write to a port or a direction register.
 global viaTickHook = nil
 global viaWriteHook = nil
 
-## Whether the ramp is on: PB7 low, from T1 when ACR asks for it, else from port B.
+## Whether the ramp is on: PB7 low. With ACR driving PB7 from T1 this reads the T1 state directly, which is what the loop of viaAdvance
+## needs; otherwise it is the pin as viaPinsB gives it.
 func viaRampOn()
     if (viaAcr & 0x80) <> 0 then
         return viaPb7 == 0
     end
-    return (((viaOrb & viaDdrb) | (viaInB & ~viaDdrb)) & 0x80) == 0
+    return (viaPinsB() & 0x80) == 0
 end
 
 ## Cycles gone by since the tick hook last heard of the pins: while nothing the beam sees can change (a shifted bit only matters while the
@@ -396,16 +405,15 @@ func viaWrite(reg, v)
         viaDdra = v
     case REG_T1CL, REG_T1LL
         viaT1Latch = (viaT1Latch & 0xFF00) | v
-    case REG_T1CH               ## loads the counter from the latch and starts it
-        viaT1Latch = (v << 8) | (viaT1Latch & 0xFF)
-        viaT1 = viaT1Latch
-        viaT1Reload = false
-        viaT1Armed = true
-        viaPb7 = 0
-        clearFlags(IRQ_T1)
-    case REG_T1LH
+    case REG_T1CH, REG_T1LH     ## the high latch; T1CH also loads the counter from the latch and starts it
         viaT1Latch = (v << 8) | (viaT1Latch & 0xFF)
         clearFlags(IRQ_T1)
+        if reg == REG_T1CH then
+            viaT1 = viaT1Latch
+            viaT1Reload = false
+            viaT1Armed = true
+            viaPb7 = 0
+        end
     case REG_T2CL
         viaT2Latch = v
     case REG_T2CH
