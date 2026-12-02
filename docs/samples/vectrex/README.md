@@ -3,7 +3,7 @@
 A Vectrex console written entirely in Ollin. So far: the memory bus (`bus.ol`), the Motorola 6809 (`cpu.ol`), the 6522 VIA
 (`via.ol`), the beam that draws the vectors (`beam.ol`), the controls (`controls.ol`: joysticks and buttons), the sound chip itself with the bus protocol it is driven by (`psg.ol`) and `machine.ol`, which resets them together and wires the VIA's two hooks to the beam and the controls. `vectrex.ol` shows the screen and reads the keyboard (the arrows are
 joystick 1, A S D F its four buttons) and the touch screen (`touchpad.ol`: an analogue stick on the left half, four buttons at the
-bottom right; they appear at the first touch, and a keyboard axis wins over the stick). The chip's samples go to the engine's `sound.stream`; there is no cartridge selection yet (`game.bin` is the cartridge).
+bottom right; they appear at the first touch, and a keyboard axis wins over the stick). The chip's samples go to the engine's `sound.stream`; a menu (`cartridges.ol`) starts either the console's built-in game, Mine Storm, or a cartridge from a short list.
 
 ## The system ROM
 
@@ -14,6 +14,10 @@ non-commercial distribution of the original Vectrex ROMs in 1992; this was not c
 commercial use nor third-party games.
 
 ## The cartridge
+
+The menu lists Mine Storm (what the system ROM runs with nothing in the slot) and every file of the `CARTRIDGES` list of `cartridges.ol` that is there. To
+add a cartridge of your own (32 KB at most, no banking), put its `.bin` file beside the program, in the browser as a resource of the project, and add a line to that
+list. M (or the MENU button that shows once the screen has been touched) goes back to the menu.
 
 `game.bin` is **Vexpawn**, a game of Hexpawn (pawns on a 3x3 board, the Vectrex learns from its games) by Kokovec, taken as
 `Binary/Vexpawn.bin` from github.com/Kokovec/Vexpawn at commit `ea0e40a5b37ea98bea533361d7ce01ccac7bc2c3`; SHA-1 `7287b93dd150bb15ab4cb8536ee4d0262a6bce67`. It is released under the GNU GPL
@@ -149,3 +153,4 @@ general path.
     ./build/ollin docs/samples/vectrex/controls_test.ol
     ./build/ollin docs/samples/vectrex/touchpad_test.ol
     ./build/ollin docs/samples/vectrex/machine_test.ol
+    ./build/ollin docs/samples/vectrex/cartridges_test.ol
