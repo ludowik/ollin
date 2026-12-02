@@ -108,7 +108,7 @@ Buf* sound_buffers();
 // Streams: samples PRODUCED AS THEY ARE PLAYED, by the script, one frame's worth at a time — what an emulated sound chip makes.
 // A single-producer, single-consumer ring: the main thread writes samples and then publishes `head`; the audio thread reads them
 // and publishes `tail`. Neither takes a lock, and neither ever touches what the other owns: the main thread never moves `tail`
-// (a clear is a REQUEST the mixer carries out), and the mixer never writes the ring. The mixer resamples from the stream's own rate
+// (a clear is a REQUEST the mixer carries out, unless the slot is idle or nothing mixes: then nobody can be reading), and the mixer never writes the ring. The mixer resamples from the stream's own rate
 // to the device's (see stream_mix), and plays nothing until `prebuffer` samples are queued, so a frame that comes late costs one gap
 // and not a stutter on every following block.
 
@@ -135,9 +135,12 @@ struct PcmStream {
     float cur = 0.0f;
     double frac = 0.0;                      // how far from `prev` towards `cur`
     bool buffering = true;                  // waiting for the queue to fill
+    bool starving = false;                  // the queue ran dry: the output is gliding to zero over one step before it waits
     // Private to the main thread.
     uint32_t gen = 1;
     bool used = false;
+    bool started = false;                   // start() was called since the slot was taken: a mix block may have seen it active
+    bool wait_block = false;                // given back after that: a block may still be reading, so wait for one to go by
     uint64_t retired_epoch = 0;             // the mix block in which the slot was given back
 };
 

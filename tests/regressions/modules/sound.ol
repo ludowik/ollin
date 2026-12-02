@@ -290,7 +290,25 @@ for i = 1, 3 do
 end
 assert(soundFailure(func() sound.stream(8000) end) == "sound: no stream available (4 at a time)", "a fifth stream is refused")
 soundStreamCtor.free()
-assert(sound.stream(96000).rate() == 96000, "a freed slot is taken again")
+var soundBig = sound.stream(96000)
+assert(soundBig.rate() == 96000, "a freed slot is taken again")
+soundBig.free()
+
+## A mistake in the samples is reported whether or not they fit: the same call must not succeed or fail with how full the queue is.
+var soundFull = sound.stream(8000)
+soundFull.write([0].repeat(40000))
+assert(soundFailure(func() soundFull.write([0.1, "x"]) end) == "sound.write: sample 2 is not a number", "a bad sample is refused even when the queue is full")
+soundFull.free()
+
+## NaN is not a number a stream, an oscillator or a buffer can use: it would poison the mix for good.
+var soundNan = math.sqrt(-1)
+assert(soundFailure(func() sound.stream(soundNan) end) == "sound.stream: sample rate out of [8000;96000] hertz", "a NaN rate is refused")
+var soundNanStream = sound.stream(8000)
+assert(soundFailure(func() soundNanStream.volume(soundNan) end) == "sound.volume: volume must be a number", "a NaN volume is refused")
+assert(soundFailure(func() soundNanStream.pan(soundNan) end) == "sound.pan: pan must be a number", "a NaN pan is refused")
+assert(soundFailure(func() sound.osc(soundNan) end) == "sound.osc: frequency out of [0;20000] hertz", "a NaN frequency is refused")
+assert(soundFailure(func() sound.tone(440, soundNan) end) == "sound.tone: duration must be > 0", "a NaN duration is refused")
+soundNanStream.free()
 
 ## A stream is not an oscillator or a sound: its methods refuse the wrong receiver.
 for name in ["queued", "write", "clear"] do

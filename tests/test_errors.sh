@@ -785,6 +785,14 @@ check_error "Stream with a rate too high" \
     'Stream(200000)' \
     "sample rate out of [8000;96000]"
 
+check_error "sound.stream with a NaN rate" \
+    'sound.stream(math.sqrt(-1))' \
+    "sample rate out of [8000;96000]"
+
+check_error "sound.volume with a NaN" \
+    'sound.stream(8000).volume(math.sqrt(-1))' \
+    "volume must be a number"
+
 check_error "stream write of something that is not an array" \
     'sound.stream(44100).write(5)' \
     "expected an array of samples"
