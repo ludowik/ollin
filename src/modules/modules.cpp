@@ -103,7 +103,7 @@ const std::vector<std::string>& builtin_module_names() {
 const std::vector<NativeClass>& native_classes() {
     static const std::vector<NativeClass> classes = {
         {"Color", make_color_class}, {"Random", make_random_class}, {"Tween", tween_class},
-        {"Osc", osc_class},   {"Request", https_class},
+        {"Osc", osc_class},   {"Stream", stream_class},   {"Request", https_class},
         {"Camera", camera_class},    {"Light", light_class},        {"Quat", quat_class},
     };
     return classes;

@@ -1,0 +1,163 @@
+// UNIT test of the mixing of a stream (src/modules/sound_stream.cpp): what the audio thread does with the ring the script fills —
+// when it starts, how it resamples, what it does on an empty queue, how a clear is carried out. The mixer itself needs a device;
+// this runs the same function with none. Called by the main of paths_test.cpp, which sums the failures.
+#include "modules/sound_internal.h"
+#include "check.h"
+
+#include <cmath>
+#include <cstdio>
+#include <memory>
+#include <vector>
+
+// A stream is 128 KB of ring: kept on the heap, as the module keeps its own.
+static std::unique_ptr<PcmStream> make(double rate) {
+    std::unique_ptr<PcmStream> s(new PcmStream());
+    s->rate = rate;
+    s->volume.store(1.0);
+    s->active.store(true);
+    s->gain = 1.0f;   // past the ramp, so the samples come out as written
+    return s;
+}
+
+static void put(PcmStream& s, const std::vector<float>& v) {
+    uint32_t head = s.head.load();
+    for (size_t k = 0; k < v.size(); k++)
+        s.ring[(head + (uint32_t)k) & (k_stream_capacity - 1)] = v[k];
+    s.head.store(head + (uint32_t)v.size());
+}
+
+static std::vector<float> ramp(size_t n) {
+    std::vector<float> v(n);
+    for (size_t i = 0; i < n; i++)
+        v[i] = (float)(i + 1) / (float)n;
+    return v;
+}
+
+static bool near(float a, float b) {
+    return std::fabs(a - b) < 1e-5f;
+}
+
+static void test_prebuffer() {
+    auto s = make(44100.0);
+    std::vector<float> out(200, 0.0f);
+    put(*s, ramp(1000));   // under the 40 ms (1764 samples) the stream waits for
+    stream_mix(*s, out.data(), 100, 44100.0);
+    bool silent = true;
+    for (float f : out)
+        silent = silent && f == 0.0f;
+    expect(silent && s->tail.load() == 0, "under the prebuffer nothing is played and nothing is consumed");
+    expect(s->underruns.load() == 0, "and waiting is not an underrun");
+    put(*s, ramp(1000));
+    stream_mix(*s, out.data(), 100, 44100.0);
+    expect(s->tail.load() > 0, "once the queue holds enough, playing starts");
+}
+
+static void test_same_rate() {
+    auto s = make(44100.0);
+    std::vector<float> data = ramp(3000);
+    put(*s, data);
+    std::vector<float> out(2 * 64, 0.0f);
+    stream_mix(*s, out.data(), 64, 44100.0);
+    expect(out[0] == 0.0f, "the first frame is the silence the stream starts from");
+    bool exact = true;
+    for (int i = 1; i < 64; i++)
+        exact = exact && near(out[i * 2], data[i - 1]) && out[i * 2] == out[i * 2 + 1];
+    expect(exact, "at the device's own rate the samples come out as written, one frame late, on both channels");
+}
+
+static void test_interpolation() {
+    auto s = make(22050.0);
+    std::vector<float> data(1000, 0.0f);
+    for (size_t i = 0; i < data.size(); i++)
+        data[i] = (i % 2) ? 1.0f : 0.0f;   // 0 1 0 1 ...
+    put(*s, data);
+    std::vector<float> out(2 * 8, 0.0f);
+    stream_mix(*s, out.data(), 8, 44100.0);
+    // Half the rate: each stream sample lasts two frames, and the one between is the mean of its neighbours.
+    expect(near(out[2 * 1], 0.0f) && near(out[2 * 2], 0.0f) && near(out[2 * 3], 0.5f) && near(out[2 * 4], 1.0f) && near(out[2 * 5], 0.5f),
+           "a stream at half the device's rate is interpolated linearly");
+    expect(s->tail.load() == 4 || s->tail.load() == 5, "and consumes half as many samples as it plays frames");
+}
+
+static void test_underrun() {
+    auto s = make(44100.0);
+    put(*s, ramp(1800));   // just over the prebuffer
+    std::vector<float> out(2 * 2000, 0.0f);
+    stream_mix(*s, out.data(), 2000, 44100.0);
+    expect(s->underruns.load() == 1, "an empty queue while playing counts one underrun");
+    expect(near(out[2 * 1990], 0.0f), "and the output is silent after it");
+    expect(stream_queued(*s) == 0, "with nothing queued");
+    put(*s, ramp(500));
+    std::vector<float> more(2 * 100, 0.0f);
+    stream_mix(*s, more.data(), 100, 44100.0);
+    expect(near(more[0], 0.0f) && s->tail.load() == 1800, "a short refill does not restart it: it waits for the prebuffer again");
+}
+
+static void test_clear() {
+    auto s = make(44100.0);
+    put(*s, ramp(4000));
+    std::vector<float> out(2 * 100, 0.0f);
+    stream_mix(*s, out.data(), 100, 44100.0);
+    uint32_t head = s->head.load();
+    s->flush_to.store(head);
+    s->flush_id.fetch_add(1);
+    expect(stream_queued(*s) == 0, "a clear that has not been carried out yet already reads as empty");
+    put(*s, ramp(100));   // written after the clear: it must survive it
+    std::fill(out.begin(), out.end(), 0.0f);
+    stream_mix(*s, out.data(), 100, 44100.0);
+    expect(s->tail.load() == head, "the mixer drops what was queued before the clear, and only that");
+    expect(stream_queued(*s) == 100, "what was written after is queued");
+    // A clear asked for a position the mixer has already read past must not take the tail back: that would play samples twice.
+    uint32_t tail = s->tail.load();
+    s->flush_to.store(tail - 50);
+    s->flush_id.fetch_add(1);
+    stream_mix(*s, out.data(), 10, 44100.0);
+    expect((int32_t)(s->tail.load() - tail) >= 0, "a clear never moves the tail backwards");
+}
+
+static void test_wrap() {
+    auto s = make(44100.0);
+    s->head.store(0xFFFFFF00u);
+    s->tail.store(0xFFFFFF00u);
+    std::vector<float> data = ramp(3000);   // crosses both the end of the ring and the wrap of the 32-bit counter
+    put(*s, data);
+    expect(stream_queued(*s) == 3000, "the queue length is right across the wrap of the counters");
+    std::vector<float> out(2 * 64, 0.0f);
+    stream_mix(*s, out.data(), 64, 44100.0);
+    bool exact = true;
+    for (int i = 1; i < 64; i++)
+        exact = exact && near(out[i * 2], data[i - 1]);
+    expect(exact, "and the samples are the right ones");
+}
+
+static void test_stop_and_pan() {
+    auto s = make(44100.0);
+    s->pan.store(-1.0);   // all left: the right side is silent
+    put(*s, std::vector<float>(3000, 1.0f));
+    std::vector<float> out(2 * 64, 0.0f);
+    stream_mix(*s, out.data(), 64, 44100.0);
+    expect(near(out[2 * 10], 1.0f) && near(out[2 * 10 + 1], 0.0f), "a pan of -1 plays on the left only");
+    s->pan.store(1.0);
+    std::fill(out.begin(), out.end(), 0.0f);
+    stream_mix(*s, out.data(), 64, 44100.0);
+    expect(near(out[2 * 10], 0.0f) && near(out[2 * 10 + 1], 1.0f), "and a pan of 1 on the right only");
+    s->active.store(false);
+    std::vector<float> fade(2 * 4096, 0.0f);
+    stream_mix(*s, fade.data(), 4096, 44100.0);
+    expect(near(fade[2 * 4095], 0.0f), "a stopped stream fades out");
+    expect(s->idle.load() && s->gain == 0.0f, "and is idle once it has: only then may its slot be reused");
+    std::vector<float> after(2 * 16, 0.0f);
+    stream_mix(*s, after.data(), 16, 44100.0);
+    expect(after[0] == 0.0f, "an idle stream adds nothing");
+}
+
+int sound_stream_failures() {
+    test_prebuffer();
+    test_same_rate();
+    test_interpolation();
+    test_underrun();
+    test_clear();
+    test_wrap();
+    test_stop_and_pan();
+    return s_failures;
+}

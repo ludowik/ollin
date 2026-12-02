@@ -257,3 +257,44 @@ assert(soundCtor.freq() == 330 and soundCtor.shape() == "saw")
 assert(soundFailure(func() Osc(220, 5) end).substr(1, 28) == "Osc: waveform must be a name", "its errors name the class")
 soundCtor.free()
 assert(soundFailure(func() soundCtor.freq() end) == "sound.freq: this oscillator no longer exists", "a freed one is refused")
+
+## ── Streams: samples the script produces as they are played ──────────────────
+## With no device nobody plays the queue, so what is checked is the queue itself: how much it takes, what it refuses, and what a clear
+## leaves. The mixing is checked by tests/unit/sound_stream_test.cpp, on the same code the device runs.
+var soundStream = sound.stream(22050)
+assert(soundStream.rate() == 22050 and soundStream.capacity() == 32768, "a stream knows its rate and its capacity")
+assert(soundStream.queued() == 0 and soundStream.underruns() == 0 and soundStream.isPlaying() == false, "a new stream is empty and stopped")
+assert(soundStream.write([0.5, -2, 3, 0]) == 4 and soundStream.queued() == 4, "write takes what it is given and says how many")
+assert(soundStream.write([]) == 0 and soundStream.queued() == 4, "an empty array queues nothing")
+soundStream.clear()
+assert(soundStream.queued() == 0, "a clear leaves the queue empty")
+assert(soundStream.write([0].repeat(40000)) == 32768 and soundStream.queued() == 32768, "a full queue takes what fits and drops the rest")
+assert(soundStream.write([1, 1]) == 0, "and nothing more until something is played")
+soundStream.clear()
+assert(soundStream.write([1, 1]) == 2 and soundStream.queued() == 2, "a clear makes room again")
+assert(soundStream.start() == soundStream and soundStream.isPlaying(), "start chains and the stream plays")
+assert(soundStream.stop() == soundStream and not soundStream.isPlaying(), "stop chains and the stream stops")
+assert(soundStream.volume() == 0.5 and soundStream.volume(2) == soundStream and soundStream.volume() == 1, "volume reads, writes, and clamps")
+assert(soundStream.pan(-5).pan() == -1, "pan clamps and chains")
+soundStream.free()
+assert(soundFailure(func() soundStream.queued() end) == "sound.queued: this stream no longer exists", "a freed stream is refused")
+
+## Stream(rate) builds the same stream as sound.stream(rate); the four slots are given back by free.
+var soundStreamCtor = Stream(44100)
+var soundStreamFactory = sound.stream(44100)
+assert(instanceOf(soundStreamCtor, Stream) and classOf(soundStreamCtor) == classOf(soundStreamFactory), "one class for both ways")
+soundStreamFactory.free()
+var soundStreams = []
+for i = 1, 3 do
+    soundStreams.push(sound.stream(8000))
+end
+assert(soundFailure(func() sound.stream(8000) end) == "sound: no stream available (4 at a time)", "a fifth stream is refused")
+soundStreamCtor.free()
+assert(sound.stream(96000).rate() == 96000, "a freed slot is taken again")
+
+## A stream is not an oscillator or a sound: its methods refuse the wrong receiver.
+for name in ["queued", "write", "clear"] do
+    var detached = soundStreams[1][name]
+    assert(soundFailure(func() detached() end) == "sound.{name}: expected a stream", "{name} with no receiver")
+    assert(soundFailure(func() detached(soundOther) end) == "sound.{name}: expected a stream", "{name} on a tween")
+end

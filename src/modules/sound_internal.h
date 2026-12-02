@@ -105,6 +105,51 @@ struct Buf {
 
 Buf* sound_buffers();
 
+// Streams: samples PRODUCED AS THEY ARE PLAYED, by the script, one frame's worth at a time — what an emulated sound chip makes.
+// A single-producer, single-consumer ring: the main thread writes samples and then publishes `head`; the audio thread reads them
+// and publishes `tail`. Neither takes a lock, and neither ever touches what the other owns: the main thread never moves `tail`
+// (a clear is a REQUEST the mixer carries out), and the mixer never writes the ring. The mixer resamples from the stream's own rate
+// to the device's (see stream_mix), and plays nothing until `prebuffer` samples are queued, so a frame that comes late costs one gap
+// and not a stutter on every following block.
+
+constexpr int k_max_streams = 4;
+constexpr uint32_t k_stream_capacity = 1u << 15;   // samples; a power of two, so a position is an index by a mask
+
+struct PcmStream {
+    // Written by the script, read by the audio thread.
+    std::atomic<bool> active{false};
+    std::atomic<double> volume{0.5};
+    std::atomic<double> pan{0.0};
+    std::atomic<uint32_t> head{0};          // samples ever written; the main thread's
+    std::atomic<uint32_t> tail{0};          // samples ever read; the audio thread's
+    std::atomic<uint32_t> flush_id{0};      // a clear is asked by moving this ...
+    std::atomic<uint32_t> flush_to{0};      // ... and the position it asks to drop everything before
+    std::atomic<uint32_t> underruns{0};     // times the mixer found the queue empty while playing
+    std::atomic<bool> idle{true};           // set by the mixer once the stream is stopped AND has faded to silence: only then may the slot be reused
+    std::atomic<uint32_t> seen_flush{0};    // the last clear the mixer carried out; the script reads it to tell a clear is pending
+    float ring[k_stream_capacity];
+    double rate = 44100.0;                  // the stream's sample rate; set while the slot is idle, read once it is active
+    // Private to the audio thread.
+    float gain = 0.0f;
+    float prev = 0.0f;                      // the two samples the output is interpolated between
+    float cur = 0.0f;
+    double frac = 0.0;                      // how far from `prev` towards `cur`
+    bool buffering = true;                  // waiting for the queue to fill
+    // Private to the main thread.
+    uint32_t gen = 1;
+    bool used = false;
+    uint64_t retired_epoch = 0;             // the mix block in which the slot was given back
+};
+
+PcmStream* sound_streams();
+
+// Mixes `frames` stereo frames of the stream into `out` (interleaved, ADDED to what is there), at the device's sample rate.
+// Compiled in every build, so the ring and the resampling are testable without a device (tests/unit/sound_stream_test.cpp).
+void stream_mix(PcmStream& s, float* out, unsigned int frames, double device_rate);
+
+// The queue's length, as the script sees it: a pending clear counts as empty.
+uint32_t stream_queued(const PcmStream& s);
+
 // GLOBAL pause: the mixer returns silence and advances neither the phases nor the read positions.
 // That is what sets it apart from a zero volume, where everything would keep running and resuming
 // would find the sound further along than where it was left.

@@ -399,7 +399,7 @@ pre:hover .code-actions,
   <div class="logo">
     <h1>Ollin</h1>
     <p>Documentation</p>
-    <p style="font-size:0.72em;color:var(--muted);margin-top:4px">Version: <span data-build-date>2026-12-01 20:18</span></p>
+    <p style="font-size:0.72em;color:var(--muted);margin-top:4px">Version: <span data-build-date>2026-12-02 19:37</span></p>
   </div>
   <div class="section-label">Getting started</div>
   <a href="#intro">Introduction</a>
@@ -460,7 +460,7 @@ pre:hover .code-actions,
 <main>
 
 <div class="hero">
-  <h1>Ollin <span data-build-date style="font-size:0.34em;font-weight:600;color:var(--text-dim);letter-spacing:0;vertical-align:middle;margin-left:8px">2026-12-01 20:18</span></h1>
+  <h1>Ollin <span data-build-date style="font-size:0.34em;font-weight:600;color:var(--text-dim);letter-spacing:0;vertical-align:middle;margin-left:8px">2026-12-02 19:37</span></h1>
   <p class="subtitle">Minimal · Expressive · Dynamically typed · Compiled · Embeddable</p>
 
   <div class="badges">
@@ -2892,6 +2892,39 @@ bell.volume(<span class="num">0.4</span>).play()</code></pre>
 
 <p><code>rate</code> changes the <strong>playback speed</strong>, hence the pitch <em>and</em> the duration, like a record played faster: it is not a transposition.</p>
 
+<h3>A stream, for a sound produced as it plays</h3>
+<p>An oscillator is made by the engine and a buffer is computed in advance. A <strong>stream</strong> is for the third case: the script itself produces the samples, a little at a time, while they play — what the emulation of a sound chip does. <code>sound.stream(rate)</code> (or <code>Stream(rate)</code>) gives a stream whose samples are at <code>rate</code> hertz, from 8,000 to 96,000; the engine converts to the device's rate. Each frame, the script writes the samples that frame is worth:</p>
+
+<pre><code><span class="kw">global</span> out = sound.stream(<span class="num">22050</span>)
+out.start()
+
+<span class="kw">global</span> phase = <span class="num">0</span>
+
+<span class="kw">func</span> update()
+    <span class="cm">## Keep about a tenth of a second queued: the stream waits for 40 ms before it plays.</span>
+    <span class="kw">var</span> wanted = <span class="num">2205</span> - out.queued()
+    <span class="kw">var</span> block = []
+    <span class="kw">for</span> i = <span class="num">1</span>, wanted <span class="kw">do</span>
+        block.push(<span class="num">0.3</span> * math.sin(phase))
+        phase += <span class="num">6.283</span> * <span class="num">440</span> / out.rate()
+    <span class="kw">end</span>
+    out.write(block)
+<span class="kw">end</span></code></pre>
+
+<p>A stream's methods: <code>start</code>, <code>stop</code>, <code>isPlaying</code>, <code>volume</code>, <code>pan</code> and <code>free</code> as for an oscillator, plus:</p>
+<table>
+  <thead><tr><th>Method</th><th>Role</th></tr></thead>
+  <tbody>
+    <tr><td><code>write(samples)</code></td><td>queues an array of numbers in <code>[-1;1]</code> (beyond is clamped) and returns how many were taken: a full queue takes what fits and drops the rest</td></tr>
+    <tr><td><code>queued()</code></td><td>the samples waiting to be played</td></tr>
+    <tr><td><code>capacity()</code></td><td>the most the queue can hold: 32,768 samples</td></tr>
+    <tr><td><code>rate()</code></td><td>the rate the stream was made with</td></tr>
+    <tr><td><code>underruns()</code></td><td>how many times the device found the queue empty while playing: the number to watch when a sound crackles</td></tr>
+    <tr><td><code>clear()</code></td><td>drops what is queued</td></tr>
+  </tbody>
+</table>
+<p>The queue is read by the audio thread while the script fills it, and neither waits for the other. The stream starts playing once 40 ms are queued, and waits for as much again after running dry, so one late frame costs a gap and not a crackle on every block after it. Four streams exist at a time. The samples should be centred on zero: a constant offset is played as it is, and heard as a click when the stream starts or stops.</p>
+
 <h3>The session</h3>
 <table>
   <thead><tr><th>Call</th><th>Role</th></tr></thead>
@@ -2909,7 +2942,7 @@ bell.volume(<span class="num">0.4</span>).play()</code></pre>
 <h3>What to know</h3>
 <ul>
   <li>Computing the waves does not depend on graphics: a buffer can be built and measured with no sound card at all, which the engine's test suite makes use of.</li>
-  <li>Sixteen oscillators and thirty-two sounds coexist. When the table is full, the oldest <strong>stopped</strong> one is recycled — a sound that is playing is never stolen — and its old object becomes invalid.</li>
+  <li>Sixteen oscillators, thirty-two sounds and four streams coexist. When the table is full, the oldest <strong>stopped</strong> one is recycled — a sound that is playing is never stolen — and its old object becomes invalid.</li>
   <li>No Ollin code runs in the audio path: a <code>generate</code>'s formula is sampled in advance, and an oscillator's shape is computed by the engine. That is what keeps the crackles away.</li>
   <li>Natively, the sound carries on even while a computation keeps the virtual machine busy; in the browser the mixing shares the page's thread, so a very heavy frame can be heard.</li>
   <li>Out of scope for now: loading files, effects, recording and spatialisation.</li>

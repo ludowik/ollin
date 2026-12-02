@@ -5,9 +5,10 @@
 #include <stdexcept>
 #include <string>
 
-// The `sound` module: what SOUNDS. Two kinds of object, two mechanics:
+// The `sound` module: what SOUNDS. Three kinds of object, three mechanics:
 //   a live OSCILLATOR, whose frequency can be moved while it sounds;
-//   a frozen BUFFER (computed or loaded), which is triggered.
+//   a frozen BUFFER (computed or loaded), which is triggered;
+//   a STREAM, whose samples the script produces as they are played (what an emulated sound chip makes).
 //
 // The rule that governs the whole module: NO Ollin code runs in the audio callback. That callback
 // has a deadline of a few milliseconds — missing it is heard as a click — and calling the VM from
@@ -18,6 +19,9 @@ Value make_sound_module();
 
 // The `Osc` class, one for the whole program: what Osc(...) builds and the handles of sound.osc belong to.
 Value osc_class();
+
+// The `Stream` class, the same way: what Stream(rate) builds and the handles of sound.stream belong to.
+Value stream_class();
 
 // Reset when a program starts (ollin_run), like ui_reset: the statics survive the VM between two
 // playground runs, and an oscillator from the previous program would keep sounding.
@@ -157,6 +161,17 @@ inline double sound_check_duration(const Value* args, int argc, int i, const cha
         throw std::runtime_error(std::string(fn) + ": duration exceeds " +
                                  std::to_string((int)k_max_buffer_seconds) + " seconds");
     return d;
+}
+
+// The sample rate of a stream, in hertz: what the script's samples are produced at. Below 8 kHz speech is already gone, and above
+// 96 kHz nothing a device plays is left to gain.
+inline double sound_check_rate(const Value* args, int argc, int i, const char* fn) {
+    if (i >= argc || !args[i].is_number())
+        throw std::runtime_error(std::string(fn) + ": expected the stream's sample rate, in hertz");
+    double r = args[i].as_num();
+    if (r < 8000.0 || r > 96000.0)
+        throw std::runtime_error(std::string(fn) + ": sample rate out of [8000;96000] hertz");
+    return r;
 }
 
 // Volume and pan are clamped silently, like the master volume. A pan of -1 is left, 0 centre and
