@@ -790,6 +790,7 @@ func daa()
     var r = regA + fix
     regA = r & 0xFF
     setNZ8(regA)
+    regCC = regCC & ~CC_V & 0xFF           ## undefined in the manual; MAME and vecx both clear it
     if fix >= 0x60 then
         regCC = regCC | CC_C
     end
