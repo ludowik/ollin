@@ -18,6 +18,8 @@ end
 func powerOn()
     viaReset()
     beamReset()
+    viaTickHook = beamRun
+    viaWriteHook = beamMux
     viaWrite(REG_DDRA, 0xFF)
     viaWrite(REG_DDRB, 0xFF)
     viaWrite(REG_ACR, 0x98)     ## PB7 from T1, shift register out under the system clock

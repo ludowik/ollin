@@ -12,7 +12,9 @@ bottom right; they appear at the first touch, and a keyboard axis wins over the 
 from `rom.dat` in the vecx emulator's repository (github.com/jhawthorn/vecx); SHA-1 `65d07426b520ddd3115d40f255511e0fd2e20ae7`.
 It is not our work: the Vectrex belongs to its rights holders. RetroPie reports that Smith Engineering allowed the free,
 non-commercial distribution of the original Vectrex ROMs in 1992; this was not checked at the source, and it covers neither
-commercial use nor third-party games. ## The cartridge
+commercial use nor third-party games.
+
+## The cartridge
 
 `game.bin` is **Vexpawn**, a game of Hexpawn (pawns on a 3x3 board, the Vectrex learns from its games) by Kokovec, taken as
 `Binary/Vexpawn.bin` from github.com/Kokovec/Vexpawn at commit `ea0e40a5b37ea98bea533361d7ce01ccac7bc2c3`; SHA-1 `7287b93dd150bb15ab4cb8536ee4d0262a6bce67`. It is released under the GNU GPL
@@ -41,14 +43,15 @@ blanking level would have made it unreadable. That is a check by eye, not a meas
 own source (Vexpawn) uses the system ROM's joystick and button routines, and in the emulator a press of button 4 takes its intro
 screen to the board with its six pawns.
 
-`bus_test.ol`, `cpu_test.ol`, `via_test.ol`, `beam_test.ol` and `controls_test.ol` check that the code does what those beliefs say. They cannot tell a wrong belief: an error of
+`bus_test.ol`, `cpu_test.ol`, `via_test.ol`, `beam_test.ol`, `controls_test.ol`, `touchpad_test.ol` and `machine_test.ol` check that the code does what those beliefs say. They cannot tell a wrong belief: an error of
 understanding sits in the code and in the test alike.
 
-**The VIA is brought up to date before each access**, but an access sees the chip as it stood at the start of the instruction that makes it,
-not at the end where the real access happens. That is a few cycles of error, which shows as a slightly
+**The VIA is brought up to date when an event is due or when a register is touched**, and an access sees the chip as it stood at the start
+of the instruction that makes it, not at the end where the real access happens. That is a few cycles of error, which shows as a slightly
 wrong length of a vector drawn right after a velocity change. Within an instruction the beam does stop at each change of a pin
 (a timer underflow, a shifted bit), so a ramp lasts exactly as long as T1 says. While writing `cpu_test.ol`, ten expectations written by hand disagreed
-with the code; nine were mistakes of the test, one was a real bug of the code (a stale cycle count).
+with the code; nine were mistakes of the test, one was a real bug of the code (a stale cycle count). A later review found another of the
+same kind (BSR taking the cycles of an earlier indexed instruction), which no hand-derived test had looked for.
 
 What would settle it: running the processor against a trusted reference (a published test suite of the 6809, or a reference
 emulator), and a real system ROM that reaches its title screen.
@@ -84,3 +87,4 @@ decoding and running instructions at 1 to 2 microseconds each natively, and the 
     ./build/ollin docs/samples/vectrex/beam_test.ol
     ./build/ollin docs/samples/vectrex/controls_test.ol
     ./build/ollin docs/samples/vectrex/touchpad_test.ol
+    ./build/ollin docs/samples/vectrex/machine_test.ol

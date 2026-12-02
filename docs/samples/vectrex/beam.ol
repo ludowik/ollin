@@ -21,15 +21,8 @@ global beamY = 0
 global beamYHold = 0
 global beamZero = 0           ## the zero offset
 global beamBright = 0         ## the brightness hold
-global beamTime = 0           ## cycles the beam has run
+global beamTime = 0           ## cycles the beam has run: totalCycles, once the VIA is caught up (viaCatchUp)
 global beamLines = []         ## [x0, y0, x1, y1, brightness, the time it ended, dx, dy], oldest first
-
-func signed8(v)
-    if v >= 0x80 then
-        return v - 0x100
-    end
-    return v
-end
 
 ## After a write to a port: while the mux is enabled, the hold it selects follows the DAC.
 func beamMux()
@@ -110,6 +103,4 @@ func beamReset()
     beamBright = 0
     beamTime = 0
     beamLines = []
-    viaTickHook = beamRun
-    viaWriteHook = beamMux
 end

@@ -1,4 +1,5 @@
-## The Motorola 6809 of the Vectrex, one instruction at a time, with the number of cycles each takes.
+## The Motorola 6809 of the Vectrex, one instruction at a time, with the number of cycles each takes; the scheduler that runs it against the
+## console's clock (step, cpuRun); and the skipping of waiting loops, which is the only thing here that is not the processor's own behaviour.
 ##
 ## Written from the author's knowledge of the processor: the opcode map, the flags and the cycle counts have NOT been checked against
 ## the Motorola manual or against another emulator (no source could be read when this was written). README.md says what is verified.
@@ -32,7 +33,8 @@ global firqLine = false
 global nmiPending = false    ## an edge: taken once
 global syncing = false       ## SYNC: waiting for any interrupt line
 global waitingCwai = false   ## CWAI: the state is already stacked, waiting for an interrupt
-global extraCycles = 0       ## what an indexed address adds, set by indexedEA
+global extraCycles = 0       ## what an indexed address adds, set by indexedEA and cleared by every instruction
+global instrPC = 0           ## where the instruction being run began: for the error messages and for recognising a loop
 
 func cpuReset()
     regA = 0
@@ -45,8 +47,9 @@ func cpuReset()
     nmiPending = false
     syncing = false
     waitingCwai = false
-    totalCycles = 0
-    viaReset()
+    idleBranch = -1
+    idleRegs1 = -1
+    skippedCycles = 0
     regPC = read16(0xFFFE)
 end
 
@@ -66,13 +69,6 @@ end
 func fetch16()
     var v = read16(regPC)
     regPC = (regPC + 2) & 0xFFFF
-    return v
-end
-
-func sx8(v)
-    if v >= 0x80 then
-        return v - 0x100
-    end
     return v
 end
 
@@ -216,14 +212,14 @@ end
 
 ## ── The effective address ────────────────────────────────────────────────────────────────────────────────────────────────
 
-func indexedReg(pb)
-    return ((pb >> 5) & 3) + 1
+func illegalIndexed(pb)
+    throw "illegal indexed post-byte 0x{pb:02X} at 0x{instrPC:04X}"
 end
 
 ## The address an indexed post-byte names, and in extraCycles the cycles it adds to the instruction.
 func indexedEA()
     var pb = fetch8()
-    var r = indexedReg(pb)
+    var r = ((pb >> 5) & 3) + 1      ## X, Y, U or S, numbered as in rg
     if pb < 0x80 then
         var off = pb & 0x1F
         if off >= 0x10 then
@@ -256,13 +252,13 @@ func indexedEA()
     case 4                      ## ,R
         ea = rg[r]
     case 5                      ## B,R
-        ea = (rg[r] + sx8(regB)) & 0xFFFF
+        ea = (rg[r] + signed8(regB)) & 0xFFFF
         extra = 1
     case 6                      ## A,R
-        ea = (rg[r] + sx8(regA)) & 0xFFFF
+        ea = (rg[r] + signed8(regA)) & 0xFFFF
         extra = 1
     case 8                      ## n,R with an 8-bit offset
-        ea = (rg[r] + sx8(fetch8())) & 0xFFFF
+        ea = (rg[r] + signed8(fetch8())) & 0xFFFF
         extra = 1
     case 9                      ## n,R with a 16-bit offset
         ea = (rg[r] + fetch16()) & 0xFFFF
@@ -271,7 +267,7 @@ func indexedEA()
         ea = (rg[r] + regD()) & 0xFFFF
         extra = 4
     case 0xC                    ## n,PC with an 8-bit offset, from the PC after the offset
-        var off8 = sx8(fetch8())
+        var off8 = signed8(fetch8())
         ea = (regPC + off8) & 0xFFFF
         extra = 1
     case 0xD                    ## n,PC with a 16-bit offset
@@ -280,16 +276,16 @@ func indexedEA()
         extra = 5
     case 0xF                    ## [n]: only indirect exists
         if not indirect then
-            throw "illegal indexed post-byte 0x{pb:02X} at 0x{regPC:04X}"
+            illegalIndexed(pb)
         end
         ea = fetch16()
         extra = 5
     else
-        throw "illegal indexed post-byte 0x{pb:02X} at 0x{regPC:04X}"
+        illegalIndexed(pb)
     end
     if indirect then
         if mode == 0 or mode == 2 then
-            throw "illegal indexed post-byte 0x{pb:02X} at 0x{regPC:04X}"
+            illegalIndexed(pb)
         end
         ea = read16(ea)
         if mode <> 0xF then
@@ -319,52 +315,32 @@ end
 
 ## ── Conditions and branches ──────────────────────────────────────────────────────────────────────────────────────────────
 
-func flag(bit)
-    return (regCC & bit) <> 0
-end
-
-## The sixteen conditions, by the low nibble of the branch opcode.
+## The sixteen conditions, by the low nibble of the branch opcode: eight tests, each followed by its opposite.
 func condition(n)
     var cc = regCC
-    switch n
-    case 0
-        return true
-    case 1
-        return false
-    case 2                      ## BHI: neither C nor Z
-        return (cc & (CC_C | CC_Z)) == 0
-    case 3                      ## BLS
-        return (cc & (CC_C | CC_Z)) <> 0
-    case 4
-        return (cc & CC_C) == 0
-    case 5
-        return (cc & CC_C) <> 0
-    case 6
-        return (cc & CC_Z) == 0
-    case 7
-        return (cc & CC_Z) <> 0
-    case 8
-        return (cc & CC_V) == 0
-    case 9
-        return (cc & CC_V) <> 0
-    case 0xA
-        return (cc & CC_N) == 0
-    case 0xB
-        return (cc & CC_N) <> 0
-    case 0xC                    ## BGE: N equals V
-        return (((cc >> 3) ~ (cc >> 1)) & 1) == 0
-    case 0xD
-        return (((cc >> 3) ~ (cc >> 1)) & 1) <> 0
-    case 0xE                    ## BGT: Z clear and N equals V
-        return (cc & CC_Z) == 0 and (((cc >> 3) ~ (cc >> 1)) & 1) == 0
-    else                        ## BLE
-        return (cc & CC_Z) <> 0 or (((cc >> 3) ~ (cc >> 1)) & 1) <> 0
+    var holds = false
+    switch n >> 1
+    case 0                      ## BRA / BRN
+        holds = true
+    case 1                      ## BHI / BLS: neither C nor Z
+        holds = (cc & (CC_C | CC_Z)) == 0
+    case 2                      ## BCC / BCS
+        holds = (cc & CC_C) == 0
+    case 3                      ## BNE / BEQ
+        holds = (cc & CC_Z) == 0
+    case 4                      ## BVC / BVS
+        holds = (cc & CC_V) == 0
+    case 5                      ## BPL / BMI
+        holds = (cc & CC_N) == 0
+    case 6                      ## BGE / BLT: N equals V
+        holds = (((cc >> 3) ~ (cc >> 1)) & 1) == 0
+    else                        ## BGT / BLE: Z clear and N equals V
+        holds = (cc & CC_Z) == 0 and (((cc >> 3) ~ (cc >> 1)) & 1) == 0
     end
+    return holds == ((n & 1) == 0)
 end
 
 ## ── The one-operand operations (NEG, COM, LSR, ROR, ASR, ASL, ROL, DEC, INC, TST, CLR) ────────────────────────────────────────
-
-global instrPC = 0     ## where the instruction being run began, for the messages
 
 func illegal(op, prefix)
     var shown = prefix == 0 and "0x{op:02X}" or "0x{prefix:02X}{op:02X}"
@@ -397,16 +373,11 @@ func unary8(low, v, op)
         regCC = (regCC & 0xFE) | (v & 1)
         setNZ8(asr)
         return asr
-    case 8                      ## ASL: V is bit 7 xor bit 6 of the old value
-        var asl = (v << 1) & 0xFF
+    case 8, 9                   ## ASL, ROL: V is bit 7 xor bit 6 of the old value
+        var shifted = ((v << 1) | (low == 9 and (regCC & 1) or 0)) & 0xFF
         regCC = (regCC & 0xFC) | (v >> 7) | ((((v >> 7) ~ (v >> 6)) & 1) << 1)
-        setNZ8(asl)
-        return asl
-    case 9                      ## ROL
-        var rol = ((v << 1) | (regCC & 1)) & 0xFF
-        regCC = (regCC & 0xFC) | (v >> 7) | ((((v >> 7) ~ (v >> 6)) & 1) << 1)
-        setNZ8(rol)
-        return rol
+        setNZ8(shifted)
+        return shifted
     case 0xA                    ## DEC: V when 0x80 goes to 0x7F, C left alone
         var dec = (v - 1) & 0xFF
         setNZ8(dec)
@@ -458,15 +429,9 @@ end
 func registerOp(op)
     var low = op & 0xF
     if op < 0x50 then
-        var r = unary8(low, regA, op)
-        if low <> 0xD then
-            regA = r
-        end
+        regA = unary8(low, regA, op)
     else
-        var r = unary8(low, regB, op)
-        if low <> 0xD then
-            regB = r
-        end
+        regB = unary8(low, regB, op)
     end
     return 2
 end
@@ -474,11 +439,9 @@ end
 ## ── The two-operand operations, 0x80-0xFF: immediate, direct, indexed, extended ──────────────────────────────────────────────
 
 ## Cycles by mode (immediate, direct, indexed, extended), before what an indexed address adds.
-const T8    = [2, 4, 4, 5]    ## SUB CMP SBC AND BIT LD EOR ADC OR ADD, 8 bits
-const T8S   = [0, 4, 4, 5]    ## ST, 8 bits (no immediate form)
+const T8    = [2, 4, 4, 5]    ## SUB CMP SBC AND BIT LD EOR ADC OR ADD, 8 bits; ST too, its immediate entry never being read
 const T16A  = [4, 6, 6, 7]    ## ADDD SUBD CMPX and the other 16-bit compares
-const T16L  = [3, 5, 5, 6]    ## LDD LDX LDU
-const T16S  = [0, 5, 5, 6]    ## STD STX STU (no immediate form)
+const T16L  = [3, 5, 5, 6]    ## LDD LDX LDU; STD STX STU too, likewise
 const TJSR  = [7, 7, 7, 8]
 
 ## 0x80-0xBF: the operations on A, and the 16-bit ones on D (SUBD), X, Y, U and S that sit in the same columns.
@@ -523,7 +486,7 @@ func aluA(op, prefix)
             illegal(op, prefix)
         end
         write8(eaFor(mode, 1), logicFlags8(regA))
-        cost = T8S[mode + 1]
+        cost = T8[mode + 1]
     case 8                      ## EORA
         regA = logicFlags8(regA ~ read8(eaFor(mode, 1)))
         cost = T8[mode + 1]
@@ -548,7 +511,7 @@ func aluA(op, prefix)
         cost = T16A[mode + 1]
     case 0xD                    ## BSR (0x8D) and JSR
         if mode == 0 then
-            var off = sx8(fetch8())
+            var off = signed8(fetch8())
             push16(RS, regPC)
             regPC = (regPC + off) & 0xFFFF
         else
@@ -577,7 +540,7 @@ func aluA(op, prefix)
         else
             write16(ea, logicFlags16(rg[RY]))
         end
-        cost = T16S[mode + 1]
+        cost = T16L[mode + 1]
     end
     if prefix <> 0 then
         cost += 1             ## the prefix byte is read
@@ -620,7 +583,7 @@ func aluB(op, prefix)
             illegal(op, prefix)
         end
         write8(eaFor(mode, 1), logicFlags8(regB))
-        cost = T8S[mode + 1]
+        cost = T8[mode + 1]
     case 8                      ## EORB
         regB = logicFlags8(regB ~ read8(eaFor(mode, 1)))
         cost = T8[mode + 1]
@@ -641,7 +604,7 @@ func aluB(op, prefix)
             illegal(op, prefix)
         end
         write16(eaFor(mode, 2), logicFlags16(regD()))
-        cost = T16S[mode + 1]
+        cost = T16L[mode + 1]
     case 0xE                    ## LDU, LDS (page 1)
         var ve = logicFlags16(read16(eaFor(mode, 2)))
         if prefix == 0 then
@@ -660,7 +623,7 @@ func aluB(op, prefix)
         else
             write16(ea, logicFlags16(rg[RS]))
         end
-        cost = T16S[mode + 1]
+        cost = T16L[mode + 1]
     end
     if prefix <> 0 then
         cost += 1             ## the prefix byte is read
@@ -674,18 +637,14 @@ func regIs16(n)
     return n <= 5
 end
 
+## The register numbers of EXG and TFR: 0 D, 1 to 4 X Y U S (the numbers of rg), 5 PC, 8 A, 9 B, 10 CC, 11 DP.
 func regGet(n)
+    if n >= 1 and n <= 4 then
+        return rg[n]
+    end
     switch n
     case 0
         return regD()
-    case 1
-        return rg[RX]
-    case 2
-        return rg[RY]
-    case 3
-        return rg[RU]
-    case 4
-        return rg[RS]
     case 5
         return regPC
     case 8
@@ -702,17 +661,13 @@ func regGet(n)
 end
 
 func regSet(n, v)
+    if n >= 1 and n <= 4 then
+        rg[n] = v
+        return
+    end
     switch n
     case 0
         setD(v)
-    case 1
-        rg[RX] = v
-    case 2
-        rg[RY] = v
-    case 3
-        rg[RU] = v
-    case 4
-        rg[RS] = v
     case 5
         regPC = v
     case 8
@@ -748,77 +703,64 @@ end
 
 ## The registers a post-byte names, bit 7 down to bit 0 in the order they are pushed. `other` is the stack whose pointer bit 6 names.
 func pushRegs(stack, other, pb)
-    var n = 0
     if (pb & 0x80) <> 0 then
         push16(stack, regPC)
-        n += 2
     end
     if (pb & 0x40) <> 0 then
         push16(stack, rg[other])
-        n += 2
     end
     if (pb & 0x20) <> 0 then
         push16(stack, rg[RY])
-        n += 2
     end
     if (pb & 0x10) <> 0 then
         push16(stack, rg[RX])
-        n += 2
     end
     if (pb & 0x08) <> 0 then
         push8(stack, regDP)
-        n += 1
     end
     if (pb & 0x04) <> 0 then
         push8(stack, regB)
-        n += 1
     end
     if (pb & 0x02) <> 0 then
         push8(stack, regA)
-        n += 1
     end
     if (pb & 0x01) <> 0 then
         push8(stack, regCC)
-        n += 1
     end
-    return n
 end
 
 func pullRegs(stack, other, pb)
-    var n = 0
     if (pb & 0x01) <> 0 then
         regCC = pull8(stack)
-        n += 1
     end
     if (pb & 0x02) <> 0 then
         regA = pull8(stack)
-        n += 1
     end
     if (pb & 0x04) <> 0 then
         regB = pull8(stack)
-        n += 1
     end
     if (pb & 0x08) <> 0 then
         regDP = pull8(stack)
-        n += 1
     end
     if (pb & 0x10) <> 0 then
         rg[RX] = pull16(stack)
-        n += 2
     end
     if (pb & 0x20) <> 0 then
         rg[RY] = pull16(stack)
-        n += 2
     end
     if (pb & 0x40) <> 0 then
         rg[other] = pull16(stack)
-        n += 2
     end
     if (pb & 0x80) <> 0 then
         regPC = pull16(stack)
-        n += 2
     end
-    return n
+end
+
+## The bytes a post-byte of PSH or PUL moves: one for each of CC, A, B and DP, two for each of X, Y, U or S, and PC. Indexed by a nibble + 1.
+const NIBBLE_BITS = [0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4]
+
+func pushedBytes(pb)
+    return NIBBLE_BITS[(pb & 0xF) + 1] + 2 * NIBBLE_BITS[(pb >> 4) + 1]
 end
 
 ## ── Interrupts ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -856,38 +798,43 @@ func resumeFromCwai(vector, masks)
     return 4
 end
 
-## The interrupt to take now, as 0 (none), 1 NMI, 2 FIRQ or 3 IRQ. NMI cannot be masked.
+const INT_NONE = 0
+const INT_NMI  = 1
+const INT_FIRQ = 2
+const INT_IRQ  = 3
+
+## The interrupt to take now. NMI cannot be masked.
 func pendingInterrupt()
     if nmiPending then
-        return 1
+        return INT_NMI
     end
     if firqLine and (regCC & CC_F) == 0 then
-        return 2
+        return INT_FIRQ
     end
     if (irqLine or viaIrq()) and (regCC & CC_I) == 0 then
-        return 3
+        return INT_IRQ
     end
-    return 0
+    return INT_NONE
 end
 
 func takeInterrupt(kind)
-    if kind == 1 then
+    var vector = VEC_IRQ
+    var masks = CC_I
+    if kind == INT_NMI then
         nmiPending = false
-        if waitingCwai then
-            return resumeFromCwai(VEC_NMI, CC_I | CC_F)
-        end
-        return enterFull(VEC_NMI, CC_I | CC_F, 19)
-    end
-    if kind == 2 then
-        if waitingCwai then
-            return resumeFromCwai(VEC_FIRQ, CC_I | CC_F)
-        end
-        return enterFast()
+        vector = VEC_NMI
+        masks = CC_I | CC_F
+    elseif kind == INT_FIRQ then
+        vector = VEC_FIRQ
+        masks = CC_I | CC_F
     end
     if waitingCwai then
-        return resumeFromCwai(VEC_IRQ, CC_I)
+        return resumeFromCwai(vector, masks)
     end
-    return enterFull(VEC_IRQ, CC_I, 19)
+    if kind == INT_FIRQ then
+        return enterFast()
+    end
+    return enterFull(vector, masks, 19)
 end
 
 ## ── The rest of the instruction set ──────────────────────────────────────────────────────────────────────────────────────────
@@ -971,13 +918,21 @@ func miscOp(op)
         end
         return 4 + extraCycles
     case 0x34                   ## PSHS
-        return 5 + pushRegs(RS, RU, fetch8())
+        var pshs = fetch8()
+        pushRegs(RS, RU, pshs)
+        return 5 + pushedBytes(pshs)
     case 0x35                   ## PULS
-        return 5 + pullRegs(RS, RU, fetch8())
+        var puls = fetch8()
+        pullRegs(RS, RU, puls)
+        return 5 + pushedBytes(puls)
     case 0x36                   ## PSHU
-        return 5 + pushRegs(RU, RS, fetch8())
+        var pshu = fetch8()
+        pushRegs(RU, RS, pshu)
+        return 5 + pushedBytes(pshu)
     case 0x37                   ## PULU
-        return 5 + pullRegs(RU, RS, fetch8())
+        var pulu = fetch8()
+        pullRegs(RU, RS, pulu)
+        return 5 + pushedBytes(pulu)
     case 0x39                   ## RTS
         regPC = pull16(RS)
         return 5
@@ -1006,7 +961,7 @@ func miscOp(op)
         return enterFull(VEC_SWI, CC_I | CC_F, 19)
     else
         if op >= 0x20 and op < 0x30 then
-            var rel = sx8(fetch8())
+            var rel = signed8(fetch8())
             if condition(op & 0xF) then
                 regPC = (regPC + rel) & 0xFFFF
                 if rel < 0 and rel >= -8 then
@@ -1070,49 +1025,42 @@ global idleTime = 0
 ## alike but for the register, so they are skipped the same way, the register being set to what it would hold: the last trips are
 ## left to run, so the flags and the exit are the loop's own. The branch has just been taken, with the register already decremented.
 func skipDelayLoop()
-    var cost = 3                ## a trip: the branch, and 2 cycles for each NOP and the DEC
     var decs = 0
-    var counter = 0
+    var onA = false
     for a = regPC, instrPC - 1 do
         var b = read8(a)
-        if b == 0x12 then
-            cost += 2
-        elseif b == 0x4A or b == 0x5A then
-            cost += 2
+        if b == 0x4A or b == 0x5A then
             decs += 1
-            counter = b
-        else
+            onA = b == 0x4A
+        elseif b <> 0x12 then
             return
         end
     end
     if decs <> 1 then
         return
     end
-    var value = counter == 0x4A and regA or regB
+    var cost = 3 + 2 * (instrPC - regPC)        ## a trip: the branch, and 2 cycles for each NOP and for the DEC
+    var value = regB
+    if onA then
+        value = regA
+    end
     var room = math.min(viaDue, runLimit) - totalCycles - 3 - cost
     var trips = math.min(value - 1, room // cost)
     if trips < 1 then
         return
     end
-    value -= trips
     totalCycles += trips * cost
     skippedCycles += trips * cost
-    if counter == 0x4A then
+    value = unary8(0xA, value - trips + 1, 0)   ## the DEC that leaves `value - trips`, with its flags
+    if onA then
         regA = value
     else
         regB = value
     end
-    regCC = regCC & 0xF1
-    if value >= 0x80 then
-        regCC = regCC | CC_N
-    end
-    if value == 0x7F then
-        regCC = regCC | CC_V
-    end
 end
 
 ## The registers of the visit, packed in two integers: cheap to compare, but not to build, so they are only built once the cheaper tests
-## say a loop may be idle (the same branch, no write, no VIA event since the last visit).
+## say a loop may be idle (the same branch, no write, no VIA event since the last visit). idleRegs1 is -1 while there is no visit to compare to.
 func packedRegs1()
     return regA | (regB << 8) | (regDP << 16) | (regCC << 24) | (rg[RX] << 32)
 end
@@ -1121,26 +1069,24 @@ func packedRegs2()
     return rg[RY] | (rg[RU] << 16) | (rg[RS] << 32)
 end
 
-global idleArmed = false       ## the registers of the previous visit are kept in idleRegs1/2
-
 func skipIdleLoop()
     if instrPC == idleBranch and busWrites == idleWrites and viaDue == idleDue then
         var regs1 = packedRegs1()
         var regs2 = packedRegs2()
-        if idleArmed and regs1 == idleRegs1 and regs2 == idleRegs2 then
+        if regs1 == idleRegs1 and regs2 == idleRegs2 then
             var period = totalCycles - idleTime
             var room = math.min(viaDue, runLimit) - totalCycles - period
-            if period > 0 and room >= period then
-                totalCycles += (room // period) * period
-                skippedCycles += (room // period) * period
+            if room >= period then
+                var skipped = (room // period) * period
+                totalCycles += skipped
+                skippedCycles += skipped
             end
         end
-        idleArmed = true
         idleRegs1 = regs1
         idleRegs2 = regs2
     else
-        idleArmed = false
         idleBranch = instrPC
+        idleRegs1 = -1
         idleWrites = busWrites
         idleDue = viaDue
     end
@@ -1166,15 +1112,15 @@ end
 func stepWithInterrupts()
     var kind = pendingInterrupt()
     if syncing then
-        if kind == 0 and not nmiPending and not firqLine and not irqLine and not viaIrq() then
+        if kind == INT_NONE and not firqLine and not irqLine and not viaIrq() then
             return 2
         end
         syncing = false
     end
-    if waitingCwai and kind == 0 then
+    if waitingCwai and kind == INT_NONE then
         return 2
     end
-    if kind <> 0 then
+    if kind <> INT_NONE then
         return takeInterrupt(kind)
     end
     return execute()

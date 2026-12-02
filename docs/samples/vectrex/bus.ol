@@ -19,9 +19,9 @@ import "via.ol"
 global mem = [0].repeat(0x10000 + 1)
 global busWrites = 0          ## writes so far, which a waiting loop must not have made (cpu.ol)
 
-## Power on: the RAM stands at zero and the VIA is reset; the ROMs stay where they were loaded.
+## Power on: the RAM stands at zero and the VIA is reset (which zeroes the console's clock); the ROMs stay where they were loaded.
 func busReset()
-    for i = RAM_BASE, RAM_END - 1 do
+    for i = RAM_BASE, RAM_BASE + RAM_SIZE - 1 do
         mem[i + 1] = 0
     end
     viaReset()

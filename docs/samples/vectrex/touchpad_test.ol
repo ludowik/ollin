@@ -10,6 +10,8 @@ end
 func area(w, h)
     W = w
     H = h
+    CX = w / 2
+    SIZE = math.min(w, h)       ## the engine publishes these together
 end
 
 func fresh()

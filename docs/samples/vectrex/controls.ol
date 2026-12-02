@@ -32,17 +32,10 @@ func controlsReset()
     comparator()
 end
 
-func signedByte(v)
-    if v >= 0x80 then
-        return v - 0x100
-    end
-    return v
-end
-
 ## PB5 as the comparator sets it: 1 when the axis the mux has picked is higher than the DAC.
 func comparator()
     var pot = joyPot[((viaPinsB() >> 1) & 3) + 1]
-    if pot > signedByte(viaPinsA()) then
+    if pot > signed8(viaPinsA()) then
         viaInB = viaInB | 0x20
     else
         viaInB = viaInB & ~0x20 & 0xFF
@@ -54,13 +47,12 @@ func psgRead(reg)
     if reg == PSG_IO_REG then
         return buttons
     end
-    return psgRegs[(reg & 0xF) + 1]
+    return psgRegs[reg + 1]
 end
 
 ## The bus state PB4 (BDIR) and PB3 (BC1) ask for. It acts when it CHANGES: that is when the strobe happens on the chip.
 func psgPins()
-    var b = viaPinsB()
-    return (((b >> 4) & 1) << 1) | ((b >> 3) & 1)
+    return (viaPinsB() >> 3) & 3
 end
 
 func psgStep()
