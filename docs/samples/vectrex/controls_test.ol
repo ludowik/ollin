@@ -86,14 +86,25 @@ check("all released", psgReadReg(14), 0xFF)
 
 ## ── The sound chip's registers ───────────────────────────────────────────────────────────────────────────────────────────────
 powerOn()
-psgWrite(3, 0x55)
+psgWrite(2, 0x55)
 psgWrite(7, 0x3F)
-check("a register reads back what was written", psgReadReg(3), 0x55)
+check("a register reads back what was written", psgReadReg(2), 0x55)
 check("and the next one", psgReadReg(7), 0x3F)
 check("a register not written reads 0", psgReadReg(4), 0)
-psgWrite(3, 0xAA)
-check("a register can be rewritten", psgReadReg(3), 0xAA)
+psgWrite(2, 0xAA)
+check("a register can be rewritten", psgReadReg(2), 0xAA)
 check("without disturbing another", psgReadReg(7), 0x3F)
+
+## a write reaches the chip at the console's cycle, so it starts on the sample that cycle falls in (psg.ol)
+powerOn()
+psgWrite(7, 0x3F)
+totalCycles = 100
+psgWrite(8, 15)
+psgRun(6 * PSG_CYCLES_PER_SAMPLE)
+check("the chip has run to the cycle of the write, and beyond once asked", #psgOut, 6)
+check("silence before the write", psgOut[3], 0.0)
+check("the level from the sample the write falls in", psgOut[4], 1.0)
+totalCycles = 0
 
 ## the bus acts when its state CHANGES: writing the port again while latched does not write the data twice
 powerOn()
