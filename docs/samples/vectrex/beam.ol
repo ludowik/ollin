@@ -2,15 +2,15 @@
 ## lines the beam has drawn. It listens to the VIA (via.ol) through its two hooks and draws nothing itself. via.ol calls the tick hook only when a pin that
 ## beamRun reads changes, so a run of cycles reaches it in one piece.
 ##
-## Written from the author's knowledge of the machine, NOT checked against a schematic or another emulator; README.md says what is
-## verified. What the model assumes:
+## The structure (DAC, multiplexer, integrators, RAMP and ZERO) follows the service manual and the select codes and arithmetic follow vecx;
+## the screen size and the gain are not confirmed. README.md says what is verified. What the model assumes:
 ##  - port A is the DAC. Its value, as a signed byte, is the X velocity at once; the mux (PB0 low enables it, PB1-PB2 choose) copies
 ##    it into the Y hold (0), the zero offset (1) or the brightness hold (2) while it is enabled. The velocity of an axis is its value
 ##    minus the zero offset (brightness is not offset).
 ##  - the integrators run while PB7 is low (the ramp), at one unit per cycle per unit of velocity, and stand still otherwise.
 ##  - CA2 low zeroes both integrators: the beam sits in the centre. CB2 high unblanks the beam, and it draws when the brightness is
 ##    above 0. A beam that is not drawing still moves.
-##  - the screen spans about 33000 x 41000 of these units, the centre being (0, 0), Y up. This size is a guess.
+##  - the screen spans about 33000 x 41000 of these units (vecx's constants, themselves a calibration), the centre being (0, 0), Y up.
 
 import "via.ol"
 

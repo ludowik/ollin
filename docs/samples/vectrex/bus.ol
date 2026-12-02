@@ -1,8 +1,7 @@
 ## The memory bus of the Vectrex: what the 6809 sees at each address. Arrays begin at 1 in Ollin, so the byte at address A is mem[A + 1].
 ##
-## The map is written from the author's knowledge of the machine, NOT checked against a published source or a real console:
-## the cartridge at 0000-7FFF, one kilobyte of RAM at C800-CFFF seen twice, the 6522 VIA at D000-DFFF whose 16 registers repeat,
-## the 8 KB system ROM at E000-FFFF. What a read finds where nothing answers (UNMAPPED) is a guess. README.md lists what is verified.
+## The map is vecx's: the cartridge at 0000-7FFF, one kilobyte of RAM at C800-CFFF seen twice, the 6522 VIA at D000-DFFF whose 16 registers
+## repeat, the 8 KB system ROM at E000-FFFF, and 0xFF where nothing answers (UNMAPPED). vecx also maps RAM at D800-DFFF; README.md says so.
 ## cpu.ol reads `mem` directly for the cartridge and the system ROM (execute, eaFor, miscOp, fetch): those two ranges must stay plain bytes.
 
 const CART_END   = 0x8000      ## the cartridge ROM takes 0000-7FFF, 32 KB at most

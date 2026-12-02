@@ -21,29 +21,59 @@ version 3, whose text is in `LICENSE-vexpawn`; the sources are in that repositor
 
 ## What is verified, and what is not
 
-**Nothing here has been checked against an independent source.** When this was written no document and no reference emulator
-could be read, so the following come from the author's knowledge of the machine:
+No real console was available, so "verified" means compared with a source that could be read. The sources: the Motorola MC6809 programming
+manual (text, partly garbled), MAME's 6809 core in two versions (the old table-driven one, mame0139, and the current bus-cycle one), MAME's
+`6522via.cpp`, the Western Design Center W65C22 data sheet (text and timing figures), the Vectrex service manual, and the vecx emulator.
+Downloaded code was only read, never run. Where this file says "equal", the comparison was made by a script over every case, not by eye.
 
-- the 6809 opcode map, the flag rules and the cycle counts (the indexed adders, the pushes, the interrupt entries);
-- the 6522: register behaviour, the timers' periods (T1 free-running: latch + 2), the shift register (one bit per 2 cycles
-  is a guess), the interrupt flags;
-- the analog side: port A as the DAC, the mux selects, the ramp on PB7, CA2 as zero, CB2 as blank, one unit of position per cycle per
-  unit of velocity, and the screen size (about 33000 x 41000 of those units: a guess);
-- the controls: the comparator on PB5, the joystick channels, the buttons as register 14 of the sound chip (active low), and the bus
-  lines PB3 (BC1) and PB4 (BDIR) (read from the system ROM's own code, which reads the buttons with PB3 alone);
-- the sound chip, an AY-3-8912. Checked against the General Instrument data manual (the PDF, text and figures): a tone is the clock over 16
-  times its period and the noise the same with its 5-bit period, the minimum period being 1; the envelope is the clock over 256 times its
-  period for a whole cycle of 16 steps (figures 7 and 8), the ten shapes of figure 7, the extreme repeated when a ramp reverses, the counter
-  coming back to its initial value when hold and alternate are both set; the mixer active low, bit 4 of an amplitude register choosing the
-  envelope, bit 6 of register 7 the direction of port A, every register at 0 after a reset; the 16 volume levels in steps of 3 dB (figure 9). Also
-  checked: against MAME's source (the noise register's input, bit 0 XOR bit 3 of 17 bits, from 1 at reset, "verified on AY-3-8910 and YM2149
-  chips"; a tone period of 0 acting as 1; the chip ticking at the clock over 8 with an envelope step of twice its period, that is 16
-  times); against the schematic of the logic board in the Vectrex service manual (the chip's CLK on the processor's E clock, that is
-  1.5 MHz from the 6 MHz crystal over 4; BC1 and BDIR on PB3 and PB4 of the 6522; its eight I/O pins IO0-IO7 wired to the controllers'
-  switches SW0-SW7, so register 14 carries the buttons); and against the vecx emulator (the bus table, the buttons active low in bits 0-3). Not
-  confirmed by any source read: the phase the counters start in, and the real converter's measured levels (the manual gives the nominal ones);
-- the Vectrex memory map: cartridge at 0000-7FFF, 1 KB of RAM at C800-CFFF seen twice, the 6522 at D000-DFFF, the system ROM
-  at E000-FFFF, and the 0xFF a read gives where nothing answers.
+**The 6809.**
+- Cycles: the base count of every legal opcode of the three pages, the extra cycles of all 256 indexed post-bytes, PSHS/PSHU/PULS/PULU
+  (5 plus one per byte, for all 256 post-bytes), RTI (6, or 15 with the entire state), the interrupt entries (IRQ and NMI 19, FIRQ 10) and the
+  long branches (5, 6 when taken) are equal to the old MAME core's tables. The one disagreement with that table is `[n]` (extended indirect, +5 here,
+  +8 there); the current MAME core, which counts bus cycles, gives 5, and the old table carries a note that its index cycles are approximate.
+- Flags and results: ASL, ASR, LSR, ROL, ROR, COM, NEG, DEC, INC, TST, CLR, SEX, SUB, CMP, SBC, ADD (with the half carry), ADC, AND, OR, EOR
+  for every value of A and both carries in, DAA for every A, H and C, ADDD, SUBD and CMPD over thousands of pairs, and MUL, are equal to
+  the rules of the manual's text (ASL's V is bit 7 XOR bit 6, DEC's V is "the operand was $80", C is a borrow after a subtraction...) and to
+  the standard definitions of the others. The status of the other instructions rests on the tests of `cpu_test.ol` only.
+- Not equal, and left as they are: SYNC takes 2 cycles here and 4 in MAME's table; the resumption of a CWAI by an interrupt takes 4 cycles here
+  (a guess) and 7 in the old MAME core; illegal opcodes that MAME treats as no-ops stop the emulation with an error here.
+
+**The 6522.** Compared with the data sheet and `6522via.cpp`: the register map, the T1 latch and the free-running period (latch + 2: figure 2-4 and
+MAME), T2 as a one-shot that keeps counting down from $FFFF, which accesses clear which flags, IER bit 7, the PB7 output replacing bit 7 of port B,
+the reads of the ports (an output pin reads its register, an input pin its level), and the shift register under the system clock (mode 110): most
+significant bit first, two cycles per bit (figure 2-11 and MAME: it was a guess), the byte rotating, CB2 staying at the last bit. Differences:
+- the first period of a one-shot timer is N + 1 cycles here, N + 1.5 in the data sheet (figure 2-3) and N + 2 in MAME: half a cycle either way,
+  which this model cannot express, so the ramp of a vector may be about a cycle short;
+- the shift register's flag rises on the last bit here, one cycle later in MAME and in figure 2-11;
+- PB7 goes low at a load of T1 whatever ACR says, MAME only when bit 7 of ACR is set; a free-running T1 that was never loaded raises its
+  flag here and not in MAME. No program of the console depends on either.
+- the VIA is read and written as it stood at the start of the instruction, not at the cycle of the access (see below).
+
+**The analog side.** The service manual says that the DAC drives the X axis directly and, through the 4052 multiplexer, four places: the Y hold,
+the zero reference, the brightness hold and the sound; that the integrators take the axis voltages through switches closed by RAMP, with the
+zero reference on their other input, and are discharged by ZERO. That is the model of `beam.ol`. The select codes (0 to 3 in that order), the
+demultiplexer enabled by PB0 low, the speed as the axis value minus the zero reference, the brightness being the positive part of its hold, CA2
+low sending the beam back to the centre and CB2 blanking are those of vecx, which uses the same arithmetic (its Y axis points down, ours up). The comparator of the
+joysticks (PB5 high when the axis is above the DAC, channels 0 and 1 for the first joystick) is vecx's too. Not confirmed: the screen size, 33000 x 41000
+units (vecx's own constants, which are themselves a calibration, not a measure), and the exact gain and polarity of the analog circuits.
+
+**The controls.** The buttons and the bus lines of the sound chip are checked against the schematic (see the sound chip below).
+
+**The memory map.** Cartridge at 0000-7FFF, 1 KB of RAM at C800-CFFF seen twice, the 6522 at D000, the system ROM at E000-FFFF and 0xFF where
+nothing answers are vecx's map. Difference: vecx also puts RAM (and, for a write, the VIA too) at D800-DFFF, where this emulation puts only the VIA.
+No program of the console uses that range.
+
+**The sound chip**, an AY-3-8912. Checked against the General Instrument data manual (the PDF, text and figures): a tone is the clock over 16
+times its period and the noise the same with its 5-bit period, the minimum period being 1; the envelope is the clock over 256 times its
+period for a whole cycle of 16 steps (figures 7 and 8), the ten shapes of figure 7, the extreme repeated when a ramp reverses, the counter
+coming back to its initial value when hold and alternate are both set; the mixer active low, bit 4 of an amplitude register choosing the
+envelope, bit 6 of register 7 the direction of port A, every register at 0 after a reset; the 16 volume levels in steps of 3 dB (figure 9). Also
+checked: against MAME's source (the noise register's input, bit 0 XOR bit 3 of 17 bits, from 1 at reset, "verified on AY-3-8910 and YM2149
+chips"; a tone period of 0 acting as 1; the chip ticking at the clock over 8 with an envelope step of twice its period, that is 16
+times); against the schematic of the logic board in the Vectrex service manual (the chip's CLK on the processor's E clock, that is
+1.5 MHz from the 6 MHz crystal over 4; BC1 and BDIR on PB3 and PB4 of the 6522; its eight I/O pins IO0-IO7 wired to the controllers'
+switches SW0-SW7, so register 14 carries the buttons); and against the vecx emulator (the bus table, the buttons active low in bits 0-3). Not
+confirmed by any source read: the phase the counters start in, and the real converter's measured levels (the manual gives the nominal ones).
 
 What does give some confidence is the real system ROM: it runs 8 million instructions without an illegal opcode, programs the VIA the way
 the model assumes (ACR 0x98: PB7 driven by T1 and a shift register shifting out under the system clock; PCR 0xCC), waits for T2 in its
@@ -76,7 +106,7 @@ board schematic), the volume control, the amplifier's response and the speaker a
 manual, and the volume levels against its formula.
 
 What would settle it: running the processor against a trusted reference (a published test suite of the 6809, or a reference
-emulator), and a real system ROM that reaches its title screen.
+emulator run on the same instructions), and a real console to measure the analog side and the sound.
 
 ## Speed
 
