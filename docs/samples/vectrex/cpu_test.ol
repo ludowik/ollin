@@ -3,6 +3,7 @@
 ## and in the test alike. README.md says what is and is not verified.
 
 import "cpu.ol"
+import "vectrex_testlib.ol"
 
 const START = 0xC800
 const SCRATCH = 0xC900     ## data the programs read and write
@@ -37,27 +38,9 @@ func boot(program)
     regCC = 0
 end
 
-func check(name, got, want)
-    assert(got == want, "{name}: got {got}, expected {want}")
-end
-
-func checkHex(name, got, want)
-    assert(got == want, "{name}: got 0x{got:X}, expected 0x{want:X}")
-end
-
 ## Runs one instruction and checks the cycles it took.
 func cycles(name, want)
     check(name + " cycles", step(), want)
-end
-
-func failure(f)
-    var message = nil
-    try
-        f()
-    catch e
-        message = e
-    end
-    return message
 end
 
 func flag(bit)
@@ -759,13 +742,19 @@ func finalState()
     return "A{regA} B{regB} CC{regCC} PC{regPC} cycles{totalCycles} mem{read8(SCRATCH)}"
 end
 
-func bothWays(name, program, budget)
+func bothWays(name, program, budget, handlerCode = nil)
     boot(program)
+    if handlerCode <> nil then
+        place(0xCA00, handlerCode)
+    end
     while totalCycles < budget do
         step()
     end
     var slow = finalState()
     boot(program)
+    if handlerCode <> nil then
+        place(0xCA00, handlerCode)
+    end
     skippedCycles = 0
     cpuRun(budget)
     check(name + ": cpuRun ends where stepping ends", finalState(), slow)
@@ -794,6 +783,17 @@ check("the skip does not run past the end of the run: T2 is not due, nothing sto
 bothWays("polling the high byte of a counter", [0x86, 0x00, 0xB7, 0xD0, 0x04, 0x86, 0x20, 0xB7, 0xD0, 0x05, 0xB6, 0xD0, 0x05, 0x81, 0x08, 0x26, 0xF9, 0x86, 0x42, 0xB7, 0xC9, 0x00, 0x20, 0xFE], 9000)
 check("the loop is left when the counter gets there", read8(SCRATCH), 0x42)
 
+## SYNC and CWAI wait for an interrupt, which cpuRun's loop has to notice: the VIA's T1 raises one while the processor waits.
+var enableT1 = [0x86, 0xC0, 0xB7, 0xD0, 0x0E, 0x86, 0x40, 0xB7, 0xD0, 0x04, 0x7F, 0xD0, 0x05]
+var afterWait = [0x86, 0x11, 0xB7, 0xC9, 0x01, 0x20, 0xFE]
+var handlerStores42 = [0xB6, 0xD0, 0x04, 0x86, 0x42, 0xB7, 0xC9, 0x00, 0x3B]     ## reading T1CL clears the flag, or the IRQ would come again
+bothWays("SYNC released by the VIA's IRQ", enableT1.concat([0x13]).concat(afterWait), 600, handlerStores42)
+check("the handler ran", read8(SCRATCH), 0x42)
+check("and the program went on after SYNC", read8(SCRATCH + 1), 0x11)
+bothWays("CWAI taken by the VIA's IRQ", enableT1.concat([0x3C, 0xEF]).concat(afterWait), 600, handlerStores42)
+check("the handler ran after CWAI", read8(SCRATCH), 0x42)
+check("and returned to the instruction after CWAI", read8(SCRATCH + 1), 0x11)
+
 ## a loop that writes each trip is not idle: all its trips must run
 bothWays("a loop with a write in it", [0x86, 0x01, 0xB7, 0xC9, 0x00, 0x4C, 0x26, 0xFA, 0x20, 0xFE], 400)
 check("a loop that writes is never skipped", skippedCycles, 0)
@@ -807,6 +807,88 @@ cycles("BSR right after an indexed instruction", 7)
 boot([0x01])
 assert(failure(func() cpuRun(100) end) <> nil, "an illegal opcode stops cpuRun")
 check("and runLimit is back to 0", runLimit, 0)
+
+## ── The opcodes written out in execute give what the general path gives ─────────────────────────────────────────────────────────
+## Each is run on the same random machine through execute and through the dispatch of the general path (written again here), and the
+## registers, the flags, the PC, the cycles and the RAM must come out alike, errors included.
+global seed = 4242
+
+func rnd(n)
+    seed = (seed * 1103515245 + 12345) & 0x7FFFFFFF
+    return (seed >> 8) % n
+end
+
+## Half of the bytes are edge values, where the flags change.
+func edgeByte()
+    if rnd(2) == 0 then
+        return rnd(256)
+    end
+    var edges = [0, 1, 0x7F, 0x80, 0x81, 0xFF]
+    return edges[rnd(6) + 1]
+end
+
+func randomMachine(opcode)
+    boot([opcode, edgeByte(), edgeByte(), edgeByte()])
+    regA = edgeByte()
+    regB = edgeByte()
+    regDP = rnd(2) == 0 and 0xC9 or 0xD0
+    regCC = rnd(256)
+    rg[RX] = 0xC900 + rnd(0x200)
+    rg[RY] = 0xC900 + rnd(0x200)
+    rg[RU] = 0xC900 + rnd(0x200)
+    rg[RS] = 0xCA00 + rnd(0x100)
+    for i = 0xC900, 0xCBFF do
+        write8(i, rnd(256))
+    end
+end
+
+func signature(cycles, err)
+    var sum = cycles * 3 + #err * 5 + regA * 7 + regB * 11 + regDP * 13 + regCC * 17 + regPC * 19 + rg[RX] * 23 + rg[RY] * 29 + rg[RU] * 31 + rg[RS] * 37
+    for i = 0xC900, 0xCBFF do
+        sum += read8(i) * (i % 31 + 1)
+    end
+    return "{sum} {err} {viaOrb} {viaOra} {viaT1} {viaSr}"
+end
+
+## The dispatch of execute for the opcodes it does not write out, on an opcode already fetched.
+func generalPath(op)
+    if op < 0x10 then
+        return memoryOp(op)
+    elseif op < 0x40 then
+        return miscOp(op)
+    elseif op < 0x60 then
+        return registerOp(op)
+    elseif op < 0x80 then
+        return memoryOp(op)
+    end
+    return alu(op, 0)
+end
+
+var writtenOut = [0x12, 0x86, 0xC6, 0x97, 0xD7, 0xA6, 0xD5, 0xB6, 0xCC, 0x5A]
+for op in writtenOut do
+    for trial = 1, 200 do
+        var state = seed
+        randomMachine(op)
+        var fast = ""
+        try
+            fast = signature(execute(), "")
+        catch e
+            fast = signature(-1, "{e}")
+        end
+        seed = state
+        randomMachine(op)
+        var general = ""
+        try
+            instrPC = regPC
+            extraCycles = 0
+            var fetched = fetch8()
+            general = signature(generalPath(fetched), "")
+        catch e
+            general = signature(-1, "{e}")
+        end
+        assert(fast == general, "opcode 0x{op:02X} written out in execute differs from the general path (trial {trial}): {fast} against {general}")
+    end
+end
 
 ## ── Reset, and what is refused ───────────────────────────────────────────────────────────────────────────────────────────────
 boot([0x12])

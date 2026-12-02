@@ -6,7 +6,7 @@ import "cpu.ol"
 import "beam.ol"
 import "controls.ol"
 
-## What a write to a port tells the parts that watch the pins.
+## What a write to a port tells the parts that watch the pins. The beam samples the DAC before the sound chip drives port A, so it is told first.
 func portWritten()
     var b = viaPinsB()
     var a = viaPinsA()

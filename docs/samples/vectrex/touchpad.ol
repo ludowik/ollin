@@ -7,6 +7,7 @@
 ## Wiring, on the program's side: the three touch callbacks call padPressed, padMoved and padReleased; each frame it asks stickX,
 ## stickY and buttonHeld, and draws drawPad. The controls only show once a finger has touched the screen.
 
+import "../lib/gamekit.ol"
 import "../lib/joystick.ol"
 
 global pad = Joystick()
@@ -106,15 +107,12 @@ func drawPad()
     layoutPad()
     pad.draw()
     var r = buttonRadius()
-    gfx.fontSize(r * 0.8)
     for n = 1, BUTTON_COUNT do
         var bx, by = buttonCenter(n)
         var down = buttonHeld(n)
         gfx.stroke(Color(1, down and 0.9 or 0.4), 2)
         gfx.fill(Color(0.45, 0.65, 1.0, down and 0.6 or 0.12))
         gfx.circle(bx, by, r)
-        gfx.stroke(Color(1, down and 1.0 or 0.6))
-        gfx.text("{n}", bx, by)
-        gfx.noStroke()
+        label("{n}", bx, by, r * 0.8, Color(1, down and 1.0 or 0.6), "center")
     end
 end

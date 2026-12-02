@@ -3,6 +3,7 @@
 ## model against a Vectrex.
 
 import "beam.ol"
+import "vectrex_testlib.ol"
 
 ## Moves the VIA forward and tells the beam about the cycles at once: the VIA keeps them back until something changes a pin.
 func advance(n)
@@ -10,16 +11,12 @@ func advance(n)
     viaFlush()
 end
 
-func check(name, got, want)
-    assert(got == want, "{name}: got {got}, expected {want}")
-end
-
 ## Port A is the DAC, all output; port B drives the mux and the ramp (PB0..PB2, PB7), with T1 driving PB7.
 func powerOn()
     viaReset()
     beamReset()
     viaTickHook = beamRun
-    viaWriteHook = beamMux
+    viaWriteHook = func() beamMuxPins(viaPinsB(), viaPinsA()) end
     viaWrite(REG_DDRA, 0xFF)
     viaWrite(REG_DDRB, 0xFF)
     viaWrite(REG_ACR, 0x98)     ## PB7 from T1, shift register out under the system clock
@@ -71,10 +68,8 @@ advance(11)
 check("the ramp is off at the timeout", viaPinsB() >> 7, 1)
 check("the beam moved 11 cycles in X", beamX, 33)
 check("and in Y", beamY, 44)
-var drew = 0
 var length = 0
 for ln in beamLines do
-    drew += 1
     length += ln[3] - ln[1]
 end
 check("the lines drawn add up to the beam's path", length, 33)

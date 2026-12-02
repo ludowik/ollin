@@ -2,7 +2,7 @@
 
 A Vectrex console written entirely in Ollin. So far: the memory bus (`bus.ol`), the Motorola 6809 (`cpu.ol`), the 6522 VIA
 (`via.ol`), the beam that draws the vectors (`beam.ol`), the controls (`controls.ol`: joysticks, buttons, a register file standing in
-for the sound chip) and `machine.ol`, which resets them together. `vectrex.ol` shows the screen and reads the keyboard (the arrows are
+for the sound chip) and `machine.ol`, which resets them together and wires the VIA's two hooks to the beam and the controls. `vectrex.ol` shows the screen and reads the keyboard (the arrows are
 joystick 1, A S D F its four buttons) and the touch screen (`touchpad.ol`: an analogue stick on the left half, four buttons at the
 bottom right; they appear at the first touch, and a keyboard axis wins over the stick). The sound comes later; there is no cartridge selection yet (`game.bin` is the cartridge).
 
@@ -58,21 +58,21 @@ emulator), and a real system ROM that reaches its title screen.
 
 ## Speed
 
-Measured on the first 6 million cycles of the system ROM and Vexpawn: **about 4 million cycles a second natively** and **1.58 million in
+Measured on the first 6 million cycles of the system ROM and Vexpawn: **about 5 million cycles a second natively** and **2 million in
 the browser (Chromium, WebAssembly)**, against the 1.5 million a real Vectrex runs at: the browser keeps up with the console, with a margin
-of about 5 %. The program caps the work of a frame (`MAX_CYCLES_PER_FRAME`), so a slower machine plays in slow motion instead of freezing.
-At the start of the work the figures were 1.7 million and 0.66 million.
+of about a third. The program caps the work of a frame (`MAX_CYCLES_PER_FRAME`), so a slower machine plays in slow motion instead of freezing.
 
 What was done, each time checked to leave the result unchanged: the VIA is brought up to date only when an event is due or a register is
 touched (it was moved forward after every instruction), and the end of a byte in the shift register is an event, not each of its bits;
-the beam is told of the elapsed cycles only when a pin it sees changes, and a shifted byte reaches it in one piece; hot functions
-(`step` and `execute`, `beamRun`, the slow loop of `viaAdvance`, the fetch of a byte) are written out instead of calling small ones;
+the beam is told of the elapsed cycles only when a pin it sees changes, and a shifted byte reaches it in one piece; hot code
+(the opcodes that make most of a run in `execute`, `beamRun`, the slow loop of `viaAdvance`, the fetch of a byte) is written out instead of calling small functions;
 and **waiting loops are skipped**. A loop of a few bytes that polls the VIA for a flag (not for a counter, whose value moves with every cycle), or that only counts a register down, does the same
 thing on each trip: once a trip is seen to leave registers and memory as they were (or, for a countdown, to only decrement the register),
 the clock is moved over the remaining trips up to the next VIA event or the end of the run. The cycles are counted as the loop would have
 counted them. Checks: the 450 000 port writes of the first 23 million cycles, with their times, every line the beam draws over 24 million
 cycles, and the state after one instruction of every opcode (three pages, tens of thousands of random states) come out identical to
-the version without any of this; `cpu_test.ol` also runs small programs both ways.
+the version without any of this; `cpu_test.ol` also runs small programs both ways, and the opcodes written out in `execute` against the
+general path.
 
 ## Choices the processor makes where the hardware is not defined
 

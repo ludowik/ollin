@@ -3,16 +3,7 @@
 ## console's.
 
 import "bus.ol"
-
-func failure(f)
-    var message = nil
-    try
-        f()
-    catch e
-        message = e
-    end
-    return message
-end
+import "vectrex_testlib.ol"
 
 ## ── RAM: 1 KB at C800, seen again at CC00 ────────────────────────────────────────────────────────────────────────────────
 busReset()

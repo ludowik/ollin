@@ -2,10 +2,7 @@
 ## out by hand from the author's knowledge of the chip, NOT from the datasheet or another emulator: README.md says what is verified.
 
 import "via.ol"
-
-func check(name, got, want)
-    assert(got == want, "{name}: got {got}, expected {want}")
-end
+import "vectrex_testlib.ol"
 
 func flagSet(bit)
     return (viaRead(REG_IFR) & bit) <> 0

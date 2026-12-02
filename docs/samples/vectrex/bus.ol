@@ -3,6 +3,7 @@
 ## The map is written from the author's knowledge of the machine, NOT checked against a published source or a real console:
 ## the cartridge at 0000-7FFF, one kilobyte of RAM at C800-CFFF seen twice, the 6522 VIA at D000-DFFF whose 16 registers repeat,
 ## the 8 KB system ROM at E000-FFFF. What a read finds where nothing answers (UNMAPPED) is a guess. README.md lists what is verified.
+## cpu.ol reads `mem` directly for the cartridge and the system ROM (execute, eaFor, miscOp, fetch): those two ranges must stay plain bytes.
 
 const CART_END   = 0x8000      ## the cartridge ROM takes 0000-7FFF, 32 KB at most
 const RAM_BASE   = 0xC800
@@ -46,11 +47,6 @@ func loadCartridge(bytes)
     for i = 1, #bytes do
         mem[i] = bytes[i]
     end
-end
-
-## An address of RAM, folded onto the kilobyte the machine has.
-func ramIndex(a)
-    return RAM_BASE + (a & (RAM_SIZE - 1)) + 1
 end
 
 func read8(a)

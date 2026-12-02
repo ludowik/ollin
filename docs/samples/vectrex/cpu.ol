@@ -28,11 +28,14 @@ global regCC = 0
 global regPC = 0
 global rg = [0, 0, 0, 0]
 
-global irqLine = false       ## the lines the outside world raises and lowers
+global irqLine = false       ## the lines the outside world raises and lowers (the VIA's IRQ is not one: pendingInterrupt reads its flags)
 global firqLine = false
 global nmiPending = false    ## an edge: taken once
 global syncing = false       ## SYNC: waiting for any interrupt line
 global waitingCwai = false   ## CWAI: the state is already stacked, waiting for an interrupt
+global attention = false     ## cpuRun's one-test summary of irqLine, firqLine, nmiPending, syncing and waitingCwai: set when SYNC or CWAI starts
+                             ## waiting, recomputed by cpuRun after each interrupt step. A hook that raised a line during cpuRun would not be seen
+                             ## before the next cpuRun; none does, the VIA's own line being read through viaIfr and viaIer.
 global extraCycles = 0       ## what an indexed address adds, set by indexedEA and cleared by every instruction
 global instrPC = 0           ## where the instruction being run began: for the error messages and for recognising a loop
 
@@ -222,8 +225,7 @@ func illegalIndexed(pb)
 end
 
 ## The address an indexed post-byte names, and in extraCycles the cycles it adds to the instruction.
-func indexedEA()
-    var pb = fetch8()
+func indexedEAFrom(pb)
     var r = ((pb >> 5) & 3) + 1      ## X, Y, U or S, numbered as in rg
     if pb < 0x80 then
         var off = pb & 0x1F
@@ -318,7 +320,7 @@ func eaFor(mode, size)
         return (regDP << 8) | read8(pc)
     end
     if mode == 2 then
-        return indexedEA()
+        return indexedEAFrom(fetch8())
     end
     return fetch16()
 end
@@ -388,22 +390,14 @@ func unary8(low, v, op)
         regCC = (regCC & 0xFC) | (v >> 7) | ((((v >> 7) ~ (v >> 6)) & 1) << 1)
         setNZ8(shifted)
         return shifted
-    case 0xA                    ## DEC: V when 0x80 goes to 0x7F, C left alone
-        var dec = (v - 1) & 0xFF
-        setNZ8(dec)
+    case 0xA, 0xC               ## DEC, INC: V when 0x80 goes to 0x7F, or 0x7F to 0x80; C left alone
+        var stepped = (v + (low == 0xA and 0xFF or 1)) & 0xFF
+        setNZ8(stepped)
         regCC = regCC & 0xFD
-        if v == 0x80 then
+        if v == (low == 0xA and 0x80 or 0x7F) then
             regCC = regCC | CC_V
         end
-        return dec
-    case 0xC                    ## INC: V when 0x7F goes to 0x80
-        var inc = (v + 1) & 0xFF
-        setNZ8(inc)
-        regCC = regCC & 0xFD
-        if v == 0x7F then
-            regCC = regCC | CC_V
-        end
-        return inc
+        return stepped
     case 0xD                    ## TST
         return logicFlags8(v)
     case 0xF                    ## CLR
@@ -448,11 +442,9 @@ end
 
 ## ── The two-operand operations, 0x80-0xFF: immediate, direct, indexed, extended ──────────────────────────────────────────────
 
-## Cycles by mode (immediate, direct, indexed, extended), before what an indexed address adds.
+## Cycles by mode (immediate, direct, indexed, extended), before what an indexed address adds. The 16-bit operations cost 2 more
+## (ADDD, SUBD, the compares), or 1 more (the loads and stores), and JSR 3 more; BSR is 7.
 const T8    = [2, 4, 4, 5]    ## SUB CMP SBC AND BIT LD EOR ADC OR ADD, 8 bits; ST too, its immediate entry never being read
-const T16A  = [4, 6, 6, 7]    ## ADDD SUBD CMPX and the other 16-bit compares
-const T16L  = [3, 5, 5, 6]    ## LDD LDX LDU; STD STX STU too, likewise
-const TJSR  = [7, 7, 7, 8]
 
 ## 0x80-0xFF: the operations on A (0x80-0xBF) and on B (0xC0-0xFF) share their 8-bit columns. The 16-bit columns hold, for A, the compares
 ## and the subtract (SUBD, CMPX, CMPY, CMPS, CMPU, CMPD) and BSR and JSR and the loads and stores of X and Y; for B, ADDD and the loads and
@@ -496,7 +488,7 @@ func alu(op, prefix)
         else
             sub16(rg[RU], v3)
         end
-        cost = T16A[mode + 1]
+        cost += 2
     case 4                      ## AND
         acc = logicFlags8(acc & read8(eaFor(mode, 1)))
         writes = true
@@ -526,10 +518,10 @@ func alu(op, prefix)
         var vc = read16(eaFor(mode, 2))
         if useB then
             setD(logicFlags16(vc))
-            cost = T16L[mode + 1]
+            cost += 1
         else
             sub16(rg[prefix == 0 and RX or (prefix == 0x10 and RY or RS)], vc)
-            cost = T16A[mode + 1]
+            cost += 2
         end
     case 0xD                    ## A: BSR (0x8D) and JSR. B: STD
         if useB then
@@ -537,38 +529,30 @@ func alu(op, prefix)
                 illegal(op, prefix)
             end
             write16(eaFor(mode, 2), logicFlags16(regD()))
-            cost = T16L[mode + 1]
+            cost += 1
         else
             if mode == 0 then
                 var off = signed8(fetch8())
                 push16(RS, regPC)
                 regPC = (regPC + off) & 0xFFFF
+                cost = 7
             else
                 var target = eaFor(mode, 0)
                 push16(RS, regPC)
                 regPC = target
+                cost += 3
             end
-            cost = TJSR[mode + 1]
         end
     case 0xE                    ## A: LDX, LDY (page 1). B: LDU, LDS (page 1)
-        var ve = logicFlags16(read16(eaFor(mode, 2)))
-        if useB then
-            rg[prefix == 0 and RU or RS] = ve
-        else
-            rg[prefix == 0 and RX or RY] = ve
-        end
-        cost = T16L[mode + 1]
+        rg[(useB and RU or RX) + (prefix <> 0 and 1 or 0)] = logicFlags16(read16(eaFor(mode, 2)))      ## X, Y or U, S: the numbers follow
+        cost += 1
     else                        ## 0xF: A: STX, STY (page 1). B: STU, STS (page 1)
         if mode == 0 then
             illegal(op, prefix)
         end
         var ea = eaFor(mode, 2)
-        if useB then
-            write16(ea, logicFlags16(rg[prefix == 0 and RU or RS]))
-        else
-            write16(ea, logicFlags16(rg[prefix == 0 and RX or RY]))
-        end
-        cost = T16L[mode + 1]
+        write16(ea, logicFlags16(rg[(useB and RU or RX) + (prefix <> 0 and 1 or 0)]))
+        cost += 1
     end
     if writes then
         if useB then
@@ -830,6 +814,7 @@ func miscOp(op)
         return 2
     case 0x13                   ## SYNC
         syncing = true
+        attention = true
         return 2
     case 0x16                   ## LBRA
         var off = fetch16()
@@ -860,7 +845,7 @@ func miscOp(op)
         transfer(false)
         return 6
     case 0x30, 0x31, 0x32, 0x33  ## LEAX, LEAY, LEAS, LEAU: Z follows X and Y only
-        var ea = indexedEA()
+        var ea = indexedEAFrom(fetch8())
         rg[LEA_TARGET[(op & 3) + 1]] = ea
         if op < 0x32 then
             regCC = regCC & 0xFB
@@ -869,22 +854,16 @@ func miscOp(op)
             end
         end
         return 4 + extraCycles
-    case 0x34                   ## PSHS
-        var pshs = fetch8()
-        pushRegs(RS, RU, pshs)
-        return 5 + pushedBytes(pshs)
-    case 0x35                   ## PULS
-        var puls = fetch8()
-        pullRegs(RS, RU, puls)
-        return 5 + pushedBytes(puls)
-    case 0x36                   ## PSHU
-        var pshu = fetch8()
-        pushRegs(RU, RS, pshu)
-        return 5 + pushedBytes(pshu)
-    case 0x37                   ## PULU
-        var pulu = fetch8()
-        pullRegs(RU, RS, pulu)
-        return 5 + pushedBytes(pulu)
+    case 0x34, 0x35, 0x36, 0x37  ## PSHS, PULS, PSHU, PULU
+        var pb = fetch8()
+        var moved = op < 0x36 and RS or RU        ## the stack, and the other one that bit 6 names
+        var other = op < 0x36 and RU or RS
+        if (op & 1) == 0 then
+            pushRegs(moved, other, pb)
+        else
+            pullRegs(moved, other, pb)
+        end
+        return 5 + pushedBytes(pb)
     case 0x39                   ## RTS
         regPC = pull16(RS)
         return 5
@@ -905,6 +884,7 @@ func miscOp(op)
         regCC = regCC | CC_E
         pushRegs(RS, RU, 0xFF)
         waitingCwai = true
+        attention = true
         return 20
     case 0x3D                   ## MUL
         mul()
@@ -912,29 +892,6 @@ func miscOp(op)
     case 0x3F                   ## SWI
         return enterFull(VEC_SWI, CC_I | CC_F, 19)
     else
-        if op >= 0x20 and op < 0x30 then
-            var pc = regPC
-            regPC = (pc + 1) & 0xFFFF
-            var rel = 0
-            if pc < CART_END or pc >= BIOS_BASE then
-                rel = mem[pc + 1]
-            else
-                rel = read8(pc)
-            end
-            if rel >= 0x80 then
-                rel -= 0x100
-            end
-            if condition(op & 0xF) then
-                regPC = (regPC + rel) & 0xFFFF
-                if rel < 0 and rel >= -8 then
-                    if op == 0x26 then
-                        skipDelayLoop()
-                    end
-                    skipIdleLoop()
-                end
-            end
-            return 3
-        end
         illegal(op, 0)
     end
 end
@@ -1088,8 +1045,11 @@ func stepWithInterrupts()
     return execute()
 end
 
-## Fetches the instruction at the PC and runs it; returns its cycles. The fetch is fetch8 written out, as in eaFor, miscOp and cpuRun's loop:
-## these run for every instruction.
+## Fetches the instruction at the PC and runs it; returns its cycles. The fetch is fetch8 written out, as in eaFor and miscOp. The switch
+## writes out the opcodes that make most of what a program runs (NOP, the short branches, LDA, LDB, LDD immediate, STA and STB direct, LDA
+## indexed and extended, BITB direct, DECB). Except for the short branches, which live only here, each repeats what alu, miscOp or unary8
+## does for it, one call and a dozen global reads cheaper, and must stay equal to it (cpu_test.ol runs both on random machines).
+## Everything else goes through the general path below.
 func execute()
     var pc = regPC
     instrPC = pc
@@ -1101,30 +1061,254 @@ func execute()
     else
         op = read8(pc)
     end
-    if op == 0x10 or op == 0x11 then
-        return prefixedOp(op)
-    elseif op < 0x10 then
-        return memoryOp(op)
-    elseif op < 0x40 then
-        return miscOp(op)
-    elseif op < 0x60 then
-        return registerOp(op)
-    elseif op < 0x80 then
-        return memoryOp(op)
+    switch op
+    case 0x12                   ## NOP
+        return 2
+    case 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x29, 0x2A, 0x2B, 0x2C, 0x2D, 0x2E, 0x2F
+        var p = regPC
+        regPC = (p + 1) & 0xFFFF
+        var rel = 0
+        if p < CART_END or p >= BIOS_BASE then
+            rel = mem[p + 1]
+        else
+            rel = read8(p)
+        end
+        if rel >= 0x80 then
+            rel -= 0x100
+        end
+        var holds = false
+        if op == 0x26 then
+            holds = (regCC & CC_Z) == 0
+        elseif op == 0x27 then
+            holds = (regCC & CC_Z) <> 0
+        elseif op == 0x2A then
+            holds = (regCC & CC_N) == 0
+        else
+            holds = condition(op & 0xF)
+        end
+        if holds then
+            regPC = (regPC + rel) & 0xFFFF
+            if rel < 0 and rel >= -8 then
+                if op == 0x26 then
+                    skipDelayLoop()
+                end
+                skipIdleLoop()
+            end
+        end
+        return 3
+    case 0x86                   ## LDA immediate
+        var pa = regPC
+        regPC = (pa + 1) & 0xFFFF
+        var va = 0
+        if pa < CART_END or pa >= BIOS_BASE then
+            va = mem[pa + 1]
+        else
+            va = read8(pa)
+        end
+        var cca = regCC & 0xF1
+        if va == 0 then
+            cca = cca | CC_Z
+        elseif va >= 0x80 then
+            cca = cca | CC_N
+        end
+        regCC = cca
+        regA = va
+        return 2
+    case 0xC6                   ## LDB immediate
+        var pb = regPC
+        regPC = (pb + 1) & 0xFFFF
+        var vb = 0
+        if pb < CART_END or pb >= BIOS_BASE then
+            vb = mem[pb + 1]
+        else
+            vb = read8(pb)
+        end
+        var ccb = regCC & 0xF1
+        if vb == 0 then
+            ccb = ccb | CC_Z
+        elseif vb >= 0x80 then
+            ccb = ccb | CC_N
+        end
+        regCC = ccb
+        regB = vb
+        return 2
+    case 0x97, 0xD7             ## STA, STB direct
+        var ps = regPC
+        regPC = (ps + 1) & 0xFFFF
+        var lo = 0
+        if ps < CART_END or ps >= BIOS_BASE then
+            lo = mem[ps + 1]
+        else
+            lo = read8(ps)
+        end
+        var vs = regA
+        if op == 0xD7 then
+            vs = regB
+        end
+        var ccs = regCC & 0xF1
+        if vs == 0 then
+            ccs = ccs | CC_Z
+        elseif vs >= 0x80 then
+            ccs = ccs | CC_N
+        end
+        regCC = ccs
+        var eas = (regDP << 8) | lo
+        if eas >= VIA_BASE and eas < VIA_END then
+            busWrites += 1
+            viaWrite(eas & 0xF, vs)
+        else
+            write8(eas, vs)
+        end
+        return 4
+    case 0xA6                   ## LDA indexed
+        var ea6 = 0
+        var pbx = regPC
+        regPC = (pbx + 1) & 0xFFFF
+        var pbyte = 0
+        if pbx < CART_END or pbx >= BIOS_BASE then
+            pbyte = mem[pbx + 1]
+        else
+            pbyte = read8(pbx)
+        end
+        if pbyte == 0xC0 then       ## ,U+
+            ea6 = rg[RU]
+            rg[RU] = (ea6 + 1) & 0xFFFF
+            extraCycles = 2
+        elseif pbyte == 0x86 then   ## A,X
+            var sa = regA
+            if sa >= 0x80 then
+                sa -= 0x100
+            end
+            ea6 = (rg[RX] + sa) & 0xFFFF
+            extraCycles = 1
+        else
+            ea6 = indexedEAFrom(pbyte)
+        end
+        var v6 = 0
+        if ea6 < CART_END or ea6 >= BIOS_BASE then
+            v6 = mem[ea6 + 1]
+        else
+            v6 = read8(ea6)
+        end
+        var cc6 = regCC & 0xF1
+        if v6 == 0 then
+            cc6 = cc6 | CC_Z
+        elseif v6 >= 0x80 then
+            cc6 = cc6 | CC_N
+        end
+        regCC = cc6
+        regA = v6
+        return 4 + extraCycles
+    case 0xD5                   ## BITB direct
+        var pt = regPC
+        regPC = (pt + 1) & 0xFFFF
+        var lot = 0
+        if pt < CART_END or pt >= BIOS_BASE then
+            lot = mem[pt + 1]
+        else
+            lot = read8(pt)
+        end
+        var eat = (regDP << 8) | lot
+        var vt = 0
+        if eat >= VIA_BASE and eat < VIA_END then
+            vt = viaRead(eat & 0xF)
+        else
+            vt = read8(eat)
+        end
+        vt = regB & vt
+        var cct = regCC & 0xF1
+        if vt == 0 then
+            cct = cct | CC_Z
+        elseif vt >= 0x80 then
+            cct = cct | CC_N
+        end
+        regCC = cct
+        return 4
+    case 0xB6                   ## LDA extended
+        var pe = regPC
+        regPC = (pe + 2) & 0xFFFF
+        var eae = 0
+        if pe < CART_END - 1 or (pe >= BIOS_BASE and pe < 0xFFFF) then
+            eae = (mem[pe + 1] << 8) | mem[pe + 2]
+        else
+            eae = read16(pe)
+        end
+        var ve = 0
+        if eae < CART_END or eae >= BIOS_BASE then
+            ve = mem[eae + 1]
+        else
+            ve = read8(eae)
+        end
+        var cce = regCC & 0xF1
+        if ve == 0 then
+            cce = cce | CC_Z
+        elseif ve >= 0x80 then
+            cce = cce | CC_N
+        end
+        regCC = cce
+        regA = ve
+        return 5
+    case 0xCC                   ## LDD immediate
+        var pl = regPC
+        regPC = (pl + 2) & 0xFFFF
+        var vl = 0
+        if pl < CART_END - 1 or (pl >= BIOS_BASE and pl < 0xFFFF) then
+            vl = (mem[pl + 1] << 8) | mem[pl + 2]
+        else
+            vl = read16(pl)
+        end
+        var ccl = regCC & 0xF1
+        if vl == 0 then
+            ccl = ccl | CC_Z
+        elseif vl >= 0x8000 then
+            ccl = ccl | CC_N
+        end
+        regCC = ccl
+        regA = vl >> 8
+        regB = vl & 0xFF
+        return 3
+    case 0x5A                   ## DECB
+        var vd = regB
+        var rd = (vd - 1) & 0xFF
+        var ccd = regCC & 0xF1
+        if rd == 0 then
+            ccd = ccd | CC_Z
+        elseif rd >= 0x80 then
+            ccd = ccd | CC_N
+        elseif vd == 0x80 then
+            ccd = ccd | CC_V
+        end
+        regCC = ccd
+        regB = rd
+        return 2
+    else
+        if op == 0x10 or op == 0x11 then
+            return prefixedOp(op)
+        elseif op < 0x10 then
+            return memoryOp(op)
+        elseif op < 0x40 then
+            return miscOp(op)
+        elseif op < 0x60 then
+            return registerOp(op)
+        elseif op < 0x80 then
+            return memoryOp(op)
+        end
+        return alu(op, 0)
     end
-    return alu(op, 0)
 end
 
 ## Runs instructions until at least `budget` cycles have gone by; returns the cycles actually run.
 func cpuRun(budget)
     var start = totalCycles
     runLimit = start + budget
+    attention = irqLine or firqLine or nmiPending or syncing or waitingCwai
     try
         while totalCycles < runLimit do
             ## the body of step, written out: this is the loop that runs for the whole of the program
             var cycles = 0
-            if irqLine or firqLine or nmiPending or syncing or waitingCwai or (viaIfr & viaIer & 0x7F) <> 0 then
+            if attention or (viaIfr & viaIer & 0x7F) <> 0 then
                 cycles = stepWithInterrupts()
+                attention = irqLine or firqLine or nmiPending or syncing or waitingCwai
             else
                 cycles = execute()
             end
