@@ -301,9 +301,8 @@ func indexedEA()
 end
 
 ## The address of an operand by addressing mode: 0 immediate (the operand is in the instruction), 1 direct, 2 indexed, 3 extended.
-## Leaves in extraCycles what the address adds to the instruction: nothing, except for an indexed one.
+## An indexed one leaves in extraCycles what it adds to the instruction (`execute` has cleared it).
 func eaFor(mode, size)
-    extraCycles = 0
     if mode == 0 then
         var ea = regPC
         regPC = (regPC + size) & 0xFFFF
@@ -1184,6 +1183,7 @@ end
 ## Fetches the instruction at the PC and runs it; returns its cycles.
 func execute()
     instrPC = regPC
+    extraCycles = 0
     var op = fetch8()
     if op == 0x10 or op == 0x11 then
         return prefixedOp(op)
@@ -1205,8 +1205,13 @@ end
 func cpuRun(budget)
     var start = totalCycles
     runLimit = start + budget
-    while totalCycles < runLimit do
-        step()
+    try
+        while totalCycles < runLimit do
+            step()
+        end
+    catch e
+        runLimit = 0
+        throw e
     end
     runLimit = 0
     viaCatchUp()

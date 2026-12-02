@@ -789,6 +789,16 @@ check("the skip does not run past the end of the run: T2 is not due, nothing sto
 bothWays("a loop with a write in it", [0x86, 0x01, 0xB7, 0xC9, 0x00, 0x4C, 0x26, 0xFA, 0x20, 0xFE], 400)
 check("a loop that writes is never skipped", skippedCycles, 0)
 
+## The cycles an indexed address adds belong to that instruction alone: a BSR after one is still 7.
+boot([0xA6, 0x89, 0x00, 0x00, 0x8D, 0x00])
+cycles("LDA n16,X", 8)
+cycles("BSR right after an indexed instruction", 7)
+
+## An error inside cpuRun must not leave its limit set: steps that follow would skip loops.
+boot([0x01])
+assert(failure(func() cpuRun(100) end) <> nil, "an illegal opcode stops cpuRun")
+check("and runLimit is back to 0", runLimit, 0)
+
 ## ── Reset, and what is refused ───────────────────────────────────────────────────────────────────────────────────────────────
 boot([0x12])
 cpuReset()
