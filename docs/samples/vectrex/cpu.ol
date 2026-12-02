@@ -235,6 +235,9 @@ func indexedEA()
     end
     var mode = pb & 0x0F
     var indirect = (pb & 0x10) <> 0
+    if indirect and (mode == 0 or mode == 2) then       ## ,R+ and ,-R have no indirect form
+        illegalIndexed(pb)
+    end
     var ea = 0
     var extra = 0
     switch mode
@@ -289,9 +292,6 @@ func indexedEA()
         illegalIndexed(pb)
     end
     if indirect then
-        if mode == 0 or mode == 2 then
-            illegalIndexed(pb)
-        end
         ea = read16(ea)
         if mode <> 0xF then
             extra += 3
@@ -966,7 +966,8 @@ end
 
 ## A program spends much of its time in a short loop that polls the VIA for a flag (`BITA flags; BEQ`). When one trip round such a loop
 ## leaves every register and all of memory as it found them, the next trip is the same, and so is every trip until something
-## outside changes what the loop reads: the VIA, which only changes at an event (viaDue) or through a register access. So the clock is
+## outside changes what the loop reads: the VIA, which only changes at an event (viaDue) or through a register access, except for its counters,
+## which move with every cycle: a loop that reads one is never skipped. So the clock is
 ## moved on over whole trips, up to one trip short of the event or of the end of the run, and the loop goes on from there as if it had
 ## done the work: the cycles are counted as the loop would have counted them. The loop is recognised at a taken short backward branch
 ## whose registers, memory-write count and next VIA event are the same as at the previous visit of the same branch (an event in between may have
@@ -977,6 +978,7 @@ global idleBranch = -1
 global idleRegs1 = 0
 global idleRegs2 = 0
 global idleWrites = 0
+global idleReads = 0
 global idleDue = 0
 global idleTime = 0
 
@@ -1019,7 +1021,7 @@ func skipDelayLoop()
 end
 
 ## The registers of the visit, packed in two integers: cheap to compare, but not to build, so they are only built once the cheaper tests
-## say a loop may be idle (the same branch, no write, no VIA event since the last visit). idleRegs1 is -1 while there is no visit to compare to.
+## say a loop may be idle (the same branch, no write, no read of a counter, no VIA event since the last visit). idleRegs1 is -1 while there is no visit to compare to.
 func packedRegs1()
     return regA | (regB << 8) | (regDP << 16) | (regCC << 24) | (rg[RX] << 32)
 end
@@ -1029,7 +1031,7 @@ func packedRegs2()
 end
 
 func skipIdleLoop()
-    if instrPC == idleBranch and busWrites == idleWrites and viaDue == idleDue then
+    if instrPC == idleBranch and busWrites == idleWrites and viaTimedReads == idleReads and viaDue == idleDue then
         var regs1 = packedRegs1()
         var regs2 = packedRegs2()
         if regs1 == idleRegs1 and regs2 == idleRegs2 then
@@ -1047,6 +1049,7 @@ func skipIdleLoop()
         idleBranch = instrPC
         idleRegs1 = -1
         idleWrites = busWrites
+        idleReads = viaTimedReads
         idleDue = viaDue
     end
     idleTime = totalCycles

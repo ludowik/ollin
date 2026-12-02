@@ -789,6 +789,11 @@ check("after the wait the marker is stored", read8(SCRATCH), 0x42)
 bothWays("polling a long wait, run ends first", longPoll, 3000)
 check("the skip does not run past the end of the run: T2 is not due, nothing stored", read8(SCRATCH), 0)
 
+## polling a COUNTER: its value moves with time without any event, so a trip that read the same high byte as the one before is not
+## proof that the next one will. T1 is loaded with 0x2000 and read until its high byte is 8.
+bothWays("polling the high byte of a counter", [0x86, 0x00, 0xB7, 0xD0, 0x04, 0x86, 0x20, 0xB7, 0xD0, 0x05, 0xB6, 0xD0, 0x05, 0x81, 0x08, 0x26, 0xF9, 0x86, 0x42, 0xB7, 0xC9, 0x00, 0x20, 0xFE], 9000)
+check("the loop is left when the counter gets there", read8(SCRATCH), 0x42)
+
 ## a loop that writes each trip is not idle: all its trips must run
 bothWays("a loop with a write in it", [0x86, 0x01, 0xB7, 0xC9, 0x00, 0x4C, 0x26, 0xFA, 0x20, 0xFE], 400)
 check("a loop that writes is never skipped", skippedCycles, 0)
@@ -829,6 +834,14 @@ boot([0xA6, 0x90])
 assert(failure(func() step() end) <> nil, "indirect ,R+ does not exist")
 boot([0xA6, 0x91])
 check("indirect ,R++ exists", failure(func() step() end), nil)
+boot([0xA6, 0x90])
+rg[RX] = 0x1234
+failure(func() step() end)
+check("an illegal indexed mode is refused before it moves the index register", rg[RX], 0x1234)
+boot([0xA6, 0xD2])
+rg[RU] = 0xCB00
+failure(func() step() end)
+check("also for ,-R indirect", rg[RU], 0xCB00)
 
 ## ── The cycle counter ────────────────────────────────────────────────────────────────────────────────────────────────────────
 boot([0x86, 0x01, 0x8B, 0x01, 0x12])
