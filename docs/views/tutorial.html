@@ -399,7 +399,7 @@ pre:hover .code-actions,
   <div class="logo">
     <h1>Ollin</h1>
     <p>Documentation</p>
-    <p style="font-size:0.72em;color:var(--muted);margin-top:4px">Version: <span data-build-date>2026-12-02 19:37</span></p>
+    <p style="font-size:0.72em;color:var(--muted);margin-top:4px">Version: <span data-build-date>2026-12-02 20:04</span></p>
   </div>
   <div class="section-label">Getting started</div>
   <a href="#intro">Introduction</a>
@@ -460,7 +460,7 @@ pre:hover .code-actions,
 <main>
 
 <div class="hero">
-  <h1>Ollin <span data-build-date style="font-size:0.34em;font-weight:600;color:var(--text-dim);letter-spacing:0;vertical-align:middle;margin-left:8px">2026-12-02 19:37</span></h1>
+  <h1>Ollin <span data-build-date style="font-size:0.34em;font-weight:600;color:var(--text-dim);letter-spacing:0;vertical-align:middle;margin-left:8px">2026-12-02 20:04</span></h1>
   <p class="subtitle">Minimal · Expressive · Dynamically typed · Compiled · Embeddable</p>
 
   <div class="badges">
@@ -2923,7 +2923,7 @@ out.start()
     <tr><td><code>clear()</code></td><td>drops what is queued</td></tr>
   </tbody>
 </table>
-<p>The queue is read by the audio thread while the script fills it, and neither waits for the other. The stream starts playing once 40 ms are queued, and waits for as much again after running dry, so one late frame costs a gap and not a crackle on every block after it. Four streams exist at a time. The samples should be centred on zero: a constant offset is played as it is, and heard as a click when the stream starts or stops.</p>
+<p>The queue is read by the audio thread while the script fills it, and neither waits for the other. A <code>clear()</code> is carried out by the audio thread at its next block, a few milliseconds later: <code>queued()</code> reads 0 at once, but a queue that was <em>full</em> may still refuse samples until then. The stream starts playing once 40 ms are queued, and waits for as much again after running dry, so one late frame costs a gap and not a crackle on every block after it. Four streams exist at a time. The samples should be centred on zero: a constant offset is played as it is, and heard as a click when the stream starts or stops.</p>
 
 <h3>The session</h3>
 <table>
@@ -2942,7 +2942,7 @@ out.start()
 <h3>What to know</h3>
 <ul>
   <li>Computing the waves does not depend on graphics: a buffer can be built and measured with no sound card at all, which the engine's test suite makes use of.</li>
-  <li>Sixteen oscillators, thirty-two sounds and four streams coexist. When the table is full, the oldest <strong>stopped</strong> one is recycled — a sound that is playing is never stolen — and its old object becomes invalid.</li>
+  <li>Sixteen oscillators, thirty-two sounds and four streams coexist. When the table of oscillators or sounds is full, the oldest <strong>stopped</strong> one is recycled — a sound that is playing is never stolen — and its old object becomes invalid. A <strong>stream</strong> is never recycled: <code>free()</code> one to make room, or the fifth is refused.</li>
   <li>No Ollin code runs in the audio path: a <code>generate</code>'s formula is sampled in advance, and an oscillator's shape is computed by the engine. That is what keeps the crackles away.</li>
   <li>Natively, the sound carries on even while a computation keeps the virtual machine busy; in the browser the mixing shares the page's thread, so a very heavy frame can be heard.</li>
   <li>Out of scope for now: loading files, effects, recording and spatialisation.</li>

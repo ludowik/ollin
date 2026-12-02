@@ -414,7 +414,7 @@ int buf_rate(CallCtx& ctx) {
     if (!ctx.args[1].is_number())
         throw std::runtime_error("sound.rate: rate must be a number");
     double r = ctx.args[1].as_num();
-    if (r <= 0.0 || r > 16.0)
+    if (!(r > 0.0 && r <= 16.0))
         throw std::runtime_error("sound.rate: rate out of ]0;16]");
     bufs()[i].rate.store(r, std::memory_order_relaxed);
     return ctx.ret(ctx.args[0]);
@@ -522,11 +522,12 @@ int alloc_stream() {
     PcmStream* s = streams();
     uint64_t now = sound_mix_epoch();
     // Without a mixer nothing reads a slot, and the epoch never moves (the browser before its first gesture): waiting for it
-    // would refuse every stream a program makes in setup().
+    // would refuse every stream a program makes in setup(). A slot never started since it was taken, or never taken, cannot have
+    // been seen by a block either, so only the others wait: a program running again, with the device open, makes its stream at once.
     bool mixing = sound_output_running();
     int chosen = -1;
     for (int i = 0; i < k_max_streams; i++) {
-        if (s[i].used || !stream_idle(s[i]) || (mixing && s[i].retired_epoch >= now))
+        if (s[i].used || !stream_idle(s[i]) || (mixing && s[i].wait_block && s[i].retired_epoch >= now))
             continue;
         if (chosen < 0 || s[i].retired_epoch < s[chosen].retired_epoch)
             chosen = i;
@@ -542,6 +543,8 @@ int make_stream(const Value* args, int argc, const char* fn) {
     int slot = alloc_stream();
     PcmStream& s = streams()[slot];
     s.used = true;
+    s.started = false;
+    s.wait_block = false;
     s.active.store(false, std::memory_order_relaxed);
     s.volume.store(0.5, std::memory_order_relaxed);
     s.pan.store(0.0, std::memory_order_relaxed);
@@ -569,6 +572,7 @@ int stream_start(CallCtx& ctx) {
     int i = stream_slot(ctx.args[0], "sound.start");
     audio_wake();
     sound_output_ensure();
+    streams()[i].started = true;
     streams()[i].active.store(true, std::memory_order_release);
     return ctx.ret(ctx.args[0]);
 }
@@ -592,14 +596,17 @@ int stream_write(CallCtx& ctx) {
         throw std::runtime_error("sound.write: expected an array of samples");
     PcmStream& s = streams()[i];
     const std::vector<Value>& items = ctx.args[1].aptr->items;
+    // Every item is checked, whether or not it fits: a mistake must not depend on how full the queue is.
+    for (size_t k = 0; k < items.size(); k++) {
+        if (!items[k].is_number())
+            throw std::runtime_error("sound.write: sample " + std::to_string(k + 1) + " is not a number");
+    }
+    // The room is counted from the tail as it stands, not from a clear still waiting for the mixer: until the mixer carries it out,
+    // the slots it will drop may be under its read, and writing over them would be a race.
     uint32_t head = s.head.load(std::memory_order_relaxed);
     uint32_t queued = head - s.tail.load(std::memory_order_acquire);
     size_t room = queued >= k_stream_capacity ? 0 : k_stream_capacity - queued;
     size_t n = items.size() < room ? items.size() : room;
-    for (size_t k = 0; k < n; k++) {
-        if (!items[k].is_number())
-            throw std::runtime_error("sound.write: sample " + std::to_string(k + 1) + " is not a number");
-    }
     for (size_t k = 0; k < n; k++) {
         double v = items[k].as_num();
         if (!(v > -1.0))
@@ -672,6 +679,8 @@ int stream_free(CallCtx& ctx) {
     s.active.store(false, std::memory_order_release);
     s.used = false;
     s.gen++;
+    s.wait_block = s.started;
+    s.started = false;
     s.retired_epoch = sound_mix_epoch();
     return ctx.ret(Value{});
 }
@@ -792,6 +801,8 @@ void sound_reset() {
         st[i].active.store(false, std::memory_order_release);
         st[i].used = false;
         st[i].gen++;
+        st[i].wait_block = st[i].started;
+        st[i].started = false;
         st[i].retired_epoch = sound_mix_epoch();
     }
     Voice* v = sound_voices();

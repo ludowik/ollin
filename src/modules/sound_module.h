@@ -110,7 +110,7 @@ inline double sound_check_freq(const Value* args, int argc, int i, const char* f
     if (!args[i].is_number())
         throw std::runtime_error(std::string(fn) + ": frequency must be a number of hertz or a note name");
     double hz = args[i].as_num();
-    if (hz < 0.0 || hz > 20000.0)
+    if (!(hz >= 0.0 && hz <= 20000.0))   // written so that NaN, which compares false to everything, is refused too
         throw std::runtime_error(std::string(fn) + ": frequency out of [0;20000] hertz");
     return hz;
 }
@@ -131,10 +131,10 @@ inline void sound_check_envelope(const Value* args, int argc, const char* fn) {
     for (int i = 0; i < 4; i++) {
         if (!args[i].is_number())
             throw std::runtime_error(std::string(fn) + ": all four values must be numbers");
-        if (args[i].as_num() < 0.0)
+        if (!(args[i].as_num() >= 0.0))
             throw std::runtime_error(std::string(fn) + ": no value may be negative");
     }
-    if (args[2].as_num() > 1.0)
+    if (!(args[2].as_num() <= 1.0))
         throw std::runtime_error(std::string(fn) + ": sustain is a level, between 0 and 1");
 }
 
@@ -143,7 +143,7 @@ inline double sound_check_hold(const Value* args, int argc, const char* fn) {
         return -1.0;   // a HELD note: it sounds until release()
     if (!args[0].is_number())
         throw std::runtime_error(std::string(fn) + ": duration must be a number of seconds");
-    if (args[0].as_num() <= 0.0)
+    if (!(args[0].as_num() > 0.0))
         throw std::runtime_error(std::string(fn) + ": duration must be > 0");
     return args[0].as_num();
 }
@@ -155,7 +155,7 @@ inline double sound_check_duration(const Value* args, int argc, int i, const cha
     if (i >= argc || !args[i].is_number())
         throw std::runtime_error(std::string(fn) + ": duration must be a number of seconds");
     double d = args[i].as_num();
-    if (d <= 0.0)
+    if (!(d > 0.0))
         throw std::runtime_error(std::string(fn) + ": duration must be > 0");
     if (d > k_max_buffer_seconds)
         throw std::runtime_error(std::string(fn) + ": duration exceeds " +
@@ -169,7 +169,7 @@ inline double sound_check_rate(const Value* args, int argc, int i, const char* f
     if (i >= argc || !args[i].is_number())
         throw std::runtime_error(std::string(fn) + ": expected the stream's sample rate, in hertz");
     double r = args[i].as_num();
-    if (r < 8000.0 || r > 96000.0)
+    if (!(r >= 8000.0 && r <= 96000.0))
         throw std::runtime_error(std::string(fn) + ": sample rate out of [8000;96000] hertz");
     return r;
 }
@@ -182,5 +182,7 @@ inline double sound_check_unit(const Value* args, int argc, int i, const char* f
     if (!args[i].is_number())
         throw std::runtime_error(std::string(fn) + ": " + what + " must be a number");
     double v = args[i].as_num();
+    if (v != v)
+        throw std::runtime_error(std::string(fn) + ": " + what + " must be a number");   // NaN is not one, and would poison the mix for good
     return v < mini ? mini : (v > 1.0 ? 1.0 : v);
 }

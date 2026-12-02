@@ -87,6 +87,32 @@ static void test_underrun() {
     expect(s->underruns.load() == 1, "an empty queue while playing counts one underrun");
     expect(near(out[2 * 1990], 0.0f), "and the output is silent after it");
     expect(stream_queued(*s) == 0, "with nothing queued");
+    // The last sample queued is played, and the output then glides to zero over one step instead of dropping to it.
+    {
+        auto g = make(44100.0);
+        put(*g, std::vector<float>(1800, 0.8f));
+        std::vector<float> o(2 * 1900, 0.0f);
+        stream_mix(*g, o.data(), 1900, 44100.0);
+        int last = -1;
+        for (int i = 0; i < 1900; i++) {
+            if (o[i * 2] > 0.79f)
+                last = i;
+        }
+        expect(last == 1800, "every queued sample is played, the last one included");
+        expect(o[2 * (last + 1)] == 0.0f && g->underruns.load() == 1, "and the stream is silent after it, with one underrun counted");
+    }
+    {
+        auto g = make(22050.0);   // two device frames per sample: the glide has room to show
+        put(*g, std::vector<float>(900, 0.8f));
+        std::vector<float> o(2 * 2400, 0.0f);
+        stream_mix(*g, o.data(), 2400, 44100.0);
+        int last = -1;
+        for (int i = 0; i < 2400; i++) {
+            if (o[i * 2] > 0.79f)
+                last = i;
+        }
+        expect(last > 0 && o[2 * (last + 1)] > 0.2f && o[2 * (last + 1)] < 0.6f, "the output glides down through the middle, not a step");
+    }
     put(*s, ramp(500));
     std::vector<float> more(2 * 100, 0.0f);
     stream_mix(*s, more.data(), 100, 44100.0);
@@ -151,7 +177,37 @@ static void test_stop_and_pan() {
     expect(after[0] == 0.0f, "an idle stream adds nothing");
 }
 
+static void test_rest() {
+    // A stream muted while it plays still comes to rest once stopped: the script's slot would never come back otherwise.
+    auto s = make(44100.0);
+    s->volume.store(0.0);
+    s->gain = 0.0f;
+    put(*s, std::vector<float>(3000, 1.0f));
+    std::vector<float> out(2 * 64, 0.0f);
+    stream_mix(*s, out.data(), 64, 44100.0);
+    expect(!s->idle.load(), "a stream that plays at volume 0 is not idle");
+    s->active.store(false);
+    stream_mix(*s, out.data(), 64, 44100.0);
+    expect(s->idle.load(), "stopped at volume 0 it is idle after one block");
+    // A gain that is NaN cannot be faded: it counts as silent, and the stream rests all the same.
+    auto n = make(44100.0);
+    n->gain = std::nanf("");
+    n->active.store(false);
+    stream_mix(*n, out.data(), 64, 44100.0);
+    expect(n->idle.load() && n->gain == 0.0f, "a NaN gain is put back to zero");
+    // A clear asked of a stopped stream is carried out too, so that the script reads its queue as empty.
+    auto c = make(44100.0);
+    put(*c, std::vector<float>(100, 0.5f));
+    c->active.store(false);
+    c->flush_to.store(c->head.load());
+    c->flush_id.fetch_add(1);
+    expect(stream_queued(*c) == 0, "a clear waiting reads as empty");
+    stream_mix(*c, out.data(), 64, 44100.0);
+    expect(c->seen_flush.load() == c->flush_id.load() && c->tail.load() == c->head.load(), "and the mixer carries it out although the stream is stopped");
+}
+
 int sound_stream_failures() {
+    test_rest();
     test_prebuffer();
     test_same_rate();
     test_interpolation();
