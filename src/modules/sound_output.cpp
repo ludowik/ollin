@@ -191,6 +191,9 @@ void mix_callback(void* buffer, unsigned int frames) {
             v.gain = 0.0f;
     }
     mix_buffers(out, frames);
+    PcmStream* streams = sound_streams();
+    for (int k = 0; k < k_max_streams; k++)
+        stream_mix(streams[k], out, frames, (double)k_audio_sample_rate);
     // Counted LAST: the main thread infers from it that a whole block has elapsed, so no read from
     // that block is still in flight.
     s_mix_epoch.fetch_add(1, std::memory_order_release);

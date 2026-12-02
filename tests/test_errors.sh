@@ -773,6 +773,31 @@ check_error "sound.loop with a number" \
     'sound.tone(440, 0.1).loop(3)' \
     "expected true, false, or no argument"
 
+check_error "sound.stream without a rate" \
+    'sound.stream()' \
+    "expected the stream's sample rate"
+
+check_error "sound.stream with a rate too low" \
+    'sound.stream(100)' \
+    "sample rate out of [8000;96000]"
+
+check_error "Stream with a rate too high" \
+    'Stream(200000)' \
+    "sample rate out of [8000;96000]"
+
+check_error "stream write of something that is not an array" \
+    'sound.stream(44100).write(5)' \
+    "expected an array of samples"
+
+check_error "stream write of a sample that is not a number" \
+    'sound.stream(44100).write([0, "x"])' \
+    "sample 2 is not a number"
+
+check_error "a fifth stream while four are held" \
+    'var a = [sound.stream(8000), sound.stream(8000), sound.stream(8000), sound.stream(8000)]
+sound.stream(8000)' \
+    "no stream available"
+
 check_error "sound.sample without a time" \
     'sound.tone(440, 0.1).sample()' \
     "expected a time in seconds"

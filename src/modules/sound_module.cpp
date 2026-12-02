@@ -492,6 +492,208 @@ int buf_envelope(CallCtx& ctx) {
     return ctx.ret(ctx.args[0]);
 }
 
+// Streams: samples the script produces as they are played. The same {slot, gen} handle as the other two; what is new is that the
+// mixer reads the ring while the script writes it, which is safe only by the protocol described in sound_internal.h.
+
+PcmStream* streams() {
+    return sound_streams();
+}
+
+Value make_stream_handle(int slot) {
+    return make_slot_handle(stream_class(), slot, streams()[slot].gen);
+}
+
+int stream_slot(const Value& self, const char* fn) {
+    uint32_t gen;
+    int i = read_slot_handle(self, stream_class(), fn, "a stream", gen);
+    if (i < 0 || i >= k_max_streams || streams()[i].gen != gen)
+        throw std::runtime_error(std::string(fn) + ": this stream no longer exists");
+    return i;
+}
+
+// Nobody reads the ring: no output at all, or a stream that is stopped and has faded out.
+bool stream_idle(const PcmStream& s) {
+    return !sound_output_running() || (!s.active.load(std::memory_order_relaxed) && s.idle.load(std::memory_order_acquire));
+}
+
+// A slot the mixer is done with: given back, silent, and a whole mix block gone by since (a block already under way may have read
+// `active` before it was cleared).
+int alloc_stream() {
+    PcmStream* s = streams();
+    uint64_t now = sound_mix_epoch();
+    // Without a mixer nothing reads a slot, and the epoch never moves (the browser before its first gesture): waiting for it
+    // would refuse every stream a program makes in setup().
+    bool mixing = sound_output_running();
+    int chosen = -1;
+    for (int i = 0; i < k_max_streams; i++) {
+        if (s[i].used || !stream_idle(s[i]) || (mixing && s[i].retired_epoch >= now))
+            continue;
+        if (chosen < 0 || s[i].retired_epoch < s[chosen].retired_epoch)
+            chosen = i;
+    }
+    if (chosen < 0)
+        throw std::runtime_error("sound: no stream available (" + std::to_string(k_max_streams) + " at a time)");
+    s[chosen].gen++;
+    return chosen;
+}
+
+int make_stream(const Value* args, int argc, const char* fn) {
+    double rate = sound_check_rate(args, argc, 0, fn);
+    int slot = alloc_stream();
+    PcmStream& s = streams()[slot];
+    s.used = true;
+    s.active.store(false, std::memory_order_relaxed);
+    s.volume.store(0.5, std::memory_order_relaxed);
+    s.pan.store(0.0, std::memory_order_relaxed);
+    s.head.store(0, std::memory_order_relaxed);
+    s.tail.store(0, std::memory_order_relaxed);
+    s.flush_id.store(0, std::memory_order_relaxed);
+    s.flush_to.store(0, std::memory_order_relaxed);
+    s.seen_flush.store(0, std::memory_order_relaxed);
+    s.underruns.store(0, std::memory_order_relaxed);
+    s.rate = rate;
+    return slot;
+}
+
+int sound_stream_factory(CallCtx& ctx) {
+    return ctx.ret(make_stream_handle(make_stream(ctx.args, ctx.argc, "sound.stream")));
+}
+
+// Stream(rate): the constructor, the same as sound.stream.
+int stream_init(CallCtx& ctx) {
+    adopt_slot_handle(ctx.args[0], make_stream_handle(make_stream(ctx.args + 1, ctx.argc - 1, "Stream")));
+    return ctx.ret(Value{});
+}
+
+int stream_start(CallCtx& ctx) {
+    int i = stream_slot(ctx.args[0], "sound.start");
+    audio_wake();
+    sound_output_ensure();
+    streams()[i].active.store(true, std::memory_order_release);
+    return ctx.ret(ctx.args[0]);
+}
+
+int stream_stop(CallCtx& ctx) {
+    int i = stream_slot(ctx.args[0], "sound.stop");
+    streams()[i].active.store(false, std::memory_order_release);
+    return ctx.ret(ctx.args[0]);
+}
+
+int stream_is_playing(CallCtx& ctx) {
+    int i = stream_slot(ctx.args[0], "sound.isPlaying");
+    return ctx.ret(Value::make_bool(streams()[i].active.load(std::memory_order_relaxed)));
+}
+
+// write(samples) queues an array of numbers in [-1;1] (beyond is clamped) and returns how many were taken: a full queue takes what
+// fits and drops the rest, so a script that produces faster than the device plays loses sound instead of growing without bound.
+int stream_write(CallCtx& ctx) {
+    int i = stream_slot(ctx.args[0], "sound.write");
+    if (ctx.argc < 2 || !ctx.args[1].is_array())
+        throw std::runtime_error("sound.write: expected an array of samples");
+    PcmStream& s = streams()[i];
+    const std::vector<Value>& items = ctx.args[1].aptr->items;
+    uint32_t head = s.head.load(std::memory_order_relaxed);
+    uint32_t queued = head - s.tail.load(std::memory_order_acquire);
+    size_t room = queued >= k_stream_capacity ? 0 : k_stream_capacity - queued;
+    size_t n = items.size() < room ? items.size() : room;
+    for (size_t k = 0; k < n; k++) {
+        if (!items[k].is_number())
+            throw std::runtime_error("sound.write: sample " + std::to_string(k + 1) + " is not a number");
+    }
+    for (size_t k = 0; k < n; k++) {
+        double v = items[k].as_num();
+        if (!(v > -1.0))
+            v = (v != v) ? 0.0 : -1.0;   // NaN counts as silence
+        else if (v > 1.0)
+            v = 1.0;
+        s.ring[(head + (uint32_t)k) & (k_stream_capacity - 1)] = (float)v;
+    }
+    s.head.store(head + (uint32_t)n, std::memory_order_release);
+    return ctx.ret(Value((int64_t)n));
+}
+
+int stream_queued_count(CallCtx& ctx) {
+    int i = stream_slot(ctx.args[0], "sound.queued");
+    return ctx.ret(Value((int64_t)stream_queued(streams()[i])));
+}
+
+int stream_capacity(CallCtx& ctx) {
+    stream_slot(ctx.args[0], "sound.capacity");
+    return ctx.ret(Value((int64_t)k_stream_capacity));
+}
+
+int stream_rate(CallCtx& ctx) {
+    int i = stream_slot(ctx.args[0], "sound.rate");
+    return ctx.ret(Value(streams()[i].rate));
+}
+
+int stream_underruns(CallCtx& ctx) {
+    int i = stream_slot(ctx.args[0], "sound.underruns");
+    return ctx.ret(Value((int64_t)streams()[i].underruns.load(std::memory_order_relaxed)));
+}
+
+// The queue is the mixer's to move, so with a mixer running a clear is a request it carries out at its next block; nobody reading,
+// it is done here.
+int stream_clear(CallCtx& ctx) {
+    int i = stream_slot(ctx.args[0], "sound.clear");
+    PcmStream& s = streams()[i];
+    uint32_t head = s.head.load(std::memory_order_relaxed);
+    if (stream_idle(s)) {
+        s.tail.store(head, std::memory_order_release);
+    } else {
+        s.flush_to.store(head, std::memory_order_relaxed);
+        s.flush_id.fetch_add(1, std::memory_order_release);
+    }
+    return ctx.ret(ctx.args[0]);
+}
+
+int stream_volume(CallCtx& ctx) {
+    int i = stream_slot(ctx.args[0], "sound.volume");
+    double v = sound_check_unit(ctx.args + 1, ctx.argc - 1, 0, "sound.volume", "volume", 0.0);
+    if (v < -1.0)
+        return ctx.ret(Value(streams()[i].volume.load(std::memory_order_relaxed)));
+    streams()[i].volume.store(v, std::memory_order_relaxed);
+    return ctx.ret(ctx.args[0]);
+}
+
+int stream_pan(CallCtx& ctx) {
+    int i = stream_slot(ctx.args[0], "sound.pan");
+    double p = sound_check_unit(ctx.args + 1, ctx.argc - 1, 0, "sound.pan", "pan", -1.0);
+    if (p < -1.5)
+        return ctx.ret(Value(streams()[i].pan.load(std::memory_order_relaxed)));
+    streams()[i].pan.store(p, std::memory_order_relaxed);
+    return ctx.ret(ctx.args[0]);
+}
+
+// free() gives the slot back; the stream fades out first, and the slot is only reused once it is silent (alloc_stream).
+int stream_free(CallCtx& ctx) {
+    int i = stream_slot(ctx.args[0], "sound.free");
+    PcmStream& s = streams()[i];
+    s.active.store(false, std::memory_order_release);
+    s.used = false;
+    s.gen++;
+    s.retired_epoch = sound_mix_epoch();
+    return ctx.ret(Value{});
+}
+
+Value make_stream_class() {
+    return MapBuilder(Value::make_class("Stream"))
+        .fn("init", stream_init)
+        .fn("start", stream_start)
+        .fn("stop", stream_stop)
+        .fn("isPlaying", stream_is_playing)
+        .fn("write", stream_write)
+        .fn("queued", stream_queued_count)
+        .fn("capacity", stream_capacity)
+        .fn("rate", stream_rate)
+        .fn("underruns", stream_underruns)
+        .fn("clear", stream_clear)
+        .fn("volume", stream_volume)
+        .fn("pan", stream_pan)
+        .fn("free", stream_free)
+        .done();
+}
+
 Value make_buffer_class() {
     return MapBuilder(Value::make_class("Sound"))
         .fn("play", buf_play)
@@ -537,6 +739,11 @@ Value osc_class() {
     return cls;
 }
 
+Value stream_class() {
+    static Value cls = make_stream_class();
+    return cls;
+}
+
 // The voice table lives HERE, in the file compiled everywhere: the output reaches it only through
 // sound_voices(), so the mixer needs to know nothing about the module.
 Voice* sound_voices() {
@@ -563,6 +770,11 @@ Buf* sound_buffers() {
     return table;
 }
 
+PcmStream* sound_streams() {
+    static PcmStream table[k_max_streams];
+    return table;
+}
+
 void sound_reset() {
     sound_set_paused(false);
     // The buffers are SILENCED but their samples are not freed: a mix block already under way may
@@ -574,6 +786,13 @@ void sound_reset() {
         b[i].used = false;
         b[i].gen++;
         b[i].retired_epoch = sound_mix_epoch();
+    }
+    PcmStream* st = sound_streams();
+    for (int i = 0; i < k_max_streams; i++) {
+        st[i].active.store(false, std::memory_order_release);
+        st[i].used = false;
+        st[i].gen++;
+        st[i].retired_epoch = sound_mix_epoch();
     }
     Voice* v = sound_voices();
     for (int i = 0; i < k_max_voices; i++) {
@@ -591,6 +810,7 @@ void sound_update() {
 Value make_sound_module() {
     return MapBuilder()
         .fn("osc", sound_osc)
+        .fn("stream", sound_stream_factory)
         .set("sine", Value::make_builtin(sound_shape_factory<SHAPE_SINE>))
         .set("square", Value::make_builtin(sound_shape_factory<SHAPE_SQUARE>))
         .set("saw", Value::make_builtin(sound_shape_factory<SHAPE_SAW>))
