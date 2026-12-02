@@ -88,8 +88,9 @@ func push8(stack, v)
 end
 
 func push16(stack, v)
-    push8(stack, v & 0xFF)
-    push8(stack, (v >> 8) & 0xFF)
+    var sp = (rg[stack] - 2) & 0xFFFF
+    rg[stack] = sp
+    write16(sp, v)
 end
 
 func pull8(stack)
@@ -99,8 +100,9 @@ func pull8(stack)
 end
 
 func pull16(stack)
-    var hi = pull8(stack)
-    return (hi << 8) | pull8(stack)
+    var sp = rg[stack]
+    rg[stack] = (sp + 2) & 0xFFFF
+    return read16(sp)
 end
 
 ## ── Flags ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
