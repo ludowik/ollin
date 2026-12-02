@@ -1,7 +1,7 @@
 ## The touch controls (docs/samples/vectrex/touchpad.ol): where the buttons are, which finger holds what, and what the stick gives.
 
 import "touchpad.ol"
-import "vectrex_testlib.ol"
+import "../lib/emu_testlib.ol"
 
 ## A phone held upright, then held sideways.
 func area(w, h)

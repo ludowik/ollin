@@ -1,4 +1,4 @@
-## What the tests of the Vectrex emulator share: the assertions, and a way to see what a call refuses.
+## What the tests of the emulators (Vectrex, Oric) and of the chips they share: the assertions, and a way to see what a call refuses.
 
 func check(name, got, want)
     assert(got == want, "{name}: got {got}, expected {want}")

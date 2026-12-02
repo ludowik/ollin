@@ -2,7 +2,7 @@
 ## beam and to the controls. Expected values are worked out by hand from the models in beam.ol and controls.ol.
 
 import "machine.ol"
-import "vectrex_testlib.ol"
+import "../lib/emu_testlib.ol"
 
 ## ── The reset takes everything to its start ─────────────────────────────────────────────────────────────────────────────────
 machineReset()

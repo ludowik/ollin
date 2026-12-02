@@ -1,5 +1,5 @@
 ## The Vectrex's analog side: the two integrators that move the beam, the sample-and-hold circuits that feed them, and the list of
-## lines the beam has drawn. It listens to the VIA (via.ol) through its two hooks and draws nothing itself. via.ol calls the tick hook only when a pin that
+## lines the beam has drawn. It listens to the VIA (../lib/via6522.ol) through its two hooks and draws nothing itself. via6522.ol calls the tick hook only when a pin that
 ## beamRun reads changes, so a run of cycles reaches it in one piece.
 ##
 ## The structure (DAC, multiplexer, integrators, RAMP and ZERO) follows the service manual and the select codes and arithmetic follow vecx;
@@ -12,7 +12,7 @@
 ##    above 0. A beam that is not drawing still moves.
 ##  - the screen spans about 33000 x 41000 of these units (vecx's constants, themselves a calibration), the centre being (0, 0), Y up.
 
-import "via.ol"
+import "../lib/via6522.ol"
 
 const SCREEN_W = 33000
 const SCREEN_H = 41000

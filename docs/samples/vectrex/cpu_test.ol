@@ -3,7 +3,7 @@
 ## and in the test alike. README.md says what is and is not verified.
 
 import "cpu.ol"
-import "vectrex_testlib.ol"
+import "../lib/emu_testlib.ol"
 
 const START = 0xC800
 const SCRATCH = 0xC900     ## data the programs read and write

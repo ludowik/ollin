@@ -1,4 +1,4 @@
-## The 6522 VIA of the Vectrex: two 8-bit ports, two timers, a shift register and an interrupt line.
+## The 6522 VIA of the Vectrex and of the Oric: two 8-bit ports, two timers, a shift register and an interrupt line.
 ##
 ## The chip is not moved forward cycle by cycle. The processor moves the console's clock (totalCycles); the chip is brought up to it
 ## (viaSync) when an event is due (viaDue: a timer underflows, the shift register ends a byte), when a register is written, or when one is read

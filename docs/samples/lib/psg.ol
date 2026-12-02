@@ -1,4 +1,4 @@
-## The Vectrex's sound chip, a General Instrument AY-3-8912, EMULATED: its registers, its three tone counters, its noise shift
+## The sound chip of the Vectrex and of the Oric, a General Instrument AY-3-8912, EMULATED: its registers, its three tone counters, its noise shift
 ## register, its envelope and its mixer run as the chip's datasheet describes them, and what comes out is a stream of samples, not a
 ## call to something that merely sounds alike. A write reaches the chip at the console cycle it happened at, so the music and the
 ## game stay in step.
@@ -14,22 +14,31 @@
 ##  - the envelope has 16 steps. Register 13 picks one of ten shapes and restarts it; at each end of a ramp it holds, repeats or
 ##    reverses, and the extreme level is played twice when it reverses (the counter has 16 values each way).
 ##  - the 16 volume levels are the table PSG_DAC, the nominal steps of 3 dB of the data manual.
-##  - the output of the three channels is summed, then the capacitor that couples the amplifier to the speaker removes what is low: a
-##    first-order high pass at 90 Hz, from the 220 uF into 8 ohms of the service manual's power board schematic (psgTake). The rest of the
-##    path (the volume control, the amplifier's own response, the speaker) is not modelled; the level is scaled by PSG_GAIN into [-1;1].
+##  - the output of the three channels is summed, then a capacitor that couples the amplifier removes what is low: a first-order high pass
+##    whose cut the machine sets (psgSetClock; the Vectrex's is 90 Hz, from the 220 uF into 8 ohms of the service manual's power board
+##    schematic). The rest of the path (the volume control, the amplifier's own response, the speaker) is not modelled; the level is scaled
+##    by PSG_GAIN into [-1;1].
 ##
-## The chip is run in whole OUTPUT SAMPLES of 32 console cycles (PSG_RATE, 46,875 per second): a sample is the mean of the chip's
-## output over its four ticks, a box filter that keeps a high tone from folding back as a lower one. A write lands on the sample it
-## falls in, a quantisation of 21 microseconds.
+## The chip is run in whole OUTPUT SAMPLES of 32 console cycles (psgRate: 46,875 a second for a console clocked at 1.5 MHz, 31,250 at 1 MHz): a
+## sample is the mean of the chip's output over its four ticks, a box filter that keeps a high tone from folding back as a lower one. A write
+## lands on the sample it falls in, a quantisation of 21 microseconds at 1.5 MHz.
+##
+## The chip is clocked by the console's processor clock on both machines, so it counts in console cycles; what a machine tells the chip is
+## that clock's frequency in hertz, for the rate of the samples and for the cut of the high pass. Until it does, the Vectrex's apply.
 
-import "via.ol"        ## the pins the chip hangs on, and the console clock
-
-const PSG_CLOCK = 1500000
 const PSG_CYCLES_PER_SAMPLE = 32
-const PSG_RATE = PSG_CLOCK // PSG_CYCLES_PER_SAMPLE
-const PSG_COUPLING_HZ = 90      ## 1 / (2 pi * 8 ohms * 220 uF)
-const PSG_HIGH_PASS = math.exp(-math.TAU * PSG_COUPLING_HZ / PSG_RATE)
 const PSG_GAIN = 1 / 3          ## the sum of three channels at full level is 3: scaled so that the step it makes when the coupling sees it first is 1
+
+global psgRate = 46875          ## output samples a second
+global psgHighPass = 0.0        ## the pole of the high pass, per sample
+
+## Tells the chip the frequency of the console clock `hz` and the cut `cutHz` of the capacitor that couples its output.
+func psgSetClock(hz, cutHz)
+    psgRate = hz // PSG_CYCLES_PER_SAMPLE
+    psgHighPass = math.exp(-math.TAU * cutHz / psgRate)
+end
+
+psgSetClock(1500000, 90)          ## the sum of three channels at full level is 3: scaled so that the step it makes when the coupling sees it first is 1
 
 ## The 16 volume levels: steps of 3 dB, 2^((level - 15) / 2) with level 0 silent, as figure 9 of the data manual draws them (1 V, 0.707, 0.5,
 ## 0.354, 0.25, 0.177, 0.125...). A real chip's converter is not exactly this: it is the nominal curve, not a measurement.
@@ -160,25 +169,24 @@ func psgGet(reg, pins)
     return psgRegs[reg + 1]
 end
 
-## What a write to a port means to the chip, given the pins of port B (b) and port A (a); `pins` is what the controllers put on register 14. PB4 (BDIR)
-## and PB3 (BC1) ask for a bus state: 3 latches a register number from port A, 2 writes port A to it, 1 reads it back onto port A, 0 does nothing.
-## It acts when the state CHANGES: that is when the strobe happens on the chip. Returns the pins A, which a read has changed.
-func psgBusStep(b, a, pins)
-    var state = (b >> 3) & 3
+## What the chip's bus does when the machine sets its two control lines. `state` is BDIR * 2 + BC1: 3 latches a register number from the data
+## lines `a`, 2 writes `a` to the latched register, 1 puts that register on the data lines, 0 does nothing; `pins` is what the controllers put on
+## register 14 and `cycle` the console cycle of the change. It acts when the state CHANGES: that is when the strobe happens on the chip. Returns
+## the byte the chip puts on the data lines, or nil when it puts none.
+func psgBusStep(state, a, pins, cycle)
     if state == psgBus then
-        return a
+        return nil
     end
     psgBus = state
     switch state
     case 3
         psgLatch = a & 0xF
     case 2
-        psgWriteAt(totalCycles, psgLatch, a)
+        psgWriteAt(cycle, psgLatch, a)
     case 1
-        viaInA = psgGet(psgLatch, pins)
-        return viaPinsA()
+        return psgGet(psgLatch, pins)
     end
-    return a
+    return nil
 end
 
 ## Runs `n` output samples with the registers as they are, and appends them to psgOut. The state is taken into locals and given back at
@@ -337,13 +345,13 @@ func psgDiscard()
     psgOut = []
 end
 
-## The samples produced since the last call, ready for a stream at PSG_RATE: what is below the coupling's cut removed and the level scaled into [-1;1].
+## The samples produced since the last call, ready for a stream at psgRate: what is below the coupling's cut removed and the level scaled into [-1;1].
 func psgTake()
     var samples = psgOut
     psgOut = []
     var x1 = psgHpIn
     var y1 = psgHpOut
-    var pole = PSG_HIGH_PASS
+    var pole = psgHighPass
     var gain = PSG_GAIN
     for i = 1, #samples do
         var x = samples[i]

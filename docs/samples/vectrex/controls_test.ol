@@ -2,7 +2,7 @@
 ## Expected values are worked out by hand from the model in controls.ol, which is the author's own.
 
 import "controls.ol"
-import "vectrex_testlib.ol"
+import "../lib/emu_testlib.ol"
 
 func powerOn()
     viaReset()

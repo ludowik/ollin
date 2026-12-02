@@ -3,7 +3,7 @@
 
 import "cartridges.ol"
 import "machine.ol"
-import "vectrex_testlib.ol"
+import "../lib/emu_testlib.ol"
 
 ## ── The menu lists what is there ──────────────────────────────────────────────────────────────────────────────────────────────
 var entries = cartridgeMenu()
