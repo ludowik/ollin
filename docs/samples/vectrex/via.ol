@@ -68,6 +68,7 @@ const NEVER = 1 << 60
 global totalCycles = 0
 global viaClock = 0
 global viaDue = NEVER
+global viaTimedReads = 0     ## reads of a register whose value moves with time (counters, shift register): see skipIdleLoop in cpu.ol
 
 ## What the outside drives on the ports' input pins: the Vectrex's controllers, the comparator on PB5.
 global viaInA = 0
@@ -408,10 +409,12 @@ func viaRead(reg)
     case REG_DDRA
         return viaDdra
     case REG_T1CL
+        viaTimedReads += 1
         viaSync()
         clearFlags(IRQ_T1)
         return viaT1 & 0xFF
     case REG_T1CH
+        viaTimedReads += 1
         viaSync()
         return viaT1 >> 8
     case REG_T1LL
@@ -419,13 +422,16 @@ func viaRead(reg)
     case REG_T1LH
         return viaT1Latch >> 8
     case REG_T2CL
+        viaTimedReads += 1
         viaSync()
         clearFlags(IRQ_T2)
         return viaT2 & 0xFF
     case REG_T2CH
+        viaTimedReads += 1
         viaSync()
         return viaT2 >> 8
     case REG_SR
+        viaTimedReads += 1
         viaSync()
         var v = viaSr
         startShift()

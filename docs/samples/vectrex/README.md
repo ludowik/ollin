@@ -67,7 +67,7 @@ What was done, each time checked to leave the result unchanged: the VIA is broug
 touched (it was moved forward after every instruction), and the end of a byte in the shift register is an event, not each of its bits;
 the beam is told of the elapsed cycles only when a pin it sees changes, and a shifted byte reaches it in one piece; hot functions
 (`step` and `execute`, `beamRun`, the slow loop of `viaAdvance`, the fetch of a byte) are written out instead of calling small ones;
-and **waiting loops are skipped**. A loop of a few bytes that polls the VIA for a flag, or that only counts a register down, does the same
+and **waiting loops are skipped**. A loop of a few bytes that polls the VIA for a flag (not for a counter, whose value moves with every cycle), or that only counts a register down, does the same
 thing on each trip: once a trip is seen to leave registers and memory as they were (or, for a countdown, to only decrement the register),
 the clock is moved over the remaining trips up to the next VIA event or the end of the run. The cycles are counted as the loop would have
 counted them. Checks: the 450 000 port writes of the first 23 million cycles, with their times, every line the beam draws over 24 million
