@@ -444,27 +444,42 @@ const T16A  = [4, 6, 6, 7]    ## ADDD SUBD CMPX and the other 16-bit compares
 const T16L  = [3, 5, 5, 6]    ## LDD LDX LDU; STD STX STU too, likewise
 const TJSR  = [7, 7, 7, 8]
 
-## 0x80-0xBF: the operations on A, and the 16-bit ones on D (SUBD), X, Y, U and S that sit in the same columns.
-func aluA(op, prefix)
+## 0x80-0xFF: the operations on A (0x80-0xBF) and on B (0xC0-0xFF) share their 8-bit columns. The 16-bit columns hold, for A, the compares
+## and the subtract (SUBD, CMPX, CMPY, CMPS, CMPU, CMPD) and BSR and JSR and the loads and stores of X and Y; for B, ADDD and the loads and
+## stores of D, U and S. The prefix 0x10 selects Y and S where there is no prefix X and U, the prefix 0x11 the compares of U and S.
+func alu(op, prefix)
     var mode = (op >> 4) & 3
     var low = op & 0xF
-    var cost = 0
-    if prefix <> 0 and low <> 3 and low <> 0xC and low <> 0xE and low <> 0xF then
-        illegal(op, prefix)
+    var useB = op >= 0xC0
+    if prefix <> 0 then
+        var valid = low == 0xE or low == 0xF
+        if not useB then
+            valid = valid or low == 3 or low == 0xC
+        end
+        if not valid or (prefix == 0x11 and (useB or low == 0xE or low == 0xF)) then
+            illegal(op, prefix)
+        end
     end
+    var acc = regA
+    if useB then
+        acc = regB
+    end
+    var writes = false          ## the result goes back to the accumulator
+    var cost = T8[mode + 1]
     switch low
-    case 0                      ## SUBA
-        regA = sub8(regA, read8(eaFor(mode, 1)), 0)
-        cost = T8[mode + 1]
-    case 1                      ## CMPA
-        sub8(regA, read8(eaFor(mode, 1)), 0)
-        cost = T8[mode + 1]
-    case 2                      ## SBCA
-        regA = sub8(regA, read8(eaFor(mode, 1)), regCC & 1)
-        cost = T8[mode + 1]
-    case 3                      ## SUBD, CMPD (page 1), CMPU (page 2)
+    case 0                      ## SUB
+        acc = sub8(acc, read8(eaFor(mode, 1)), 0)
+        writes = true
+    case 1                      ## CMP
+        sub8(acc, read8(eaFor(mode, 1)), 0)
+    case 2                      ## SBC
+        acc = sub8(acc, read8(eaFor(mode, 1)), regCC & 1)
+        writes = true
+    case 3                      ## A: SUBD, CMPD (page 1), CMPU (page 2). B: ADDD
         var v3 = read16(eaFor(mode, 2))
-        if prefix == 0 then
+        if useB then
+            setD(add16(regD(), v3))
+        elseif prefix == 0 then
             setD(sub16(regD(), v3))
         elseif prefix == 0x10 then
             sub16(regD(), v3)
@@ -472,158 +487,85 @@ func aluA(op, prefix)
             sub16(rg[RU], v3)
         end
         cost = T16A[mode + 1]
-    case 4                      ## ANDA
-        regA = logicFlags8(regA & read8(eaFor(mode, 1)))
-        cost = T8[mode + 1]
-    case 5                      ## BITA
-        logicFlags8(regA & read8(eaFor(mode, 1)))
-        cost = T8[mode + 1]
-    case 6                      ## LDA
-        regA = logicFlags8(read8(eaFor(mode, 1)))
-        cost = T8[mode + 1]
-    case 7                      ## STA
+    case 4                      ## AND
+        acc = logicFlags8(acc & read8(eaFor(mode, 1)))
+        writes = true
+    case 5                      ## BIT
+        logicFlags8(acc & read8(eaFor(mode, 1)))
+    case 6                      ## LD
+        acc = logicFlags8(read8(eaFor(mode, 1)))
+        writes = true
+    case 7                      ## ST
         if mode == 0 then
             illegal(op, prefix)
         end
-        write8(eaFor(mode, 1), logicFlags8(regA))
-        cost = T8[mode + 1]
-    case 8                      ## EORA
-        regA = logicFlags8(regA ~ read8(eaFor(mode, 1)))
-        cost = T8[mode + 1]
-    case 9                      ## ADCA
-        regA = add8(regA, read8(eaFor(mode, 1)), regCC & 1)
-        cost = T8[mode + 1]
-    case 0xA                    ## ORA
-        regA = logicFlags8(regA | read8(eaFor(mode, 1)))
-        cost = T8[mode + 1]
-    case 0xB                    ## ADDA
-        regA = add8(regA, read8(eaFor(mode, 1)), 0)
-        cost = T8[mode + 1]
-    case 0xC                    ## CMPX, CMPY (page 1), CMPS (page 2)
+        write8(eaFor(mode, 1), logicFlags8(acc))
+    case 8                      ## EOR
+        acc = logicFlags8(acc ~ read8(eaFor(mode, 1)))
+        writes = true
+    case 9                      ## ADC
+        acc = add8(acc, read8(eaFor(mode, 1)), regCC & 1)
+        writes = true
+    case 0xA                    ## OR
+        acc = logicFlags8(acc | read8(eaFor(mode, 1)))
+        writes = true
+    case 0xB                    ## ADD
+        acc = add8(acc, read8(eaFor(mode, 1)), 0)
+        writes = true
+    case 0xC                    ## A: CMPX, CMPY (page 1), CMPS (page 2). B: LDD
         var vc = read16(eaFor(mode, 2))
-        if prefix == 0 then
-            sub16(rg[RX], vc)
-        elseif prefix == 0x10 then
-            sub16(rg[RY], vc)
+        if useB then
+            setD(logicFlags16(vc))
+            cost = T16L[mode + 1]
         else
-            sub16(rg[RS], vc)
+            sub16(rg[prefix == 0 and RX or (prefix == 0x10 and RY or RS)], vc)
+            cost = T16A[mode + 1]
         end
-        cost = T16A[mode + 1]
-    case 0xD                    ## BSR (0x8D) and JSR
-        if mode == 0 then
-            var off = signed8(fetch8())
-            push16(RS, regPC)
-            regPC = (regPC + off) & 0xFFFF
+    case 0xD                    ## A: BSR (0x8D) and JSR. B: STD
+        if useB then
+            if mode == 0 then
+                illegal(op, prefix)
+            end
+            write16(eaFor(mode, 2), logicFlags16(regD()))
+            cost = T16L[mode + 1]
         else
-            var target = eaFor(mode, 0)
-            push16(RS, regPC)
-            regPC = target
+            if mode == 0 then
+                var off = signed8(fetch8())
+                push16(RS, regPC)
+                regPC = (regPC + off) & 0xFFFF
+            else
+                var target = eaFor(mode, 0)
+                push16(RS, regPC)
+                regPC = target
+            end
+            cost = TJSR[mode + 1]
         end
-        cost = TJSR[mode + 1]
-    case 0xE                    ## LDX, LDY (page 1)
+    case 0xE                    ## A: LDX, LDY (page 1). B: LDU, LDS (page 1)
         var ve = logicFlags16(read16(eaFor(mode, 2)))
-        if prefix == 0 then
-            rg[RX] = ve
-        elseif prefix == 0x10 then
-            rg[RY] = ve
+        if useB then
+            rg[prefix == 0 and RU or RS] = ve
         else
-            illegal(op, prefix)
+            rg[prefix == 0 and RX or RY] = ve
         end
         cost = T16L[mode + 1]
-    else                        ## 0xF: STX, STY (page 1)
-        if mode == 0 or prefix == 0x11 then
-            illegal(op, prefix)
-        end
-        var ea = eaFor(mode, 2)
-        if prefix == 0 then
-            write16(ea, logicFlags16(rg[RX]))
-        else
-            write16(ea, logicFlags16(rg[RY]))
-        end
-        cost = T16L[mode + 1]
-    end
-    if prefix <> 0 then
-        cost += 1             ## the prefix byte is read
-    end
-    return cost + extraCycles
-end
-
-## 0xC0-0xFF: the operations on B, ADDD, and LDD, STD, LDU, STU (LDS, STS on page 1).
-func aluB(op, prefix)
-    var mode = (op >> 4) & 3
-    var low = op & 0xF
-    var cost = 0
-    if (prefix <> 0 and low <> 0xE and low <> 0xF) or prefix == 0x11 then
-        illegal(op, prefix)
-    end
-    switch low
-    case 0                      ## SUBB
-        regB = sub8(regB, read8(eaFor(mode, 1)), 0)
-        cost = T8[mode + 1]
-    case 1                      ## CMPB
-        sub8(regB, read8(eaFor(mode, 1)), 0)
-        cost = T8[mode + 1]
-    case 2                      ## SBCB
-        regB = sub8(regB, read8(eaFor(mode, 1)), regCC & 1)
-        cost = T8[mode + 1]
-    case 3                      ## ADDD
-        setD(add16(regD(), read16(eaFor(mode, 2))))
-        cost = T16A[mode + 1]
-    case 4                      ## ANDB
-        regB = logicFlags8(regB & read8(eaFor(mode, 1)))
-        cost = T8[mode + 1]
-    case 5                      ## BITB
-        logicFlags8(regB & read8(eaFor(mode, 1)))
-        cost = T8[mode + 1]
-    case 6                      ## LDB
-        regB = logicFlags8(read8(eaFor(mode, 1)))
-        cost = T8[mode + 1]
-    case 7                      ## STB
-        if mode == 0 then
-            illegal(op, prefix)
-        end
-        write8(eaFor(mode, 1), logicFlags8(regB))
-        cost = T8[mode + 1]
-    case 8                      ## EORB
-        regB = logicFlags8(regB ~ read8(eaFor(mode, 1)))
-        cost = T8[mode + 1]
-    case 9                      ## ADCB
-        regB = add8(regB, read8(eaFor(mode, 1)), regCC & 1)
-        cost = T8[mode + 1]
-    case 0xA                    ## ORB
-        regB = logicFlags8(regB | read8(eaFor(mode, 1)))
-        cost = T8[mode + 1]
-    case 0xB                    ## ADDB
-        regB = add8(regB, read8(eaFor(mode, 1)), 0)
-        cost = T8[mode + 1]
-    case 0xC                    ## LDD
-        setD(logicFlags16(read16(eaFor(mode, 2))))
-        cost = T16L[mode + 1]
-    case 0xD                    ## STD
-        if mode == 0 then
-            illegal(op, prefix)
-        end
-        write16(eaFor(mode, 2), logicFlags16(regD()))
-        cost = T16L[mode + 1]
-    case 0xE                    ## LDU, LDS (page 1)
-        var ve = logicFlags16(read16(eaFor(mode, 2)))
-        if prefix == 0 then
-            rg[RU] = ve
-        else
-            rg[RS] = ve
-        end
-        cost = T16L[mode + 1]
-    else                        ## 0xF: STU, STS (page 1)
+    else                        ## 0xF: A: STX, STY (page 1). B: STU, STS (page 1)
         if mode == 0 then
             illegal(op, prefix)
         end
         var ea = eaFor(mode, 2)
-        if prefix == 0 then
-            write16(ea, logicFlags16(rg[RU]))
+        if useB then
+            write16(ea, logicFlags16(rg[prefix == 0 and RU or RS]))
         else
-            write16(ea, logicFlags16(rg[RS]))
+            write16(ea, logicFlags16(rg[prefix == 0 and RX or RY]))
         end
         cost = T16L[mode + 1]
+    end
+    if writes then
+        if useB then
+            regB = acc
+        else
+            regA = acc
+        end
     end
     if prefix <> 0 then
         cost += 1             ## the prefix byte is read
@@ -994,11 +936,8 @@ func prefixedOp(prefix)
         end
         return enterFull(VEC_SWI3, 0, 20)
     end
-    if op >= 0x80 and op < 0xC0 then
-        return aluA(op, prefix)
-    end
-    if op >= 0xC0 then
-        return aluB(op, prefix)
+    if op >= 0x80 then
+        return alu(op, prefix)
     end
     illegal(op, prefix)
 end
@@ -1141,10 +1080,8 @@ func execute()
         return registerOp(op)
     elseif op < 0x80 then
         return memoryOp(op)
-    elseif op < 0xC0 then
-        return aluA(op, 0)
     end
-    return aluB(op, 0)
+    return alu(op, 0)
 end
 
 ## Runs instructions until at least `budget` cycles have gone by; returns the cycles actually run.
