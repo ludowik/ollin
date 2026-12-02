@@ -1,10 +1,7 @@
 ## The touch controls (docs/samples/vectrex/touchpad.ol): where the buttons are, which finger holds what, and what the stick gives.
 
 import "touchpad.ol"
-
-func check(name, got, want)
-    assert(got == want, "{name}: got {got}, expected {want}")
-end
+import "vectrex_testlib.ol"
 
 ## A phone held upright, then held sideways.
 func area(w, h)

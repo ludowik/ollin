@@ -79,11 +79,6 @@ func controlsPins(b, a)
     comparatorPins(b, psgStep(b, a))
 end
 
-## The VIA's write hook, for a caller that has not read the pins already (the tests).
-func controlsPortWritten()
-    controlsPins(viaPinsB(), viaPinsA())
-end
-
 ## Joystick `player` (1 or 2) moved to (x, y), each from -128 to 127, right and up being positive.
 func joystick(player, x, y)
     var i = (player - 1) * 2

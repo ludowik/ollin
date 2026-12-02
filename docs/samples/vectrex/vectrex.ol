@@ -1,9 +1,5 @@
-## A Vectrex console in Ollin, work in progress: the memory bus (bus.ol), the 6809 processor (cpu.ol), the 6522 VIA (via.ol), the beam
-## (beam.ol), the controls (controls.ol) and the touch pad (touchpad.ol), assembled by machine.ol; no sound yet. This file is the screen and
-## the keyboard.
-##
-## It runs on the console's own system ROM, bios.bin (8 KB, beside this file; its provenance is in README.md), and on the cartridge
-## game.bin (Vexpawn, under the GPL: see README.md).
+## A Vectrex console in Ollin, work in progress, with no sound yet: this file is the screen and the keyboard; README.md says what the
+## other files are, which ROMs it runs on and what is verified.
 
 import "bus.ol"
 import "machine.ol"
@@ -76,7 +72,7 @@ func readControls()
         y += 127
     end
     joystick(1, x <> 0 and x or stickX(), y <> 0 and y or stickY())
-    for i = 1, BUTTON_COUNT do
+    for i = 1, #BUTTON_KEYS do
         button(1, i, keyboard.isDown(BUTTON_KEYS[i]) or buttonHeld(i))
     end
 end

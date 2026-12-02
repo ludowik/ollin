@@ -2,10 +2,7 @@
 ## beam and to the controls. Expected values are worked out by hand from the models in beam.ol and controls.ol.
 
 import "machine.ol"
-
-func check(name, got, want)
-    assert(got == want, "{name}: got {got}, expected {want}")
-end
+import "vectrex_testlib.ol"
 
 ## ── The reset takes everything to its start ─────────────────────────────────────────────────────────────────────────────────
 machineReset()

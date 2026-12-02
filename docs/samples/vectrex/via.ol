@@ -1,8 +1,8 @@
 ## The 6522 VIA of the Vectrex: two 8-bit ports, two timers, a shift register and an interrupt line.
 ##
 ## The chip is not moved forward cycle by cycle. The processor moves the console's clock (totalCycles); the chip is brought up to it
-## (viaSync) when an event is due (viaDue: a timer underflows, a bit is shifted) or when a register is read or written, and in between it
-## is left alone. A register access sees the chip as it stood at the START of the instruction that makes it, which is a few cycles of error.
+## (viaSync) when an event is due (viaDue: a timer underflows, the shift register ends a byte), when a register is written, or when one is read
+## whose value moves with time (a counter, the shift register) or any register once an event is due; in between it is left alone. A register access sees the chip as it stood at the START of the instruction that makes it, which is a few cycles of error.
 ##
 ## Written from the author's knowledge of the chip, NOT checked against the datasheet or another emulator. README.md lists what is
 ## verified. What is supported is what the Vectrex uses: ports A and B, T1 (one-shot and free-running, PB7 output), T2 (one-shot) and the
@@ -70,7 +70,8 @@ global viaClock = 0
 global viaDue = NEVER
 global viaTimedReads = 0     ## reads of a register whose value moves with time (counters, shift register): see skipIdleLoop in cpu.ol
 
-## What the outside drives on the ports' input pins: the Vectrex's controllers, the comparator on PB5.
+## What the outside drives on the ports' input pins: the Vectrex's controllers, the comparator on PB5. Owned by controls.ol, which sets and
+## resets them: viaReset leaves them alone.
 global viaInA = 0
 global viaInB = 0
 
@@ -103,8 +104,7 @@ end
 
 ## ── The pins ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-## The levels on port A and port B: an output pin shows its register, an input pin shows what the outside drives.
-## A byte as a signed number, -128 to 127.
+## A byte as a signed number, -128 to 127; shared by every file that imports via.ol.
 func signed8(v)
     if v >= 0x80 then
         return v - 0x100
@@ -112,6 +112,7 @@ func signed8(v)
     return v
 end
 
+## The levels on port A and port B: an output pin shows its register, an input pin shows what the outside drives.
 func viaPinsA()
     return (viaOra & viaDdra) | (viaInA & ~viaDdra & 0xFF)
 end
@@ -129,6 +130,7 @@ func shiftsOut()
 end
 
 ## CB2: the shift register's output while it shifts, else what PCR makes of it (110 low, 111 high; the input modes read as high).
+## viaCb2 and viaCa2 are the reference of the formulas written out in beamRun (beam.ol), which the tests of via_test.ol check.
 func viaCb2()
     if shiftsOut() then
         return viaCb2Out
@@ -255,7 +257,7 @@ func viaAdvance(n)
             if viaT2 < room then
                 room = viaT2
             end
-            bits = room >> 1
+            bits = room // SR_CYCLES_PER_BIT
             if viaSrLeft < bits then
                 bits = viaSrLeft
             end
@@ -268,15 +270,15 @@ func viaAdvance(n)
                 var b = (sr >> 7) & 1
                 if ramp and b <> out and viaTickHook <> nil then
                     viaCb2Out = out
-                    viaTickHook(debt + 2)
+                    viaTickHook(debt + SR_CYCLES_PER_BIT)
                     debt = 0
                 else
-                    debt += 2
+                    debt += SR_CYCLES_PER_BIT
                 end
                 out = b
                 sr = ((sr << 1) & 0xFF) | b
             end
-            var cycles = bits * 2
+            var cycles = bits * SR_CYCLES_PER_BIT
             viaSr = sr
             viaCb2Out = out
             viaDebt = debt
@@ -453,10 +455,7 @@ const TIMER_REGS = (1 << REG_T1CH) | (1 << REG_T2CH) | (1 << REG_SR) | (1 << REG
 func viaWrite(reg, v)
     viaSync()
     if viaDebt > 0 then
-        if viaTickHook <> nil then
-            viaTickHook(viaDebt)
-        end
-        viaDebt = 0
+        viaFlush()
     end
     switch reg
     case REG_ORB

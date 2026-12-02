@@ -2,15 +2,12 @@
 ## Expected values are worked out by hand from the model in controls.ol, which is the author's own.
 
 import "controls.ol"
-
-func check(name, got, want)
-    assert(got == want, "{name}: got {got}, expected {want}")
-end
+import "vectrex_testlib.ol"
 
 func powerOn()
     viaReset()
     controlsReset()
-    viaWriteHook = controlsPortWritten
+    viaWriteHook = func() controlsPins(viaPinsB(), viaPinsA()) end
     viaWrite(REG_DDRB, 0x9F)        ## PB5 and PB6 are inputs, as the system ROM sets them
     viaWrite(REG_DDRA, 0xFF)
     viaWrite(REG_ORB, 0x81)
