@@ -15,6 +15,10 @@
       /* The ink on a generated tile: dark, because every tile colour is light enough to stand out from
          the page. The ratios are measured, not judged by eye — see home.js. */
       --tile-ink: #0f1117;
+      /* The panel behind each tile: dark pictures (a game of life, an eclipse, a vector screen) vanished into the page. Measured:
+         the name (#dde4ef) 8.8:1, the dimmed text (#a3adc4) 5.0:1, the accent 4.8:1, a black picture against it 1.8:1
+         (against the page, 1.07:1). A new value is measured against all of them. */
+      --tile-bg: #313860;
     }
     * { box-sizing: border-box; }
     html, body {
@@ -80,10 +84,10 @@
       flex-direction: column;
       align-items: center;
       gap: 8px;
-      padding: 6px 2px;
-      background: none;
+      padding: 10px 2px;
+      background: var(--tile-bg);
       border: 0;
-      border-radius: 14px;
+      border-radius: 16px;
       color: var(--text);
       font: 500 12.5px/1.25 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       text-align: center;
