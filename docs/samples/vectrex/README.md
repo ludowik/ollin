@@ -31,10 +31,13 @@ could be read, so the following come from the author's knowledge of the machine:
   unit of velocity, and the screen size (about 33000 x 41000 of those units: a guess);
 - the controls: the comparator on PB5, the joystick channels, the buttons as register 14 of the sound chip (active low), and the bus
   lines PB3 (BC1) and PB4 (BDIR) (read from the system ROM's own code, which reads the buttons with PB3 alone);
-- the sound chip, an AY-3-8912: the register map and masks, the counters ticking every 8 console cycles (a tone is the clock over 16 times its
-  period), the 17-bit noise register with taps on bits 0 and 3, the ten envelope shapes with their extremes repeated when a ramp reverses, the
-  mixer's rule, and the 16 volume levels (the table in `psg.ol` is from memory of published measurements, and the test only checks that it
-  rises, not its digits);
+- the sound chip, an AY-3-8912. Checked against the General Instrument data manual (the PDF, text and figures): a tone is the clock over 16
+  times its period and the noise the same with its 5-bit period, the minimum period being 1; the envelope is the clock over 256 times its
+  period for a whole cycle of 16 steps (figures 7 and 8), the ten shapes of figure 7, the extreme repeated when a ramp reverses, the counter
+  coming back to its initial value when hold and alternate are both set; the mixer active low, bit 4 of an amplitude register choosing the
+  envelope, bit 6 of register 7 the direction of port A, every register at 0 after a reset; the 16 volume levels in steps of 3 dB (figure 9). Not
+  in the manual, and so the author's belief (MAME is the usual source): the noise register's input, bit 0 XOR bit 3 of 17 bits; a tone period
+  of 0 acting as 1; the chip's clock being the processor's 1.5 MHz; register 14 carrying the buttons; the AC coupling of the output;
 - the Vectrex memory map: cartridge at 0000-7FFF, 1 KB of RAM at C800-CFFF seen twice, the 6522 at D000-DFFF, the system ROM
   at E000-FFFF, and the 0xFF a read gives where nothing answers.
 
@@ -56,14 +59,15 @@ wrong length of a vector drawn right after a velocity change. Within an instruct
 with the code; nine were mistakes of the test, one was a real bug of the code (a stale cycle count). A later review found another of the
 same kind (BSR taking the cycles of an earlier indexed instruction), which no hand-derived test had looked for.
 
-**The sound is a measured chip, not a recorded one.** `psg.ol` runs the chip in output samples of 32 console cycles (46,875 a second), each the
+**The sound is an emulated chip, not a recording.** `psg.ol` runs the chip in output samples of 32 console cycles (46,875 a second), each the
 mean of four chip ticks, and `psgTake` removes what the coupling capacitor would. What the real system ROM and Vexpawn write to it is
 plausible: at power-up the ROM sets the three tones to periods 120, 160 and 239, that is 781, 586 and 392 Hz, which are G5, D5 and G4, a
 chord, and the game's music mixes tones with the noise. Measured in the browser (an analyser on the page's output) the stream is there, with
-the level the chip gives, and the engine's queue ran dry zero times in the test of the stream (a 440 Hz tone, two seconds). Whether it SOUNDS like a Vectrex is a question for an ear that knows one: the level table, the
-extremes of the envelope and the phase the counters start in are the author's assumptions. `psg_test.ol` checks the optimised loop against a
-plain model written tick by tick (random registers, rewritten mid-run), the noise against the 17 bits moved one by one, and the ten envelope
-shapes against their pictures.
+the level the chip gives, and the engine's queue ran dry zero times in the test of the stream (a 440 Hz tone, two seconds). Whether it SOUNDS
+like a Vectrex is a question for an ear that knows one: the volume curve is the nominal one of the manual, not the measure of a real converter,
+and the phase the counters start in is an assumption. `psg_test.ol` checks the optimised loop against a plain model written tick by tick
+(random registers, rewritten mid-run), the noise against the 17 bits moved one by one, the ten envelope shapes against the figure of the
+manual, and the volume levels against its formula.
 
 What would settle it: running the processor against a trusted reference (a published test suite of the 6809, or a reference
 emulator), and a real system ROM that reaches its title screen.

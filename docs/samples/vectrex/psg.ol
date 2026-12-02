@@ -13,8 +13,7 @@
 ##    constant, which is how a program makes the chip play samples. Its level is a 4-bit volume, or the envelope when bit 4 is set.
 ##  - the envelope has 16 steps. Register 13 picks one of ten shapes and restarts it; at each end of a ramp it holds, repeats or
 ##    reverses, and the extreme level is played twice when it reverses (the counter has 16 values each way).
-##  - the 16 volume levels are the table PSG_DAC, from memory of measurements published for this chip: a ratio that is not constant
-##    from one level to the next.
+##  - the 16 volume levels are the table PSG_DAC, the nominal steps of 3 dB of the data manual.
 ##  - the output of the three channels is summed, then the capacitor that couples the chip to the amplifier removes what is constant:
 ##    a first-order high pass at about 4 Hz (psgTake), then the level is scaled by PSG_GAIN into [-1;1].
 ##
@@ -27,9 +26,10 @@ const PSG_CYCLES_PER_SAMPLE = 32
 const PSG_RATE = PSG_CLOCK // PSG_CYCLES_PER_SAMPLE
 const PSG_GAIN = 0.5            ## the sum of three channels at full level swings over 0..3: after the high pass, three quarters of full scale at most
 
-const PSG_DAC = [0.0, 0.00999465934234, 0.0144502937362, 0.0210574502174, 0.0307011520562, 0.0455481803616, 0.0644998855573,
-                 0.107362478065, 0.126588845655, 0.20498970016, 0.292210269322, 0.372838941024, 0.492530708782, 0.635324635691,
-                 0.805584802014, 1.0]
+## The 16 volume levels: steps of 3 dB, 2^((level - 15) / 2) with level 0 silent, as figure 9 of the data manual draws them (1 V, 0.707, 0.5,
+## 0.354, 0.25, 0.177, 0.125...). A real chip's converter is not exactly this: it is the nominal curve, not a measurement.
+const PSG_DAC = [0.0, 0.0078125, 0.011048543456039805, 0.015625, 0.022097086912079608, 0.03125, 0.04419417382415922, 0.0625,
+                 0.08838834764831845, 0.125, 0.1767766952966369, 0.25, 0.35355339059327373, 0.5, 0.7071067811865476, 1.0]
 
 const PSG_REG_MIXER = 7
 const PSG_REG_ENV_SHAPE = 13
