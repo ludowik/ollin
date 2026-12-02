@@ -35,6 +35,14 @@ Downloaded code was only read, never run. Where this file says "equal", the comp
   for every value of A and both carries in, DAA for every A, H and C, ADDD, SUBD and CMPD over thousands of pairs, and MUL, are equal to
   the rules of the manual's text (ASL's V is bit 7 XOR bit 6, DEC's V is "the operand was $80", C is a borrow after a subtraction...) and to
   the standard definitions of the others. The status of the other instructions rests on the tests of `cpu_test.ol` only.
+- Against the 6809 core of vecx, run on the same instructions: 100,000 random machines (one instruction each, a random one of the three
+  pages, random registers, flags, memory and operands, the I/O range excluded), 67,738 of them legal in both, were compared on every
+  register, the flags, the program counter, the cycles and a checksum of the RAM. Everything is equal except what follows. The H flag after NEG,
+  ASL, SUB, CMP and SBC (undefined in the manual). DAA, where vecx forgets a carry that was already set (the manual says C stays set,
+  and MAME and we keep it). RTI, where vecx reads the E bit of the flags it is about to replace instead of the pulled ones (so it pulls the
+  wrong number of registers; MAME and we read the pulled one). An indexed post-byte for `[n]` with a register field other than 00 (BF, DF, FF), which vecx
+  does not decode as extended indirect and MAME and we do. And the forms we refuse (below), which vecx runs. The generator and
+  the comparison were throwaway scripts: they are not in the repository, since they need vecx's source.
 - SYNC takes 4 cycles and the resumption of a CWAI by an interrupt 7, as in MAME. Illegal opcodes that MAME treats as no-ops stop the
   emulation with an error here.
 
@@ -105,8 +113,8 @@ board schematic), the volume control, the amplifier's response and the speaker a
 (random registers, rewritten mid-run), the noise against the 17 bits moved one by one, the ten envelope shapes against the figure of the
 manual, and the volume levels against its formula.
 
-What would settle it: running the processor against a trusted reference (a published test suite of the 6809, or a reference
-emulator run on the same instructions), and a real console to measure the analog side and the sound.
+What would settle it now: a real console, to measure the analog side and the sound, and a published test suite of the 6809 (vecx is
+itself not a reference: the comparison above found four faults of its own).
 
 ## Speed
 

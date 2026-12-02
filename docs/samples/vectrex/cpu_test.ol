@@ -578,6 +578,11 @@ step()
 step()
 checkHex("DAA 99 + 1", regA, 0)
 check("DAA carries", flags(), "-Z-C")
+boot([0x86, 0x15, 0x19])                                       ## V is undefined after DAA; here it is cleared, as MAME and vecx do
+regCC = CC_V
+step()
+step()
+check("DAA clears V", flag(CC_V), false)
 
 boot([0x86, 0x12, 0xC6, 0x34, 0x1E, 0x89])                     ## EXG A,B
 step()
