@@ -1,4 +1,5 @@
 #include "sound_internal.h"
+#include "sound_wave.h"
 #include "audio_module.h"
 #include "raylib.h"
 #include <atomic>
@@ -17,59 +18,9 @@
 
 namespace {
 
-// Gain ramp, in seconds. Starting or stopping a square wave abruptly produces a very audible
-// click, so the gain reaches its target over a few milliseconds — too fast to be heard as a fade,
-// slow enough to remove the discontinuity.
-constexpr double k_gain_ramp = 0.005;
-
 AudioStream s_stream{};
 bool s_stream_ready = false;
 std::atomic<uint64_t> s_mix_epoch{0};
-
-// Correction of a DISCONTINUITY (PolyBLEP). A sawtooth or a square computed directly jumps from
-// one value to another between two samples, and that jump carries harmonics far above half the
-// sample rate, which FOLD back down as inharmonic partials. Hence a metallic, out-of-tune sound,
-// all the more noticeable as the pitch glides — the folded partials go down as the note goes up.
-//
-// The remedy: near the jump, subtract the polynomial that rounds it over the duration of one
-// sample. `t` is the phase, in [0;1), and `dt` its advance per sample.
-inline double poly_blep(double t, double dt) {
-    if (t < dt) {
-        t = t / dt - 1.0;
-        return -t * t;
-    }
-    if (t > 1.0 - dt) {
-        t = (t - 1.0) / dt + 1.0;
-        return t * t;
-    }
-    return 0.0;
-}
-
-inline float wave_sample(int shape, double phase, double dt, Rng& noise) {
-    switch (shape) {
-    case 1: {   // square: two discontinuities per turn, at 0 and at 0.5
-        double s = phase < 0.5 ? 1.0 : -1.0;
-        s += poly_blep(phase, dt);
-        double half = phase + 0.5;
-        if (half >= 1.0)
-            half -= 1.0;
-        s -= poly_blep(half, dt);
-        return (float)s;
-    }
-    case 2:   // saw: a single discontinuity, where 1 wraps to 0
-        return (float)(2.0 * phase - 1.0 - poly_blep(phase, dt));
-    case 3:
-        // The triangle is left DIRECT: it has no jump, only two slope breaks, and its harmonics
-        // fall off as 1/n² instead of 1/n, so its folding sits more than twenty decibels below that
-        // of the two shapes above. Correcting it would take a second polynomial, on the slope, for
-        // an inaudible gain.
-        return (float)(1.0 - 4.0 * std::fabs(phase - 0.5));
-    case 4:   // noise
-        return (float)noise.signed_unit();
-    default:  // sine
-        return (float)std::sin(phase * 6.283185307179586);
-    }
-}
 
 // Mixes the triggered BUFFERS. The samples are read only while `playing` is true — the invariant
 // the memory safety rests on, since the main thread reuses a slot only after silencing it AND
@@ -90,8 +41,9 @@ void mix_buffers(float* out, unsigned int frames) {
         float pan = (float)b.pan.load(std::memory_order_relaxed);
         double step = b.rate.load(std::memory_order_relaxed);
         bool looping = b.loop.load(std::memory_order_relaxed);
-        float g_left = pan > 0.0f ? 1.0f - pan : 1.0f;
-        float g_right = pan < 0.0f ? 1.0f + pan : 1.0f;
+        float g_left;
+        float g_right;
+        pan_gains(pan, g_left, g_right);
         for (unsigned int i = 0; i < frames; i++) {
             if (b.pos >= (double)n) {
                 if (!looping) {
@@ -126,7 +78,7 @@ void mix_callback(void* buffer, unsigned int frames) {
         return;
     }
     const double dt_sample = 1.0 / (double)k_audio_sample_rate;
-    const float ramp = (float)(dt_sample / k_gain_ramp);
+    const float ramp = (float)(dt_sample / k_gain_ramp_seconds);
     Voice* voices = sound_voices();
     for (int k = 0; k < k_max_voices; k++) {
         Voice& v = voices[k];
@@ -164,10 +116,9 @@ void mix_callback(void* buffer, unsigned int frames) {
             if (!v.gate.load(std::memory_order_relaxed) && (v.env_hold_at < 0.0 || v.env_t < v.env_hold_at))
                 v.env_hold_at = v.env_t;
         }
-        // Pan without a dip at the centre: each side stays at full volume until the middle is
-        // passed.
-        float g_left = pan > 0.0f ? 1.0f - pan : 1.0f;
-        float g_right = pan < 0.0f ? 1.0f + pan : 1.0f;
+        float g_left;
+        float g_right;
+        pan_gains(pan, g_left, g_right);
         for (unsigned int i = 0; i < frames; i++) {
             if (env_used && is_active) {
                 target = volume * (float)adsr_level(env, v.env_t, v.env_hold_at);
@@ -187,7 +138,7 @@ void mix_callback(void* buffer, unsigned int frames) {
         // exhaust the table, every voice staying marked as still sounding.
         if (env_used && is_active && adsr_finished(env, v.env_t, v.env_hold_at))
             v.active.store(false, std::memory_order_relaxed);
-        if (!is_active && v.gain < 0.0001f)
+        if (!is_active && v.gain < k_silent_gain)
             v.gain = 0.0f;
     }
     mix_buffers(out, frames);
@@ -220,16 +171,14 @@ void sound_output_ensure() {
     s_stream_ready = true;
 }
 
-// The stream is NOT unloaded: it belongs to the device, which outlives the program, the playground
-// page staying loaded. The voices having already been silenced by sound_reset, the mixer returns
-// silence and there is nothing more to do.
-void sound_output_silence() {
-}
-
 bool sound_output_running() {
     return s_stream_ready;
 }
 
 uint64_t sound_mix_epoch() {
     return s_mix_epoch.load(std::memory_order_acquire);
+}
+
+bool sound_block_elapsed(uint64_t since) {
+    return !s_stream_ready || s_mix_epoch.load(std::memory_order_acquire) > since;
 }

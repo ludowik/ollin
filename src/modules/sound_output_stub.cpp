@@ -9,16 +9,15 @@
 void sound_output_ensure() {
 }
 
-void sound_output_silence() {
-}
-
 bool sound_output_running() {
     return false;
 }
 
-// With no output nobody reads the samples, so the epoch advances on every call, which makes a
-// buffer slot immediately reusable.
+// With no output nobody reads a slot: the epoch stands still, and a slot is reusable at once.
 uint64_t sound_mix_epoch() {
-    static uint64_t epoque = 0;
-    return ++epoque;
+    return 0;
+}
+
+bool sound_block_elapsed(uint64_t) {
+    return true;
 }
