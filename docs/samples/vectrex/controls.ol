@@ -11,8 +11,8 @@
 ##    reads the buttons with PB3 alone, so PB3 is the one that reads).
 ##  - the chip itself, which makes the sound, and its bus protocol are psg.ol; the buttons are what this file puts on its port.
 
-import "via.ol"
-import "psg.ol"
+import "../lib/via6522.ol"
+import "../lib/psg.ol"
 
 global joyPot = [0, 0, 0, 0]
 global buttons = 0xFF
@@ -42,7 +42,12 @@ end
 ## What a write to a port means to the controls, given the pins of port B (b) and port A (a). The sound chip may drive port A, so it hands
 ## back the pins A the comparator is to see.
 func controlsPins(b, a)
-    comparatorPins(b, psgBusStep(b, a, buttons))
+    var onBus = psgBusStep((b >> 3) & 3, a, buttons, totalCycles)
+    if onBus <> nil then
+        viaInA = onBus
+        a = viaPinsA()
+    end
+    comparatorPins(b, a)
 end
 
 ## Joystick `player` (1 or 2) moved to (x, y), each from -128 to 127, right and up being positive.

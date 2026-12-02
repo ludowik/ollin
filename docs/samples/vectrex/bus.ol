@@ -14,7 +14,7 @@ const BIOS_BASE  = 0xE000
 const BIOS_SIZE  = 0x2000
 const UNMAPPED   = 0xFF        ## what the bus gives where nothing is wired: not known
 
-import "via.ol"
+import "../lib/via6522.ol"
 
 global mem = [0].repeat(0x10000 + 1)
 global busWrites = 0          ## writes so far, which a waiting loop must not have made (cpu.ol)

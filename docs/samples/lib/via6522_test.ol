@@ -1,8 +1,8 @@
-## The 6522 VIA (docs/samples/vectrex/via.ol), by its registers and with time moved forward by hand. Every expected value was worked
+## The 6522 VIA (docs/samples/lib/via6522.ol), by its registers and with time moved forward by hand. Every expected value was worked
 ## out by hand from the author's knowledge of the chip, NOT from the datasheet or another emulator: README.md says what is verified.
 
-import "via.ol"
-import "vectrex_testlib.ol"
+import "via6522.ol"
+import "emu_testlib.ol"
 
 func flagSet(bit)
     return (viaRead(REG_IFR) & bit) <> 0
@@ -226,4 +226,4 @@ func srPhaseAfter(parts)
 end
 check("the shift register, in one piece or cycle by cycle", srPhaseAfter([1, 1, 1]), srPhaseAfter([3]))
 
-print("vectrex via: ALL GREEN")
+print("via6522: ALL GREEN")

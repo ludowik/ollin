@@ -3,7 +3,7 @@
 ## console's.
 
 import "bus.ol"
-import "vectrex_testlib.ol"
+import "../lib/emu_testlib.ol"
 
 ## ── RAM: 1 KB at C800, seen again at CC00 ────────────────────────────────────────────────────────────────────────────────
 busReset()

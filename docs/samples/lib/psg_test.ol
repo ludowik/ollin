@@ -1,9 +1,13 @@
-## The sound chip (docs/samples/vectrex/psg.ol), against the datasheet's description of it. The model is the author's own knowledge of the
+## The sound chip (docs/samples/lib/psg.ol), against the datasheet's description of it. The model is the author's own knowledge of the
 ## chip: this checks the code against that model, written here a second time in the plainest way (one chip tick at a time, the envelope
-## from the picture of its shapes), not the model against a Vectrex.
+## from the picture of its shapes), not the model against a real console.
 
 import "psg.ol"
-import "vectrex_testlib.ol"
+import "emu_testlib.ol"
+
+const CLOCK = 1500000          ## the Vectrex's: the chip is checked at that clock and at that cut
+const CUT_HZ = 90
+psgSetClock(CLOCK, CUT_HZ)
 
 func near(a, b)
     return math.abs(a - b) < 0.000001
@@ -38,7 +42,7 @@ end
 
 ## The frequency is the console clock over 16 times the period.
 toneOnly(100)
-wave = render(PSG_RATE)
+wave = render(psgRate)
 var edges = 0
 for i = 2, #wave do
     if wave[i - 1] < 0.5 and wave[i] >= 0.5 then
@@ -392,8 +396,8 @@ for i = 10001, 20000 do
 end
 assert(math.abs(sum / 10000) < 0.01, "a square tone is centred on zero once the transient is over: mean {sum / 10000}")
 ## A square wave of half period h through the coupling (time constant tau) peaks at 1 / (1 + exp(-h / tau)) of the step, here a full level.
-var halfPeriod = 1 / (2 * PSG_CLOCK / (16 * 40))
-var tau = 1 / (math.TAU * PSG_COUPLING_HZ)
+var halfPeriod = 1 / (2 * CLOCK / (16 * 40))
+var tau = 1 / (math.TAU * CUT_HZ)
 var expectedPeak = PSG_GAIN / (1 + math.exp(-halfPeriod / tau))
 assert(math.abs(peak - expectedPeak) < 0.03 * expectedPeak, "and peaks where the coupling's droop puts it: {peak}, expected {expectedPeak}")
 
@@ -413,4 +417,4 @@ end
 assert(loudShare(40) > 0.9, "a tone of 2.3 kHz is heard throughout")
 assert(loudShare(4095) < 0.3, "a tone of 23 Hz is only heard for a few milliseconds after each edge: {loudShare(4095)}")
 
-print("vectrex psg: ALL GREEN")
+print("psg: ALL GREEN")

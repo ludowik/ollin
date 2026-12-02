@@ -1,7 +1,7 @@
 # Vectrex (work in progress)
 
 A Vectrex console written entirely in Ollin. So far: the memory bus (`bus.ol`), the Motorola 6809 (`cpu.ol`), the 6522 VIA
-(`via.ol`), the beam that draws the vectors (`beam.ol`), the controls (`controls.ol`: joysticks and buttons), the sound chip itself with the bus protocol it is driven by (`psg.ol`) and `machine.ol`, which resets them together and wires the VIA's two hooks to the beam and the controls. `vectrex.ol` shows the screen and reads the keyboard (the arrows are
+(`../lib/via6522.ol`, shared with the Oric), the beam that draws the vectors (`beam.ol`), the controls (`controls.ol`: joysticks and buttons), the sound chip itself (`../lib/psg.ol`, shared with the Oric, with the protocol of its bus) and `machine.ol`, which resets them together and wires the VIA's two hooks to the beam and the controls. `vectrex.ol` shows the screen and reads the keyboard (the arrows are
 joystick 1, A S D F its four buttons) and the touch screen (`touchpad.ol`: an analogue stick on the left half, four buttons at the
 bottom right; they appear at the first touch, and a keyboard axis wins over the stick). The chip's samples go to the engine's `sound.stream`; a menu (`cartridges.ol`) starts either the console's built-in game, Mine Storm, or a cartridge from a short list.
 
@@ -95,7 +95,7 @@ blanking level would have made it unreadable. That is a check by eye, not a meas
 own source (Vexpawn) uses the system ROM's joystick and button routines, and in the emulator a press of button 4 takes its intro
 screen to the board with its six pawns.
 
-`bus_test.ol`, `cpu_test.ol`, `via_test.ol`, `beam_test.ol`, `controls_test.ol`, `psg_test.ol`, `touchpad_test.ol` and `machine_test.ol` check that the code does what those beliefs say. They cannot tell a wrong belief: an error of
+`bus_test.ol`, `cpu_test.ol`, `../lib/via6522_test.ol`, `beam_test.ol`, `controls_test.ol`, `../lib/psg_test.ol`, `touchpad_test.ol` and `machine_test.ol` check that the code does what those beliefs say. They cannot tell a wrong belief: an error of
 understanding sits in the code and in the test alike.
 
 **The VIA is brought up to date when an event is due or when a register is touched**, and an access sees the chip as it stood at the start
@@ -105,7 +105,7 @@ wrong length of a vector drawn right after a velocity change. Within an instruct
 with the code; nine were mistakes of the test, one was a real bug of the code (a stale cycle count). A later review found another of the
 same kind (BSR taking the cycles of an earlier indexed instruction), which no hand-derived test had looked for.
 
-**The sound is an emulated chip, not a recording.** The sources are the General Instrument data manual (a reprint, cdn.hackaday.io/files/1689687229126912/AY-3-8910-manual.pdf), the Vectrex service manual (gtoal.com/vectrex/repair/Vectrex-Service_Manual.pdf), MAME's `ay8910.cpp` and the vecx emulator, all on GitHub or the sites named. `psg.ol` runs the chip in output samples of 32 console cycles (46,875 a second), each the
+**The sound is an emulated chip, not a recording.** The sources are the General Instrument data manual (a reprint, cdn.hackaday.io/files/1689687229126912/AY-3-8910-manual.pdf), the Vectrex service manual (gtoal.com/vectrex/repair/Vectrex-Service_Manual.pdf), MAME's `ay8910.cpp` and the vecx emulator, all on GitHub or the sites named. `../lib/psg.ol` runs the chip in output samples of 32 console cycles (46,875 a second), each the
 mean of four chip ticks, and `psgTake` applies the speaker's coupling capacitor. What the real system ROM and Vexpawn write to it is
 plausible: at power-up the ROM sets the three tones to periods 120, 160 and 239, that is 781, 586 and 392 Hz, which are G5, D5 and G4, a
 chord, and the game's music mixes tones with the noise. Measured in the browser (an analyser on the page's output) the stream is there, with
@@ -113,7 +113,7 @@ the level the chip gives, and the engine's queue ran dry zero times in the test 
 like a Vectrex is a question for an ear that knows one: the volume curve is the nominal one of the manual, not the measure of a real converter, the phase the counters start in is an assumption, and
 the path from the chip to the speaker is only partly modelled: the 220 uF into 8 ohms that cuts below about 90 Hz is (the service manual's power
 board schematic), the volume control, the amplifier's response and the speaker are not.
-`psg_test.ol` checks the optimised loop against a plain model written tick by tick
+`../lib/psg_test.ol` checks the optimised loop against a plain model written tick by tick
 (random registers, rewritten mid-run), the noise against the 17 bits moved one by one, the ten envelope shapes against the figure of the
 manual, and the volume levels against its formula.
 
@@ -148,7 +148,8 @@ general path.
 
     ./build/ollin docs/samples/vectrex/bus_test.ol
     ./build/ollin docs/samples/vectrex/cpu_test.ol
-    ./build/ollin docs/samples/vectrex/via_test.ol
+    ./build/ollin docs/samples/lib/via6522_test.ol
+    ./build/ollin docs/samples/lib/psg_test.ol
     ./build/ollin docs/samples/vectrex/beam_test.ol
     ./build/ollin docs/samples/vectrex/controls_test.ol
     ./build/ollin docs/samples/vectrex/touchpad_test.ol

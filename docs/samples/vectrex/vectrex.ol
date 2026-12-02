@@ -5,7 +5,7 @@ import "bus.ol"
 import "machine.ol"
 import "beam.ol"
 import "controls.ol"
-import "psg.ol"
+import "../lib/psg.ol"
 import "touchpad.ol"
 import "cartridges.ol"
 import "../lib/gamekit.ol"
@@ -59,6 +59,7 @@ func backToMenu()
 end
 
 const CPU_HZ = 1500000
+const SPEAKER_CUT_HZ = 90       ## 1 / (2 pi * 8 ohms * 220 uF), the capacitor of the power board that couples the speaker
 const PERSISTENCE = 30000       ## cycles a line stays lit: one frame of the console's 50 Hz
 const MAX_CYCLES_PER_FRAME = 100000
 
@@ -67,7 +68,8 @@ func setup()
     gfx.fitArea()
     biosLoaded = tryLoad(BIOS_FILE, loadBios)
     entries = cartridgeMenu()
-    audioOut = sound.stream(PSG_RATE)
+    psgSetClock(CPU_HZ, SPEAKER_CUT_HZ)
+    audioOut = sound.stream(psgRate)
     audioOut.start()
 end
 
@@ -187,7 +189,7 @@ end
 const MAX_QUEUED_SECONDS = 0.25
 
 func sendSound()
-    if audio.isReady() and audioOut.queued() < PSG_RATE * MAX_QUEUED_SECONDS then
+    if audio.isReady() and audioOut.queued() < psgRate * MAX_QUEUED_SECONDS then
         audioOut.write(psgTake())
     else
         psgDiscard()

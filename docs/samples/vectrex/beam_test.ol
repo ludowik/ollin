@@ -3,7 +3,7 @@
 ## model against a Vectrex.
 
 import "beam.ol"
-import "vectrex_testlib.ol"
+import "../lib/emu_testlib.ol"
 
 ## Moves the VIA forward and tells the beam about the cycles at once: the VIA keeps them back until something changes a pin.
 func advance(n)
