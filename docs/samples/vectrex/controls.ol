@@ -32,10 +32,14 @@ func controlsReset()
     comparator()
 end
 
-## PB5 as the comparator sets it: 1 when the axis the mux has picked is higher than the DAC.
+## PB5 as the comparator sets it: 1 when the axis the mux has picked is higher than the DAC. comparatorPins is given the pins of both ports.
 func comparator()
-    var pot = joyPot[((viaPinsB() >> 1) & 3) + 1]
-    if pot > signed8(viaPinsA()) then
+    comparatorPins(viaPinsB(), viaPinsA())
+end
+
+func comparatorPins(b, a)
+    var pot = joyPot[((b >> 1) & 3) + 1]
+    if pot > signed8(a) then
         viaInB = viaInB | 0x20
     else
         viaInB = viaInB & ~0x20 & 0xFF
@@ -51,30 +55,33 @@ func psgRead(reg)
 end
 
 ## The bus state PB4 (BDIR) and PB3 (BC1) ask for. It acts when it CHANGES: that is when the strobe happens on the chip.
-func psgPins()
-    return (viaPinsB() >> 3) & 3
-end
-
-func psgStep()
-    var state = psgPins()
+func psgStep(b, a)
+    var state = (b >> 3) & 3
     if state == psgBus then
-        return
+        return a
     end
     psgBus = state
     switch state
     case 3
-        psgLatch = viaPinsA() & 0xF
+        psgLatch = a & 0xF
     case 2
-        psgRegs[psgLatch + 1] = viaPinsA()
+        psgRegs[psgLatch + 1] = a
     case 1
         viaInA = psgRead(psgLatch)
+        return viaPinsA()
     end
+    return a
 end
 
-## The VIA's write hook for what this file owns.
+## What a write to a port means to the controls, given the pins of port B (b) and port A (a). The sound chip may drive port A, so it hands
+## back the pins A the comparator is to see.
+func controlsPins(b, a)
+    comparatorPins(b, psgStep(b, a))
+end
+
+## The VIA's write hook, for a caller that has not read the pins already (the tests).
 func controlsPortWritten()
-    psgStep()
-    comparator()
+    controlsPins(viaPinsB(), viaPinsA())
 end
 
 ## Joystick `player` (1 or 2) moved to (x, y), each from -128 to 127, right and up being positive.

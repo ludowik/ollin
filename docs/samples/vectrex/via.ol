@@ -240,48 +240,105 @@ func viaAdvance(n)
         viaDebt += n
         return
     end
-    var shifting = viaSrLeft > 0 and shiftsOut()
+    var shifting = viaSrLeft > 0 and ((viaAcr >> 2) & 7) == 6
     var drivesPb7 = (viaAcr & 0x80) <> 0
     var ramp = viaRampOn()
     while n > 0 do
-        var t1 = drivesPb7 and (viaT1Reload and 1 or viaT1 + 1) or NEVER
-        var bit = shifting and SR_CYCLES_PER_BIT - viaSrCycles or NEVER
-        var step = math.min(n, math.min(t1, bit))
-        var pb7Moves = drivesPb7 and not viaT1Reload and step == t1
-        var cb2Moves = ramp and shifting and step == bit and ((viaSr >> 7) & 1) <> viaCb2Out
-        if viaTickHook <> nil and (pb7Moves or cb2Moves) then
-            viaTickHook(viaDebt + step)
-            viaDebt = 0
-        else
-            viaDebt += step
-        end
-        if viaT1 >= step and not viaT1Reload then
-            viaT1 -= step
-        else
-            advanceT1(step)
-        end
-        if viaT2 >= step then
-            viaT2 -= step
-        else
-            advanceT2(step)
-        end
-        if shifting then
-            viaSrCycles += step
-            if viaSrCycles >= SR_CYCLES_PER_BIT then
-                viaSrCycles = 0
-                viaCb2Out = (viaSr >> 7) & 1
-                viaSr = ((viaSr << 1) & 0xFF) | viaCb2Out
-                viaSrLeft -= 1
-                if viaSrLeft == 0 then
-                    raise(IRQ_SR)
-                    shifting = false
-                end
+        ## Whole bits at once while no timer runs out in the meantime: the hook hears of each change of CB2 exactly as the slow path would tell it.
+        var bits = 0
+        if shifting and viaSrCycles == 0 and not viaT1Reload then
+            var room = n
+            if viaT1 < room then
+                room = viaT1
+            end
+            if viaT2 < room then
+                room = viaT2
+            end
+            bits = room >> 1
+            if viaSrLeft < bits then
+                bits = viaSrLeft
             end
         end
-        if pb7Moves then
-            ramp = viaRampOn()
+        if bits >= 2 then
+            var sr = viaSr
+            var out = viaCb2Out
+            var debt = viaDebt
+            for i = 1, bits do
+                var b = (sr >> 7) & 1
+                if ramp and b <> out and viaTickHook <> nil then
+                    viaCb2Out = out
+                    viaTickHook(debt + 2)
+                    debt = 0
+                else
+                    debt += 2
+                end
+                out = b
+                sr = ((sr << 1) & 0xFF) | b
+            end
+            var cycles = bits * 2
+            viaSr = sr
+            viaCb2Out = out
+            viaDebt = debt
+            viaSrLeft -= bits
+            viaT1 -= cycles
+            viaT2 -= cycles
+            n -= cycles
+            if viaSrLeft == 0 then
+                raise(IRQ_SR)
+                shifting = false
+            end
+        else
+            var step = n
+            var t1 = NEVER
+            if drivesPb7 then
+                t1 = viaT1Reload and 1 or viaT1 + 1
+                if t1 < step then
+                    step = t1
+                end
+            end
+            var bit = NEVER
+            if shifting then
+                bit = SR_CYCLES_PER_BIT - viaSrCycles
+                if bit < step then
+                    step = bit
+                end
+            end
+            var pb7Moves = drivesPb7 and not viaT1Reload and step == t1
+            var cb2Moves = ramp and shifting and step == bit and ((viaSr >> 7) & 1) <> viaCb2Out
+            if viaTickHook <> nil and (pb7Moves or cb2Moves) then
+                viaTickHook(viaDebt + step)
+                viaDebt = 0
+            else
+                viaDebt += step
+            end
+            if viaT1 >= step and not viaT1Reload then
+                viaT1 -= step
+            else
+                advanceT1(step)
+            end
+            if viaT2 >= step then
+                viaT2 -= step
+            else
+                advanceT2(step)
+            end
+            if shifting then
+                viaSrCycles += step
+                if viaSrCycles >= SR_CYCLES_PER_BIT then
+                    viaSrCycles = 0
+                    viaCb2Out = (viaSr >> 7) & 1
+                    viaSr = ((viaSr << 1) & 0xFF) | viaCb2Out
+                    viaSrLeft -= 1
+                    if viaSrLeft == 0 then
+                        raise(IRQ_SR)
+                        shifting = false
+                    end
+                end
+            end
+            if pb7Moves then
+                ramp = viaRampOn()
+            end
+            n -= step
         end
-        n -= step
     end
 end
 
@@ -298,7 +355,7 @@ func viaCyclesToEvent()
         t = math.min(t, viaT2 + 1)
     end
     if viaSrLeft > 0 and ((viaAcr >> 2) & 7) == 6 then       ## shiftsOut, written out: this runs at every event
-        t = math.min(t, SR_CYCLES_PER_BIT - viaSrCycles)
+        t = math.min(t, SR_CYCLES_PER_BIT * viaSrLeft - viaSrCycles)
     end
     return t
 end
@@ -385,10 +442,15 @@ func viaRead(reg)
     end
 end
 
+const TIMER_REGS = (1 << REG_T1CH) | (1 << REG_T2CH) | (1 << REG_SR) | (1 << REG_ACR)
+
 func viaWrite(reg, v)
     viaSync()
     if viaDebt > 0 then
-        viaFlush()
+        if viaTickHook <> nil then
+            viaTickHook(viaDebt)
+        end
+        viaDebt = 0
     end
     switch reg
     case REG_ORB
@@ -439,5 +501,7 @@ func viaWrite(reg, v)
     if viaWriteHook <> nil and (reg <= REG_DDRA or reg == REG_ORA2) then
         viaWriteHook()
     end
-    viaDue = viaClock + viaCyclesToEvent()
+    if ((1 << reg) & TIMER_REGS) <> 0 then
+        viaDue = viaClock + viaCyclesToEvent()
+    end
 end

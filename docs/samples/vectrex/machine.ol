@@ -8,8 +8,10 @@ import "controls.ol"
 
 ## What a write to a port tells the parts that watch the pins.
 func portWritten()
-    beamMux()
-    controlsPortWritten()
+    var b = viaPinsB()
+    var a = viaPinsA()
+    beamMuxPins(b, a)
+    controlsPins(b, a)
 end
 
 func machineReset()

@@ -67,9 +67,12 @@ func fetch8()
 end
 
 func fetch16()
-    var v = read16(regPC)
-    regPC = (regPC + 2) & 0xFFFF
-    return v
+    var a = regPC
+    regPC = (a + 2) & 0xFFFF
+    if a < CART_END - 1 or (a >= BIOS_BASE and a < 0xFFFF) then
+        return (mem[a + 1] << 8) | mem[a + 2]
+    end
+    return read16(a)
 end
 
 func regD()
@@ -307,7 +310,12 @@ func eaFor(mode, size)
         return ea
     end
     if mode == 1 then
-        return (regDP << 8) | fetch8()
+        var pc = regPC
+        regPC = (pc + 1) & 0xFFFF
+        if pc < CART_END or pc >= BIOS_BASE then
+            return (regDP << 8) | mem[pc + 1]
+        end
+        return (regDP << 8) | read8(pc)
     end
     if mode == 2 then
         return indexedEA()
@@ -905,7 +913,17 @@ func miscOp(op)
         return enterFull(VEC_SWI, CC_I | CC_F, 19)
     else
         if op >= 0x20 and op < 0x30 then
-            var rel = signed8(fetch8())
+            var pc = regPC
+            regPC = (pc + 1) & 0xFFFF
+            var rel = 0
+            if pc < CART_END or pc >= BIOS_BASE then
+                rel = mem[pc + 1]
+            else
+                rel = read8(pc)
+            end
+            if rel >= 0x80 then
+                rel -= 0x100
+            end
             if condition(op & 0xF) then
                 regPC = (regPC + rel) & 0xFFFF
                 if rel < 0 and rel >= -8 then
@@ -1067,11 +1085,19 @@ func stepWithInterrupts()
     return execute()
 end
 
-## Fetches the instruction at the PC and runs it; returns its cycles.
+## Fetches the instruction at the PC and runs it; returns its cycles. The fetch is fetch8 written out, as in eaFor, miscOp and cpuRun's loop:
+## these run for every instruction.
 func execute()
-    instrPC = regPC
+    var pc = regPC
+    instrPC = pc
     extraCycles = 0
-    var op = fetch8()
+    regPC = (pc + 1) & 0xFFFF
+    var op = 0
+    if pc < CART_END or pc >= BIOS_BASE then
+        op = mem[pc + 1]
+    else
+        op = read8(pc)
+    end
     if op == 0x10 or op == 0x11 then
         return prefixedOp(op)
     elseif op < 0x10 then
@@ -1092,7 +1118,17 @@ func cpuRun(budget)
     runLimit = start + budget
     try
         while totalCycles < runLimit do
-            step()
+            ## the body of step, written out: this is the loop that runs for the whole of the program
+            var cycles = 0
+            if irqLine or firqLine or nmiPending or syncing or waitingCwai or (viaIfr & viaIer & 0x7F) <> 0 then
+                cycles = stepWithInterrupts()
+            else
+                cycles = execute()
+            end
+            totalCycles += cycles
+            if totalCycles >= viaDue then
+                viaSync()
+            end
         end
     catch e
         runLimit = 0

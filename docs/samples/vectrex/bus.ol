@@ -58,7 +58,7 @@ func read8(a)
         return mem[a + 1]
     end
     if a >= RAM_BASE and a < RAM_END then
-        return mem[ramIndex(a)]
+        return mem[RAM_BASE + (a & (RAM_SIZE - 1)) + 1]
     end
     if a >= VIA_BASE and a < VIA_END then
         return viaRead(a & 0xF)
@@ -69,13 +69,16 @@ end
 func write8(a, value)
     busWrites += 1
     if a >= RAM_BASE and a < RAM_END then
-        mem[ramIndex(a)] = value
+        mem[RAM_BASE + (a & (RAM_SIZE - 1)) + 1] = value
     elseif a >= VIA_BASE and a < VIA_END then
         viaWrite(a & 0xF, value)
     end
 end
 
 func read16(a)
+    if a < CART_END - 1 or (a >= BIOS_BASE and a < 0xFFFF) then
+        return (mem[a + 1] << 8) | mem[a + 2]
+    end
     return (read8(a) << 8) | read8((a + 1) & 0xFFFF)
 end
 
