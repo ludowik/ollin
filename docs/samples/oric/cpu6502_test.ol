@@ -1,0 +1,170 @@
+## The 6502 (docs/samples/oric/cpu6502.ol), checked against data it did not write: cpu6502_cases.bin holds 8 single-instruction cases for every
+## opcode but the twelve that halt the processor, taken from the SingleStepTests project (github.com/SingleStepTests/65x02, the 6502 set, a
+## sample of 10,000 per opcode that a reference implementation produced). A case is the registers and the memory it touches before, the same
+## after, and the number of cycles: the data are random, flags and decimal mode included, so the page crossings, the wrap of the zero page
+## and the decimal arithmetic all turn up. The same 6502 passed 400 cases for each opcode (97,600 in all) and Klaus Dormann's functional test
+## (a program of 64 KB that runs 96 million cycles, GPL, not kept here); README.md says how far that goes.
+## After that, the parts the cases do not reach: the interrupts, BRK, the reset, and the opcodes that halt.
+
+import "cpu6502.ol"
+
+func check(name, got, want)
+    assert(got == want, "{name}: got {got}, expected {want}")
+end
+
+func checkHex(name, got, want)
+    assert(got == want, "{name}: got 0x{got:X}, expected 0x{want:X}")
+end
+
+## ── The cases ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+var data = file.read("cpu6502_cases.bin")
+var pos = 1
+
+func u8()
+    var v = data[pos]
+    pos += 1
+    return v
+end
+
+func u16()
+    var v = data[pos] | (data[pos + 1] << 8)
+    pos += 2
+    return v
+end
+
+busMapFlat()
+var cases = 0
+var written = []
+for op = 0, 255 do
+    var n = u16()
+    for t = 1, n do
+        var ipc = u16()
+        var is = u8()
+        var ia = u8()
+        var ix = u8()
+        var iy = u8()
+        var ip = u8()
+        for k = 1, u8() do
+            var addr = u16()
+            mem[addr + 1] = u8()
+            written.push(addr)
+        end
+        var fpc = u16()
+        var fs = u8()
+        var fa = u8()
+        var fx = u8()
+        var fy = u8()
+        var fp = u8()
+        var fram = []
+        for k = 1, u8() do
+            var addr = u16()
+            fram.push([addr, u8()])
+        end
+        var cycles = u8()
+        regPC = ipc
+        regS = is
+        regA = ia
+        regX = ix
+        regY = iy
+        unpackFlags(ip)
+        irqLine = false
+        nmiPending = false
+        var name = "opcode {op:02X} case {t}"
+        check(name + " cycles", step(), cycles)
+        checkHex(name + " PC", regPC, fpc)
+        checkHex(name + " S", regS, fs)
+        checkHex(name + " A", regA, fa)
+        checkHex(name + " X", regX, fx)
+        checkHex(name + " Y", regY, fy)
+        checkHex(name + " flags", packFlags(0) & 0xCF, fp & 0xCF)
+        for pair in fram do
+            checkHex(name + " memory at {pair[1]:X}", mem[pair[1] + 1], pair[2])
+        end
+        for a in written do
+            mem[a + 1] = 0
+        end
+        for pair in fram do
+            mem[pair[1] + 1] = 0
+        end
+        written = []
+        cases += 1
+    end
+end
+check("every opcode but the twelve that halt was run", cases, 244 * 8)
+
+## ── What the cases do not reach ──────────────────────────────────────────────────────────────────────────────────────────────
+
+func boot(at, bytes)
+    busMapFlat()
+    for i = 0, 0xFFFF do
+        mem[i + 1] = 0
+    end
+    for i = 1, #bytes do
+        mem[at + i] = bytes[i]
+    end
+    mem[0xFFFC + 1] = at & 0xFF
+    mem[0xFFFD + 1] = at >> 8
+    mem[0xFFFE + 1] = 0x00
+    mem[0xFFFF + 1] = 0x90
+    mem[0xFFFA + 1] = 0x00
+    mem[0xFFFB + 1] = 0xA0
+    cpuReset()
+end
+
+boot(0x0200, [0xEA])
+checkHex("reset takes the PC from the vector", regPC, 0x0200)
+checkHex("reset puts the stack pointer at FD", regS, 0xFD)
+check("reset masks the interrupts", fI, 1)
+
+## An interrupt pushes the PC and the flags (B clear), masks IRQ and takes 7 cycles.
+boot(0x0200, [0xEA, 0xEA])
+fI = 0
+fC = 1
+irqLine = true
+check("an IRQ takes 7 cycles", step(), 7)
+checkHex("an IRQ goes to its vector", regPC, 0x9000)
+check("and masks IRQ", fI, 1)
+checkHex("the pushed flags have B clear and bit 5 set", mem[0x100 + 0xFB + 1], 0x21)
+checkHex("the pushed PC is the next instruction", mem[0x100 + 0xFC + 1] | (mem[0x100 + 0xFD + 1] << 8), 0x0200)
+irqLine = false
+
+## A masked IRQ waits; the level is still there when the mask is lifted.
+boot(0x0200, [0x58, 0xEA])
+irqLine = true
+check("an IRQ is not taken while masked", step(), 2)
+checkHex("the CLI ran", regPC, 0x0201)
+check("and is taken once the mask is lifted", step(), 7)
+irqLine = false
+
+## An NMI is taken whatever the mask says, and only once.
+boot(0x0200, [0xEA, 0xEA])
+nmiPending = true
+check("an NMI takes 7 cycles", step(), 7)
+checkHex("and goes to its own vector", regPC, 0xA000)
+check("an NMI is taken once", nmiPending, false)
+
+## BRK pushes the address after its padding byte, with B set, and RTI brings the flags and the PC back.
+boot(0x0200, [0x00, 0xFF, 0xEA])
+mem[0x9000 + 1] = 0x40
+fI = 0
+fC = 1
+check("BRK takes 7 cycles", step(), 7)
+checkHex("BRK goes through the IRQ vector", regPC, 0x9000)
+checkHex("BRK pushes the flags with B set", mem[0x100 + 0xFB + 1], 0x31)
+checkHex("and the address after the padding byte", mem[0x100 + 0xFC + 1] | (mem[0x100 + 0xFD + 1] << 8), 0x0202)
+check("RTI takes 6 cycles", step(), 6)
+checkHex("RTI returns after the padding byte", regPC, 0x0202)
+check("and restores the carry", fC, 1)
+
+## A JAM opcode halts a real processor: here it stops with an error that names the address.
+boot(0x0200, [0x02])
+var message = nil
+try
+    step()
+catch e
+    message = e
+end
+check("a halting opcode is refused with its address", message, "illegal opcode 02 at 0200")
+
+print("oric cpu6502: ALL GREEN")

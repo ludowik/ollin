@@ -9,6 +9,7 @@ import "../lib/psg.ol"
 import "touchpad.ol"
 import "cartridges.ol"
 import "../lib/gamekit.ol"
+import "../lib/choices.ol"
 
 const BIOS_FILE = "bios.bin"
 
@@ -98,28 +99,14 @@ func readControls()
     end
 end
 
-## The menu: one button a cartridge, standing in the upper part of the area; while a game runs, a small MENU button in a corner, which is
-## shown once the screen has been touched (the keyboard has M).
-func entryRect(i)
-    var w = math.min(W - 40, 420)
-    return (W - w) / 2, H * 0.32 + (i - 1) * 68, w, 54
-end
-
+## The menu: one button a cartridge (../lib/choices.ol); while a game runs, a small MENU button in a corner, which is shown once the screen has
+## been touched (the keyboard has M).
 func menuButtonRect()
     return W - 78, 10, 68, 32
 end
 
 func inRect(x, y, rx, ry, rw, rh)
     return x >= rx and x <= rx + rw and y >= ry and y <= ry + rh
-end
-
-func entryAt(x, y)
-    for i = 1, #entries do
-        if inRect(x, y, entryRect(i)) then
-            return i
-        end
-    end
-    return nil
 end
 
 func onMenuButton(x, y)
@@ -135,7 +122,7 @@ func tap(x, y)
     if problem <> nil then
         backToMenu()
     elseif inMenu then
-        var i = entryAt(x, y)
+        var i = choiceAt(x, y, #entries)
         if i <> nil then
             choice = i
             startCartridge(i)
@@ -184,18 +171,6 @@ func touch.released(id, x, y)
     padReleased(id)
 end
 
-## The samples are queued only once the device plays, and only while the queue is short: before the first gesture of a browser nobody reads
-## it, and what piled up would play late for good, the queue staying as long as it was when playing began.
-const MAX_QUEUED_SECONDS = 0.25
-
-func sendSound()
-    if audio.isReady() and audioOut.queued() < psgRate * MAX_QUEUED_SECONDS then
-        audioOut.write(psgTake())
-    else
-        psgDiscard()
-    end
-end
-
 func update()
     if not running() then
         return
@@ -207,7 +182,7 @@ func update()
         problem = e
     end
     psgRun(totalCycles)
-    sendSound()
+    psgFeed(audioOut)
     beamForget(PERSISTENCE)
 end
 
@@ -241,19 +216,11 @@ func drawBeam()
 end
 
 func drawMenu()
-    label("OLLIN VECTREX", CX, H * 0.14, 32, palette.WHITE, "center")
-    label("choose a cartridge", CX, H * 0.14 + 40, 16, palette.GRAY, "center")
-    for i = 1, #entries do
-        var x, y, w, h = entryRect(i)
-        var on = i == choice
-        gfx.strokeSize(2)
-        gfx.fill(on and Color(0.22) or Color(0.08))
-        gfx.stroke(on and palette.WHITE or Color(0.5))
-        gfx.rect(x, y, w, h, 12)
-        gfx.noStroke()
-        label(entries[i][1], x + w / 2, y + h / 2, 22, on and palette.WHITE or Color(0.75), "center")
+    var labels = []
+    for e in entries do
+        labels.push(e[1])
     end
-    label("up and down, then return - or touch a line", CX, H - 24, 13, Color(1, 0.5), "center")
+    drawChoices("OLLIN VECTREX", "choose a cartridge", labels, choice, "up and down, then return - or touch a line")
 end
 
 func draw()

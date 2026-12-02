@@ -74,6 +74,13 @@ const SPECS = {
     viewport: { width: 640, height: 640 },
     crop: { x: 181, y: 215, side: 280 },
   },
+  //   Oric: the program menu comes first; return starts the BASIC, and the picture is the machine's own boot screen once it has reached its prompt.
+  'oric/oric.ol': {
+    async play(page) {
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(6000)
+    },
+  },
   'blockudoku/blockudoku.ol': {
     viewport: { width: 600, height: 640 },
     seed: {

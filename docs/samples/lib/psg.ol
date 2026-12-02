@@ -340,6 +340,20 @@ func psgWriteAt(cycle, reg, v)
     psgPut(reg, v)
 end
 
+## How much sound a stream may hold before the machine stops feeding it, in seconds. Before the first gesture of a browser nobody plays the sound,
+## and what piled up would play late for good, the queue staying as long as it was when playing began.
+const PSG_MAX_QUEUED_SECONDS = 0.25
+
+## Once a frame: the samples the chip has made go to `stream` (an engine `sound.stream` at psgRate) if the device plays and the stream is not
+## full; otherwise they are dropped.
+func psgFeed(stream)
+    if audio.isReady() and stream.queued() < psgRate * PSG_MAX_QUEUED_SECONDS then
+        stream.write(psgTake())
+    else
+        psgDiscard()
+    end
+end
+
 ## Forgets the samples produced since the last call, for a host that is not playing them: nothing is filtered or scaled.
 func psgDiscard()
     psgOut = []

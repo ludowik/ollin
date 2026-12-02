@@ -1,0 +1,88 @@
+# Oric Atmos
+
+An Oric Atmos with 48 KB written entirely in Ollin, running the machine's own BASIC 1.1 ROM. The files:
+
+- `cpu6502.ol`: the MOS 6502, the undocumented opcodes included (they are emulated, not refused; the twelve that halt the processor stop the
+  emulation with an error, except the one used by the tape, below), NMOS decimal arithmetic, cycles with page crossings.
+- `bus.ol`: the memory map (RAM 0000-BFFF, the I/O page at 0300, ROM at C000) and the hook the video uses to know which lines changed.
+- `machine.ol`: the 6522 VIA (`../lib/via6522.ol`, shared with the Vectrex), the AY-3-8912 on its port A (`../lib/psg.ol`, shared with the Vectrex), the
+  keyboard matrix, the IRQ line.
+- `ula.ol`: the video chip, as a function from the screen memory to runs of colour.
+- `keys.ol`: the host's keyboard (a key held, or a character typed, which a phone also gives) onto the matrix.
+- `tape.ol` and `programs.ol`: the .tap files and the list of programs.
+- `oric.ol`: the screen, the touch controls, the program menu and the sound output.
+
+## The ROM
+
+`atmos.rom` is the 16 KB BASIC 1.1 ROM of the Atmos, kept in the repository at the owner's request, as for the Vectrex's `bios.bin`. It is
+`original/basic11b.rom` of github.com/jedeoric/basic at commit `afc7101ce65c5a86aebe5844619336721ac99b41`; SHA-1
+`9451a1a09d8f75944dbd6f91193fc360f1de80ac`, MD5 `a330779c42ad7d0c4ac6ef9e92788ec6`. It is not our work: the ROM is the property of its rights
+holders, and nothing here says that it may be redistributed. The licence of the repository it came from was not checked either.
+
+## The tapes
+
+A program menu starts the BASIC prompt or one of the tapes. A `.tap` file is the stream of bytes a tape carries (SYNC, a header, the name, the
+data), without the pulses. The tape routines of the ROM wait for pulses on the VIA, which this machine does not make; so, as the other emulators do
+("turbo tape"), a halting opcode is planted at the start of the two routines (the one that looks for the sync, E735, and the one that reads a
+byte, E6C9) and `tape.ol` does what they would have done, from the bytes. The ROM's own `CLOAD""` does the rest: the messages, the name, the
+load. Starting a tape types `CLOAD""` once the machine is at its prompt; the three tapes have the auto-run flag, so the ROM runs the program itself.
+
+`colours.tap`, `circles.tap` and `music.tap` are ours. Their BASIC programs were typed into the emulated machine by `tools/oric_tapes.ol` and the
+bytes the BASIC made of them were read back from its memory and wrapped in a tape by `tools/gen_oric_tapes.py` (run it from the repository root
+after building `build/ollin`; it writes the same three files). The listings:
+
+```
+COLOURS                                         CIRCLES                        MUSIC
+10 PAPER 0:INK 7:CLS                            10 HIRES                       10 PAPER 0:INK 7:CLS
+20 FOR I=1 TO 7                                 20 CURSET 120,100,3            20 PRINT "MUSIC"
+30 PRINT CHR$(27);CHR$(64+I);"COLOUR ";I        30 FOR R=4 TO 96 STEP 4        30 FOR N=1 TO 7
+40 NEXT I                                       40 CIRCLE R,1                  40 MUSIC 1,4,N,10
+                                                50 NEXT R                      50 PLAY 1,0,1,500
+                                                                               60 WAIT 40
+                                                                               70 NEXT N
+                                                                               80 PLAY 0,0,0,0
+```
+
+(`INK` alone would not do for the colours: on the Oric it recolours the whole text screen, so each line writes its own attribute with an ESC sequence.)
+
+To add a tape of your own, put its `.tap` file beside the program (in the browser, a resource of the project) and add a line to the list of
+`programs.ol`. A tape is read through the ROM's routines, so a tape with a machine code program or a header the ROM does not like behaves as it
+would on the machine.
+
+## What is verified, and what is not
+
+No real Oric was available, so "verified" means compared with a source that could be read.
+
+**The 6502.** `cpu6502_test.ol` runs `cpu6502_cases.bin`: eight single-instruction cases for each of the 244 opcodes that do not halt, taken from the
+SingleStepTests project (github.com/SingleStepTests/65x02, the 6502 set, where a reference implementation produced 10,000 cases per opcode).
+A case is the registers and memory touched before and after and the number of cycles, with random data, so flags, decimal mode, page crossings
+and zero page wrap all turn up. The same core passed 400 cases per opcode (97,600) and Klaus Dormann's functional test
+(64 KB, 96 million cycles; GPL, not kept here). What it does not check: the dummy reads and writes of the bus, which the cases list cycle by cycle and this
+core does not make (a dummy read of a VIA register could clear a flag on a real machine; nothing here was checked for it), the interrupt timing to the cycle, and the halting opcodes. The interrupts, BRK, the reset and the halts have hand-made tests.
+Writing the decode table, the cases found a wrong addressing mode for JSR, a wrong cycle table for BRK and the stack operations, and a `0 and`
+(zero is false in Ollin) that made SHY write to a wrong address.
+
+**The memory and the ROM.** The ROM boots to the Atmos screen ("ORIC EXTENDED BASIC V1.1", "37631 BYTES FREE", "Ready"): the text of the real ROM comes out
+right, which shows the processor, the VIA's timer interrupt, the keyboard scan and the memory fit together. `oric_test.ol` types BASIC into it (a
+product, a string with a quote and a comma, a line with a colon, an equal sign and a plus, a semicolon) and reads the results from the screen memory.
+
+**The keyboard.** The matrix (which key is at which row and column, and how the row and the column mask reach PB3) is taken from the source of the
+Oricutron emulator (github.com/pete-gordon/oricutron, read, never run). Every character the tests type comes out right through the ROM, shifted ones
+included, and the ROM's own CLOAD`""` is typed that way.
+
+**The VIA and the sound chip** are the two of the Vectrex, with their tests and the verification that `../vectrex/README.md` describes. What is Oric's own
+is the wiring: CA2 and CB2 as the BC1 and BDIR of the sound chip, and register 14 as the keyboard's column mask. The sound is the emulated chip, sample by sample,
+at 46,875 a second; `oric_test.ol` checks that the music tape sets a note on the chip, not how it sounds. The coupling capacitor's cut (20 Hz here) is not
+known for the Oric: it was chosen low, only to remove the constant level. CB1 and CA1 (the tape input and the printer) are not modelled.
+
+**The video.** `ula_test.ol` checks the rules written at the head of `ula.ol` (serial attributes, inverse video, the two character sets, double height,
+flashing, hires, and which lines are drawn again): they are the rules as the Oric documentation and the source of the Oricutron emulator (read, never run) give them, as understood here;
+no line-by-line comparison with another renderer was made, and nothing was measured on a screen. Not verified: the exact flash rate (16 frames on, 16 off here), the
+timing of an attribute inside a line, and the colours (pure 0/1 levels of red, green and blue; a real monitor differs). The picture is 240 x 224,
+the visible area of the ULA's 50 Hz frame, without borders. A frame is 20,000 cycles, which this emulation counts and does not time to the line.
+
+**The tape** is checked end to end: each of the three tapes is loaded with `CLOAD""` in `oric_test.ol` and does its work (the colour lines, circles in
+the hires memory, a note on the chip). Not checked: a tape that is not ours, and the pulses of a real cassette (there are none here).
+
+`cpu6502_test.ol`, `ula_test.ol`, `keys_test.ol`, `oric_test.ol`, `../lib/via6522_test.ol` and `../lib/psg_test.ol` check that the code does what
+those beliefs say. They cannot tell a wrong belief: an error of understanding sits in the code and in the test alike.
