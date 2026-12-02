@@ -40,6 +40,9 @@
   { "group": "Simulations", "name": "Vectrex (work in progress)", "file": "vectrex/vectrex.ol", "icon": "icons/vectrex.png",
     "description": "A Vectrex console emulated in Ollin: the 6809, the 6522 VIA, the vector beam, the controls and the sound chip run the console's own system ROM and a cartridge (Vexpawn, a game of Hexpawn). The sound is the chip emulated, sample by sample. A menu starts the built-in Mine Storm or Vexpawn.",
     "controls": "Arrow keys are the joystick, A S D F are its four buttons. On a touch screen, touch it: a stick appears under the left thumb (anywhere on the left half) and four buttons under the right. In Vexpawn: up and down choose, button 4 confirms. In the menu, up, down and return, or touch a line; M or the MENU button comes back to it." },
+  { "group": "Simulations", "name": "Oric Atmos (work in progress)", "file": "oric/oric.ol", "icon": "icons/oric.png",
+    "description": "An Oric Atmos with 48 KB emulated in Ollin: the 6502, the 6522 VIA, the video chip and the sound chip run the machine's own BASIC 1.1 ROM. Type BASIC at the prompt, or start a tape (.tap files) that the ROM loads with its own CLOAD.",
+    "controls": "Type on the keyboard (arrows, return, escape, backspace, ctrl and alt as the Oric's own keys); tab is the program menu. On a touch screen, the KBD button raises the phone's keyboard and the strip under the picture has the keys it lacks. In the menu, up, down and return, or touch a line." },
 
   { "group": "Language", "name": "Hello world", "file": "hello_world.ol",
     "description": "The smallest program: it prints a line." },
