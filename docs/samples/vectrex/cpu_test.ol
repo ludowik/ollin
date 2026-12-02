@@ -808,6 +808,32 @@ boot([0x01])
 assert(failure(func() cpuRun(100) end) <> nil, "an illegal opcode stops cpuRun")
 check("and runLimit is back to 0", runLimit, 0)
 
+## An input the host changes between two runs: the loop must see it, whatever the previous run saw. LDA $D000 / ANDA #$20 / BEQ loop /
+## STA $C800 / BRA *. The first run stops after the read and before the branch, with the register the next trip would also have.
+func idlePollRun(skipping)
+    boot([0xB6, 0xD0, 0x00, 0x84, 0x20, 0x27, 0xF9, 0xB7, 0xC8, 0x00, 0x20, 0xFE])
+    viaInB = 0
+    var runs = [36, 5000]
+    for k = 1, 2 do
+        if skipping then
+            cpuRun(runs[k])
+        else
+            var limit = totalCycles + runs[k]
+            while totalCycles < limit do
+                step()
+            end
+            viaCatchUp()
+        end
+        viaInB = 0x20
+    end
+    var seen = read8(0xC800)
+    viaInB = 0
+    return seen
+end
+
+checkHex("a loop sees an input changed between two runs", idlePollRun(true), 0x20)
+checkHex("as when run an instruction at a time", idlePollRun(false), 0x20)
+
 ## ── The opcodes written out in execute give what the general path gives ─────────────────────────────────────────────────────────
 ## Each is run on the same random machine through execute and through the dispatch of the general path (written again here), and the
 ## registers, the flags, the PC, the cycles and the RAM must come out alike, errors included.

@@ -237,7 +237,7 @@ func viaAdvance(n)
     if viaT1 >= n and viaT2 >= n and not viaT1Reload and (viaSrLeft == 0 or viaSrCycles + n < SR_CYCLES_PER_BIT) then
         viaT1 -= n
         viaT2 -= n
-        if viaSrLeft > 0 then
+        if viaSrLeft > 0 and ((viaAcr >> 2) & 7) == 6 then
             viaSrCycles += n
         end
         viaDebt += n

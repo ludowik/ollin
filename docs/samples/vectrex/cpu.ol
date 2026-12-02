@@ -1301,6 +1301,7 @@ end
 func cpuRun(budget)
     var start = totalCycles
     runLimit = start + budget
+    idleBranch = -1             ## the host may have changed an input since the last run: a trip seen then is not compared with one seen now
     attention = irqLine or firqLine or nmiPending or syncing or waitingCwai
     try
         while totalCycles < runLimit do
