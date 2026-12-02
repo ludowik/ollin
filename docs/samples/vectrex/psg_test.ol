@@ -90,8 +90,8 @@ for v = 0, 15 do
     checkNear("volume {v} plays level {v} of the table", render(1)[1], PSG_DAC[v + 1])
 end
 assert(PSG_DAC[1] == 0.0 and PSG_DAC[16] == 1.0, "the table runs from silence to full")
-for i = 2, 16 do
-    assert(PSG_DAC[i] > PSG_DAC[i - 1], "and each level is louder than the one below it: {i}")
+for level = 1, 15 do
+    checkNear("level {level} is a step of 3 dB below the next one, as figure 9 of the manual draws it", PSG_DAC[level + 1], 2 ^ ((level - 15) / 2))
 end
 psgReset()
 psgPut(7, 0x3F)
