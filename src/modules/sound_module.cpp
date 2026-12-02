@@ -249,6 +249,11 @@ int buffer_slot(const Value& self, const char* fn) {
 // A free slot, otherwise the one returned longest ago — provided a mix block has gone by since it was given back. Without that wait, a
 // block already under way could read the samples while they are replaced; a slot never played cannot be under a block's read, so it needs
 // no wait (Retired, sound_internal.h).
+// Is `a` a worse candidate than `c`? A slot nobody holds comes before one a script still holds; then the one returned longest ago.
+bool taken_later(const Buf& a, const Buf& c) {
+    return a.used != c.used ? !a.used : a.retired.epoch < c.retired.epoch;
+}
+
 int alloc_buffer() {
     Buf* b = sound_buffers();
     int chosen = -1;
@@ -257,7 +262,7 @@ int alloc_buffer() {
             continue;   // a sound that is playing is never taken
         if (!b[i].retired.clear())
             continue;
-        if (chosen < 0 || (!b[i].used && b[chosen].used) || (b[i].used == b[chosen].used && b[i].retired.epoch < b[chosen].retired.epoch))
+        if (chosen < 0 || taken_later(b[i], b[chosen]))
             chosen = i;
     }
     if (chosen < 0)
@@ -271,14 +276,9 @@ int new_buffer(std::vector<float>&& samples) {
     int slot = alloc_buffer();
     Buf& b = sound_buffers()[slot];
     b.used = true;
-    b.played = false;
     b.retired = Retired();
     b.samples = std::move(samples);
-    b.playing.store(false, std::memory_order_relaxed);
-    b.loop.store(false, std::memory_order_relaxed);
-    b.volume.store(0.5, std::memory_order_relaxed);
-    b.pan.store(0.0, std::memory_order_relaxed);
-    b.rate.store(1.0, std::memory_order_relaxed);
+    b.reset_params();
     b.pos = 0.0;
     return slot;
 }
@@ -286,7 +286,7 @@ int new_buffer(std::vector<float>&& samples) {
 // A sound given back: silenced now, its slot free again once a block has gone by (see alloc_buffer).
 void retire_buffer(Buf& b) {
     b.playing.store(false, std::memory_order_relaxed);
-    b.retired.give_back(b.played);
+    b.retired.give_back();
 }
 
 // A tone is the SAME waveform table as the oscillator's (sound_wave.h), sampled here once and for all, so a buffer costs nothing to play.
@@ -339,7 +339,7 @@ int buf_play(CallCtx& ctx) {
     sound_request_output();
     Buf& b = sound_buffers()[i];
     b.pos = 0.0;   // replaying starts from the beginning, as PlaySound does
-    b.played = true;
+    b.retired.mark_mixed();
     b.playing.store(true, std::memory_order_relaxed);
     return ctx.ret(ctx.args[0]);
 }
@@ -533,7 +533,6 @@ void sound_reset() {
         retire_buffer(b[i]);
         b[i].used = false;
         b[i].gen++;
-        b[i].played = false;
     }
     sound_stream_reset();
     Voice* v = sound_voices();

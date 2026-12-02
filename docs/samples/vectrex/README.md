@@ -1,7 +1,7 @@
 # Vectrex (work in progress)
 
 A Vectrex console written entirely in Ollin. So far: the memory bus (`bus.ol`), the Motorola 6809 (`cpu.ol`), the 6522 VIA
-(`via.ol`), the beam that draws the vectors (`beam.ol`), the controls (`controls.ol`: joysticks, buttons, the bus the sound chip hangs on), the sound chip itself (`psg.ol`) and `machine.ol`, which resets them together and wires the VIA's two hooks to the beam and the controls. `vectrex.ol` shows the screen and reads the keyboard (the arrows are
+(`via.ol`), the beam that draws the vectors (`beam.ol`), the controls (`controls.ol`: joysticks and buttons), the sound chip itself with the bus protocol it is driven by (`psg.ol`) and `machine.ol`, which resets them together and wires the VIA's two hooks to the beam and the controls. `vectrex.ol` shows the screen and reads the keyboard (the arrows are
 joystick 1, A S D F its four buttons) and the touch screen (`touchpad.ol`: an analogue stick on the left half, four buttons at the
 bottom right; they appear at the first touch, and a keyboard axis wins over the stick). The chip's samples go to the engine's `sound.stream`; there is no cartridge selection yet (`game.bin` is the cartridge).
 

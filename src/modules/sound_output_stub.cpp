@@ -13,11 +13,7 @@ bool sound_output_running() {
     return false;
 }
 
-// With no output nobody reads a slot: the epoch stands still, and a slot is reusable at once.
+// With no output nobody reads a slot (Retired::clear): the epoch stands still.
 uint64_t sound_mix_epoch() {
     return 0;
-}
-
-bool sound_block_elapsed(uint64_t) {
-    return true;
 }

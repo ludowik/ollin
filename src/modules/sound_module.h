@@ -27,10 +27,3 @@ void sound_reset();
 // after the user's first gesture.
 void sound_update();
 
-// The stream API lives in sound_stream_api.cpp: its factory (sound.stream) and the reset of its slots.
-struct CallCtx;
-int sound_stream_factory(CallCtx& ctx);
-void sound_stream_reset();
-
-// What every sound that starts asks of the output: the device (in a browser, only after the user's first gesture), and its stream.
-void sound_request_output();

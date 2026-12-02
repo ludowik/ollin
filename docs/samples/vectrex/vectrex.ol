@@ -97,9 +97,11 @@ end
 ## it, and what piled up would play late for good, the queue staying as long as it was when playing began.
 const MAX_QUEUED_SECONDS = 0.25
 
-func sendSound(samples)
+func sendSound()
     if audio.isReady() and audioOut.queued() < PSG_RATE * MAX_QUEUED_SECONDS then
-        audioOut.write(samples)
+        audioOut.write(psgTake())
+    else
+        psgDiscard()
     end
 end
 
@@ -114,7 +116,7 @@ func update()
         problem = e
     end
     psgRun(totalCycles)
-    sendSound(psgTake())
+    sendSound()
     beamForget(PERSISTENCE)
 end
 

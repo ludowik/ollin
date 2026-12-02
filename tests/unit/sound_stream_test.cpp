@@ -206,7 +206,41 @@ static void test_rest() {
     expect(c->seen_flush.load() == c->flush_id.load() && c->tail.load() == c->head.load(), "and the mixer carries it out although the stream is stopped");
 }
 
+// The output half of the boundary, faked: no device is linked here, so a test sets what the mixer would report.
+static bool s_fake_running = false;
+static uint64_t s_fake_epoch = 0;
+bool sound_output_running() {
+    return s_fake_running;
+}
+uint64_t sound_mix_epoch() {
+    return s_fake_epoch;
+}
+
+// A slot given back is reusable at once if no block can have seen it, and otherwise once a whole block has gone by.
+static void test_retired() {
+    s_fake_running = true;
+    s_fake_epoch = 5;
+    Retired never;
+    never.give_back();
+    expect(never.clear(), "a slot never played is free at once");
+    Retired r;
+    r.mark_mixed();
+    r.give_back();
+    expect(!r.clear(), "a slot a block may have seen waits for a block");
+    // Given back twice (free(), then the reset of a program): the second must not forget that a block may have seen it.
+    r.give_back();
+    expect(!r.clear(), "giving back twice keeps the wait");
+    s_fake_epoch = 6;
+    expect(r.clear(), "and it is free once a block has gone by");
+    s_fake_epoch = 6;
+    r.mark_mixed();
+    r.give_back();
+    s_fake_running = false;
+    expect(r.clear(), "with no mixer running nothing waits");
+}
+
 int sound_stream_failures() {
+    test_retired();
     test_rest();
     test_prebuffer();
     test_same_rate();

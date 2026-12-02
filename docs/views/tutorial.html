@@ -399,7 +399,7 @@ pre:hover .code-actions,
   <div class="logo">
     <h1>Ollin</h1>
     <p>Documentation</p>
-    <p style="font-size:0.72em;color:var(--muted);margin-top:4px">Version: <span data-build-date>2026-12-02 20:11</span></p>
+    <p style="font-size:0.72em;color:var(--muted);margin-top:4px">Version: <span data-build-date>2026-12-02 21:39</span></p>
   </div>
   <div class="section-label">Getting started</div>
   <a href="#intro">Introduction</a>
@@ -460,7 +460,7 @@ pre:hover .code-actions,
 <main>
 
 <div class="hero">
-  <h1>Ollin <span data-build-date style="font-size:0.34em;font-weight:600;color:var(--text-dim);letter-spacing:0;vertical-align:middle;margin-left:8px">2026-12-02 20:11</span></h1>
+  <h1>Ollin <span data-build-date style="font-size:0.34em;font-weight:600;color:var(--text-dim);letter-spacing:0;vertical-align:middle;margin-left:8px">2026-12-02 21:39</span></h1>
   <p class="subtitle">Minimal · Expressive · Dynamically typed · Compiled · Embeddable</p>
 
   <div class="badges">
@@ -2873,7 +2873,7 @@ ui.show(game)        <span class="cmt">## switches to another global menu</span>
 
 <span class="cmt">## A bell: a sine that dies away on its own.</span>
 <span class="kw">global</span> bell = <span class="bi">sound</span>.generate(<span class="num">1.2</span>, <span class="kw">func</span>(t)
-    <span class="kw">return</span> <span class="bi">math</span>.sin(t * <span class="num">6.283</span> * <span class="num">660</span>) * <span class="bi">math</span>.exp(-t * <span class="num">3</span>)
+    <span class="kw">return</span> <span class="bi">math</span>.sin(t * <span class="bi">math</span>.TAU * <span class="num">660</span>) * <span class="bi">math</span>.exp(-t * <span class="num">3</span>)
 <span class="kw">end</span>)
 
 beep.play()
@@ -2906,7 +2906,7 @@ out.start()
     <span class="kw">var</span> block = []
     <span class="kw">for</span> i = <span class="num">1</span>, wanted <span class="kw">do</span>
         block.push(<span class="num">0.3</span> * math.sin(phase))
-        phase += <span class="num">6.283</span> * <span class="num">440</span> / out.rate()
+        phase += <span class="bi">math</span>.TAU * <span class="num">440</span> / out.rate()
     <span class="kw">end</span>
     out.write(block)
 <span class="kw">end</span></code></pre>

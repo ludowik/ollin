@@ -178,7 +178,3 @@ bool sound_output_running() {
 uint64_t sound_mix_epoch() {
     return s_mix_epoch.load(std::memory_order_acquire);
 }
-
-bool sound_block_elapsed(uint64_t since) {
-    return !s_stream_ready || s_mix_epoch.load(std::memory_order_acquire) > since;
-}

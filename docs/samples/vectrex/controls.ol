@@ -9,22 +9,17 @@
 ##    joystick 2 buttons 1-4 are bits 4-7. The chip hangs on port A, which carries the register number or the data, and on PB3 (BC1)
 ##    and PB4 (BDIR), which say what the bus is doing: 3 latch a register number, 2 write data, 1 read data, 0 nothing (the system ROM
 ##    reads the buttons with PB3 alone, so PB3 is the one that reads).
-##  - the chip itself, which makes the sound, is psg.ol: the bus here hands it each register write with the console cycle it happened at.
+##  - the chip itself, which makes the sound, and its bus protocol are psg.ol; the buttons are what this file puts on its port.
 
 import "via.ol"
 import "psg.ol"
 
 global joyPot = [0, 0, 0, 0]
 global buttons = 0xFF
-global psgLatch = 0
-global psgBus = 0
 
 func controlsReset()
     joyPot = [0, 0, 0, 0]
     buttons = 0xFF
-    psgReset()
-    psgLatch = 0
-    psgBus = 0
     viaInA = 0
     viaInB = 0
     comparator()
@@ -44,34 +39,10 @@ func comparatorPins(b, a)
     end
 end
 
-## What the sound chip answers to a read of register `reg`.
-func psgRead(reg)
-    return psgGet(reg, buttons)
-end
-
-## The bus state PB4 (BDIR) and PB3 (BC1) ask for. It acts when it CHANGES: that is when the strobe happens on the chip.
-func psgStep(b, a)
-    var state = (b >> 3) & 3
-    if state == psgBus then
-        return a
-    end
-    psgBus = state
-    switch state
-    case 3
-        psgLatch = a & 0xF
-    case 2
-        psgWriteAt(totalCycles, psgLatch, a)
-    case 1
-        viaInA = psgRead(psgLatch)
-        return viaPinsA()
-    end
-    return a
-end
-
 ## What a write to a port means to the controls, given the pins of port B (b) and port A (a). The sound chip may drive port A, so it hands
 ## back the pins A the comparator is to see.
 func controlsPins(b, a)
-    comparatorPins(b, psgStep(b, a))
+    comparatorPins(b, psgBusStep(b, a, buttons))
 end
 
 ## Joystick `player` (1 or 2) moved to (x, y), each from -128 to 127, right and up being positive.

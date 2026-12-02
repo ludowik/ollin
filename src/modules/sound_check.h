@@ -145,20 +145,6 @@ inline double sound_check_rate(const Value* args, int argc, int i, const char* f
     return r;
 }
 
-// Volume and pan are clamped silently, like the master volume. A pan of -1 is left, 0 centre and 1 right, following raylib and p5.
-// Returns false when the argument is missing (the caller then READS the value); NaN is refused, since it would poison the mix for good.
-inline bool sound_unit_arg(const Value* args, int argc, int i, const char* fn, const char* what, double mini, double& out) {
-    if (i >= argc || args[i].is_nil())
-        return false;
-    if (!args[i].is_number())
-        throw std::runtime_error(std::string(fn) + ": " + what + " must be a number");
-    double v = args[i].as_num();
-    if (v != v)
-        throw std::runtime_error(std::string(fn) + ": " + what + " must be a number");
-    out = v < mini ? mini : (v > 1.0 ? 1.0 : v);
-    return true;
-}
-
 // A sample the script computed, held to [-1;1]; NaN counts as silence.
 inline double sound_clamp_sample(double v) {
     if (v != v)
@@ -167,11 +153,17 @@ inline double sound_clamp_sample(double v) {
 }
 
 // The volume and pan accessors, the same for every kind of sound: with no argument they READ the field, with one they write it and return
-// the handle, which makes them chainable.
+// the handle, which makes them chainable. Volume and pan are clamped silently, like the master volume. A pan of -1 is left, 0 centre and 1
+// right, following raylib and p5. NaN is refused, since it would poison the mix for good.
 inline int sound_unit_accessor(CallCtx& ctx, std::atomic<double>& field, const char* fn, const char* what, double mini) {
-    double v = 0.0;
-    if (!sound_unit_arg(ctx.args + 1, ctx.argc - 1, 0, fn, what, mini, v))
+    if (ctx.argc < 2 || ctx.args[1].is_nil())
         return ctx.ret(Value(field.load(std::memory_order_relaxed)));
+    if (!ctx.args[1].is_number())
+        throw std::runtime_error(std::string(fn) + ": " + what + " must be a number");
+    double v = ctx.args[1].as_num();
+    if (v != v)
+        throw std::runtime_error(std::string(fn) + ": " + what + " must be a number");
+    v = v < mini ? mini : (v > 1.0 ? 1.0 : v);
     field.store(v, std::memory_order_relaxed);
     return ctx.ret(ctx.args[0]);
 }
