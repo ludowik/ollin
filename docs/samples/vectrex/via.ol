@@ -4,8 +4,7 @@
 ## (viaSync) when an event is due (viaDue: a timer underflows, the shift register ends a byte), when a register is written, or when one is read
 ## whose value moves with time (a counter, the shift register) or any register once an event is due; in between it is left alone. A register access sees the chip as it stood at the START of the instruction that makes it, which is a few cycles of error.
 ##
-## Written from the author's knowledge of the chip, NOT checked against the datasheet or another emulator. README.md lists what is
-## verified. What is supported is what the Vectrex uses: ports A and B, T1 (one-shot and free-running, PB7 output), T2 (one-shot) and the
+## Compared with the W65C22 data sheet and MAME's 6522: README.md lists what agrees and the few cycles by which this model differs. What is supported is what the Vectrex uses: ports A and B, T1 (one-shot and free-running, PB7 output), T2 (one-shot) and the
 ## shift register shifting out under the system clock (mode 110). The handshake lines CA1, CA2, CB1 and the other shift modes are
 ## not modelled: their interrupt flags never rise.
 ##
@@ -37,7 +36,7 @@ const IRQ_CB1 = 0x10
 const IRQ_T2  = 0x20
 const IRQ_T1  = 0x40
 
-## Cycles one bit takes to shift out under the system clock. A guess: 8 bits in 16 cycles.
+## Cycles one bit takes to shift out under the system clock: 8 bits in 16 cycles (data sheet figure 2-11, MAME).
 const SR_CYCLES_PER_BIT = 2
 
 global viaOrb = 0
