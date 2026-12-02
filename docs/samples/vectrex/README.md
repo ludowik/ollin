@@ -35,9 +35,13 @@ could be read, so the following come from the author's knowledge of the machine:
   times its period and the noise the same with its 5-bit period, the minimum period being 1; the envelope is the clock over 256 times its
   period for a whole cycle of 16 steps (figures 7 and 8), the ten shapes of figure 7, the extreme repeated when a ramp reverses, the counter
   coming back to its initial value when hold and alternate are both set; the mixer active low, bit 4 of an amplitude register choosing the
-  envelope, bit 6 of register 7 the direction of port A, every register at 0 after a reset; the 16 volume levels in steps of 3 dB (figure 9). Not
-  in the manual, and so the author's belief (MAME is the usual source): the noise register's input, bit 0 XOR bit 3 of 17 bits; a tone period
-  of 0 acting as 1; the chip's clock being the processor's 1.5 MHz; register 14 carrying the buttons; the AC coupling of the output;
+  envelope, bit 6 of register 7 the direction of port A, every register at 0 after a reset; the 16 volume levels in steps of 3 dB (figure 9). Also
+  checked: against MAME's source (the noise register's input, bit 0 XOR bit 3 of 17 bits, from 1 at reset, "verified on AY-3-8910 and YM2149
+  chips"; a tone period of 0 acting as 1; the chip ticking at the clock over 8 with an envelope step of twice its period, that is 16
+  times); against the schematic of the logic board in the Vectrex service manual (the chip's CLK on the processor's E clock, that is
+  1.5 MHz from the 6 MHz crystal over 4; BC1 and BDIR on PB3 and PB4 of the 6522; its eight I/O pins IO0-IO7 wired to the controllers'
+  switches SW0-SW7, so register 14 carries the buttons); and against the vecx emulator (the bus table, the buttons active low in bits 0-3). Not
+  confirmed by any source read: the phase the counters start in, and the real converter's measured levels (the manual gives the nominal ones);
 - the Vectrex memory map: cartridge at 0000-7FFF, 1 KB of RAM at C800-CFFF seen twice, the 6522 at D000-DFFF, the system ROM
   at E000-FFFF, and the 0xFF a read gives where nothing answers.
 
@@ -59,13 +63,14 @@ wrong length of a vector drawn right after a velocity change. Within an instruct
 with the code; nine were mistakes of the test, one was a real bug of the code (a stale cycle count). A later review found another of the
 same kind (BSR taking the cycles of an earlier indexed instruction), which no hand-derived test had looked for.
 
-**The sound is an emulated chip, not a recording.** `psg.ol` runs the chip in output samples of 32 console cycles (46,875 a second), each the
+**The sound is an emulated chip, not a recording.** The sources are the General Instrument data manual (a reprint, cdn.hackaday.io/files/1689687229126912/AY-3-8910-manual.pdf), the Vectrex service manual (gtoal.com/vectrex/repair/Vectrex-Service_Manual.pdf), MAME's `ay8910.cpp` and the vecx emulator, all on GitHub or the sites named. `psg.ol` runs the chip in output samples of 32 console cycles (46,875 a second), each the
 mean of four chip ticks, and `psgTake` removes what the coupling capacitor would. What the real system ROM and Vexpawn write to it is
 plausible: at power-up the ROM sets the three tones to periods 120, 160 and 239, that is 781, 586 and 392 Hz, which are G5, D5 and G4, a
 chord, and the game's music mixes tones with the noise. Measured in the browser (an analyser on the page's output) the stream is there, with
 the level the chip gives, and the engine's queue ran dry zero times in the test of the stream (a 440 Hz tone, two seconds). Whether it SOUNDS
-like a Vectrex is a question for an ear that knows one: the volume curve is the nominal one of the manual, not the measure of a real converter,
-and the phase the counters start in is an assumption. `psg_test.ol` checks the optimised loop against a plain model written tick by tick
+like a Vectrex is a question for an ear that knows one: the volume curve is the nominal one of the manual, not the measure of a real converter, the phase the counters start in is an assumption, and
+the path from the chip to the speaker (a volume control, then an amplifier whose output goes through a 220 uF capacitor into 8 ohms, which cuts
+below about 90 Hz) is not emulated: `psgTake` only removes the constant part, at 4 Hz. `psg_test.ol` checks the optimised loop against a plain model written tick by tick
 (random registers, rewritten mid-run), the noise against the 17 bits moved one by one, the ten envelope shapes against the figure of the
 manual, and the volume levels against its formula.
 
