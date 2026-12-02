@@ -30,6 +30,7 @@ const SETTLE_LONG = {                  // the heavier ones bake a world or load 
   'earth/earth.ol': 10000,
   'transforms_3d/transforms_3d.ol': 7000,
   'primitives_3d/primitives_3d.ol': 7000,
+  'vectrex/vectrex.ol': 16000,       // the system ROM's title and the cartridge's come before the game
   'parser/parser.ol': 27000,         // the tree is only worth a picture once a few nodes are in it
 }
 // Examples whose picture is no use as an icon, though they draw: the generated tile reads better.
@@ -67,6 +68,18 @@ const SPECS = {
         await tap(i < 4 ? 'ArrowRight' : 'ArrowLeft', 220)
       }
     },
+  },
+  //   Vectrex: the title screens of the system ROM and of the cartridge come first; button 4 starts Vexpawn, whose board of pawns is
+  //   the picture. The crop keeps the board, in the plain 640 px square.
+  'vectrex/vectrex.ol': {
+    viewport: { width: 640, height: 640 },
+    async play(page) {
+      await page.keyboard.down('f')
+      await page.waitForTimeout(300)
+      await page.keyboard.up('f')
+      await page.waitForTimeout(3000)
+    },
+    crop: { x: 150, y: 150, side: 340 },
   },
   'blockudoku/blockudoku.ol': {
     viewport: { width: 600, height: 640 },
@@ -161,6 +174,8 @@ function setIconField(text, file, icon) {
     if (!line.includes('"file": "' + file + '"')) return line
     const bare = line.replace(/,\s*"icon":\s*"[^"]*"/, '')
     if (!icon) return bare
+    // An entry written on several lines has its closing brace on a later one: the field then follows the file.
+    if (!/\}\s*,?\s*$/.test(bare)) return bare.replace(/("file":\s*"[^"]*")/, '$1, "icon": "' + icon + '"')
     return bare.replace(/\s*\}(,?)\s*$/, ', "icon": "' + icon + '" }$1')
   }).join('\n')
 }
