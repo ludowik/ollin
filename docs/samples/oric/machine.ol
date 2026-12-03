@@ -23,14 +23,8 @@ func keyLine()
     return (keyRows[(viaPinsB() & 7) + 1] & ~psgRegs[PSG_REG_PORT_A + 1] & 0xFF) <> 0 and (psgRegs[PSG_REG_MIXER + 1] & 0x40) <> 0
 end
 
-## What the ports of the VIA are driving, worked out again after every access to the chip: the sound chip's bus state from CA2 and CB2, and
-## the keyboard on PB3.
-func portsChanged()
-    var state = viaCb2() * 2 + viaCa2()
-    var onBus = psgBusStep(state, viaPinsA(), 0, totalCycles)
-    if onBus <> nil then
-        viaInA = onBus
-    end
+## PB3 follows the keyboard: worked out again after a write to the chip and before a read of port B, since a key can go down in between.
+func updateKeyLine()
     if keyLine() then
         viaInB = viaInB | 0x08
     else
@@ -38,11 +32,25 @@ func portsChanged()
     end
 end
 
+## What the ports of the VIA are driving, worked out again after every write to the chip: the sound chip's bus state from CA2 and CB2, and
+## the keyboard on PB3.
+func portsChanged()
+    var state = viaCb2() * 2 + viaCa2()
+    var onBus = psgBusStep(state, viaPinsA(), 0, totalCycles)
+    if onBus <> nil then
+        viaInA = onBus
+    end
+    updateKeyLine()
+end
+
 func machineIo(a)
     return a & 0xF
 end
 
 func ioReadVia(a)
+    if (a & 0xF) == 0 then
+        updateKeyLine()
+    end
     var v = viaRead(a & 0xF)
     irqLine = viaIrq()
     return v

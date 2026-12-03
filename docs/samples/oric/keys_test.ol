@@ -75,29 +75,37 @@ check("and up when the host lets go", down("a"), false)
 ## What the host holds. A key that makes text is left to the typed character, so a real keystroke is pressed once, not twice.
 var held = {}
 hostDown = func(name) return held[name] == true end
-keysReset()
-held["8"] = true
-held["shift"] = true
-keysTick()
+func hold(names)
+    held = {}
+    for n in names do
+        held[n] = true
+    end
+    keysReset()
+    keysTick()
+end
+hold(["8"])
 check("a digit held on the host is not pressed: its character is typed", down("8"), false)
-check("but shift is", down("shift"), true)
-held["shift"] = false
-keysTick()
-check("and shift goes up with the host's", down("shift"), false)
-held["8"] = false
-held["ctrl"] = true
-held["c"] = true
-keysTick()
+hold(["shift", "8"])
+check("nor is the shift held with it", down("shift"), false)
+hold(["shift"])
+check("a shift alone is not pressed", down("shift"), false)
+hold(["shift", "left"])
+check("a shift held with an arrow is", down("shift") and down("left"), true)
+hold(["ctrl", "c"])
 check("with CTRL down, a letter held on the host is pressed", down("c"), true)
 check("and CTRL with it", down("ctrl"), true)
-held["ctrl"] = false
-keysTick()
-check("letting go of CTRL lets go of the letter held for it", down("c"), false)
-held["c"] = false
-keysTick()
-for name in ["return", "left", "escape", "backspace", "alt", "up"] do
-    held[name] = true
+hold(["ctrl"])
+check("a CTRL alone is not pressed", down("ctrl"), false)
+hold(["ctrl", "alt", "2"])
+check("AltGr (CTRL and ALT) makes a character, not a CTRL combination", down("ctrl") or down("alt") or down("2"), false)
+for name in ["return", "left", "escape", "backspace", "up"] do
+    hold([name])
+    check("{name} follows the host", down(name), true)
 end
-keysTick()
-check("return, an arrow, escape, backspace and alt follow the host", down("return") and down("left") and down("escape") and down("backspace") and down("alt") and down("up"), true)
+
+## The shift of the host does not change the character that is typed: on a keyboard where a digit is typed with shift, the Oric still gets the
+## digit, and the shift it needs for "*" is the pulse's own.
+held = {shift: true}
+check("a digit typed while the host holds shift", pressedWhileTyping("7"), "7+")
+held = {}
 print("oric keys: ALL GREEN")

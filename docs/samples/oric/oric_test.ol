@@ -212,6 +212,17 @@ check("the machine has no tape", tapeBytes, nil)
 check("and no trap", trapHook, nil)
 check("the byte that was replaced is back", mem[GETSYNC + 1], rom[GETSYNC - 0xC000 + 1])
 
+## A key that goes down after the last write to the VIA is seen by the next read of port B: the keyboard line is worked out at the read.
+powerOn(nil)
+write8(0x302, 7)
+write8(0x300, 4)
+psgRegs[PSG_REG_MIXER + 1] = 0x7F
+psgRegs[PSG_REG_PORT_A + 1] = 0xFE
+keyRows[5] = 1
+check("a key pressed after the row was selected shows on PB3 at the next read", (read8(0x300) >> 3) & 1, 1)
+keyRows[5] = 0
+check("and goes away when it is released", (read8(0x300) >> 3) & 1, 0)
+
 ## A halting opcode of the program, not the tape's, is still refused while a tape is in the drive.
 powerOn("colours.tap")
 regPC = 0x0200
