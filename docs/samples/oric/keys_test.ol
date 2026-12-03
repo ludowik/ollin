@@ -108,4 +108,25 @@ end
 held = {shift: true}
 check("a digit typed while the host holds shift", pressedWhileTyping("7"), "7+")
 held = {}
+## A key held on the host while typed characters are waiting takes its turn behind them.
+held = {}
+keysReset()
+typeText("a")
+held["return"] = true
+var order = []
+for i = 1, 30 do
+    keysTick()
+    var now = (down("a") and "a" or "") + (down("return") and "return" or "")
+    if now <> "" and (#order == 0 or order[#order] <> now) then
+        order.push(now)
+    end
+end
+check("a Return pressed with a character waiting comes after it", order.join(" "), "a return")
+held["return"] = false
+for i = 1, 10 do
+    keysTick()
+end
+check("and is let go with the host's", down("return"), false)
+held = {}
+
 print("oric keys: ALL GREEN")
