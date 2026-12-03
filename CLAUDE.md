@@ -1348,6 +1348,7 @@ Ce que le code ne dit pas :
   libère. Mesuré au navigateur en réduisant la fenêtre pendant l'édition, avec et sans `fitArea` ; ⚠ **non vérifié sur un
   appareil** : on ne sait pas si l'iPhone redimensionne la fenêtre ou ne fait que la déplacer, et ce qui rétrécit chez
   l'utilisateur n'a pas été identifié avec certitude.
+- **`keyboard.covered()` dit la part du bas du canvas que le clavier cache** (fraction de 0 à 1, calculée par la page : le bas du canvas moins le bas du viewport visuel, `pg-text-input.js`). Le panneau gelé garde sa taille et le clavier en couvre le bas ; un programme qui veut rester visible s'ajuste (l'exemple Oric place l'image et ses touches dans `H * (1 - covered)`). ⚠ **Mesuré seulement avec un faux `visualViewport`** (Chromium, viewport réduit à 55 %) : ce que l'iPhone rapporte à l'ouverture du clavier n'est pas vérifié ; le journal de `keyboard.trace` note `covered=` à chaque redimensionnement, c'est la mesure à demander.
 - **Une seule source de texte à la fois** : quand l'élément de la page a le focus, le moteur lit son texte et VIDE la file de
   raylib (qui voit les mêmes touches) — lire les deux donnait chaque caractère deux fois (mutation vérifiée : `[xx]`).
 - ⚠ **Au harnais, `page.touchscreen.tap` est trop court** : toucher et lever dans la même image, que le moteur ne voit jamais
