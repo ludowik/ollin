@@ -9,6 +9,7 @@ import "../lib/area.ol"
 import "../lib/choices.ol"
 
 const ROM_FILE = "atmos.rom"
+const NOTICE_SECONDS = 3
 const MAX_CYCLES_PER_FRAME = 100000 ## what one frame of the host may run: a slower machine plays in slow motion
 
 const COLORS = [Color(0, 0, 0), Color(1, 0, 0), Color(0, 1, 0), Color(1, 1, 0), Color(0, 0, 1), Color(1, 0, 1), Color(0, 1, 1), Color(1, 1, 1)]
@@ -22,6 +23,8 @@ global changedAt = -1               ## when the screen last changed between menu
 global audioOut = nil
 global vidImage = nil
 global touchSeen = false
+global notice = ""                 ## a short message over the picture, for NOTICE_SECONDS
+global noticeUntil = 0
 global holding = {}                 ## finger -> the button it holds
 
 func tryLoadRom()
@@ -41,7 +44,12 @@ end
 func startProgram(i)
     try
         var tape = nil
-        if entries[i][2] <> "" then
+        if entries[i][3] <> nil then
+            tape = savedTape(entries[i][3])
+            if tape == nil then
+                throw "the program {entries[i][3]} cannot be read"
+            end
+        elseif entries[i][2] <> "" then
             tape = file.read(entries[i][2])
         end
         powerOn(romBytes, tape)
@@ -50,6 +58,18 @@ func startProgram(i)
         problem = e
     end
     changedAt = elapsedTime
+end
+
+## A CSAVE of the machine is complete: the program is kept, and the menu lists it from now on. A failure to keep it (a full storage) is told, not fatal.
+func programSaved(name, bytes)
+    try
+        saveTape(name, bytes)
+        entries = menuEntries()
+        notice = "saved {name}"
+    catch e
+        notice = "could not save {name}"
+    end
+    noticeUntil = elapsedTime + NOTICE_SECONDS
 end
 
 func backToMenu()
@@ -63,7 +83,9 @@ func setup()
     gfx.fitArea()
     gfx.antialias(false)
     tryLoadRom()
-    entries = availableEntries(PROGRAMS)
+    entries = menuEntries()
+    tapeLibrary = savedTape
+    tapeWritten = programSaved
     machineReset()
     audioOut = sound.stream(psgRate)
     audioOut.start()
@@ -150,7 +172,11 @@ func draw()
         return
     end
     if inMenu then
-        drawChoices("OLLIN ORIC", "choose a program", choiceLabels(entries), choice, "up and down, then return - or touch a line")
+        var hint = "up and down, then return - or touch a line"
+        if entries[choice][3] <> nil then
+            hint = "delete forgets the saved program"
+        end
+        drawChoices("OLLIN ORIC", "choose a program", choiceLabels(entries), choice, hint)
         return
     end
     if ulaDirty() then
@@ -161,6 +187,9 @@ func draw()
     end
     var x, y, w, h = pictureRect()
     image.draw(vidImage, x, y, w, h)
+    if elapsedTime < noticeUntil then
+        label(notice, CX, y + 14, 15, Color(1, 0.8, 0.2), "center")
+    end
     if touchSeen then
         drawStrip()
     elseif elapsedTime < 8 then
@@ -231,6 +260,10 @@ func keyboard.pressed(key)
             choice = moved
         elseif key == "return" or key == "space" then
             startProgram(choice)
+        elseif (key == "delete" or key == "backspace") and entries[choice][3] <> nil then
+            forgetTape(entries[choice][3])
+            entries = menuEntries()
+            choice = math.min(choice, #entries)
         end
     elseif key == "tab" then
         backToMenu()

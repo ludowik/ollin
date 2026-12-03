@@ -21,6 +21,7 @@ global runDelay = 0
 func powerOn(rom, tapeBytes)
     tapeEject()
     loadRom(rom)
+    tapeTraps()
     machineReset()
     videoWrite = ulaWrite
     ulaReset()

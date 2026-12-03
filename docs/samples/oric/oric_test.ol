@@ -4,7 +4,6 @@
 
 import "session.ol"
 import "programs.ol"
-import "../lib/choices.ol"
 import "../lib/emu_testlib.ol"
 
 var rom = file.read("atmos.rom")
@@ -181,11 +180,72 @@ check("the end of the program is where the tape's header put it", mem[0x9C + 1] 
 
 ## ── The tape goes out ────────────────────────────────────────────────────────────────────────────────────────────────────────
 tapeEject()
-check("ejecting puts the routine of the ROM back", mem[GETSYNC + 1] == HALT, false)
-check("and the other one", mem[READBYTE + 1] == HALT, false)
 check("the machine has no tape", tapeBytes, nil)
-check("and no trap", trapHook, nil)
-check("the byte that was replaced is back", mem[GETSYNC + 1], rom[GETSYNC - 0xC000 + 1])
+check("the read routines stay trapped: a CLOAD with nothing to read waits, as it does without a tape", mem[GETSYNC + 1], HALT)
+tapeEject()
+check("ejecting twice does nothing", tapeBytes, nil)
+
+## ── Saving ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+var library = {}
+var written = []
+tapeLibrary = func(name) return library[name] end
+tapeWritten = func(name, bytes)
+    library[name] = bytes
+    written.push(name)
+end
+
+boot(nil)
+runUntil("Ready", 200)
+enter("10 PRINT " + QUOTE + "SAVED" + QUOTE, 40)
+enter("CSAVE" + QUOTE + "PROG" + QUOTE, 200)
+check("a CSAVE hands its file over once, under its name", written.join(","), "PROG")
+var saved = library["PROG"]
+var savedInfo = tapeInfo(saved)
+check("the file is a tape: BASIC", savedInfo[1], TYPE_BASIC)
+check("with the name that was given", savedInfo[3], "PROG")
+check("and a sync before the header", saved[1] == 0x16 and saved[2] == 0x16 and saved[3] == 0x16 and saved[4] == 0x24, true)
+var endAt = saved[4 + 5] * 256 + saved[4 + 6]
+var startAt = saved[4 + 7] * 256 + saved[4 + 8]
+check("it holds what the header says: from the start address to the end", #saved, 4 + 9 + 5 + (endAt - startAt))
+var program = []
+for k = startAt, endAt - 1 do
+    program.push(mem[k + 1])
+end
+var dataFrom = #saved - (endAt - startAt) + 1
+var same = true
+for k = 1, #program do
+    if program[k] <> saved[dataFrom + k - 1] then
+        same = false
+    end
+end
+check("and the bytes are the program as the BASIC keeps it", same, true)
+
+enter("NEW", 40)
+enter("CLS", 40)
+enter("LIST", 40)
+check("NEW forgets the program", onScreen("10 PRINT"), false)
+enter("CLS", 40)
+enter("CLOAD" + QUOTE + "PROG" + QUOTE, 200)
+enter("CLS", 40)
+enter("LIST", 80)
+check("a CLOAD of that name brings it back", onScreen("10 PRINT " + QUOTE + "SAVED"), true)
+enter("RUN", 80)
+check("and it runs", onScreen("SAVED"), true)
+
+## A second save under the same name is a second file; a name nothing knows reads what is in the drive.
+enter("20 PRINT 1", 40)
+enter("CSAVE" + QUOTE + "PROG" + QUOTE, 200)
+check("a CSAVE of the same name hands over a new file", written.join(","), "PROG,PROG")
+check("which is longer: it holds the new line", #library["PROG"] > #saved, true)
+
+## A CSAVE that was broken off does not leave a half file behind that the next one would finish.
+tapeTraps()
+recordByte(0x16)
+recordByte(0x24)
+check("the two bytes are kept", #recBytes, 2)
+totalCycles += WRITE_GAP + 1
+recordByte(0x77)
+check("a byte after a long silence starts a new file", recBytes.join(","), "119")
 
 ## A key that goes down after the last write to the VIA is seen by the next read of port B: the keyboard line is worked out at the read.
 boot(nil)
@@ -203,5 +263,32 @@ boot("colours.tap")
 regPC = 0x0200
 mem[0x0201] = 0x02
 check("a halting opcode that is not a tape routine is refused with a tape in", failure(func() step() end), "illegal opcode 02 at 0200")
+
+## The menu lists what was saved, the newest first, after the programs that come with the example.
+for name in savedNames() do
+    forgetTape(name)
+end
+check("with nothing saved, the menu is the fixed programs", choiceLabels(menuEntries()).join(","), "BASIC,Colours,Circles,Music")
+saveTape("OLD", file.read("colours.tap"))
+saveTape("NEW", file.read("circles.tap"))
+var listed = menuEntries()
+check("a saved program is a line of the menu, the newest first", choiceLabels(listed).join(","), "BASIC,Colours,Circles,Music,NEW (saved),OLD (saved)")
+check("and the line says which program it is", listed[5][3], "NEW")
+for i = 1, 4 do
+    check("a program that comes with the example has no saved name", listed[i][3], nil)
+end
+for i = 1, MAX_SAVED_IN_MENU + 3 do
+    saveTape("EXTRA{i}", file.read("music.tap"))
+end
+check("the menu shows only the newest few", menuEntries().len(), 4 + MAX_SAVED_IN_MENU)
+
+## A saved program, started from the menu as the program does it, loads by itself.
+powerOn(rom, savedTape("EXTRA1"))
+check("a saved program is read from the drive", runUntilTapeRead(3000), true)
+check("and it is the one that was kept: it runs", runUntil("MUSIC", 1500), true)
+for name in savedNames() do
+    forgetTape(name)
+end
+check("the test leaves nothing saved", data.keys().len(), 0)
 
 print("oric machine: ALL GREEN")

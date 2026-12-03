@@ -16,7 +16,12 @@ const GETSYNC = 0xE735
 const GETSYNC_END = 0xE759
 const READBYTE = 0xE6C9
 const READBYTE_END = 0xE6FB
+const PUTBYTE = 0xE65E
+const REQUESTED_NAME = 0x027F
 const HALT = 0x02               ## the opcode that stands for the routine
+const SYNC_BYTE = 0x16
+const START_MARK = 0x24         ## the byte that ends the sync and starts the header
+const WRITE_GAP = 500000        ## cycles of silence after which a byte starts a new file: a CSAVE that was broken off is forgotten
 
 const TYPE_BASIC = 0x00
 const AUTO_NONE = 0x00
@@ -25,7 +30,13 @@ const AUTO_BASIC = 0x80         ## a BASIC program that the ROM runs as soon as 
 
 global tapeBytes = nil          ## the tape in the drive, or nil
 global tapePos = 1              ## the next byte (1-based)
-global tapeSaved = nil          ## the two bytes of ROM that the traps replaced
+global trapped = {}             ## address -> the byte of ROM that the halting opcode replaced
+global tapeLibrary = nil        ## function(name) -> the bytes of a .tap file, or nil: the programs that were saved
+global tapeWritten = nil        ## function(name, bytes), called when a CSAVE is complete
+global recBytes = []            ## what the ROM has written so far
+global recMark = nil            ## where the file's START_MARK is in recBytes
+global recTotal = nil           ## how many bytes the file has, once its header says
+global recLast = 0              ## the cycle of the last byte
 
 ## What a tape holds: [type, auto-run flag, name], or nil when it does not start with a header.
 func tapeInfo(bytes)
@@ -47,9 +58,104 @@ func tapeInfo(bytes)
     return [type, auto, name]
 end
 
+func plantTrap(address)
+    if trapped[address] == nil then
+        trapped[address] = mem[address + 1]
+        mem[address + 1] = HALT
+    end
+end
+
+func removeTrap(address)
+    if trapped[address] <> nil then
+        mem[address + 1] = trapped[address]
+        trapped[address] = nil
+    end
+end
+
+## The name the program has just asked CLOAD for ("" for the next one on the tape).
+func requestedName()
+    var name = ""
+    var i = 0
+    while i < 16 and mem[REQUESTED_NAME + i + 1] <> 0 do
+        name += string.fromCode(mem[REQUESTED_NAME + i + 1])
+        i += 1
+    end
+    return name
+end
+
+## A CLOAD of a name that was saved reads that program; any other reads what is in the drive.
+func chooseTape()
+    var name = requestedName()
+    if name <> "" and tapeLibrary <> nil then
+        var bytes = tapeLibrary(name)
+        if bytes <> nil then
+            tapeBytes = bytes
+            tapePos = 1
+        end
+    end
+end
+
+func finishRecording()
+    var nameAt = recMark + 10
+    var name = ""
+    var i = nameAt
+    while recBytes[i] <> 0 do
+        name += string.fromCode(recBytes[i])
+        i += 1
+    end
+    var bytes = [SYNC_BYTE, SYNC_BYTE, SYNC_BYTE]
+    for k = recMark, #recBytes do
+        bytes.push(recBytes[k])
+    end
+    recBytes = []
+    recMark = nil
+    recTotal = nil
+    if tapeWritten <> nil then
+        tapeWritten(name, bytes)
+    end
+end
+
+## A byte the ROM writes. The file is complete when its header has said how long it is and that many bytes have come.
+func recordByte(b)
+    if totalCycles - recLast > WRITE_GAP then
+        recBytes = []
+        recMark = nil
+        recTotal = nil
+    end
+    recLast = totalCycles
+    recBytes.push(b)
+    var n = #recBytes
+    if recMark == nil then
+        if b == START_MARK then
+            recMark = n
+        end
+        return
+    end
+    if recTotal == nil and b == 0 and n >= recMark + 10 then
+        var finish = (recBytes[recMark + 5] << 8) | recBytes[recMark + 6]
+        var start = (recBytes[recMark + 7] << 8) | recBytes[recMark + 8]
+        recTotal = n + math.max(0, finish - start)
+    end
+    if recTotal <> nil and n >= recTotal then
+        finishRecording()
+    end
+end
+
 func tapeTrap(pc)
+    if pc == PUTBYTE then
+        recordByte(regA)
+        var lo = pull8()
+        var hi = pull8()
+        regPC = (((hi << 8) | lo) + 1) & 0xFFFF
+        return 12
+    end
     if pc == GETSYNC then
-        while tapePos <= #tapeBytes and tapeBytes[tapePos] <> 0x16 do
+        chooseTape()
+        if tapeBytes == nil then
+            regPC = pc              ## nothing to read: the routine waits, as it does without a tape
+            return 2
+        end
+        while tapePos <= #tapeBytes and tapeBytes[tapePos] <> SYNC_BYTE do
             tapePos += 1
         end
         regPC = GETSYNC_END
@@ -57,6 +163,10 @@ func tapeTrap(pc)
     end
     if pc <> READBYTE then
         return nil
+    end
+    if tapeBytes == nil then
+        regPC = pc
+        return 2
     end
     var b = 0
     if tapePos <= #tapeBytes then
@@ -72,25 +182,27 @@ func tapeTrap(pc)
     return 2
 end
 
-## Puts a tape in the drive, at its start. The ROM must be in place: its two routines are replaced.
+## The three routines are replaced from power-on: a CSAVE writes whether or not there is a tape, and a CLOAD may ask for a program that was saved.
+## The ROM must be in place.
+func tapeTraps()
+    trapped = {}
+    plantTrap(GETSYNC)
+    plantTrap(READBYTE)
+    plantTrap(PUTBYTE)
+    trapHook = tapeTrap
+    recBytes = []
+    recMark = nil
+    recTotal = nil
+end
+
+## Puts a tape in the drive, at its start.
 func tapeInsert(bytes)
-    tapeEject()
     tapeBytes = bytes
     tapePos = 1
-    tapeSaved = [mem[GETSYNC + 1], mem[READBYTE + 1]]
-    mem[GETSYNC + 1] = HALT
-    mem[READBYTE + 1] = HALT
-    trapHook = tapeTrap
 end
 
 func tapeEject()
-    if tapeSaved <> nil then
-        mem[GETSYNC + 1] = tapeSaved[1]
-        mem[READBYTE + 1] = tapeSaved[2]
-    end
-    tapeSaved = nil
     tapeBytes = nil
-    trapHook = nil
 end
 
 ## Whether the tape has been read to its end.
