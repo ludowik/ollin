@@ -7,6 +7,7 @@
 #include <cstring>
 #include <memory>
 #include <raylib.h>
+#include <rlgl.h>
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
@@ -489,6 +490,9 @@ static int img_from_pattern(CallCtx& ctx) {
     return ctx.ret(make_handle(id, w, h, &hnd));
 }
 
+static bool s_resume_frame = false;
+static Matrix s_frame_modelview;
+
 static int img_begin(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     static constexpr const char* FN = "image.beginDraw";
@@ -500,6 +504,10 @@ static int img_begin(CallCtx& ctx) {
     pixels_close(h);
     h.gpu_dirty = true;   // the GPU drawing will diverge from the CPU shadow, so it resyncs on the next pixel access
     h.gpu_flipped = true;
+    // Called inside draw(), the render texture is a block nested in the frame's own: remember how to come back to it.
+    s_resume_frame = gfx_frame_target_bound();
+    if (s_resume_frame)
+        s_frame_modelview = rlGetMatrixModelview();
     BeginTextureMode(h.rtt);
     return ctx.ret(Value{});
 }
@@ -510,6 +518,10 @@ static int img_end(CallCtx& ctx) {
     (void)args;
     (void)argc;
     EndTextureMode();
+    if (s_resume_frame) {
+        s_resume_frame = false;
+        gfx_resume_frame_target(s_frame_modelview);
+    }
     return ctx.ret(Value{});
 }
 

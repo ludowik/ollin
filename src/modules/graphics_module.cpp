@@ -1734,6 +1734,57 @@ static void draw_interface() {
     engine_text_run_end();
 }
 
+// Binds the frame's render target and installs the projection draw() works in. Also the way back from a nested render texture
+// (image.beginDraw inside draw()): raylib's EndTextureMode returns to the SCREEN, not to the target that was bound before.
+static bool s_frame_target_bound = false;
+static void bind_frame_target() {
+    BeginTextureMode(s_target);   // binds the FBO; does NOT clear
+    // The RT is at physical resolution, but BeginTextureMode installed a projection in physical
+    // pixels. We replace it with the LOGICAL extents, origin at the top left as raylib does, so
+    // draw() keeps logical coordinates over [0,w]×[0,h] while rendering at full physical
+    // resolution. This goes on the PROJECTION and not the modelview, so it survives
+    // gfx.resetTransform.
+    rlMatrixMode(RL_PROJECTION);
+    rlLoadIdentity();
+    // Under a viewport the extents are the VIRTUAL ones, so draw() works in that space while the
+    // texture keeps the device's resolution: a scaled-up sprite stays crisp (its texture is
+    // sampled NEAREST) and text stays smooth.
+    //
+    // The DEPTH window is deliberately wide, and raylib's own 2D is not. rlgl gives every 2D
+    // vertex the batch's layering depth, which starts at -1, and raylib's near/far of 0..1 puts
+    // the drawing flat against the far wall of a window ONE unit deep — so anything that moved
+    // a vertex in z fell out of it. A rotation about X or Y turns the shape's own extent into
+    // depth (20 degrees about X sends a y of 25 to a z of 8.5), which is why one used to clip a
+    // 2D drawing away but for a thin band. Straddling the drawing plane by the area's own size
+    // leaves room for any out-of-plane turn of any shape that fits on screen, and a card can be
+    // flipped with rotateY. It costs nothing and changes no existing drawing: the 2D pass runs
+    // with the depth TEST OFF (EndMode3D disables it), so the layering depth only ever decided
+    // clipping, never what covers what — that stays the order things are drawn in.
+    int draw_w = (s_view_w > 0 ? s_view_w : s_logicalW);
+    int draw_h = (s_view_w > 0 ? s_view_h : s_logicalH);
+    // At least 1 deep: gfx.canvas does not refuse a size of zero the way gfx.viewport
+    // does, and a span of zero would divide by far - near in the ortho matrix, leaving a NaN
+    // projection that draws nothing at all.
+    double span = (draw_w + draw_h > 0 ? (double)(draw_w + draw_h) : 1.0);
+    rlOrtho(0, draw_w, draw_h, 0, -span, span);
+    rlMatrixMode(RL_MODELVIEW);
+    rlLoadIdentity();
+}
+
+bool gfx_frame_target_bound() {
+    return s_frame_target_bound;
+}
+
+void gfx_resume_frame_target(const Matrix& modelview) {
+    bind_frame_target();
+    rlMultMatrixf(MatrixToFloat(modelview));
+    // rlMatrixMode, which every Begin/EndTextureMode calls, points rlgl's current matrix back at the modelview: inside a gfx.push
+    // it should be the transform that translate and pop work on, or the pop restores the wrong one and the translation of the
+    // push is left behind, growing a little every frame. A push and a pop put the pointer where it belongs, and change nothing else.
+    rlPushMatrix();
+    rlPopMatrix();
+}
+
 static void render_frame(const Value& draw_fn, bool* tex, bool* drawing) {
     *tex = false;
     *drawing = false;
@@ -1747,40 +1798,12 @@ static void render_frame(const Value& draw_fn, bool* tex, bool* drawing) {
     s_frame_dt = interrupted ? 0.0 : (now - s_last_frame_time);
     s_last_frame_time = now;
     if (s_target_ready) {
-        BeginTextureMode(s_target);   // binds the FBO; does NOT clear
+        bind_frame_target();
+        s_frame_target_bound = true;
         *tex = true;
-        // The RT is at physical resolution, but BeginTextureMode installed a projection in physical
-        // pixels. We replace it with the LOGICAL extents, origin at the top left as raylib does, so
-        // draw() keeps logical coordinates over [0,w]×[0,h] while rendering at full physical
-        // resolution. This goes on the PROJECTION and not the modelview, so it survives
-        // gfx.resetTransform.
-        rlMatrixMode(RL_PROJECTION);
-        rlLoadIdentity();
-        // Under a viewport the extents are the VIRTUAL ones, so draw() works in that space while the
-        // texture keeps the device's resolution: a scaled-up sprite stays crisp (its texture is
-        // sampled NEAREST) and text stays smooth.
-        //
-        // The DEPTH window is deliberately wide, and raylib's own 2D is not. rlgl gives every 2D
-        // vertex the batch's layering depth, which starts at -1, and raylib's near/far of 0..1 puts
-        // the drawing flat against the far wall of a window ONE unit deep — so anything that moved
-        // a vertex in z fell out of it. A rotation about X or Y turns the shape's own extent into
-        // depth (20 degrees about X sends a y of 25 to a z of 8.5), which is why one used to clip a
-        // 2D drawing away but for a thin band. Straddling the drawing plane by the area's own size
-        // leaves room for any out-of-plane turn of any shape that fits on screen, and a card can be
-        // flipped with rotateY. It costs nothing and changes no existing drawing: the 2D pass runs
-        // with the depth TEST OFF (EndMode3D disables it), so the layering depth only ever decided
-        // clipping, never what covers what — that stays the order things are drawn in.
-        int draw_w = (s_view_w > 0 ? s_view_w : s_logicalW);
-        int draw_h = (s_view_w > 0 ? s_view_h : s_logicalH);
-        // At least 1 deep: gfx.canvas does not refuse a size of zero the way gfx.viewport
-        // does, and a span of zero would divide by far - near in the ortho matrix, leaving a NaN
-        // projection that draws nothing at all.
-        double span = (draw_w + draw_h > 0 ? (double)(draw_w + draw_h) : 1.0);
-        rlOrtho(0, draw_w, draw_h, 0, -span, span);
-        rlMatrixMode(RL_MODELVIEW);
-        rlLoadIdentity();
         run_user_callbacks(draw_fn);
         *tex = false;
+        s_frame_target_bound = false;
         EndTextureMode();
 
         BeginDrawing();
@@ -1859,6 +1882,7 @@ static void emscripten_frame() {
         render_frame(s_run_callback, &tex, &drawing);
     } catch (const std::exception& e) {
         engine_text_run_end();     // and the text shader a failed frame left bound
+        s_frame_target_bound = false;
         if (tex)                   // close the blocks left open, without ending twice
             EndTextureMode();
         if (drawing)

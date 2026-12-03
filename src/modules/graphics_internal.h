@@ -92,6 +92,11 @@ template <int (*F)(CallCtx&)> int with_area(CallCtx& ctx) {
     return with_area_text_safe<F>(ctx);
 }
 
+// The frame's render target is bound (draw() and update() are running). image.beginDraw inside a frame needs this to put it back:
+// raylib's EndTextureMode goes to the screen, so the rest of draw() would be drawn there and the composed frame would miss it.
+bool gfx_frame_target_bound();
+void gfx_resume_frame_target(const Matrix& modelview);    // binds the frame's target again, with the modelview matrix it had
+
 // Inside a begin3d/end3d block? Defined on the 3D side, read by the 2D side's gfx.scale,
 // which must not touch the depth of a 2D drawing (see gfx_scale).
 bool gfx_in_3d();
