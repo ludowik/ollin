@@ -78,11 +78,11 @@ for p in PROGRAMS do
         var i = tapeInfo(file.read(p[2]))
         check("{p[2]} is a tape", i <> nil, true)
         check("{p[2]} is a BASIC program", i[1], TYPE_BASIC)
-        check("that starts by itself once loaded", i[2], AUTO_BASIC)
+        check("that starts by itself once loaded", i[2] <> AUTO_NONE, true)
     end
 end
 
-check("the menu lists BASIC and the tapes that are there", choiceLabels(availableEntries(PROGRAMS)).join(","), "BASIC,Colours,Circles,Music")
+check("the menu lists BASIC and the tapes that are there", choiceLabels(availableEntries(PROGRAMS)).join(","), "BASIC,Colours,Circles,Music,L'Aigle d'Or")
 
 ## ── The ROM boots ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 boot(nil)
@@ -178,6 +178,13 @@ check("without an error", onScreen("ERROR"), false)
 var tape = file.read("circles.tap")
 check("the end of the program is where the tape's header put it", mem[0x9C + 1] + mem[0x9D + 1] * 256, tape[9] * 256 + tape[10])
 
+## A tape that is not ours: the adventure game L'Aigle d'Or (Loriciels, 1984), two BASIC files, the first of which loads the second and runs.
+boot("aigle_dor.tap")
+check("the game's title screen comes up from its own two files", runUntil("APPUYEZ SUR UNE TOUCHE", 3000), true)
+check("without an error", onScreen("ERROR"), false)
+typeText(" ")
+check("a key goes through to the game, which shows its commands", runUntil("COMMANDES", 800), true)
+
 ## ── The tape goes out ────────────────────────────────────────────────────────────────────────────────────────────────────────
 tapeEject()
 check("the machine has no tape", tapeBytes, nil)
@@ -268,19 +275,20 @@ check("a halting opcode that is not a tape routine is refused with a tape in", f
 for name in savedNames() do
     forgetTape(name)
 end
-check("with nothing saved, the menu is the fixed programs", choiceLabels(menuEntries()).join(","), "BASIC,Colours,Circles,Music")
+check("with nothing saved, the menu is the fixed programs", choiceLabels(menuEntries()).join(","), "BASIC,Colours,Circles,Music,L'Aigle d'Or")
 saveTape("OLD", file.read("colours.tap"))
 saveTape("NEW", file.read("circles.tap"))
 var listed = menuEntries()
-check("a saved program is a line of the menu, the newest first", choiceLabels(listed).join(","), "BASIC,Colours,Circles,Music,NEW (saved),OLD (saved)")
-check("and the line says which program it is", listed[5][3], "NEW")
-for i = 1, 4 do
+check("a saved program is a line of the menu, the newest first", choiceLabels(listed).join(","), "BASIC,Colours,Circles,Music,L'Aigle d'Or,NEW (saved),OLD (saved)")
+var fixed = #availableEntries(PROGRAMS)
+check("and the line says which program it is", listed[fixed + 1][3], "NEW")
+for i = 1, fixed do
     check("a program that comes with the example has no saved name", listed[i][3], nil)
 end
 for i = 1, MAX_SAVED_IN_MENU + 3 do
     saveTape("EXTRA{i}", file.read("music.tap"))
 end
-check("the menu shows only the newest few", menuEntries().len(), 4 + MAX_SAVED_IN_MENU)
+check("the menu shows only the newest few", menuEntries().len(), fixed + MAX_SAVED_IN_MENU)
 
 ## A saved program, started from the menu as the program does it, loads by itself.
 powerOn(rom, savedTape("EXTRA1"))

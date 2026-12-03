@@ -13,7 +13,8 @@ const PROGRAMS = [
     ["BASIC", ""],
     ["Colours", "colours.tap"],
     ["Circles", "circles.tap"],
-    ["Music", "music.tap"]
+    ["Music", "music.tap"],
+    ["L'Aigle d'Or", "aigle_dor.tap"]
 ]
 
 ## The lines of the menu: BASIC and the tapes that are there, then the programs saved from the BASIC, the newest first. An entry is
