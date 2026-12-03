@@ -1829,6 +1829,17 @@ par rendu de l'autre — les deux moitiés de couleur étaient inversées entre 
 sont maintenant identiques. Et le rendu du Rubik (texture de fichier) comme celui d'un atlas de
 tuiles sont **inchangés à l'octet**, `uFlipV` valant 0 : `abs(0 - v)` est exactement `v`.
 
+## `image.beginDraw` DANS `draw()` (un bloc de rendu imbriqué dans la trame)
+
+Raylib ne sait pas imbriquer `BeginTextureMode` : `EndTextureMode` rend la main à l'ÉCRAN, pas à la cible qui était liée, et il
+repositionne le pointeur de matrice courante de rlgl sur la modelview. Un programme qui tient une image en cache et la met à jour
+depuis `draw()` (l'émulateur Oric) voyait donc, à chaque image mise à jour, le reste de la trame dessiné sur l'écran puis recouvert par
+la composition : un clignotement noir. `img_end` rend maintenant la cible de la trame (`gfx_frame_target_bound`,
+`gfx_resume_frame_target`, graphics_internal.h) avec la modelview d'avant, et rétablit le pointeur par un `rlPushMatrix`/`rlPopMatrix`
+— sans cela, un `gfx.pop` suivant restaurait la mauvaise matrice et la translation du `push` s'accumulait d'une trame à l'autre
+(tout disparaissait hors de l'écran). Gardé par `tests/gfx_image_frame_test.ol` (Xvfb) ; invisible au harnais de capture ordinaire :
+c'est une mesure des trames, pas une capture, qui l'a montré (cf. l'échantillonnage par `requestAnimationFrame` de la vue `run`).
+
 ## Viewport (résolution virtuelle, `gfx.viewport`)
 
 `gfx.viewport(w, h)` fait dessiner le script dans un champ de `w × h`, que le moteur met à

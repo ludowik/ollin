@@ -399,7 +399,7 @@ pre:hover .code-actions,
   <div class="logo">
     <h1>Ollin</h1>
     <p>Documentation</p>
-    <p style="font-size:0.72em;color:var(--muted);margin-top:4px">Version: <span data-build-date>2026-12-02 21:39</span></p>
+    <p style="font-size:0.72em;color:var(--muted);margin-top:4px">Version: <span data-build-date>2026-12-03 11:37</span></p>
   </div>
   <div class="section-label">Getting started</div>
   <a href="#intro">Introduction</a>
@@ -460,7 +460,7 @@ pre:hover .code-actions,
 <main>
 
 <div class="hero">
-  <h1>Ollin <span data-build-date style="font-size:0.34em;font-weight:600;color:var(--text-dim);letter-spacing:0;vertical-align:middle;margin-left:8px">2026-12-02 21:39</span></h1>
+  <h1>Ollin <span data-build-date style="font-size:0.34em;font-weight:600;color:var(--text-dim);letter-spacing:0;vertical-align:middle;margin-left:8px">2026-12-03 11:37</span></h1>
   <p class="subtitle">Minimal · Expressive · Dynamically typed · Compiled · Embeddable</p>
 
   <div class="badges">
@@ -3166,7 +3166,7 @@ image.endDraw()
     <tr><td><code>image.create(w, h)</code></td><td>Creates an empty w×h render texture — it returns a handle. It needs an active GL context.</td></tr>
     <tr><td><code>image.fromPattern(rows [, palette])</code></td><td>A sprite from a text pattern: one string per row, <code>.</code> and a space transparent, every other character opaque white — or taken from <code>palette</code>, a map of one character to a <code>Color</code>: <code>{"#": palette.WHITE, "o": Color(1, 0.4, 0.4)}</code>. It returns a handle like <code>image.create</code>. Rows of unequal length are <strong>refused</strong>, as is a character absent from the palette, which is named with its row and column — a stray letter in ASCII art is invisible to the eye. Textures are sampled NEAREST, so a sprite scaled up stays crisp.</td></tr>
     <tr><td><code>image.beginDraw(handle)</code></td><td>Redirects the rendering into the render texture, the counterpart of <code>BeginTextureMode</code></td></tr>
-    <tr><td><code>image.endDraw()</code></td><td>Ends the off-screen rendering and restores the default target</td></tr>
+    <tr><td><code>image.endDraw()</code></td><td>Ends the off-screen rendering and gives back the target that was active at <code>beginDraw</code>: the screen's, or the frame <code>draw()</code> is drawing (a picture kept between frames can be updated from <code>draw()</code>, and what follows is drawn in the frame, with the transform that was in force)</td></tr>
     <tr><td><code>image.draw(handle, x, y [, w, h [, tint]])</code></td><td>Draws the texture; an explicit <code>tint</code> (a Color object) wins, otherwise the global <code>gfx.tint</code> applies. The anchoring follows <code>gfx.spriteMode</code>, as <code>gfx.sprite</code> does</td></tr>
     <tr><td><code>image.filter(handle, mode)</code></td><td>How the texture is sampled when it is drawn bigger or smaller than it is: <code>"nearest"</code> (the default, each pixel stays a square: what pixel art wants), <code>"linear"</code> (neighbouring pixels are blended: what a picture stretched over a surface wants) or <code>"mipmap"</code> (linear, plus smaller copies of the picture, so that one seen from afar is averaged instead of sparkling, and sampling along the stretched direction, so that one seen at a slant stays sharp). The copies are redone when the pixels are written with <code>endPixels</code>, but not after <code>beginDraw</code>: call it again then. Any other mode is an error</td></tr>
     <tr><td><code>image.free(handle)</code></td><td>Frees the texture's GPU resources</td></tr>
