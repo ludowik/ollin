@@ -25,6 +25,20 @@ check("down goes to the line below", moveChoice("down", 2, 4), 3)
 check("and stops at the last", moveChoice("down", 4, 4), 4)
 check("another key moves nothing", moveChoice("return", 2, 4), nil)
 
+var groups = ["", "Demos", "Demos", "Games"]
+var gx, gy, gw, gh = choiceRect(1, groups)
+check("the first button, without a group, is where it is without groups", gy, y)
+var gx2, gy2, gw2, gh2 = choiceRect(2, groups)
+check("the first of a group is lower by the room of its title", gy2, y2 + GROUP_ROOM)
+var gx3, gy3, gw3, gh3 = choiceRect(3, groups)
+check("the second of it has no title of its own", gy3 - gy2, 68)
+var gx4, gy4, gw4, gh4 = choiceRect(4, groups)
+check("the next group has its title", gy4 - gy3, 68 + GROUP_ROOM)
+check("a title begins the group and no other line", startsGroup(1, groups) == false and startsGroup(2, groups) and startsGroup(3, groups) == false and startsGroup(4, groups), true)
+check("a point is found on the buttons as laid out with groups", choiceAt(gx4 + 5, gy4 + 5, 4, groups), 4)
+check("a point on the title is on no button", choiceAt(gx2 + 5, gy2 - 5, 4, groups), nil)
+check("the groups of a list are the third element of its entries, blank for none", choiceGroups([["A", ""], ["B", "f", "G"]]).join(","), ",G")
+
 var entries = [["A", ""], ["B", "choices_test.ol"], ["C", "no_such_file.bin"]]
 check("the labels of the entries", choiceLabels(entries).join(","), "A,B,C")
 check("an entry is offered when it needs no file or its file is there", choiceLabels(availableEntries(entries)).join(","), "A,B")

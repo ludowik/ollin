@@ -44,10 +44,10 @@ end
 func startProgram(i)
     try
         var tape = nil
-        if entries[i][3] <> nil then
-            tape = savedTape(entries[i][3])
+        if entries[i][4] <> nil then
+            tape = savedTape(entries[i][4])
             if tape == nil then
-                throw "the program {entries[i][3]} cannot be read"
+                throw "the program {entries[i][4]} cannot be read"
             end
         elseif entries[i][2] <> "" then
             tape = file.read(entries[i][2])
@@ -173,10 +173,10 @@ func draw()
     end
     if inMenu then
         var hint = "up and down, then return - or touch a line"
-        if entries[choice][3] <> nil then
+        if entries[choice][4] <> nil then
             hint = "delete forgets the saved program"
         end
-        drawChoices("OLLIN ORIC", "choose a program", choiceLabels(entries), choice, hint)
+        drawChoices("OLLIN ORIC", "choose a program", choiceLabels(entries), choice, hint, choiceGroups(entries))
         return
     end
     if ulaDirty() then
@@ -208,7 +208,7 @@ func tap(x, y)
     if problem <> nil then
         backToMenu()
     elseif inMenu then
-        var i = choiceAt(x, y, #entries)
+        var i = choiceAt(x, y, #entries, choiceGroups(entries))
         if i <> nil then
             choice = i
             startProgram(i)
@@ -260,8 +260,8 @@ func keyboard.pressed(key)
             choice = moved
         elseif key == "return" or key == "space" then
             startProgram(choice)
-        elseif (key == "delete" or key == "backspace") and entries[choice][3] <> nil then
-            forgetTape(entries[choice][3])
+        elseif (key == "delete" or key == "backspace") and entries[choice][4] <> nil then
+            forgetTape(entries[choice][4])
             entries = menuEntries()
             choice = math.min(choice, #entries)
         end

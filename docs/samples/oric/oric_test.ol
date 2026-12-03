@@ -120,7 +120,7 @@ check("with it on, letters are capitals", onScreen("  BB"), true)
 check("no key stays down", keyRows.join(","), "0,0,0,0,0,0,0,0")
 
 ## ── The tapes ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-boot("colours.tap")
+boot("tapes/colours.tap")
 check("the traps are planted in the ROM", mem[GETSYNC + 1], HALT)
 check("the tape is read to its end", runUntilTapeRead(3000), true)
 runFrames(100)
@@ -137,14 +137,14 @@ end
 check("each line of it is in its own ink: an attribute cell before the text", seenInks.join(","), "1,2,3,4,5,6,7")
 
 ## A BASIC program that does not run by itself is run once it is loaded, after a pause.
-var plain = file.read("colours.tap")
+var plain = file.read("tapes/colours.tap")
 plain[8] = AUTO_NONE
 powerOn(rom, plain)
 check("a tape without the auto-run flag is read to its end", runUntilTapeRead(3000), true)
 check("and its program is not running yet", onScreen("COLOUR"), false)
 check("until a RUN is typed for it", runUntil("COLOUR  7", 800), true)
 
-loadTape("music.tap")
+loadTape("tapes/music.tap")
 var volume = 0
 var period = 0
 for i = 1, 1200 do
@@ -158,7 +158,7 @@ end
 check("the music program sets a note on the sound chip", volume <> 0, true)
 check("with a period", period <> 0, true)
 
-loadTape("circles.tap")
+loadTape("tapes/circles.tap")
 var inked = 0
 for i = 1, 3000 do
     runFrames(1)
@@ -175,11 +175,11 @@ end
 check("the circles program draws in the hires screen", inked > 4, true)
 check("and ends cleanly: nothing runs on past its last line", runUntil("Ready", 3000), true)
 check("without an error", onScreen("ERROR"), false)
-var tape = file.read("circles.tap")
+var tape = file.read("tapes/circles.tap")
 check("the end of the program is where the tape's header put it", mem[0x9C + 1] + mem[0x9D + 1] * 256, tape[9] * 256 + tape[10])
 
 ## A tape that is not ours: the adventure game L'Aigle d'Or (Loriciels, 1984), two BASIC files, the first of which loads the second and runs.
-boot("aigle_dor.tap")
+boot("games/aigle_dor.tap")
 check("the game's title screen comes up from its own two files", runUntil("APPUYEZ SUR UNE TOUCHE", 3000), true)
 check("without an error", onScreen("ERROR"), false)
 typeText(" ")
@@ -266,7 +266,7 @@ keyRows[5] = 0
 check("and goes away when it is released", (read8(0x300) >> 3) & 1, 0)
 
 ## A halting opcode of the program, not the tape's, is still refused while a tape is in the drive.
-boot("colours.tap")
+boot("tapes/colours.tap")
 regPC = 0x0200
 mem[0x0201] = 0x02
 check("a halting opcode that is not a tape routine is refused with a tape in", failure(func() step() end), "illegal opcode 02 at 0200")
@@ -276,17 +276,18 @@ for name in savedNames() do
     forgetTape(name)
 end
 check("with nothing saved, the menu is the fixed programs", choiceLabels(menuEntries()).join(","), "BASIC,Colours,Circles,Music,L'Aigle d'Or")
-saveTape("OLD", file.read("colours.tap"))
-saveTape("NEW", file.read("circles.tap"))
+saveTape("OLD", file.read("tapes/colours.tap"))
+saveTape("NEW", file.read("tapes/circles.tap"))
 var listed = menuEntries()
 check("a saved program is a line of the menu, the newest first", choiceLabels(listed).join(","), "BASIC,Colours,Circles,Music,L'Aigle d'Or,NEW (saved),OLD (saved)")
+check("the lines are listed in groups: the demos, the games, then the saved programs", choiceGroups(listed).join(","), ",Demos,Demos,Demos,Games,Saved,Saved")
 var fixed = #availableEntries(PROGRAMS)
-check("and the line says which program it is", listed[fixed + 1][3], "NEW")
+check("and the line says which program it is", listed[fixed + 1][4], "NEW")
 for i = 1, fixed do
-    check("a program that comes with the example has no saved name", listed[i][3], nil)
+    check("a program that comes with the example has no saved name", listed[i][4], nil)
 end
 for i = 1, MAX_SAVED_IN_MENU + 3 do
-    saveTape("EXTRA{i}", file.read("music.tap"))
+    saveTape("EXTRA{i}", file.read("tapes/music.tap"))
 end
 check("the menu shows only the newest few", menuEntries().len(), fixed + MAX_SAVED_IN_MENU)
 
