@@ -64,6 +64,8 @@ export function installTextInput(canvas) {
   let composing = false
   let dismissed = false     // the user took the focus away (the "done" key of a phone, a swipe): the engine ends a field's edit
   let closing = false       // hide() and reset() blur the sink themselves, which is no dismissal
+  let peak = 0              // the largest share of the canvas the keyboard has hidden since it came (covered())
+  let lastShare = 0
   let askedAt = -Infinity   // when show() found no armed sink and left its request to the next touchend
   const ASK_LIFETIME = 1500 // ms: a request that old is no tap's, and the touchend of a later tap must not answer it
 
@@ -94,7 +96,10 @@ export function installTextInput(canvas) {
     ' sink=' + focused() + ' covered=' + api.covered().toFixed(2))
   const onResize = () => {
     noteViewport('resize')
-    if (frozen && orientation() !== frozen.orientation) thaw()
+    if (frozen && orientation() !== frozen.orientation) {
+      thaw()
+      peak = 0
+    }
   }
   const onVisualResize = () => noteViewport('visual resize')
   window.addEventListener('resize', onResize)
@@ -127,11 +132,23 @@ export function installTextInput(canvas) {
     // The share, from 0 to 1, of the bottom of the canvas that the keyboard hides: what is below the bottom of the visual
     // viewport, which is the part of the page the keyboard has not taken. 0 while there is no keyboard.
     covered() {
-      if (!vv || !shown || !focused()) return 0
+      if (!vv || !shown || !focused()) {
+        peak = 0
+        return 0
+      }
       const box = canvas.getBoundingClientRect()
       if (!(box.height > 0)) return 0
       const hidden = box.bottom - (vv.offsetTop + vv.height)
-      return hidden > 1 ? Math.min(1, hidden / box.height) : 0
+      const share = hidden > 1 ? Math.min(1, hidden / box.height) : 0
+      // A phone moves the visible area a little while one types (the bar over the keyboard, a scroll): a picture fitted to it would
+      // breathe with every key. The largest share seen since the keyboard came is kept until it goes or the phone turns.
+      if (share > peak) peak = share
+      if (Math.abs(share - lastShare) > 0.005) {
+        lastShare = share
+        note('covered ' + share.toFixed(3) + ' (kept ' + peak.toFixed(3) + ') visual ' + Math.round(vv.height) + ' top ' + Math.round(vv.offsetTop) +
+          ' canvas bottom ' + Math.round(box.bottom))
+      }
+      return peak
     },
 
     // The last lines of what the page saw, as one text.
