@@ -114,19 +114,34 @@ func hostHolds(name)
     return keyboard <> nil and keyboard.isDown(name)
 end
 
-func followHost(names, allowed)
+## Follows the host's keys of `names`: one goes down on the matrix when the host's does, and up when it lets go. With `ordered`, a key that goes down
+## while typed characters are still waiting takes its turn behind them, as a pulse of its own, instead of overtaking them: a Return pressed right
+## after a fast line would otherwise run the line before its last characters were typed.
+func followHost(names, allowed, ordered)
     for name in names do
         var down = allowed and hostHolds(name)
-        if down <> (heldKeys[name] == true) then
-            heldKeys[name] = down
-            pressKey(name, down)
+        var state = heldKeys[name]          ## nil or false: not down; true: down on the matrix; "queued": went down behind the typed characters
+        if down and not state then
+            if ordered and keysBusy() then
+                var key = KEY_AT[name]
+                typedQueue.push([key[1], key[2], false])
+                heldKeys[name] = "queued"
+            else
+                heldKeys[name] = true
+                pressKey(name, true)
+            end
+        elseif state and not down then
+            if state == true then
+                pressKey(name, false)
+            end
+            heldKeys[name] = false
         end
     end
 end
 
 func anyHeld(names)
     for name in names do
-        if heldKeys[name] == true then
+        if heldKeys[name] then
             return true
         end
     end
@@ -134,12 +149,12 @@ func anyHeld(names)
 end
 
 func keysTick()
-    followHost(HELD, true)
+    followHost(HELD, true, true)
     var ctrlChord = hostHolds("ctrl") and not hostHolds("alt")
-    followHost(HELD_WITH_CTRL, ctrlChord)
+    followHost(HELD_WITH_CTRL, ctrlChord, false)
     var withKey = anyHeld(HELD)
-    followHost(["shift", "alt"], withKey)
-    followHost(["ctrl"], withKey or (ctrlChord and anyHeld(HELD_WITH_CTRL)))
+    followHost(["shift", "alt"], withKey, false)
+    followHost(["ctrl"], withKey or (ctrlChord and anyHeld(HELD_WITH_CTRL)), false)
     if pulse <> nil then
         pulseFrames -= 1
         if pulseFrames <= 0 then
