@@ -45,8 +45,10 @@ export function installTextInput(canvas) {
   sink.setAttribute('spellcheck', 'false')
   sink.setAttribute('role', 'textbox')
   sink.setAttribute('aria-label', 'Text typed to the running program')
-  // Small and nearly invisible, with a 16px font so that iOS does not zoom the page when it takes the focus.
-  sink.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:1px;padding:0;margin:0;border:0;opacity:0.01;' +
+  // Small and nearly invisible, with a 16px font so that iOS does not zoom the page when it takes the focus. At the TOP: when the keyboard
+  // comes, iOS scrolls the page to bring the focused element above it, and an element at the bottom made the whole page (the bar and the
+  // picture) slide up by a few lines on every key.
+  sink.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;padding:0;margin:0;border:0;opacity:0.01;' +
     'font-size:16px;color:transparent;background:transparent;caret-color:transparent;outline:none;overflow:hidden'
   document.body.appendChild(sink)
 
