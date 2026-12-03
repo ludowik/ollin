@@ -92,23 +92,18 @@ end
 
 ## The controls for a touch screen, under the picture: two rows of keys the system keyboard has not, and the one that raises it.
 const ROW1 = [["KBD", ""], ["ESC", "escape"], ["CTRL", "ctrl"], ["DEL", "backspace"], ["RET", "return"], ["MENU", ""]]
-const ROW2 = [["<", "left"], ["^", "up"], ["v", "down"], [">", "right"], ["SPACE", "space"]]
+const ROW2 = [["<", "left"], ["^", "up"], ["v", "down"], [">", "right"], ["SPACE", "space"], ["CAPS", ""]]
 const ROWS = [ROW1, ROW2]
 
 func stripHeight()
     return math.clamp(SIZE * 0.1, 40, 56)
 end
 
-## The rectangle of button `n` of row `row` (1 or 2); the last of the second row is two cells wide.
+## The rectangle of button `n` of row `row` (1 or 2): six cells to a row.
 func buttonRect(row, n)
     var cell = W / 6
     var h = stripHeight()
-    var y = H - (3 - row) * h - 4
-    var w = cell
-    if row == 2 and n == 5 then
-        w = cell * 2
-    end
-    return (n - 1) * cell + 2, y, w - 4, h - 4
+    return (n - 1) * cell + 2, H - (3 - row) * h - 4, cell - 4, h - 4
 end
 
 func buttonAt(x, y)
@@ -169,7 +164,7 @@ func draw()
     if touchSeen then
         drawStrip()
     elseif elapsedTime < 8 then
-        label("type on the keyboard; tab is the program menu", CX, H - 16, 13, Color(1, 0.5), "center")
+        label("type on the keyboard; F2 is the caps lock, tab the program menu", CX, H - 16, 13, Color(1, 0.5), "center")
     end
 end
 
@@ -209,6 +204,8 @@ func press(id, x, y)
         keyboard.show()
     elseif b[1] == "MENU" then
         backToMenu()
+    elseif b[1] == "CAPS" then
+        toggleCaps()
     else
         holding[id] = b[2]
         pressKey(b[2], true)
@@ -237,6 +234,8 @@ func keyboard.pressed(key)
         end
     elseif key == "tab" then
         backToMenu()
+    elseif key == "f2" then
+        toggleCaps()
     end
 end
 

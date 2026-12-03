@@ -9,9 +9,12 @@
 ##    CTRL combination produces is no text;
 ##  - a character typed (`keyboard.typed`, which a phone's keyboard also gives) is pressed on the matrix for a few frames, with SHIFT when the Oric
 ##    needs it for it. This is the only way in for the characters the host has no key name for, and it is the same on a phone as on a desktop.
-## The case of a letter is ignored: BASIC wants capitals, and the Oric makes them from the plain key while its CAPS lock is on.
+## The case of a letter typed follows the Oric's CAPS lock, which it shows at the right of its status line: while it is on, a letter comes out capital
+## from the plain key (BASIC wants capitals, and shift does not change that); while it is off, a capital letter is made with shift and a small one
+## from the plain key. `toggleCaps` presses CTRL+T, which is how the machine switches it, since the host's own CTRL+T belongs to the browser.
 
 import "machine.ol"
+import "ula.ol"
 
 ## [row, column] of each key.
 const KEY_AT = {
@@ -77,11 +80,25 @@ func keysBusy()
     return #typedQueue > 0 or pulse <> nil or pulseFrames <> 0
 end
 
-## Queues a text to be typed (a newline is RETURN): a character the Oric cannot make is dropped.
+## Whether the Oric's CAPS lock is on: "CAPS" is written at the end of the first row of its screen.
+func capsOn()
+    var at = TEXT_SCREEN + 36 + 1
+    return mem[at] == 0x43 and mem[at + 1] == 0x41 and mem[at + 2] == 0x50 and mem[at + 3] == 0x53
+end
+
+## Switches the CAPS lock, as the machine does for CTRL+T, once the characters already typed are through.
+func toggleCaps()
+    var t = KEY_AT["t"]
+    typedQueue.push([t[1], t[2], false, true, false])
+end
+
+## Queues a text to be typed (a newline is RETURN): a character the Oric cannot make is dropped. A pulse is [row, column, shift, ctrl, capital]: a
+## capital letter takes shift when it goes down if the CAPS lock is off by then.
 func typeText(text)
     var n = text.len()
     for i = 1, n do
         var ch = text.substr(i, 1)
+        var capital = ch <> ch.lower()
         var shift = false
         if ch == " " then
             ch = "space"
@@ -94,15 +111,21 @@ func typeText(text)
         end
         var key = KEY_AT[ch.lower()]
         if key <> nil then
-            typedQueue.push([key[1], key[2], shift])
+            typedQueue.push([key[1], key[2], shift, false, capital])
         end
     end
 end
 
 func pressPulse(p, down)
+    if down and p[5] == true and not capsOn() then
+        p[3] = true
+    end
     setKey(p[1], p[2], down)
     if p[3] then
-        setKey(4, 4, down)
+        pressKey("shift", down)
+    end
+    if p[4] then
+        pressKey("ctrl", down)
     end
 end
 

@@ -106,6 +106,18 @@ check("a line with a colon, an equal sign and a plus", onScreen(" 200"), true)
 enter("PRINT 1;2", 60)
 check("a semicolon", onScreen(" 1  2"), true)
 
+check("the CAPS lock is on at power-on", capsOn(), true)
+toggleCaps()
+runFrames(60)
+check("toggleCaps switches it off", capsOn(), false)
+enter("PRINT " + QUOTE + "aA" + QUOTE, 80)
+check("with it off, small and capital letters come out as typed", onScreen("  aA"), true)
+toggleCaps()
+runFrames(60)
+check("and it switches back on", capsOn(), true)
+enter("PRINT " + QUOTE + "bB" + QUOTE, 80)
+check("with it on, letters are capitals", onScreen("  BB"), true)
+
 check("no key stays down", keyRows.join(","), "0,0,0,0,0,0,0,0")
 
 ## ── The tapes ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
