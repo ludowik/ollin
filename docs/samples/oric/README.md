@@ -9,7 +9,7 @@ An Oric Atmos with 48 KB written entirely in Ollin, running the machine's own BA
   keyboard matrix, the IRQ line.
 - `ula.ol`: the video chip, as a function from the screen memory to runs of colour.
 - `keys.ol`: the host's keyboard onto the matrix. A key that makes text comes in as the character typed (which a phone gives too), pressed with the shift the Oric needs for it; the keys without text (arrows, return, escape, backspace) are held as long as the host holds them.
-- `tape.ol` and `programs.ol`: the .tap files and the list of programs.
+- `tape.ol`, `saves.ol` and `programs.ol`: the .tap files (read and written), the programs saved from the BASIC, and the list of programs.
 - `session.ol`: power-on and what goes on from image to image (the boot, the tape's `CLOAD` and `RUN`), without a screen: the tests run it as it is.
 - `oric.ol`: the screen, the touch controls, the program menu and the sound output.
 
@@ -45,6 +45,22 @@ COLOURS                                         CIRCLES                        M
 ```
 
 (`INK` alone would not do for the colours: on the Oric it recolours the whole text screen, so each line writes its own attribute with an ESC sequence.)
+
+## Saving a program
+
+`CSAVE"NAME"` works as on the machine, and the program is kept in the browser's storage (the `data` module: a file beside the script when run
+natively), with nothing to download. The ROM's routine that sends a byte to the tape is replaced like the two that read (`tape.ol`), so the
+bytes of the .tap file are collected as the ROM writes them, until the file's own header says it is complete; `saves.ol` keeps it as hexadecimal
+text under the program's name. The program then comes back by:
+- `CLOAD"NAME"`, from a running BASIC: the name the ROM asks for is read from its memory and a saved program of that name is read in place of what is in
+  the drive;
+- the program menu, which lists the five newest saved programs after the fixed ones; one started from there loads by itself, and is run if its header
+  does not ask for that (a plain `CSAVE` does not). With the keyboard, delete or backspace on a saved line forgets it. A save of a name already
+  kept replaces it, and the oldest of 24 go first. A saved program is also what `CLOAD"NAME"` finds when it is no longer in the menu.
+
+Not done: a way to export a saved program as a .tap file for another emulator, or to import one (the bytes are exactly a .tap file, so it is a matter
+of a download and an upload, which this example does not have), a way to forget one by touch, and a `CLOAD` that finds a name on a fixed tape other
+than the one in the drive. `CSAVE` of a machine code program (`CSAVE"X",A#...,E#...`) goes through the same routine and the same header, and was not tried.
 
 To add a tape of your own, put its `.tap` file beside the program (in the browser, a resource of the project) and add a line to the list of
 `programs.ol`. A tape is read through the ROM's routines, so a tape with a machine code program or a header the ROM does not like behaves as it
@@ -82,7 +98,7 @@ no line-by-line comparison with another renderer was made, and nothing was measu
 timing of an attribute inside a line, and the colours (pure 0/1 levels of red, green and blue; a real monitor differs). The picture is 240 x 224,
 the visible area of the ULA's 50 Hz frame, without borders. A frame is 20,000 cycles, which this emulation counts and does not time to the line.
 
-**The tape** is checked end to end: each of the three tapes is loaded with `CLOAD""` in `oric_test.ol` and does its work (the colour lines, circles in
+**The tape** is checked end to end, in both directions: a typed program is saved, forgotten by `NEW`, loaded back by name and run; the file the ROM writes is the length its header says, and holds the program's bytes as the BASIC keeps them. Reading: each of the three tapes is loaded with `CLOAD""` in `oric_test.ol` and does its work (the colour lines, circles in
 the hires memory, a note on the chip). Not checked: a tape that is not ours, and the pulses of a real cassette (there are none here).
 
 `cpu6502_test.ol`, `ula_test.ol`, `keys_test.ol`, `oric_test.ol`, `../lib/via6522_test.ol` and `../lib/psg_test.ol` check that the code does what
