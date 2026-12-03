@@ -26,9 +26,9 @@ A program menu starts the BASIC prompt or one of the tapes. A `.tap` file is the
 data), without the pulses. The tape routines of the ROM wait for pulses on the VIA, which this machine does not make; so, as the other emulators do
 ("turbo tape"), a halting opcode is planted at the start of the two routines (the one that looks for the sync, E735, and the one that reads a
 byte, E6C9) and `tape.ol` does what they would have done, from the bytes. The ROM's own `CLOAD""` does the rest: the messages, the name, the
-load. Starting a tape types `CLOAD""` once the machine is at its prompt; the three tapes have the auto-run flag, so the ROM runs the program itself.
+load. Starting a tape types `CLOAD""` once the machine is at its prompt; all four tapes have the auto-run flag, so the ROM runs the program itself.
 
-`colours.tap`, `circles.tap` and `music.tap` are ours. Their BASIC programs were typed into the emulated machine by `tools/oric_tapes.ol` and the
+`aigle_dor.tap` is not ours, see below. `colours.tap`, `circles.tap` and `music.tap` are ours. Their BASIC programs were typed into the emulated machine by `tools/oric_tapes.ol` and the
 bytes the BASIC made of them were read back from its memory and wrapped in a tape by `tools/gen_oric_tapes.py` (run it from the repository root
 after building `build/ollin`; it writes the same three files). The listings:
 
@@ -61,6 +61,13 @@ text under the program's name. The program then comes back by:
 Not done: a way to export a saved program as a .tap file for another emulator, or to import one (the bytes are exactly a .tap file, so it is a matter
 of a download and an upload, which this example does not have), a way to forget one by touch, and a `CLOAD` that finds a name on a fixed tape other
 than the one in the drive. `CSAVE` of a machine code program (`CSAVE"X",A#...,E#...`) goes through the same routine and the same header, and was not tried.
+
+**`aigle_dor.tap` is L'Aigle d'Or**, the adventure game of Loriciels (1984, by Louis Marie Rocques), kept here at the owner's request to try the emulator on
+a real program, as for the ROM. It is a copy of the file `Aigle D'or, Le (1984)(Loriciels).tap` that the owner added to the repository (renamed); SHA-1
+`e8b5d417d482809a5145e1d160d01064721fe4e7`, 54,630 bytes: two BASIC files, `AIGLEDOR.1` (with the auto-run flag, it loads and runs the second) and
+`AIGLEDOR.2`. The game is a commercial product, and nothing here says that it may be redistributed: the page of the oric.org archive that lists it
+states no licence, and where the owner got the file was not checked. It runs through the ROM's own routines like our tapes: the title screen and the
+page of commands come up (`oric_test.ol`); the game itself was not played further, and its sound and its joystick were not tried.
 
 To add a tape of your own, put its `.tap` file beside the program (in the browser, a resource of the project) and add a line to the list of
 `programs.ol`. A tape is read through the ROM's routines, so a tape with a machine code program or a header the ROM does not like behaves as it
@@ -99,7 +106,7 @@ timing of an attribute inside a line, and the colours (pure 0/1 levels of red, g
 the visible area of the ULA's 50 Hz frame, without borders. A frame is 20,000 cycles, which this emulation counts and does not time to the line.
 
 **The tape** is checked end to end, in both directions: a typed program is saved, forgotten by `NEW`, loaded back by name and run; the file the ROM writes is the length its header says, and holds the program's bytes as the BASIC keeps them. Reading: each of the three tapes is loaded with `CLOAD""` in `oric_test.ol` and does its work (the colour lines, circles in
-the hires memory, a note on the chip). Not checked: a tape that is not ours, and the pulses of a real cassette (there are none here).
+the hires memory, a note on the chip). Not checked: the game beyond its first two screens, and the pulses of a real cassette (there are none here).
 
 `cpu6502_test.ol`, `ula_test.ol`, `keys_test.ol`, `oric_test.ol`, `../lib/via6522_test.ol` and `../lib/psg_test.ol` check that the code does what
 those beliefs say. They cannot tell a wrong belief: an error of understanding sits in the code and in the test alike.
