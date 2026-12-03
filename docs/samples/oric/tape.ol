@@ -54,6 +54,9 @@ func tapeTrap(pc)
         regPC = GETSYNC_END
         return 2
     end
+    if pc <> READBYTE then
+        throw "illegal opcode {HALT:02X} at {pc:04X}"
+    end
     var b = 0
     if tapePos <= #tapeBytes then
         b = tapeBytes[tapePos]
