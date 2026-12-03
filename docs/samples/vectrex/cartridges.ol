@@ -9,17 +9,6 @@ const CARTRIDGES = [
     ["Vexpawn", "game.bin"]
 ]
 
-## The lines of the menu: the entries whose file is there, or that need none.
-func cartridgeMenu()
-    var list = []
-    for c in CARTRIDGES do
-        if c[2] == "" or file.exists(c[2]) then
-            list.push(c)
-        end
-    end
-    return list
-end
-
 ## Puts `entry` in the slot; the next machineReset starts it. A refused file (too big) throws.
 func insertCartridge(entry)
     var bytes = []

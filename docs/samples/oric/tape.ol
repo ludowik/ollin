@@ -10,6 +10,7 @@
 ## the RTS at E6FB, and leaves the byte in A and at 002F, a zero at 02B1 and the carry set.
 
 import "cpu6502.ol"
+import "keys.ol"
 
 const GETSYNC = 0xE735
 const GETSYNC_END = 0xE759
@@ -18,8 +19,8 @@ const READBYTE_END = 0xE6FB
 const HALT = 0x02               ## the opcode that stands for the routine
 
 const TYPE_BASIC = 0x00
-const TYPE_CODE = 0x80
 const AUTO_NONE = 0x00
+const CLOAD_TEXT = "CLOAD" + QUOTE + QUOTE + NEWLINE      ## what is typed to load the tape in the drive
 const AUTO_BASIC = 0x80         ## a BASIC program that the ROM runs as soon as it is loaded
 
 global tapeBytes = nil          ## the tape in the drive, or nil
@@ -55,7 +56,7 @@ func tapeTrap(pc)
         return 2
     end
     if pc <> READBYTE then
-        throw "illegal opcode {HALT:02X} at {pc:04X}"
+        return nil
     end
     var b = 0
     if tapePos <= #tapeBytes then

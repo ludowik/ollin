@@ -10,14 +10,3 @@ const PROGRAMS = [
     ["Circles", "circles.tap"],
     ["Music", "music.tap"]
 ]
-
-## The lines of the menu: the entries whose file is there, or that need none.
-func programMenu()
-    var list = []
-    for p in PROGRAMS do
-        if p[2] == "" or file.exists(p[2]) then
-            list.push(p)
-        end
-    end
-    return list
-end

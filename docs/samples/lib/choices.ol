@@ -3,6 +3,7 @@
 ## the size of the area is. The program keeps the choice and the list; this file draws them and says which button a point falls on.
 
 import "gamekit.ol"
+import "area.ol"
 
 func choiceRect(i)
     var w = math.min(W - 40, 420)
@@ -12,10 +13,39 @@ end
 ## The button a point is on, among `count`, or nil.
 func choiceAt(x, y, count)
     for i = 1, count do
-        var rx, ry, rw, rh = choiceRect(i)
-        if x >= rx and x <= rx + rw and y >= ry and y <= ry + rh then
+        if inRect(x, y, rectOf(choiceRect(i))) then
             return i
         end
+    end
+    return nil
+end
+
+## The entries of a list of [label, file] pairs that can be started: the ones whose file is there, or that need none (a file of "").
+func availableEntries(list)
+    var found = []
+    for entry in list do
+        if entry[2] == "" or file.exists(entry[2]) then
+            found.push(entry)
+        end
+    end
+    return found
+end
+
+## The labels of the entries, which are what `drawChoices` shows.
+func choiceLabels(entries)
+    var labels = []
+    for entry in entries do
+        labels.push(entry[1])
+    end
+    return labels
+end
+
+## The choice after a key of the menu among `count` buttons: up and down move it, and it stays within the list. nil for any other key.
+func moveChoice(key, choice, count)
+    if key == "up" then
+        return math.max(1, choice - 1)
+    elseif key == "down" then
+        return math.min(count, choice + 1)
     end
     return nil
 end

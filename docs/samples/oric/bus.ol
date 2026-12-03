@@ -16,7 +16,6 @@ global pageKind = [PAGE_RAM].repeat(0x100 + 1)
 global ioRead = nil           ## function(address) -> byte, for the pages of kind PAGE_IO
 global ioWrite = nil          ## function(address, byte)
 global videoWrite = nil       ## function(address), called after a write to a page of kind PAGE_VIDEO
-global busWrites = 0          ## writes so far, which a waiting loop must not have made (cpu6502.ol)
 
 ## The Atmos: RAM, the ROM at C000 (read-only), the I/O page at 0300.
 func busMapAtmos()
@@ -64,7 +63,6 @@ end
 
 func write8(a, v)
     var kind = pageKind[(a >> 8) + 1]
-    busWrites += 1
     if kind == PAGE_RAM then
         mem[a + 1] = v
     elseif kind == PAGE_IO then

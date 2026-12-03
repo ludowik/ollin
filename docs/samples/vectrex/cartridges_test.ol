@@ -3,10 +3,11 @@
 
 import "cartridges.ol"
 import "machine.ol"
+import "../lib/choices.ol"
 import "../lib/emu_testlib.ol"
 
 ## ── The menu lists what is there ──────────────────────────────────────────────────────────────────────────────────────────────
-var entries = cartridgeMenu()
+var entries = availableEntries(CARTRIDGES)
 check("the built-in game is always first", entries[1][1], "Mine Storm")
 check("a cartridge whose file is there is listed", entries[2][1], "Vexpawn")
 check("and nothing else", #entries, 2)

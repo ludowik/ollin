@@ -66,6 +66,17 @@ func setKey(row, col, down)
     end
 end
 
+## The key of that name goes down or up.
+func pressKey(name, down)
+    var key = KEY_AT[name]
+    setKey(key[1], key[2], down)
+end
+
+## Whether typed characters are still waiting to go down and up.
+func keysBusy()
+    return #typedQueue > 0 or pulse <> nil or pulseFrames <> 0
+end
+
 ## Queues a text to be typed (a newline is RETURN): a character the Oric cannot make is dropped.
 func typeText(text)
     var n = text.len()
@@ -108,8 +119,7 @@ func followHost(names, allowed)
         var down = allowed and hostHolds(name)
         if down <> (heldKeys[name] == true) then
             heldKeys[name] = down
-            var key = KEY_AT[name]
-            setKey(key[1], key[2], down)
+            pressKey(name, down)
         end
     end
 end
@@ -152,5 +162,5 @@ func keysReset()
     pulseFrames = 0
     heldKeys = {}
     keyCount = [0].repeat(64)
-    keyRows = [0, 0, 0, 0, 0, 0, 0, 0]
+    clearKeys()
 end

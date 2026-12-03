@@ -26,7 +26,7 @@ global fC = 0
 global irqLine = false        ## the lines the outside world raises and lowers: IRQ is level, NMI an edge taken once
 global nmiPending = false
 global instrPC = 0            ## where the instruction being run began, for the error messages
-global trapHook = nil         ## function(address) -> cycles, called when a halting opcode is run (see execute), or nil
+global trapHook = nil         ## function(address) -> cycles, or nil when the halting opcode there is not its own: called when one is run (see execute)
 
 ## Addressing modes.
 enum Mode
@@ -789,13 +789,15 @@ func execute()
         write8(addr, v)
     case Op.JAM
         ## A halting opcode stops a real processor. A machine may plant one at an address to stand for a routine it does itself (the tape's):
-        ## `trapHook` is then called with the address, does the work, sets the PC and returns the cycles.
-        if trapHook == nil then
+        ## `trapHook` is then called with the address, does the work, sets the PC and returns the cycles; nil says it is not its own.
+        var taken = nil
+        if trapHook <> nil then
+            taken = trapHook(instrPC)
+        end
+        if taken == nil then
             throw "illegal opcode {op:02X} at {instrPC:04X}"
         end
-        cycles = trapHook(instrPC)
-    else
-        throw "illegal opcode {op:02X} at {instrPC:04X}"
+        cycles = taken
     end
     return cycles
 end

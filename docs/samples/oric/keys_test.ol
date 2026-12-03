@@ -16,7 +16,7 @@ func pressedWhileTyping(text)
     var seen = []
     var before = ""
     var guard = 0
-    while (#typedQueue > 0 or pulse <> nil or pulseFrames <> 0) and guard < 1000 do
+    while keysBusy() and guard < 1000 do
         keysTick()
         var now = ""
         for name in ["a", "1", "space", "return", "shift", "-", "'", "7"] do
@@ -37,9 +37,9 @@ check("a letter is its key", pressedWhileTyping("a"), "a+")
 check("the case of a letter does not matter", pressedWhileTyping("A"), "a+")
 check("a digit", pressedWhileTyping("1"), "1+")
 check("a space", pressedWhileTyping(" "), "space+")
-check("a newline is return", pressedWhileTyping(string.fromCode(10)), "return+")
+check("a newline is return", pressedWhileTyping(NEWLINE), "return+")
 check("a character that needs SHIFT presses it too", pressedWhileTyping("!"), "1+shift+")
-check("the double quote is SHIFT and the quote key", pressedWhileTyping(string.fromCode(34)), "shift+'+")
+check("the double quote is SHIFT and the quote key", pressedWhileTyping(QUOTE), "shift+'+")
 check("the underscore is SHIFT and the minus key", pressedWhileTyping("_"), "shift+-+")
 check("two characters go down one after the other", pressedWhileTyping("a1"), "a+ 1+")
 check("two equal characters are told apart by a gap", pressedWhileTyping("77"), "7+ 7+")
