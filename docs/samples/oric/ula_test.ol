@@ -187,6 +187,19 @@ check("and not the one above", vidDirty[5 * 8], false)
 var drawn = render()
 check("a mode change draws the lines that follow it too", drawn, SCREEN_H - 5 * 8)
 
+## A frame that ends in another mode than it began in: the next one starts from that mode, so the lines above the attribute are drawn again too.
+clearScreen()
+render()
+check("a text screen starts in text mode", vidModeOut[SCREEN_H], 2)
+mem[TEXT + 27 * 40 + 39 + 1] = 0x1E
+ulaWrite(TEXT + 27 * 40 + 39)
+mem[HIRES_SCREEN + 1] = 0b111111
+ulaWrite(HIRES_SCREEN)
+render()
+check("the frame ends in hires", vidMode, 6)
+render()
+cells("and the next frame draws its first line from the hires screen", cell(0, 0), [7, 7, 7, 7, 7, 7])
+
 ## The writes that mark lines.
 clearScreen()
 render()

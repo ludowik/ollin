@@ -208,9 +208,11 @@ func ulaDirty()
 end
 
 ## Draws the lines that need it, in order, and returns how many it drew. A line that ends in another video mode than it did makes every line
-## after it need drawing again, since where they read from depends on it.
+## after it need drawing again, since where they read from depends on it; and a frame that ends in another mode than it started in makes the
+## next one start from there, so every line is drawn again.
 func ulaRender(paint)
-    var mode = vidModeOut[SCREEN_H]
+    var startMode = vidModeOut[SCREEN_H]
+    var mode = startMode
     var drawn = 0
     for y = 0, SCREEN_H - 1 do
         if vidDirty[y + 1] then
@@ -229,5 +231,8 @@ func ulaRender(paint)
         end
     end
     vidMode = mode
+    if mode <> startMode then
+        markAll()
+    end
     return drawn
 end

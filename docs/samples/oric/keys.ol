@@ -1,9 +1,12 @@
 ## The Oric's keyboard from the host's. The matrix is the Atmos's: 8 rows by 8 columns, the key at row r and column c being bit c of
 ## keyRows[r + 1] (machine.ol). Each key comes in by ONE way, since a desktop keyboard gives both a key and the character it produces, and taking both
 ## would type everything twice:
-##  - the keys that produce no text are held on the matrix as long as the host holds them (`keyboard.isDown`, by name): the arrows, return, escape,
-##    backspace (the Oric's DEL), shift, ctrl and alt (its FUNCT). The letters, digits and space are held that way only while CTRL is down, since
-##    the character a CTRL combination produces is no text;
+##  - the keys that produce no text are held on the matrix as long as the host holds them (`keyboard.isDown`, by name): the arrows, return, escape
+##    and backspace (the Oric's DEL). The modifiers (shift, ctrl, alt, the Oric's FUNCT) go with them, but not alone: a modifier held with a key that makes
+##    text belongs to that character (a French keyboard types a digit with shift, AltGr is ctrl and alt), which the pulse of the typed character
+##    makes with the shift the Oric needs; so shift and alt reach the matrix only while a key without text is down, and ctrl also for a
+##    CTRL combination. The letters, digits and space are held that way only while CTRL is down without ALT, since the character a
+##    CTRL combination produces is no text;
 ##  - a character typed (`keyboard.typed`, which a phone's keyboard also gives) is pressed on the matrix for a few frames, with SHIFT when the Oric
 ##    needs it for it. This is the only way in for the characters the host has no key name for, and it is the same on a phone as on a desktop.
 ## The case of a letter is ignored: BASIC wants capitals, and the Oric makes them from the plain key while its CAPS lock is on.
@@ -37,7 +40,7 @@ SHIFTED["|"] = BACKSLASH
 SHIFTED[QUOTE] = "'"
 
 ## The keys the host holds, polled by name each frame.
-const HELD = ["return", "escape", "backspace", "left", "right", "up", "down", "shift", "ctrl", "alt"]
+const HELD = ["return", "escape", "backspace", "left", "right", "up", "down"]
 const HELD_WITH_CTRL = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z",
                         "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "space"]
 
@@ -111,9 +114,22 @@ func followHost(names, allowed)
     end
 end
 
+func anyHeld(names)
+    for name in names do
+        if heldKeys[name] == true then
+            return true
+        end
+    end
+    return false
+end
+
 func keysTick()
     followHost(HELD, true)
-    followHost(HELD_WITH_CTRL, hostHolds("ctrl"))
+    var ctrlChord = hostHolds("ctrl") and not hostHolds("alt")
+    followHost(HELD_WITH_CTRL, ctrlChord)
+    var withKey = anyHeld(HELD)
+    followHost(["shift", "alt"], withKey)
+    followHost(["ctrl"], withKey or (ctrlChord and anyHeld(HELD_WITH_CTRL)))
     if pulse <> nil then
         pulseFrames -= 1
         if pulseFrames <= 0 then
@@ -136,4 +152,5 @@ func keysReset()
     pulseFrames = 0
     heldKeys = {}
     keyCount = [0].repeat(64)
+    keyRows = [0, 0, 0, 0, 0, 0, 0, 0]
 end
