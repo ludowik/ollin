@@ -22,13 +22,13 @@ holders, and nothing here says that it may be redistributed. The licence of the 
 
 ## The tapes
 
-A program menu starts the BASIC prompt or one of the tapes. A `.tap` file is the stream of bytes a tape carries (SYNC, a header, the name, the
+A program menu starts the BASIC prompt or one of the tapes, which it lists in groups: the demos (`tapes/`, ours), the games (`games/`, other people's) and the programs saved from the BASIC. A `.tap` file is the stream of bytes a tape carries (SYNC, a header, the name, the
 data), without the pulses. The tape routines of the ROM wait for pulses on the VIA, which this machine does not make; so, as the other emulators do
 ("turbo tape"), a halting opcode is planted at the start of the two routines (the one that looks for the sync, E735, and the one that reads a
 byte, E6C9) and `tape.ol` does what they would have done, from the bytes. The ROM's own `CLOAD""` does the rest: the messages, the name, the
 load. Starting a tape types `CLOAD""` once the machine is at its prompt; all four tapes have the auto-run flag, so the ROM runs the program itself.
 
-`aigle_dor.tap` is not ours, see below. `colours.tap`, `circles.tap` and `music.tap` are ours. Their BASIC programs were typed into the emulated machine by `tools/oric_tapes.ol` and the
+`tapes/colours.tap`, `tapes/circles.tap` and `tapes/music.tap` are ours. Their BASIC programs were typed into the emulated machine by `tools/oric_tapes.ol` and the
 bytes the BASIC made of them were read back from its memory and wrapped in a tape by `tools/gen_oric_tapes.py` (run it from the repository root
 after building `build/ollin`; it writes the same three files). The listings:
 
@@ -62,16 +62,10 @@ Not done: a way to export a saved program as a .tap file for another emulator, o
 of a download and an upload, which this example does not have), a way to forget one by touch, and a `CLOAD` that finds a name on a fixed tape other
 than the one in the drive. `CSAVE` of a machine code program (`CSAVE"X",A#...,E#...`) goes through the same routine and the same header, and was not tried.
 
-**`aigle_dor.tap` is L'Aigle d'Or**, the adventure game of Loriciels (1984, by Louis Marie Rocques), kept here at the owner's request to try the emulator on
-a real program, as for the ROM. It is a copy of the file `Aigle D'or, Le (1984)(Loriciels).tap` that the owner added to the repository (renamed); SHA-1
-`e8b5d417d482809a5145e1d160d01064721fe4e7`, 54,630 bytes: two BASIC files, `AIGLEDOR.1` (with the auto-run flag, it loads and runs the second) and
-`AIGLEDOR.2`. The game is a commercial product, and nothing here says that it may be redistributed: the page of the oric.org archive that lists it
-states no licence, and where the owner got the file was not checked. It runs through the ROM's own routines like our tapes: the title screen and the
-page of commands come up (`oric_test.ol`). It was also played by hand in the browser as far as the first room of the castle (the name asked, the
-menu, the room drawn in colour, the arrow keys turning the character); nothing further, and its sound and its joystick were not tried.
+The tapes of `games/` are not ours: `games/README.md` says what they are and where they come from.
 
-To add a tape of your own, put its `.tap` file beside the program (in the browser, a resource of the project) and add a line to the list of
-`programs.ol`. A tape is read through the ROM's routines, so a tape with a machine code program or a header the ROM does not like behaves as it
+To add a tape of your own, put its `.tap` file in a folder beside the program (`games/` for a program that is not yours; in the browser, a resource of the project) and add a line to the
+list of `programs.ol`, with the title of the group it goes under. A tape is read through the ROM's routines, so a tape with a machine code program or a header the ROM does not like behaves as it
 would on the machine.
 
 ## What is verified, and what is not

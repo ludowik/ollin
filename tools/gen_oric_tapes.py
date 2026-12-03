@@ -1,4 +1,4 @@
-"""Builds the .tap files of docs/samples/oric/ (colours, circles, music).
+"""Builds the .tap files of docs/samples/oric/tapes/ (colours, circles, music).
 
 The BASIC programs are typed into the emulated Oric by tools/oric_tapes.ol, which prints each one as the tokenised bytes the ROM keeps from
 0501, so the tapes hold exactly what the machine's own BASIC made of the text. This script wraps those bytes in a tape: the SYNC, the
@@ -28,7 +28,7 @@ def main():
         if not line.startswith("PROGRAM "):
             continue
         _, name, hexa = line.split(" ")
-        path = os.path.join(ROOT, "docs", "samples", "oric", name.lower() + ".tap")
+        path = os.path.join(ROOT, "docs", "samples", "oric", "tapes", name.lower() + ".tap")
         with open(path, "wb") as f:
             f.write(tape(name, bytes.fromhex(hexa)))
         made += 1
