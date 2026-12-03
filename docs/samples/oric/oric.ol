@@ -125,6 +125,11 @@ func visibleH()
     return H
 end
 
+## The system keyboard is up: it has the letters, so the keys of the strip are put away and the picture takes their room.
+func keyboardUp()
+    return visibleH() < H
+end
+
 func stripHeight()
     return math.clamp(SIZE * 0.1, 40, 56)
 end
@@ -133,10 +138,13 @@ end
 func buttonRect(row, n)
     var cell = W / 6
     var h = stripHeight()
-    return (n - 1) * cell + 2, visibleH() - (3 - row) * h - 4, cell - 4, h - 4
+    return (n - 1) * cell + 2, H - (3 - row) * h - 4, cell - 4, h - 4
 end
 
 func buttonAt(x, y)
+    if keyboardUp() then
+        return nil
+    end
     for row = 1, 2 do
         for n = 1, #ROWS[row] do
             if inRect(x, y, rectOf(buttonRect(row, n))) then
@@ -164,7 +172,10 @@ end
 
 ## The picture's place: as large as the area above the controls allows, the pixels all the same size, in the middle.
 func pictureRect()
-    var room = touchSeen and visibleH() - 2 * stripHeight() - 10 or visibleH()
+    var room = visibleH()
+    if touchSeen and not keyboardUp() then
+        room -= 2 * stripHeight() + 10
+    end
     var s = math.min(W / SCREEN_W, room / SCREEN_H)
     var w = SCREEN_W * s
     var h = SCREEN_H * s
@@ -198,7 +209,7 @@ func draw()
     if elapsedTime < noticeUntil then
         label(notice, CX, y + 14, 15, Color(1, 0.8, 0.2), "center")
     end
-    if touchSeen then
+    if touchSeen and not keyboardUp() then
         drawStrip()
     elseif elapsedTime < 8 then
         label("type on the keyboard; F2 is the caps lock, tab the program menu", CX, H - 16, 13, Color(1, 0.5), "center")
