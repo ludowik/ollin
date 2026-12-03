@@ -67,7 +67,8 @@ a real program, as for the ROM. It is a copy of the file `Aigle D'or, Le (1984)(
 `e8b5d417d482809a5145e1d160d01064721fe4e7`, 54,630 bytes: two BASIC files, `AIGLEDOR.1` (with the auto-run flag, it loads and runs the second) and
 `AIGLEDOR.2`. The game is a commercial product, and nothing here says that it may be redistributed: the page of the oric.org archive that lists it
 states no licence, and where the owner got the file was not checked. It runs through the ROM's own routines like our tapes: the title screen and the
-page of commands come up (`oric_test.ol`); the game itself was not played further, and its sound and its joystick were not tried.
+page of commands come up (`oric_test.ol`). It was also played by hand in the browser as far as the first room of the castle (the name asked, the
+menu, the room drawn in colour, the arrow keys turning the character); nothing further, and its sound and its joystick were not tried.
 
 To add a tape of your own, put its `.tap` file beside the program (in the browser, a resource of the project) and add a line to the list of
 `programs.ol`. A tape is read through the ROM's routines, so a tape with a machine code program or a header the ROM does not like behaves as it
@@ -106,7 +107,7 @@ timing of an attribute inside a line, and the colours (pure 0/1 levels of red, g
 the visible area of the ULA's 50 Hz frame, without borders. A frame is 20,000 cycles, which this emulation counts and does not time to the line.
 
 **The tape** is checked end to end, in both directions: a typed program is saved, forgotten by `NEW`, loaded back by name and run; the file the ROM writes is the length its header says, and holds the program's bytes as the BASIC keeps them. Reading: each of the three tapes is loaded with `CLOAD""` in `oric_test.ol` and does its work (the colour lines, circles in
-the hires memory, a note on the chip). Not checked: the game beyond its first two screens, and the pulses of a real cassette (there are none here).
+the hires memory, a note on the chip). Not checked: the game beyond its first room, and the pulses of a real cassette (there are none here).
 
 `cpu6502_test.ol`, `ula_test.ol`, `keys_test.ol`, `oric_test.ol`, `../lib/via6522_test.ol` and `../lib/psg_test.ol` check that the code does what
 those beliefs say. They cannot tell a wrong belief: an error of understanding sits in the code and in the test alike.
