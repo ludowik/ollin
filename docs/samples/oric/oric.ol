@@ -60,6 +60,7 @@ func startProgram(i)
         frameClock = 0
         autoText = nil
         runAfter = false
+        runDelay = 0
         booting = true
         var entry = entries[i]
         if entry[2] <> "" then

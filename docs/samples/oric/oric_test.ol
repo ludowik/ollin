@@ -212,4 +212,10 @@ check("the machine has no tape", tapeBytes, nil)
 check("and no trap", trapHook, nil)
 check("the byte that was replaced is back", mem[GETSYNC + 1], rom[GETSYNC - 0xC000 + 1])
 
+## A halting opcode of the program, not the tape's, is still refused while a tape is in the drive.
+powerOn("colours.tap")
+regPC = 0x0200
+mem[0x0201] = 0x02
+check("a halting opcode that is not a tape routine is refused with a tape in", failure(func() step() end), "illegal opcode 02 at 0200")
+
 print("oric machine: ALL GREEN")
