@@ -8,13 +8,7 @@
 
 import "cpu6502.ol"
 
-func check(name, got, want)
-    assert(got == want, "{name}: got {got}, expected {want}")
-end
-
-func checkHex(name, got, want)
-    assert(got == want, "{name}: got 0x{got:X}, expected 0x{want:X}")
-end
+import "../lib/emu_testlib.ol"
 
 ## ── The cases ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -159,12 +153,18 @@ check("and restores the carry", fC, 1)
 
 ## A JAM opcode halts a real processor: here it stops with an error that names the address.
 boot(0x0200, [0x02])
-var message = nil
-try
+check("a halting opcode is refused with its address", failure(func() step() end), "illegal opcode 02 at 0200")
+
+## The accumulator forms of the shifts work on A, a zero included (zero is false in Ollin: an `A or memory` would read the memory instead).
+for op in [0x0A, 0x4A, 0x2A, 0x6A] do
+    boot(0x0200, [op])
+    mem[0x0000 + 1] = 0x4C
+    mem[0x0200 + 1] = op
+    regA = 0
+    fC = 0
     step()
-catch e
-    message = e
+    checkHex("opcode {op:02X} on A = 0 leaves A at 0", regA, 0)
+    check("opcode {op:02X} on A = 0 sets Z", fZ, 1)
 end
-check("a halting opcode is refused with its address", message, "illegal opcode 02 at 0200")
 
 print("oric cpu6502: ALL GREEN")

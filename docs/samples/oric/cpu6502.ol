@@ -29,106 +29,110 @@ global instrPC = 0            ## where the instruction being run began, for the 
 global trapHook = nil         ## function(address) -> cycles, called when a halting opcode is run (see execute), or nil
 
 ## Addressing modes.
-const M_IMP = 0
-const M_ACC = 1
-const M_IMM = 2
-const M_ZP  = 3
-const M_ZPX = 4
-const M_ZPY = 5
-const M_ABS = 6
-const M_ABX = 7
-const M_ABY = 8
-const M_IZX = 9
-const M_IZY = 10
-const M_IND = 11
-const M_REL = 12
+enum Mode
+    IMP = 0,
+    ACC = 1,
+    IMM = 2,
+    ZP = 3,
+    ZPX = 4,
+    ZPY = 5,
+    ABS = 6,
+    ABX = 7,
+    ABY = 8,
+    IZX = 9,
+    IZY = 10,
+    IND = 11,
+    REL = 12,
+end
 
 ## Classes: how the cycles of an instruction depend on its mode.
-const C_READ  = 0             ## a page crossing of the indexed address costs a cycle
-const C_STORE = 1             ## the indexed address always takes its longest time
-const C_RMW   = 2             ## a read, a modify and a write
-const C_OTHER = 3             ## a fixed time, kept in the table
+enum Cls
+    READ = 0,             ## a page crossing of the indexed address costs a cycle
+    STORE = 1,             ## the indexed address always takes its longest time
+    RMW = 2,             ## a read, a modify and a write
+    OTHER = 3,             ## a fixed time, kept in the table
+end
 
 ## Operations.
-const O_ORA = 1
-const O_AND = 2
-const O_EOR = 3
-const O_ADC = 4
-const O_STA = 5
-const O_LDA = 6
-const O_CMP = 7
-const O_SBC = 8
-const O_ASL = 9
-const O_ROL = 10
-const O_LSR = 11
-const O_ROR = 12
-const O_STX = 13
-const O_LDX = 14
-const O_DEC = 15
-const O_INC = 16
-const O_BIT = 17
-const O_JMP = 18
-const O_STY = 19
-const O_LDY = 20
-const O_CPY = 21
-const O_CPX = 22
-const O_BRK = 23
-const O_JSR = 24
-const O_RTI = 25
-const O_RTS = 26
-const O_PHP = 27
-const O_PLP = 28
-const O_PHA = 29
-const O_PLA = 30
-const O_DEY = 31
-const O_TAY = 32
-const O_INY = 33
-const O_INX = 34
-const O_BRA = 35              ## a conditional branch; the condition is in the opcode
-const O_CLC = 36
-const O_SEC = 37
-const O_CLI = 38
-const O_SEI = 39
-const O_TYA = 40
-const O_CLV = 41
-const O_CLD = 42
-const O_SED = 43
-const O_TXA = 44
-const O_TXS = 45
-const O_TAX = 46
-const O_TSX = 47
-const O_DEX = 48
-const O_NOP = 49
-const O_SLO = 50
-const O_RLA = 51
-const O_SRE = 52
-const O_RRA = 53
-const O_SAX = 54
-const O_LAX = 55
-const O_DCP = 56
-const O_ISC = 57
-const O_ANC = 58
-const O_ALR = 59
-const O_ARR = 60
-const O_XAA = 61
-const O_LXA = 62
-const O_AXS = 63
-const O_SHA = 64
-const O_SHX = 65
-const O_SHY = 66
-const O_TAS = 67
-const O_LAS = 68
-const O_JAM = 69
+enum Op
+    ORA = 1,
+    AND = 2,
+    EOR = 3,
+    ADC = 4,
+    STA = 5,
+    LDA = 6,
+    CMP = 7,
+    SBC = 8,
+    ASL = 9,
+    ROL = 10,
+    LSR = 11,
+    ROR = 12,
+    STX = 13,
+    LDX = 14,
+    DEC = 15,
+    INC = 16,
+    BIT = 17,
+    JMP = 18,
+    STY = 19,
+    LDY = 20,
+    CPY = 21,
+    CPX = 22,
+    BRK = 23,
+    JSR = 24,
+    RTI = 25,
+    RTS = 26,
+    PHP = 27,
+    PLP = 28,
+    PHA = 29,
+    PLA = 30,
+    DEY = 31,
+    TAY = 32,
+    INY = 33,
+    INX = 34,
+    BRA = 35,              ## a conditional branch; the condition is in the opcode
+    CLC = 36,
+    SEC = 37,
+    CLI = 38,
+    SEI = 39,
+    TYA = 40,
+    CLV = 41,
+    CLD = 42,
+    SED = 43,
+    TXA = 44,
+    TXS = 45,
+    TAX = 46,
+    TSX = 47,
+    DEX = 48,
+    NOP = 49,
+    SLO = 50,
+    RLA = 51,
+    SRE = 52,
+    RRA = 53,
+    SAX = 54,
+    LAX = 55,
+    DCP = 56,
+    ISC = 57,
+    ANC = 58,
+    ALR = 59,
+    ARR = 60,
+    XAA = 61,
+    LXA = 62,
+    AXS = 63,
+    SHA = 64,
+    SHX = 65,
+    SHY = 66,
+    TAS = 67,
+    LAS = 68,
+    JAM = 69,
+end
 
-global opOf = [0].repeat(256)
-global modeOf = [0].repeat(256)
-global classOf = [0].repeat(256)
-global baseCycles = [0].repeat(256)
+## One word per opcode: the operation (bits 0-7), the mode (8-11), the class (12-13) and the base cycles (16 up): one read per instruction.
+global decoded = [0].repeat(256)
 
-const GROUP1 = [O_ORA, O_AND, O_EOR, O_ADC, O_STA, O_LDA, O_CMP, O_SBC]
-const MODES1 = [M_IZX, M_ZP, M_IMM, M_ABS, M_IZY, M_ZPX, M_ABY, M_ABX]
-const GROUP2 = [O_ASL, O_ROL, O_LSR, O_ROR, O_STX, O_LDX, O_DEC, O_INC]
-const GROUP3 = [O_SLO, O_RLA, O_SRE, O_RRA, O_SAX, O_LAX, O_DCP, O_ISC]
+const GROUP1 = [Op.ORA, Op.AND, Op.EOR, Op.ADC, Op.STA, Op.LDA, Op.CMP, Op.SBC]
+const MODES1 = [Mode.IZX, Mode.ZP, Mode.IMM, Mode.ABS, Mode.IZY, Mode.ZPX, Mode.ABY, Mode.ABX]
+const GROUP2 = [Op.ASL, Op.ROL, Op.LSR, Op.ROR, Op.STX, Op.LDX, Op.DEC, Op.INC]
+const GROUP3 = [Op.SLO, Op.RLA, Op.SRE, Op.RRA, Op.SAX, Op.LAX, Op.DCP, Op.ISC]
 
 ## The operation, the mode and the class of opcode `op`.
 func decode(op)
@@ -137,12 +141,12 @@ func decode(op)
     var cc = op & 3
     if cc == 1 then
         if op == 0x89 then
-            return O_NOP, M_IMM, C_READ
+            return Op.NOP, Mode.IMM, Cls.READ
         end
         var o = GROUP1[aaa + 1]
-        var cls = C_READ
-        if o == O_STA then
-            cls = C_STORE
+        var cls = Cls.READ
+        if o == Op.STA then
+            cls = Cls.STORE
         end
         return o, MODES1[bbb + 1], cls
     end
@@ -150,147 +154,147 @@ func decode(op)
         switch bbb
         case 0
             if aaa == 5 then
-                return O_LDX, M_IMM, C_READ
+                return Op.LDX, Mode.IMM, Cls.READ
             end
             if aaa >= 4 then
-                return O_NOP, M_IMM, C_READ
+                return Op.NOP, Mode.IMM, Cls.READ
             end
-            return O_JAM, M_IMP, C_OTHER
+            return Op.JAM, Mode.IMP, Cls.OTHER
         case 2
-            var o = [O_ASL, O_ROL, O_LSR, O_ROR, O_TXA, O_TAX, O_DEX, O_NOP][aaa + 1]
+            var o = [Op.ASL, Op.ROL, Op.LSR, Op.ROR, Op.TXA, Op.TAX, Op.DEX, Op.NOP][aaa + 1]
             if aaa <= 3 then
-                return o, M_ACC, C_OTHER
+                return o, Mode.ACC, Cls.OTHER
             end
-            return o, M_IMP, C_OTHER
+            return o, Mode.IMP, Cls.OTHER
         case 4
-            return O_JAM, M_IMP, C_OTHER
+            return Op.JAM, Mode.IMP, Cls.OTHER
         case 6
             if aaa == 4 then
-                return O_TXS, M_IMP, C_OTHER
+                return Op.TXS, Mode.IMP, Cls.OTHER
             end
             if aaa == 5 then
-                return O_TSX, M_IMP, C_OTHER
+                return Op.TSX, Mode.IMP, Cls.OTHER
             end
-            return O_NOP, M_IMP, C_OTHER
+            return Op.NOP, Mode.IMP, Cls.OTHER
         end
         var o = GROUP2[aaa + 1]
-        var mode = [M_IMM, M_ZP, M_ACC, M_ABS, M_IMP, M_ZPX, M_IMP, M_ABX][bbb + 1]
+        var mode = [Mode.IMM, Mode.ZP, Mode.ACC, Mode.ABS, Mode.IMP, Mode.ZPX, Mode.IMP, Mode.ABX][bbb + 1]
         if bbb == 5 and (aaa == 4 or aaa == 5) then
-            mode = M_ZPY
+            mode = Mode.ZPY
         end
         if bbb == 7 and (aaa == 4 or aaa == 5) then
-            mode = M_ABY
+            mode = Mode.ABY
         end
-        if o == O_STX then
+        if o == Op.STX then
             if bbb == 7 then
-                return O_SHX, M_ABY, C_STORE
+                return Op.SHX, Mode.ABY, Cls.STORE
             end
-            return o, mode, C_STORE
+            return o, mode, Cls.STORE
         end
-        if o == O_LDX then
-            return o, mode, C_READ
+        if o == Op.LDX then
+            return o, mode, Cls.READ
         end
-        return o, mode, C_RMW
+        return o, mode, Cls.RMW
     end
     if cc == 0 then
         switch bbb
         case 0
-            return [O_BRK, O_JSR, O_RTI, O_RTS, O_NOP, O_LDY, O_CPY, O_CPX][aaa + 1], aaa >= 4 and M_IMM or (aaa == 1 and M_ABS or M_IMP), aaa >= 4 and C_READ or C_OTHER
+            var o = [Op.BRK, Op.JSR, Op.RTI, Op.RTS, Op.NOP, Op.LDY, Op.CPY, Op.CPX][aaa + 1]
+            if aaa >= 4 then
+                return o, Mode.IMM, Cls.READ
+            end
+            return o, aaa == 1 and Mode.ABS or Mode.IMP, Cls.OTHER
         case 2
-            return [O_PHP, O_PLP, O_PHA, O_PLA, O_DEY, O_TAY, O_INY, O_INX][aaa + 1], M_IMP, C_OTHER
+            return [Op.PHP, Op.PLP, Op.PHA, Op.PLA, Op.DEY, Op.TAY, Op.INY, Op.INX][aaa + 1], Mode.IMP, Cls.OTHER
         case 4
-            return O_BRA, M_REL, C_OTHER
+            return Op.BRA, Mode.REL, Cls.OTHER
         case 6
-            return [O_CLC, O_SEC, O_CLI, O_SEI, O_TYA, O_CLV, O_CLD, O_SED][aaa + 1], M_IMP, C_OTHER
+            return [Op.CLC, Op.SEC, Op.CLI, Op.SEI, Op.TYA, Op.CLV, Op.CLD, Op.SED][aaa + 1], Mode.IMP, Cls.OTHER
         end
         if bbb == 1 then
-            return [O_NOP, O_BIT, O_NOP, O_NOP, O_STY, O_LDY, O_CPY, O_CPX][aaa + 1], M_ZP, aaa == 4 and C_STORE or C_READ
+            return [Op.NOP, Op.BIT, Op.NOP, Op.NOP, Op.STY, Op.LDY, Op.CPY, Op.CPX][aaa + 1], Mode.ZP, aaa == 4 and Cls.STORE or Cls.READ
         end
         if bbb == 3 then
             if aaa == 2 or aaa == 3 then
-                return O_JMP, aaa == 2 and M_ABS or M_IND, C_OTHER
+                return Op.JMP, aaa == 2 and Mode.ABS or Mode.IND, Cls.OTHER
             end
-            return [O_NOP, O_BIT, O_NOP, O_NOP, O_STY, O_LDY, O_CPY, O_CPX][aaa + 1], M_ABS, aaa == 4 and C_STORE or C_READ
+            return [Op.NOP, Op.BIT, Op.NOP, Op.NOP, Op.STY, Op.LDY, Op.CPY, Op.CPX][aaa + 1], Mode.ABS, aaa == 4 and Cls.STORE or Cls.READ
         end
         if bbb == 5 then
-            return [O_NOP, O_NOP, O_NOP, O_NOP, O_STY, O_LDY, O_NOP, O_NOP][aaa + 1], M_ZPX, aaa == 4 and C_STORE or C_READ
+            return [Op.NOP, Op.NOP, Op.NOP, Op.NOP, Op.STY, Op.LDY, Op.NOP, Op.NOP][aaa + 1], Mode.ZPX, aaa == 4 and Cls.STORE or Cls.READ
         end
         if aaa == 4 then
-            return O_SHY, M_ABX, C_STORE
+            return Op.SHY, Mode.ABX, Cls.STORE
         end
-        return [O_NOP, O_NOP, O_NOP, O_NOP, O_NOP, O_LDY, O_NOP, O_NOP][aaa + 1], M_ABX, C_READ
+        return [Op.NOP, Op.NOP, Op.NOP, Op.NOP, Op.NOP, Op.LDY, Op.NOP, Op.NOP][aaa + 1], Mode.ABX, Cls.READ
     end
     if bbb == 2 then
-        return [O_ANC, O_ANC, O_ALR, O_ARR, O_XAA, O_LXA, O_AXS, O_SBC][aaa + 1], M_IMM, C_READ
+        return [Op.ANC, Op.ANC, Op.ALR, Op.ARR, Op.XAA, Op.LXA, Op.AXS, Op.SBC][aaa + 1], Mode.IMM, Cls.READ
     end
     var o = GROUP3[aaa + 1]
-    var mode = [M_IZX, M_ZP, M_IMM, M_ABS, M_IZY, M_ZPX, M_ABY, M_ABX][bbb + 1]
-    if o == O_SAX then
+    var mode = [Mode.IZX, Mode.ZP, Mode.IMM, Mode.ABS, Mode.IZY, Mode.ZPX, Mode.ABY, Mode.ABX][bbb + 1]
+    if o == Op.SAX then
         if bbb == 4 then
-            return O_SHA, M_IZY, C_STORE
+            return Op.SHA, Mode.IZY, Cls.STORE
         end
         if bbb == 6 then
-            return O_TAS, M_ABY, C_STORE
+            return Op.TAS, Mode.ABY, Cls.STORE
         end
         if bbb == 7 then
-            return O_SHA, M_ABY, C_STORE
+            return Op.SHA, Mode.ABY, Cls.STORE
         end
         if bbb == 5 then
-            mode = M_ZPY
+            mode = Mode.ZPY
         end
-        return o, mode, C_STORE
+        return o, mode, Cls.STORE
     end
-    if o == O_LAX then
+    if o == Op.LAX then
         if bbb == 5 then
-            mode = M_ZPY
+            mode = Mode.ZPY
         end
         if bbb == 6 then
-            return O_LAS, M_ABY, C_READ
+            return Op.LAS, Mode.ABY, Cls.READ
         end
         if bbb == 7 then
-            mode = M_ABY
+            mode = Mode.ABY
         end
-        return o, mode, C_READ
+        return o, mode, Cls.READ
     end
-    return o, mode, C_RMW
+    return o, mode, Cls.RMW
 end
 
-## Cycles of BRK, JSR, RTI, RTS, PHP, PLP, PHA and PLA (operations O_BRK to O_PLA); the other instructions that take a fixed time take 2, but
+## Cycles of BRK, JSR, RTI, RTS, PHP, PLP, PHA and PLA (operations Op.BRK to Op.PLA); the other instructions that take a fixed time take 2, but
 ## JMP (3, or 5 through a pointer) and a branch (2, plus what it does).
 const STACK_CYCLES = [7, 6, 6, 6, 3, 4, 3, 4]
 
 func cyclesOf(o, mode, cls)
-    if cls == C_OTHER then
-        if mode == M_REL then
+    if cls == Cls.OTHER then
+        if mode == Mode.REL then
             return 2
         end
-        if mode == M_IND then
+        if mode == Mode.IND then
             return 5
         end
-        if o == O_JMP then
+        if o == Op.JMP then
             return 3
         end
-        if o >= O_BRK and o <= O_PLA then
-            return STACK_CYCLES[o - O_BRK + 1]
+        if o >= Op.BRK and o <= Op.PLA then
+            return STACK_CYCLES[o - Op.BRK + 1]
         end
         return 2
     end
-    var m = mode
-    if cls == C_READ then
-        return [0, 0, 2, 3, 4, 4, 4, 4, 4, 6, 5][m + 1]
+    if cls == Cls.READ then
+        return [0, 0, 2, 3, 4, 4, 4, 4, 4, 6, 5][mode + 1]
     end
-    if cls == C_STORE then
-        return [0, 0, 0, 3, 4, 4, 4, 5, 5, 6, 6][m + 1]
+    if cls == Cls.STORE then
+        return [0, 0, 0, 3, 4, 4, 4, 5, 5, 6, 6][mode + 1]
     end
-    return [0, 0, 0, 5, 6, 0, 6, 7, 7, 8, 8][m + 1]
+    return [0, 0, 0, 5, 6, 0, 6, 7, 7, 8, 8][mode + 1]
 end
 
 for op = 0, 255 do
     var o, mode, cls = decode(op)
-    opOf[op + 1] = o
-    modeOf[op + 1] = mode
-    classOf[op + 1] = cls
-    baseCycles[op + 1] = cyclesOf(o, mode, cls)
+    decoded[op + 1] = o | (mode << 8) | (cls << 12) | (cyclesOf(o, mode, cls) << 16)
 end
 
 ## ── Registers and flags ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -426,10 +430,11 @@ end
 
 ## ── An instruction ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-func interrupt(vector)
-    push8(regPC >> 8)
-    push8(regPC & 0xFF)
-    push8(packFlags(0))
+## What the processor does for an IRQ, an NMI or a BRK: pushes the return address and the flags (B as given), masks IRQ and takes the vector.
+func interrupt(vector, returnTo, b)
+    push8(returnTo >> 8)
+    push8(returnTo & 0xFF)
+    push8(packFlags(b))
     fI = 1
     regPC = read16(vector)
     return 7
@@ -439,10 +444,10 @@ end
 func step()
     if nmiPending then
         nmiPending = false
-        return interrupt(0xFFFA)
+        return interrupt(0xFFFA, regPC, 0)
     end
     if irqLine and fI == 0 then
-        return interrupt(0xFFFE)
+        return interrupt(0xFFFE, regPC, 0)
     end
     return execute()
 end
@@ -455,123 +460,127 @@ func execute()
     instrPC = pc
     var op = mem[pc + 1]
     pc = (pc + 1) & 0xFFFF
-    var o = opOf[op + 1]
-    var mode = modeOf[op + 1]
-    var cls = classOf[op + 1]
-    var cycles = baseCycles[op + 1]
+    var word = decoded[op + 1]
+    var o = word & 0xFF
+    var mode = (word >> 8) & 0xF
+    var cls = (word >> 12) & 3
+    var cycles = word >> 16
     var ea = 0
     var base = 0
     var crossed = false
     switch mode
-    case M_IMM
+    case Mode.IMM
         ea = pc
         pc = (pc + 1) & 0xFFFF
-    case M_ZP
+    case Mode.ZP
         ea = mem[pc + 1]
         pc = (pc + 1) & 0xFFFF
-    case M_ZPX
+    case Mode.ZPX
         ea = (mem[pc + 1] + regX) & 0xFF
         pc = (pc + 1) & 0xFFFF
-    case M_ZPY
+    case Mode.ZPY
         ea = (mem[pc + 1] + regY) & 0xFF
         pc = (pc + 1) & 0xFFFF
-    case M_ABS
+    case Mode.ABS
         ea = mem[pc + 1] | (mem[((pc + 1) & 0xFFFF) + 1] << 8)
         pc = (pc + 2) & 0xFFFF
-    case M_ABX
+    case Mode.ABX
         base = mem[pc + 1] | (mem[((pc + 1) & 0xFFFF) + 1] << 8)
         ea = (base + regX) & 0xFFFF
         crossed = (base & 0xFF00) <> (ea & 0xFF00)
         pc = (pc + 2) & 0xFFFF
-    case M_ABY
+    case Mode.ABY
         base = mem[pc + 1] | (mem[((pc + 1) & 0xFFFF) + 1] << 8)
         ea = (base + regY) & 0xFFFF
         crossed = (base & 0xFF00) <> (ea & 0xFF00)
         pc = (pc + 2) & 0xFFFF
-    case M_IZX
+    case Mode.IZX
         var ptr = (mem[pc + 1] + regX) & 0xFF
         ea = mem[ptr + 1] | (mem[((ptr + 1) & 0xFF) + 1] << 8)
         pc = (pc + 1) & 0xFFFF
-    case M_IZY
+    case Mode.IZY
         var ptr = mem[pc + 1]
         base = mem[ptr + 1] | (mem[((ptr + 1) & 0xFF) + 1] << 8)
         ea = (base + regY) & 0xFFFF
         crossed = (base & 0xFF00) <> (ea & 0xFF00)
         pc = (pc + 1) & 0xFFFF
-    case M_IND
+    case Mode.IND
         var ptr = mem[pc + 1] | (mem[((pc + 1) & 0xFFFF) + 1] << 8)
         ea = read8(ptr) | (read8((ptr & 0xFF00) | ((ptr + 1) & 0xFF)) << 8)
         pc = (pc + 2) & 0xFFFF
     end
-    if crossed and cls == C_READ then
+    if crossed and cls == Cls.READ then
         cycles += 1
     end
     regPC = pc
     switch o
-    case O_LDA
+    case Op.LDA
         regA = read8(ea)
         setNZ(regA)
-    case O_LDX
+    case Op.LDX
         regX = read8(ea)
         setNZ(regX)
-    case O_LDY
+    case Op.LDY
         regY = read8(ea)
         setNZ(regY)
-    case O_STA
+    case Op.STA
         write8(ea, regA)
-    case O_STX
+    case Op.STX
         write8(ea, regX)
-    case O_STY
+    case Op.STY
         write8(ea, regY)
-    case O_ORA
+    case Op.ORA
         regA = regA | read8(ea)
         setNZ(regA)
-    case O_AND
+    case Op.AND
         regA = regA & read8(ea)
         setNZ(regA)
-    case O_EOR
+    case Op.EOR
         regA = regA ~ read8(ea)
         setNZ(regA)
-    case O_ADC
+    case Op.ADC
         adc(read8(ea))
-    case O_SBC
+    case Op.SBC
         sbc(read8(ea))
-    case O_CMP
+    case Op.CMP
         compare(regA, read8(ea))
-    case O_CPX
+    case Op.CPX
         compare(regX, read8(ea))
-    case O_CPY
+    case Op.CPY
         compare(regY, read8(ea))
-    case O_BIT
+    case Op.BIT
         var m = read8(ea)
         fN = m >> 7
         fV = (m >> 6) & 1
         fZ = (m & regA) == 0 and 1 or 0
-    case O_ASL, O_ROL, O_LSR, O_ROR, O_DEC, O_INC
-        var m = mode == M_ACC and regA or read8(ea)
+    case Op.ASL, Op.ROL, Op.LSR, Op.ROR, Op.DEC, Op.INC
+        var m = regA
+        if mode <> Mode.ACC then
+            m = read8(ea)
+        end
         var r = 0
         switch o
-        case O_ASL
+        case Op.ASL
             r = asl(m)
-        case O_ROL
+        case Op.ROL
             r = rol(m)
-        case O_LSR
+        case Op.LSR
             r = lsr(m)
-        case O_ROR
+        case Op.ROR
             r = ror(m)
-        case O_DEC
+        case Op.DEC
             r = (m - 1) & 0xFF
             setNZ(r)
         else
             r = (m + 1) & 0xFF
             setNZ(r)
         end
-        if mode == M_ACC then
+        if mode == Mode.ACC then
             regA = r
         else
             write8(ea, r)
         end
-    case O_BRA
+    case Op.BRA
         var off = mem[regPC + 1]
         regPC = (regPC + 1) & 0xFFFF
         var aaa = op >> 5
@@ -597,105 +606,100 @@ func execute()
             end
             regPC = target
         end
-    case O_JMP
+    case Op.JMP
         regPC = ea
-    case O_JSR
+    case Op.JSR
         var ret = (regPC - 1) & 0xFFFF
         push8(ret >> 8)
         push8(ret & 0xFF)
         regPC = ea
-    case O_RTS
+    case Op.RTS
         var lo = pull8()
         var hi = pull8()
         regPC = (((hi << 8) | lo) + 1) & 0xFFFF
-    case O_RTI
+    case Op.RTI
         unpackFlags(pull8())
         var lo = pull8()
         var hi = pull8()
         regPC = (hi << 8) | lo
-    case O_BRK
-        var ret = (regPC + 1) & 0xFFFF
-        push8(ret >> 8)
-        push8(ret & 0xFF)
-        push8(packFlags(0x10))
-        fI = 1
-        regPC = read16(0xFFFE)
-    case O_PHA
+    case Op.BRK
+        interrupt(0xFFFE, (regPC + 1) & 0xFFFF, 0x10)
+    case Op.PHA
         push8(regA)
-    case O_PHP
+    case Op.PHP
         push8(packFlags(0x10))
-    case O_PLA
+    case Op.PLA
         regA = pull8()
         setNZ(regA)
-    case O_PLP
+    case Op.PLP
         unpackFlags(pull8())
-    case O_TAX
+    case Op.TAX
         regX = regA
         setNZ(regX)
-    case O_TAY
+    case Op.TAY
         regY = regA
         setNZ(regY)
-    case O_TXA
+    case Op.TXA
         regA = regX
         setNZ(regA)
-    case O_TYA
+    case Op.TYA
         regA = regY
         setNZ(regA)
-    case O_TSX
+    case Op.TSX
         regX = regS
         setNZ(regX)
-    case O_TXS
+    case Op.TXS
         regS = regX
-    case O_INX
+    case Op.INX
         regX = (regX + 1) & 0xFF
         setNZ(regX)
-    case O_INY
+    case Op.INY
         regY = (regY + 1) & 0xFF
         setNZ(regY)
-    case O_DEX
+    case Op.DEX
         regX = (regX - 1) & 0xFF
         setNZ(regX)
-    case O_DEY
+    case Op.DEY
         regY = (regY - 1) & 0xFF
         setNZ(regY)
-    case O_CLC
+    case Op.CLC
         fC = 0
-    case O_SEC
+    case Op.SEC
         fC = 1
-    case O_CLI
+    case Op.CLI
         fI = 0
-    case O_SEI
+    case Op.SEI
         fI = 1
-    case O_CLV
+    case Op.CLV
         fV = 0
-    case O_CLD
+    case Op.CLD
         fD = 0
-    case O_SED
+    case Op.SED
         fD = 1
-    case O_NOP
-        if cls == C_READ and mode <> M_IMM then
+    case Op.NOP
+        if cls == Cls.READ and mode <> Mode.IMM then
             read8(ea)
         end
-    case O_SLO, O_RLA, O_SRE, O_RRA, O_DCP, O_ISC
+    case Op.SLO, Op.RLA, Op.SRE, Op.RRA, Op.DCP, Op.ISC
         var m = read8(ea)
         var r = 0
         switch o
-        case O_SLO
+        case Op.SLO
             r = asl(m)
             regA = regA | r
             setNZ(regA)
-        case O_RLA
+        case Op.RLA
             r = rol(m)
             regA = regA & r
             setNZ(regA)
-        case O_SRE
+        case Op.SRE
             r = lsr(m)
             regA = regA ~ r
             setNZ(regA)
-        case O_RRA
+        case Op.RRA
             r = ror(m)
             adc(r)
-        case O_DCP
+        case Op.DCP
             r = (m - 1) & 0xFF
             compare(regA, r)
         else
@@ -703,30 +707,28 @@ func execute()
             sbc(r)
         end
         write8(ea, r)
-    case O_SAX
+    case Op.SAX
         write8(ea, regA & regX)
-    case O_LAX
+    case Op.LAX
         regA = read8(ea)
         regX = regA
         setNZ(regA)
-    case O_ANC
+    case Op.ANC
         regA = regA & read8(ea)
         setNZ(regA)
         fC = fN
-    case O_ALR
+    case Op.ALR
         regA = lsr(regA & read8(ea))
-    case O_ARR
+    case Op.ARR
         var m = read8(ea)
         var t = regA & m
+        var r = (t >> 1) | (fC << 7)
+        setNZ(r)
         if fD == 0 then
-            var r = (t >> 1) | (fC << 7)
             regA = r
-            setNZ(r)
             fC = (r >> 6) & 1
             fV = ((r >> 6) ~ (r >> 5)) & 1
         else
-            var r = (t >> 1) | (fC << 7)
-            setNZ(r)
             fV = ((t ~ r) & 0x40) <> 0 and 1 or 0
             var lo = t & 0x0F
             var hi = t >> 4
@@ -742,38 +744,38 @@ func execute()
             end
             regA = rr
         end
-    case O_AXS
+    case Op.AXS
         var t = regA & regX
         var m = read8(ea)
         fC = t >= m and 1 or 0
         regX = (t - m) & 0xFF
         setNZ(regX)
-    case O_XAA
+    case Op.XAA
         regA = (regA | MAGIC) & regX & read8(ea)
         setNZ(regA)
-    case O_LXA
+    case Op.LXA
         regA = (regA | MAGIC) & read8(ea)
         regX = regA
         setNZ(regA)
-    case O_LAS
+    case Op.LAS
         var r = read8(ea) & regS
         regA = r
         regX = r
         regS = r
         setNZ(r)
-    case O_SHA, O_SHX, O_SHY, O_TAS
+    case Op.SHA, Op.SHX, Op.SHY, Op.TAS
         var index = regY
-        if mode == M_ABX then
+        if mode == Mode.ABX then
             index = regX
         end
         var hiPlus = (((ea - index) & 0xFFFF) >> 8) + 1
         var v = 0
         switch o
-        case O_SHA
+        case Op.SHA
             v = regA & regX
-        case O_SHX
+        case Op.SHX
             v = regX
-        case O_SHY
+        case Op.SHY
             v = regY
         else
             regS = regA & regX
@@ -785,7 +787,7 @@ func execute()
             addr = (v << 8) | (ea & 0xFF)
         end
         write8(addr, v)
-    case O_JAM
+    case Op.JAM
         ## A halting opcode stops a real processor. A machine may plant one at an address to stand for a routine it does itself (the tape's):
         ## `trapHook` is then called with the address, does the work, sets the PC and returns the cycles.
         if trapHook == nil then
