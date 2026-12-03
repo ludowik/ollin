@@ -43,10 +43,6 @@ func portsChanged()
     updateKeyLine()
 end
 
-func machineIo(a)
-    return a & 0xF
-end
-
 func ioReadVia(a)
     if (a & 0xF) == 0 then
         updateKeyLine()
@@ -79,19 +75,26 @@ func machineReset()
     keyRows = [0, 0, 0, 0, 0, 0, 0, 0]
 end
 
+func catchUpVia()
+    viaSync()
+    irqLine = viaIrq()
+end
+
 ## Runs instructions until at least `budget` cycles have gone by; returns the cycles actually run.
 func machineRun(budget)
     var start = totalCycles
     var limit = start + budget
     while totalCycles < limit do
-        totalCycles += step()
+        if nmiPending or (irqLine and fI == 0) then
+            totalCycles += step()
+        else
+            totalCycles += execute()
+        end
         if totalCycles >= viaDue then
-            viaSync()
-            irqLine = viaIrq()
+            catchUpVia()
         end
     end
-    viaSync()
-    irqLine = viaIrq()
+    catchUpVia()
     psgRun(totalCycles)
     return totalCycles - start
 end
