@@ -19,7 +19,8 @@
 //  - the keyboard SHRINKS the window on some browsers, and the pane that holds the canvas follows it: the engine then
 //    resizes its area (gfx.fitArea) or scales the whole canvas down to fit, and a screen "shrinks" as the keyboard
 //    comes up. So while the sink has the focus the pane keeps the size it had when the focus was taken (freeze), and the
-//    keyboard simply covers the bottom of it. A real rotation (the orientation changes) lets it go.
+//    keyboard simply covers the bottom of it. A real rotation (the orientation changes) lets it go. A program that wants
+//    to stay in view fits itself into what the keyboard leaves: covered() says how much of the canvas it hides.
 // Programs that declare neither keyboard.typed nor a ui.textField ("wanted" stays false) are not touched at all.
 //
 // The engine and this module meet in window.__ollinTextInput: the engine calls frame(wanted) once per frame, show() and
@@ -90,7 +91,7 @@ export function installTextInput(canvas) {
   }
   const vv = window.visualViewport
   const noteViewport = (what) => note(what + ' inner ' + window.innerHeight + (vv ? ' visual ' + Math.round(vv.height) : '') +
-    ' sink=' + focused())
+    ' sink=' + focused() + ' covered=' + api.covered().toFixed(2))
   const onResize = () => {
     noteViewport('resize')
     if (frozen && orientation() !== frozen.orientation) thaw()
@@ -121,6 +122,16 @@ export function installTextInput(canvas) {
       dismissed = false
       if (was) note('engine took the dismissal')
       return was
+    },
+
+    // The share, from 0 to 1, of the bottom of the canvas that the keyboard hides: what is below the bottom of the visual
+    // viewport, which is the part of the page the keyboard has not taken. 0 while there is no keyboard.
+    covered() {
+      if (!vv || !shown || !focused()) return 0
+      const box = canvas.getBoundingClientRect()
+      if (!(box.height > 0)) return 0
+      const hidden = box.bottom - (vv.offsetTop + vv.height)
+      return hidden > 1 ? Math.min(1, hidden / box.height) : 0
     },
 
     // The last lines of what the page saw, as one text.

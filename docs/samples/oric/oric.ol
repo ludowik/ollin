@@ -117,6 +117,14 @@ const ROW1 = [["KBD", ""], ["ESC", "escape"], ["CTRL", "ctrl"], ["DEL", "backspa
 const ROW2 = [["<", "left"], ["^", "up"], ["v", "down"], [">", "right"], ["SPACE", "space"], ["CAPS", ""]]
 const ROWS = [ROW1, ROW2]
 
+## The height of the area that the keyboard of a phone leaves: the picture and the keys stay above it.
+func visibleH()
+    if keyboard and keyboard.covered then
+        return H * (1 - keyboard.covered())
+    end
+    return H
+end
+
 func stripHeight()
     return math.clamp(SIZE * 0.1, 40, 56)
 end
@@ -125,7 +133,7 @@ end
 func buttonRect(row, n)
     var cell = W / 6
     var h = stripHeight()
-    return (n - 1) * cell + 2, H - (3 - row) * h - 4, cell - 4, h - 4
+    return (n - 1) * cell + 2, visibleH() - (3 - row) * h - 4, cell - 4, h - 4
 end
 
 func buttonAt(x, y)
@@ -156,7 +164,7 @@ end
 
 ## The picture's place: as large as the area above the controls allows, the pixels all the same size, in the middle.
 func pictureRect()
-    var room = touchSeen and H - 2 * stripHeight() - 10 or H
+    var room = touchSeen and visibleH() - 2 * stripHeight() - 10 or visibleH()
     var s = math.min(W / SCREEN_W, room / SCREEN_H)
     var w = SCREEN_W * s
     var h = SCREEN_H * s

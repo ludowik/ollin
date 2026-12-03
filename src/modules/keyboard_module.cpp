@@ -266,6 +266,20 @@ static int kbd_trace(CallCtx& ctx) {
     return ctx.ret(Value(text));
 }
 
+// keyboard.covered(): the share, from 0 to 1, of the bottom of the drawing area that the keyboard of a phone hides. The page holds
+// the area at the size it had before the keyboard came (pg-text-input.js), so the keyboard covers its bottom; a program that wants
+// its picture or its field to stay in view fits itself into the rest. 0 when there is no keyboard, and outside the browser.
+static int kbd_covered(CallCtx& ctx) {
+    double share = 0.0;
+#ifdef __EMSCRIPTEN__
+    share = EM_ASM_DOUBLE({
+        var t = window.__ollinTextInput;
+        return t ? t.covered() : 0;
+    });
+#endif
+    return ctx.ret(Value(share));
+}
+
 static int kbd_show(CallCtx& ctx) {
     keyboard_show();
     return ctx.ret(Value());
@@ -385,5 +399,6 @@ Value make_keyboard_module() {
         .fn("show", kbd_show)
         .fn("hide", kbd_hide)
         .fn("trace", kbd_trace)
+        .fn("covered", kbd_covered)
         .done();
 }
