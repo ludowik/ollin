@@ -101,7 +101,7 @@ timing of an attribute inside a line, and the colours (pure 0/1 levels of red, g
 the visible area of the ULA's 50 Hz frame, without borders. A frame is 20,000 cycles, which this emulation counts and does not time to the line.
 
 **The tape** is checked end to end, in both directions: a typed program is saved, forgotten by `NEW`, loaded back by name and run; the file the ROM writes is the length its header says, and holds the program's bytes as the BASIC keeps them. Reading: each of the three tapes is loaded with `CLOAD""` in `oric_test.ol` and does its work (the colour lines, circles in
-the hires memory, a note on the chip). Not checked: the game beyond its first room, and the pulses of a real cassette (there are none here).
+the hires memory, a note on the chip). Not checked: the game beyond its entrance hall, its sound by ear, and the pulses of a real cassette (there are none here).
 
 `cpu6502_test.ol`, `ula_test.ol`, `keys_test.ol`, `oric_test.ol`, `../lib/via6522_test.ol` and `../lib/psg_test.ol` check that the code does what
 those beliefs say. They cannot tell a wrong belief: an error of understanding sits in the code and in the test alike.
