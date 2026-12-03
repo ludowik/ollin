@@ -34,7 +34,16 @@ func pressedWhileTyping(text)
 end
 
 check("a letter is its key", pressedWhileTyping("a"), "a+")
-check("the case of a letter does not matter", pressedWhileTyping("A"), "a+")
+check("a small letter is its plain key", pressedWhileTyping("a"), "a+")
+check("a capital takes shift while the CAPS lock is off", pressedWhileTyping("A"), "a+shift+")
+for i = 0, 3 do
+    mem[TEXT_SCREEN + 36 + i + 1] = "CAPS".substr(i + 1, 1).code()
+end
+check("and the plain key while it is on", pressedWhileTyping("A"), "a+")
+check("a small letter too: the lock decides", pressedWhileTyping("a"), "a+")
+for i = 0, 3 do
+    mem[TEXT_SCREEN + 36 + i + 1] = 0
+end
 check("a digit", pressedWhileTyping("1"), "1+")
 check("a space", pressedWhileTyping(" "), "space+")
 check("a newline is return", pressedWhileTyping(NEWLINE), "return+")
@@ -128,5 +137,18 @@ for i = 1, 10 do
 end
 check("and is let go with the host's", down("return"), false)
 held = {}
+
+## CTRL+T, which switches the CAPS lock of the machine: both keys go down together, then up.
+keysReset()
+toggleCaps()
+var seenBoth = false
+for i = 1, 20 do
+    keysTick()
+    if down("ctrl") and (keyRows[2] & 2) <> 0 then
+        seenBoth = true
+    end
+end
+check("toggleCaps presses CTRL and T together", seenBoth, true)
+check("and lets go of them", keyRows.join(","), "0,0,0,0,0,0,0,0")
 
 print("oric keys: ALL GREEN")
