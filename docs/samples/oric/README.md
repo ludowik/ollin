@@ -8,8 +8,9 @@ An Oric Atmos with 48 KB written entirely in Ollin, running the machine's own BA
 - `machine.ol`: the 6522 VIA (`../lib/via6522.ol`, shared with the Vectrex), the AY-3-8912 on its port A (`../lib/psg.ol`, shared with the Vectrex), the
   keyboard matrix, the IRQ line.
 - `ula.ol`: the video chip, as a function from the screen memory to runs of colour.
-- `keys.ol`: the host's keyboard (a key held, or a character typed, which a phone also gives) onto the matrix.
+- `keys.ol`: the host's keyboard onto the matrix. A key that makes text comes in as the character typed (which a phone gives too), pressed with the shift the Oric needs for it; the keys without text (arrows, return, escape, backspace) are held as long as the host holds them.
 - `tape.ol` and `programs.ol`: the .tap files and the list of programs.
+- `session.ol`: power-on and what goes on from image to image (the boot, the tape's `CLOAD` and `RUN`), without a screen: the tests run it as it is.
 - `oric.ol`: the screen, the touch controls, the program menu and the sound output.
 
 ## The ROM

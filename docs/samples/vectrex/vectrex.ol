@@ -68,7 +68,7 @@ func setup()
     gfx.canvas(480, 640, "Ollin Vectrex")
     gfx.fitArea()
     biosLoaded = tryLoad(BIOS_FILE, loadBios)
-    entries = cartridgeMenu()
+    entries = availableEntries(CARTRIDGES)
     psgSetClock(CPU_HZ, SPEAKER_CUT_HZ)
     audioOut = sound.stream(psgRate)
     audioOut.start()
@@ -142,10 +142,9 @@ func keyboard.pressed(key)
             backToMenu()
         end
     elseif inMenu then
-        if key == "up" then
-            choice = math.max(1, choice - 1)
-        elseif key == "down" then
-            choice = math.min(#entries, choice + 1)
+        var moved = moveChoice(key, choice, #entries)
+        if moved <> nil then
+            choice = moved
         elseif key == "return" or key == "space" then
             startCartridge(choice)
         end
@@ -216,11 +215,7 @@ func drawBeam()
 end
 
 func drawMenu()
-    var labels = []
-    for e in entries do
-        labels.push(e[1])
-    end
-    drawChoices("OLLIN VECTREX", "choose a cartridge", labels, choice, "up and down, then return - or touch a line")
+    drawChoices("OLLIN VECTREX", "choose a cartridge", choiceLabels(entries), choice, "up and down, then return - or touch a line")
 end
 
 func draw()
