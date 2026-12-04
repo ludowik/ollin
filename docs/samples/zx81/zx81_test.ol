@@ -202,9 +202,9 @@ check("and the machine is still waiting in the LOAD", atPrompt(), false)
 
 ## ── The programs of the example ──────────────────────────────────────────────────────────────────────────────────────────────
 
-check("the menu lists BASIC and the programs that are there", choiceLabels(menuEntries()).join(","), "BASIC,Hello,Squares,Plot,3D Monster Maze")
-check("they are in groups", choiceGroups(menuEntries()).join(","), ",Programs,Programs,Programs,Games")
-var expected = {"programs/hello.p": "HELLO FROM THE ZX81", "programs/squares.p": "81", "programs/plot.p": "", "games/monstermaze.p": "ANYONE THERE?"}
+check("the menu lists BASIC and the programs that are there", choiceLabels(menuEntries()).join(","), "BASIC,Hello,Squares,Plot,3D Monster Maze,ZX Chess")
+check("they are in groups", choiceGroups(menuEntries()).join(","), ",Programs,Programs,Programs,Games,Games")
+var expected = {"programs/hello.p": "HELLO FROM THE ZX81", "programs/squares.p": "81", "programs/plot.p": "", "games/monstermaze.p": "ANYONE THERE?", "games/zxchess.p": "ZXCHESS-II"}
 for entry in menuEntries() do
     if entry[2] <> "" then
         var bytes = file.read(entry[2])

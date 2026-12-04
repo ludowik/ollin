@@ -9,11 +9,11 @@ import "tape.ol"
 
 global booting = false
 global autoText = nil           ## what is typed once the machine is at its prompt
-global autoRun = nil            ## what is typed once the tape has been loaded (a program that was not saved to run by itself is started by a RUN)
+global autoRun = []             ## the lines typed once the tape has been loaded, one at a time as the machine takes each (a program that was not saved to run by itself is started by a RUN)
 
-## The ZX81 as it is at power-on, with `tapeBytes` in the drive (nil for none), and `runText` to type once the program is loaded (nil for none). The ROM is the
-## 8 KB of `rom`.
-func powerOn(rom, tape, runText)
+## The ZX81 as it is at power-on, with `tapeBytes` in the drive (nil for none), and `runLines` to type once the program is loaded (an array of lines, nil for none).
+## The ROM is the 8 KB of `rom`.
+func powerOn(rom, tape, runLines)
     tapeEject()
     loadRom(rom)
     machineReset()
@@ -21,11 +21,13 @@ func powerOn(rom, tape, runText)
     keysReset()
     booting = true
     autoText = nil
-    autoRun = nil
+    autoRun = []
     if tape <> nil then
         tapeInsert(tape)
         autoText = LOAD_TEXT
-        autoRun = runText
+        if runLines <> nil then
+            autoRun = runLines.copy()
+        end
     end
 end
 
@@ -123,10 +125,9 @@ func runSession(budget)
             typeText(NEWLINE)
             autoText = nil
         end
-    elseif autoRun <> nil and autoText == nil and tapeCurrent <> nil and loadedQuietly() then
-        typeLine(autoRun)
+    elseif #autoRun > 0 and autoText == nil and tapeCurrent <> nil and not keysBusy() and (loadedQuietly() or atPrompt()) then
+        typeLine(autoRun.dequeue())
         typeText(NEWLINE)
-        autoRun = nil
     end
     keysTick()
 end
