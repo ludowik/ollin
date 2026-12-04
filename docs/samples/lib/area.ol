@@ -8,6 +8,20 @@ func inRect(x, y, r)
     return x >= r.x and x <= r.x + r.w and y >= r.y and y <= r.y + r.h
 end
 
+## How far the parts of the screen that the device may cut off (a notch, rounded corners, the home bar) reach into the area, which the host measures.
+## A program draws over the whole area and keeps what must be touched out of these margins. Zero where the host says nothing (a desktop, a test).
+func safeLeft()
+    return window and window.safeLeft or 0
+end
+
+func safeRight()
+    return window and window.safeRight or 0
+end
+
+func safeBottom()
+    return window and window.safeBottom or 0
+end
+
 ## `n` rectangles side by side in a row `w` wide, `gap` apart, each as high as `h`: a pair of buttons, a choice of levels.
 func rowOf(x, y, w, h, n, gap)
     var each = (w - (n - 1) * gap) // n

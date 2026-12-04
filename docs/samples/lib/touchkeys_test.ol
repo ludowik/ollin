@@ -1,6 +1,6 @@
-## The button that puts the touch keys away in landscape (docs/samples/lib/hidekeys.ol).
+## Where the touch keys go, and the button that puts them away in landscape (docs/samples/lib/touchkeys.ol).
 
-import "hidekeys.ol"
+import "touchkeys.ol"
 
 W = 800
 H = 400
@@ -22,3 +22,10 @@ assert(not isLandscape() and not keysCollapsed() and not hideKeysAt(10, 10), "up
 W = 800
 H = 400
 assert(keysCollapsed(), "and the choice is remembered when the phone is turned back")
+
+## The home bar and the notch are given up: the keys sit above the one and inside the others, and the button keeps clear of the notch.
+assert(not keyboardUp() and visibleH() == H, "with no margins and no system keyboard the keys have the whole height")
+window = {safeLeft: 47, safeRight: 47, safeBottom: 21}
+assert(safeLeft() == 47 and safeRight() == 47 and safeBottom() == 21, "the margins come from the window module")
+assert(visibleH() == H - 21, "the keys end above the home bar")
+assert(hideKeysRect().x == 51, "and the button starts inside the notch")

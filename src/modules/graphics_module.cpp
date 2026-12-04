@@ -229,12 +229,13 @@ static void create_render_target() {
     s_redraw_pending = true;   // a new target is blank
 }
 
-// The size a script reads back as window.width and window.height.
+// The size a script reads back as window.width and window.height, with the margins the device may cut off.
 static void publish_window_size(int w, int h) {
     Value win = VM::current()->get_global("window");
     if (win.is_map()) {
         win.map_set(Value(std::string("width")), Value((int64_t)w));
         win.map_set(Value(std::string("height")), Value((int64_t)h));
+        window_set_safe(win);
     }
 }
 

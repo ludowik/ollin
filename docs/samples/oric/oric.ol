@@ -7,7 +7,7 @@ import "programs.ol"
 import "../lib/gamekit.ol"
 import "../lib/speedmeter.ol"
 import "../lib/area.ol"
-import "../lib/hidekeys.ol"
+import "../lib/touchkeys.ol"
 import "../lib/choices.ol"
 
 const ROM_FILE = "atmos.rom"
@@ -122,28 +122,16 @@ const ROW1 = [["KBD", ""], ["ESC", "escape"], ["CTRL", "ctrl"], ["DEL", "backspa
 const ROW2 = [["<", "left"], ["^", "up"], ["v", "down"], [">", "right"], ["SPACE", "space"], ["CAPS", ""]]
 const ROWS = [ROW1, ROW2]
 
-## The height of the area that the keyboard of a phone leaves: the picture and the keys stay above it.
-func visibleH()
-    if keyboard and keyboard.covered then
-        return H * (1 - keyboard.covered())
-    end
-    return H
-end
-
-## The system keyboard is up: it has the letters, so the keys of the strip are put away and the picture takes their room.
-func keyboardUp()
-    return visibleH() < H
-end
-
 func stripHeight()
     return math.clamp(SIZE * 0.1, 40, 56)
 end
 
 ## The rectangle of button `n` of row `row` (1 or 2): six cells to a row.
 func buttonRect(row, n)
-    var cell = W / 6
+    var left = safeLeft()
+    var cell = (W - left - safeRight()) / 6
     var h = stripHeight()
-    return (n - 1) * cell + 2, H - (3 - row) * h - 4, cell - 4, h - 4
+    return left + (n - 1) * cell + 2, visibleH() - (3 - row) * h - 4, cell - 4, h - 4
 end
 
 func buttonAt(x, y)

@@ -1,8 +1,22 @@
-## A button that puts away the keys drawn on a touch screen when the phone is held sideways, so that the picture takes the whole height.
-## Upright there is room for both, so the button and the hiding exist in landscape only.
+## The keys drawn on a touch screen: where the picture and the keys have room (above the home bar and the system keyboard), and a button that puts the
+## keys away when the phone is held sideways, so that the picture takes the whole height. Upright there is room for both, so the button and the hiding
+## exist in landscape only.
 
 import "area.ol"
 import "gamekit.ol"
+
+## The system keyboard of a phone is up: it has the letters, so the keys of the screen are put away and the picture takes their room.
+func keyboardUp()
+    return keyboard and keyboard.covered and keyboard.covered() > 0
+end
+
+## The height that the picture and the keys share: above the system keyboard when it is up, above the home bar of the device otherwise.
+func visibleH()
+    if keyboardUp() then
+        return H * (1 - keyboard.covered())
+    end
+    return H - safeBottom()
+end
 
 global keysHidden = false
 global keysToggledAt = -1       ## when the button last acted (elapsedTime)
@@ -17,7 +31,7 @@ func keysCollapsed()
 end
 
 func hideKeysRect()
-    return rectOf(4, 4, 68, 28)
+    return rectOf(safeLeft() + 4, 4, 68, 28)
 end
 
 ## True when a touch is on the button, which is there in landscape only.

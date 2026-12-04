@@ -6,7 +6,7 @@ import "programs.ol"
 import "../lib/gamekit.ol"
 import "../lib/speedmeter.ol"
 import "../lib/area.ol"
-import "../lib/hidekeys.ol"
+import "../lib/touchkeys.ol"
 import "../lib/choices.ol"
 
 const ROM_FILE = "zx81.rom"
@@ -185,12 +185,14 @@ end
 func keyRect(row, n)
     var h = keyH()
     var top = visibleH() - keyboardHeight()
+    var left = safeLeft()
+    var width = W - left - safeRight()
     if row == 5 then
-        var cell = W / 3
-        return (n - 1) * cell + 2, top + 4 * h + 4, cell - 4, h - 4
+        var cell = width / 3
+        return left + (n - 1) * cell + 2, top + 4 * h + 4, cell - 4, h - 4
     end
-    var cell = W / 10
-    return (n - 1) * cell + 2, top + (row - 1) * h + 2, cell - 4, h - 3
+    var cell = width / 10
+    return left + (n - 1) * cell + 2, top + (row - 1) * h + 2, cell - 4, h - 3
 end
 
 ## The key or button that a point is on: [name, what it does]; nil for none.
@@ -242,19 +244,6 @@ func drawKeyboard()
 end
 
 ## ── The layout ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
-
-## The height of the area that the keyboard of a phone leaves: the picture and the keys stay above it.
-func visibleH()
-    if keyboard and keyboard.covered then
-        return H * (1 - keyboard.covered())
-    end
-    return H
-end
-
-## The system keyboard is up: it has the letters, so the keys of the screen are put away and the picture takes their room.
-func keyboardUp()
-    return visibleH() < H
-end
 
 ## The keys of the screen are drawn: a touch screen, no system keyboard up, and the keys not put away.
 func keysOut()
