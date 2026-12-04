@@ -12,11 +12,12 @@ const PROGRAMS = [
     ["Hello", "programs/hello.p", "Programs"],
     ["Squares", "programs/squares.p", "Programs"],
     ["Plot", "programs/plot.p", "Programs"],
-    ["3D Monster Maze", "games/monstermaze.p", "Games", "RUN"]
+    ["3D Monster Maze", "games/monstermaze.p", "Games", ["RUN"]],
+    ["ZX Chess", "games/zxchess.p", "Games", ["3", "FAST", "RUN"]]
 ]
 
 ## The lines of the menu: BASIC and the tapes that are there. An entry is [label, file, group, run]: the file of a tape ("" for none), the title of the
-## group it is listed under ("" for none), and what is typed once the tape is loaded (nothing for a program saved to run by itself).
+## group it is listed under ("" for none), and the lines typed once the tape is loaded (none for a program saved to run by itself).
 func menuEntries()
     return availableEntries(PROGRAMS)
 end
