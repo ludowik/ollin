@@ -226,4 +226,39 @@ for entry in menuEntries() do
     end
 end
 
+## ── The fast paths ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+## The display file and the wait for the end of the picture are run in one go (`displayRun`, `waitLoopRun`, machine.ol); that must be the same, to the T-state
+## and the byte, as running every instruction. The same session (boot, a line of BASIC, a program that runs) is run both ways and everything the machine keeps
+## is compared: the clock, the registers, the memory, the picture and what is marked changed in it.
+func everything()
+    var h = 0
+    for i = 1, 0x10000 do
+        h = (h * 31 + mem[i]) & 0xFFFFFFF
+    end
+    for i = 1, #shown do
+        h = (h * 31 + shown[i]) & 0xFFFFFFF
+    end
+    var parts = [totalCycles, lineT, frameCount, regPC, regSP, regR, regI, regWZ, regQ, iff1, rg[7], rg[8], rg[1], rg[2], rg[3], rg[4], rg[5], rg[6], h]
+    return parts.join(" ") + " | " + dirtyLines.join(",") + " | " + shownEnds.join(",") + " | " + curEnds.join(",") + " | " + changing.join(",")
+end
+
+func session(fast)
+    fastPaths = fast
+    powerOn(rom, nil)
+    frames(150)
+    enter("10 LET A=A+1")
+    enter("20 PRINT A")
+    enter("30 GOTO 10")
+    enter("RUN")
+    frames(120)
+    var result = everything()
+    fastPaths = true
+    return result
+end
+
+var fastRun = session(true)
+var slowRun = session(false)
+check("the fast paths and the instruction-by-instruction run agree on everything", fastRun, slowRun)
+
 print("zx81: ALL GREEN")
