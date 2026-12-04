@@ -79,7 +79,7 @@ Chromium, in the same container (2.4-2.6 to 6.3-7.1 million, that is from 0.8 to
 Both stop wherever running one instruction at a time would do something else (a line ending, an interrupt becoming possible through bit 6 of R, the budget).
 `zx81_test.ol` runs the same session both ways (`fastPaths` false is the one-by-one way) and compares the clock, the registers, the memory, the picture and what is
 marked changed in it. Trying to speed up `step` itself (reading the opcode in place instead of calling `fetchOp`) gave nothing and was dropped. The speed of a run is
-shown on the screen (`../lib/speedmeter.ol`).
+shown over the picture, in a corner, while the machine runs slow (`../lib/speedmeter.ol`).
 
 ## What is verified
 

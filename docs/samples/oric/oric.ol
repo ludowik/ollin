@@ -211,7 +211,7 @@ func draw()
     end
     var x, y, w, h = pictureRect()
     image.draw(vidImage, x, y, w, h)
-    drawSpeed(x + w - 110)
+    drawSpeed(W - 4)
     if elapsedTime < noticeUntil then
         label(notice, CX, y + 14, 15, Color(1, 0.8, 0.2), "center")
     end
