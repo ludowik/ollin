@@ -7,6 +7,7 @@ import "programs.ol"
 import "../lib/gamekit.ol"
 import "../lib/speedmeter.ol"
 import "../lib/area.ol"
+import "../lib/hidekeys.ol"
 import "../lib/choices.ol"
 
 const ROM_FILE = "atmos.rom"
@@ -146,7 +147,7 @@ func buttonRect(row, n)
 end
 
 func buttonAt(x, y)
-    if keyboardUp() then
+    if keyboardUp() or keysCollapsed() then
         return nil
     end
     for row = 1, 2 do
@@ -177,7 +178,7 @@ end
 ## The picture's place: as large as the area above the controls allows, the pixels all the same size, in the middle.
 func pictureRect()
     var room = visibleH()
-    if touchSeen and not keyboardUp() then
+    if touchSeen and not keyboardUp() and not keysCollapsed() then
         room -= 2 * stripHeight() + 10
     end
     var s = math.min(W / SCREEN_W, room / SCREEN_H)
@@ -215,7 +216,10 @@ func draw()
         label(notice, CX, y + 14, 15, Color(1, 0.8, 0.2), "center")
     end
     if touchSeen and not keyboardUp() then
-        drawStrip()
+        drawHideKeys()
+        if not keysCollapsed() then
+            drawStrip()
+        end
     elseif elapsedTime < 8 then
         label("type on the keyboard; F2 is the caps lock, tab the program menu", CX, H - 16, 13, Color(1, 0.5), "center")
     end
@@ -244,6 +248,10 @@ end
 func press(id, x, y)
     if inMenu or problem <> nil then
         tap(x, y)
+        return
+    end
+    if touchSeen and not keyboardUp() and hideKeysAt(x, y) then
+        hideKeysToggle()
         return
     end
     var b = touchSeen and buttonAt(x, y) or nil

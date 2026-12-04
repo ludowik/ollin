@@ -6,6 +6,7 @@ import "programs.ol"
 import "../lib/gamekit.ol"
 import "../lib/speedmeter.ol"
 import "../lib/area.ol"
+import "../lib/hidekeys.ol"
 import "../lib/choices.ol"
 
 const ROM_FILE = "zx81.rom"
@@ -255,10 +256,15 @@ func keyboardUp()
     return visibleH() < H
 end
 
+## The keys of the screen are drawn: a touch screen, no system keyboard up, and the keys not put away.
+func keysOut()
+    return touchSeen and not keyboardUp() and not keysCollapsed()
+end
+
 ## The picture's place: as large as the area above the keys allows, the pixels all the same size, in the middle.
 func pictureRect()
     var room = visibleH()
-    if touchSeen and not keyboardUp() then
+    if keysOut() then
         room -= keyboardHeight()
     end
     var s = math.min(W / (PIC_W * 8), room / PIC_H)
@@ -287,6 +293,9 @@ func draw()
         label(notice, CX, y + 14, 15, Color(0.8, 0.4, 0), "center")
     end
     if touchSeen and not keyboardUp() then
+        drawHideKeys()
+    end
+    if keysOut() then
         drawKeyboard()
     elseif elapsedTime < 8 then
         label("type on the keyboard (P is PRINT); tab is the program menu", CX, H - 16, 13, Color(1, 0.5), "center")
@@ -319,7 +328,11 @@ func press(id, x, y)
         tap(x, y)
         return
     end
-    var hit = touchSeen and not keyboardUp() and keyAt(x, y) or nil
+    if touchSeen and not keyboardUp() and hideKeysAt(x, y) then
+        hideKeysToggle()
+        return
+    end
+    var hit = keysOut() and keyAt(x, y) or nil
     if hit == nil then
         if keyboard.show then
             keyboard.show()
