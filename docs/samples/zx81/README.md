@@ -66,6 +66,21 @@ a word back until a non-letter or a short pause ends it. Backspace is SHIFT and 
 touch screen the keys of the machine are on the screen, with the keywords written on them (blue) and what SHIFT gives (orange); SHIFT latches for
 one key; KBD raises the system keyboard instead, which gives the picture the room (`keyboard.covered`).
 
+## Speed
+
+The machine has to run at 3.25 million T-states a second. Two things used to take most of the time and are now done in one go, in `machine.ol`, which gave
+about 1.8 times the speed natively (8.1 to 14.5 million T-states a second on the fixed workload used to measure it: boot, then a BASIC loop) and 2.6 to 2.8 times in
+Chromium, in the same container (2.4-2.6 to 6.3-7.1 million, that is from 0.8 to about 2 times the real machine):
+- `displayRun`: the characters of a row of the display file, which the processor takes for NOPs while the video chip draws them, were half of all the
+  instructions of a picture. They are run as a run, up to the end of the row, of the line, or of the budget.
+- `waitLoopRun`: the ROM waits for the end of the picture in a two-instruction loop (`BIT 0,(HL)` and `JR Z` back, at 04CF), a quarter of the T-states at
+  the prompt. As a HALT is, it is run in whole rounds up to the next interrupt.
+
+Both stop wherever running one instruction at a time would do something else (a line ending, an interrupt becoming possible through bit 6 of R, the budget).
+`zx81_test.ol` runs the same session both ways (`fastPaths` false is the one-by-one way) and compares the clock, the registers, the memory, the picture and what is
+marked changed in it. Trying to speed up `step` itself (reading the opcode in place instead of calling `fetchOp`) gave nothing and was dropped. The speed of a run is
+shown on the screen (`../lib/speedmeter.ol`).
+
 ## What is verified
 
 - `cpu_z80_test.ol`: 3,796 single-instruction cases (`z80_cases.bin`, built by `tools/gen_z80_cases.py` from the SingleStepTests/z80 project, whose cases come
