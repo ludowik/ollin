@@ -9,6 +9,7 @@ import "../lib/psg.ol"
 import "touchpad.ol"
 import "cartridges.ol"
 import "../lib/gamekit.ol"
+import "../lib/speedmeter.ol"
 import "../lib/choices.ol"
 
 const BIOS_FILE = "bios.bin"
@@ -172,9 +173,11 @@ end
 
 func update()
     if not running() then
+        speedReset()
         return
     end
     readControls()
+    speedBegin(totalCycles)
     try
         cpuRun(math.min(math.floor(CPU_HZ * deltaTime), MAX_CYCLES_PER_FRAME))
     catch e
@@ -182,6 +185,7 @@ func update()
     end
     psgRun(totalCycles)
     psgFeed(audioOut)
+    speedEnd(totalCycles, CPU_HZ)
     beamForget(PERSISTENCE)
 end
 
@@ -223,6 +227,7 @@ func draw()
     if running() then
         drawBeam()
         drawPad()
+        drawSpeed(W - 4)
         if touchSeen then
             var x, y, w, h = menuButtonRect()
             gfx.strokeSize(1)

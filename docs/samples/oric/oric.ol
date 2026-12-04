@@ -5,6 +5,7 @@
 import "session.ol"
 import "programs.ol"
 import "../lib/gamekit.ol"
+import "../lib/speedmeter.ol"
 import "../lib/area.ol"
 import "../lib/choices.ol"
 
@@ -94,8 +95,10 @@ end
 
 func update()
     if inMenu or problem <> nil then
+        speedReset()
         return
     end
+    speedBegin(totalCycles)
     try
         runSession(math.min(math.floor(CPU_HZ * deltaTime), MAX_CYCLES_PER_FRAME))
     catch e
@@ -103,6 +106,7 @@ func update()
         return
     end
     psgFeed(audioOut)
+    speedEnd(totalCycles, CPU_HZ)
 end
 
 ## ── The picture ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -206,6 +210,7 @@ func draw()
     end
     var x, y, w, h = pictureRect()
     image.draw(vidImage, x, y, w, h)
+    drawSpeed(x + w - 110)
     if elapsedTime < noticeUntil then
         label(notice, CX, y + 14, 15, Color(1, 0.8, 0.2), "center")
     end
