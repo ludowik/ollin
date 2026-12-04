@@ -37,7 +37,7 @@ redistributed. The licence of the repository it came from was not checked either
 
 ## The tapes
 
-A program menu starts the BASIC prompt or one of the `.P` files of `programs/`, which the machine loads with the ROM's own `LOAD ""`. A `.P` file is the
+A program menu starts the BASIC prompt or one of the `.P` files of `programs/` (ours) and `games/` (other people's), which the machine loads with the ROM's own `LOAD ""`. A `.P` file is the
 memory of the ZX81 from its system variables (4009) to the end of the program, as the ROM sends it to the tape, without the name and the pulses. The
 tape routines of the ROM wait for pulses on the keyboard port, which this machine does not make, so (as the other emulators do) `tape.ol` takes over
 four routines, by address: LOAD-WAIT (0347) and LOAD-BYTE (034C) for loading, SAVE-LEADER (02FC) and SAVE-BYTE (031E) for saving; the machine does what
@@ -57,13 +57,7 @@ HELLO                                   SQUARES                PLOT
 50 NEXT I                                                      50 NEXT I
 ```
 
-`programs/monstermaze.p` is **3D Monster Maze**, written by Malcolm Evans for J.K. Greye Software (1981): you are in a maze with a Tyrannosaurus Rex. It is not
-our work, and nothing here says that it may be redistributed (kept at the owner's request, like the ROM). It came from www.zx81.nl/dload/software/m/MONSTERM.ZIP,
-unpacked as it was, never run outside the emulator; its tape holds a few bytes after the end its own system variables announce, which the ROM never reads. It was
-not saved to run by itself, so the menu types RUN after the LOAD (the fourth element of its line in `programs.ol`).
-
-**ZX Chess** (www.zx81.nl/dload/software/z/ZXCHESS.ZIP) was tried and is not in the menu: the program loads and runs, then the processor stops for good in a `HALT`
-at the top of the memory (7FFC) with a blank picture, waiting for something the machine does not give it. Not looked into further.
+The tapes of `games/` are not ours: `games/README.md` says what they are and where they come from.
 
 ## The keyboard
 
