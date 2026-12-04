@@ -71,7 +71,10 @@ one key; KBD raises the system keyboard instead, which gives the picture the roo
 - `cpu_z80_test.ol`: 3,796 single-instruction cases (`z80_cases.bin`, built by `tools/gen_z80_cases.py` from the SingleStepTests/z80 project, whose cases come
   from an independent model of the real chip: every register, the flags, MEMPTR, Q, the memory, the ports and the T-states), the CP/M program `prelim.com`
   (from github.com/superzazu/z80, `roms/`), and the interrupts, HALT, EI and the fetch hook. `zexdoc.cim` and `zexall.cim` (the Z80 instruction
-  exercisers, same source) are kept for a long by-hand run: `cpm.ol`-style, with a BDOS at 0005, they take much longer than the suite.
+  exercisers, same source) are kept for a long by-hand run, outside the suite. **`zexdoc` has been run in full: all 67 tests pass** (checksums of the real chip
+  for the documented flags), about 47 billion T-states in all; the longest test alone (`aluop a,<b,c,d,e,h,l,(hl),a>`) is 2.5 billion instructions. Each test
+  was run in its own process, four at a time, from a copy of `zexdoc.cim` whose table of tests (at 013A, a list of words ended by 0) holds that one test.
+  `zexall` (all the flags, the undocumented ones too) has not been run.
 - `keys_test.ol`: the keys, the keywords, SHIFT, the typing of a word.
 - `zx81_test.ol`: the memory and the ports, the line and the interrupts, the boot to the `K` prompt, the picture's pixels, BASIC typed and run, SAVE and
   LOAD, the `LOAD` of an unknown name, and the programs of the menu.
