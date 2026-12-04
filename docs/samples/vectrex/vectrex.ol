@@ -11,6 +11,7 @@ import "cartridges.ol"
 import "../lib/gamekit.ol"
 import "../lib/speedmeter.ol"
 import "../lib/choices.ol"
+import "../lib/area.ol"
 
 const BIOS_FILE = "bios.bin"
 
@@ -106,12 +107,8 @@ func menuButtonRect()
     return W - 78, 10, 68, 32
 end
 
-func inRect(x, y, rx, ry, rw, rh)
-    return x >= rx and x <= rx + rw and y >= ry and y <= ry + rh
-end
-
 func onMenuButton(x, y)
-    return touchSeen and inRect(x, y, menuButtonRect())
+    return touchSeen and inRect(x, y, rectOf(menuButtonRect()))
 end
 
 ## A tap or a click: it chooses an entry of the menu, or leaves a game or an error for the menu. A touch on a single finger comes as a touch
@@ -227,7 +224,7 @@ func draw()
     if running() then
         drawBeam()
         drawPad()
-        drawSpeed(W - 4)
+        drawSpeed(touchSeen and W - 84 or W - 4)
         if touchSeen then
             var x, y, w, h = menuButtonRect()
             gfx.strokeSize(1)

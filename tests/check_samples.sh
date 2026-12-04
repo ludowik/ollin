@@ -153,6 +153,29 @@ for e in entries:
         seen.append(g)
     prev = g
 
+# A function declared in an example AND in one of the files it imports, with other parameters, is a name that two pieces of code mean differently: the imports are
+# flattened into the program, so the later declaration replaces the earlier one for BOTH, and the other one's calls fail at run time (the Vectrex menu: its own
+# inRect(x, y, rx, ry, rw, rh) replaced lib/area.ol's inRect(x, y, r) that lib/choices.ol calls, and a touch on a line of the menu raised "expected number, got map").
+def closure(entry):
+    seen, todo = [], [entry]
+    while todo:
+        f = todo.pop()
+        if f in seen or not os.path.exists(os.path.join("docs/samples", f)):
+            continue
+        seen.append(f)
+        todo.extend(imported_by([f]))
+    return seen
+
+for entry in listed:
+    declared = {}
+    for f in closure(entry):
+        src = open(os.path.join("docs/samples", f), encoding="utf-8").read()
+        for name, params in re.findall(r'(?m)^func\s+([A-Za-z_][A-Za-z_0-9]*)\s*\(([^)]*)\)', src):
+            declared.setdefault(name, []).append((f, params.strip()))
+    for name, where in declared.items():
+        if len({f for f, _ in where}) > 1 and len({p for _, p in where}) > 1:
+            errs.append(f"{entry}: the function '{name}' is declared with different parameters in " + " and ".join(f"{f} ({p})" for f, p in where))
+
 if errs:
     for e in errs[:8]:
         print(f"SAMPLES: {e}")
