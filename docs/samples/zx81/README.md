@@ -57,6 +57,14 @@ HELLO                                   SQUARES                PLOT
 50 NEXT I                                                      50 NEXT I
 ```
 
+`programs/monstermaze.p` is **3D Monster Maze**, written by Malcolm Evans for J.K. Greye Software (1981): you are in a maze with a Tyrannosaurus Rex. It is not
+our work, and nothing here says that it may be redistributed (kept at the owner's request, like the ROM). It came from www.zx81.nl/dload/software/m/MONSTERM.ZIP,
+unpacked as it was, never run outside the emulator; its tape holds a few bytes after the end its own system variables announce, which the ROM never reads. It was
+not saved to run by itself, so the menu types RUN after the LOAD (the fourth element of its line in `programs.ol`).
+
+**ZX Chess** (www.zx81.nl/dload/software/z/ZXCHESS.ZIP) was tried and is not in the menu: the program loads and runs, then the processor stops for good in a `HALT`
+at the top of the memory (7FFC) with a blank picture, waiting for something the machine does not give it. Not looked into further.
+
 ## The keyboard
 
 The 40 keys of the ZX81 are 8 half-rows of 5, selected by the high byte of the port address and read with a 0 for a key that is down. A key stays down

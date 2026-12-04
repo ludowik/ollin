@@ -50,7 +50,7 @@ func startProgram(i)
         if entries[i][2] <> "" then
             tape = file.read(entries[i][2])
         end
-        powerOn(romBytes, tape)
+        powerOn(romBytes, tape, entries[i][4])
         inMenu = false
         shiftLatched = false
     catch e
