@@ -32,7 +32,7 @@ export function loadDataInto(m) {
 // of the names a program writes (findAssets) and the playground's preview all read these three lists.
 const MODEL_EXTS = ['obj', 'gltf', 'glb']
 const IMAGE_EXTS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp']
-const DATA_EXTS  = ['bin', 'rom', 'dat', 'tap']     // the ones a name alone gives away; any other extension reaches file.read only as a resource
+const DATA_EXTS  = ['bin', 'rom', 'dat', 'tap', 'p']     // the ones a name alone gives away; any other extension reaches file.read only as a resource
 
 // 'model', 'image', or 'file' (any other data).
 export function resourceKind(ext) {

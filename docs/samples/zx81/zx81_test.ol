@@ -1,0 +1,229 @@
+## The ZX81 as a whole (docs/samples/zx81): the memory the Z80 sees, the ports, the line and the NMI, the ROM booting to its prompt, the picture the processor
+## makes by running the display file, BASIC typed on the keys, and the tape (SAVE and LOAD done by the machine in place of the ROM's pulses). Nothing here needs a
+## screen: the picture is read from the bytes the machine keeps of it.
+
+import "session.ol"
+import "programs.ol"
+import "../lib/emu_testlib.ol"
+
+var rom = file.read("zx81.rom")
+
+const FRAME = 65000
+
+func frames(n)
+    for i = 1, n do
+        runSession(FRAME)
+    end
+end
+
+## Types a line as keys, and lets the machine take it: until every key has gone down and up, then a while longer (the ROM needs one).
+func enter(line)
+    typeLine(line)
+    typeText(NEWLINE)
+    var guard = 0
+    while keysBusy() and guard < 4000 do
+        frames(1)
+        guard += 1
+    end
+    frames(50)
+end
+
+## Runs until `text` is on the screen, looking every ten images, at most `limit` of them; returns whether it came.
+func runUntil(text, limit)
+    for i = 1, limit // 10 do
+        frames(10)
+        if onScreen(text) then
+            return true
+        end
+    end
+    return false
+end
+
+## ── The memory and the ports ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+powerOn(rom, nil)
+checkHex("the ROM is at 0000", read8(0), 0xD3)
+checkHex("and again at 2000", read8(0x2000), 0xD3)
+write8(0, 0x55)
+checkHex("a write to the ROM changes nothing", read8(0), 0xD3)
+write8(0x4100, 0x77)
+checkHex("the RAM is at 4000", read8(0x4100), 0x77)
+checkHex("and is seen again in the upper half, where the video looks", read8(0xC100), 0x77)
+write8(0xC200, 0x66)
+checkHex("a write there reaches the same RAM", read8(0x4200), 0x66)
+
+pressKey("a", true)
+checkHex("the keyboard: the half-row of A, with A down, reads a 0 at its place", ioInZx81(0xFDFE) & 0x1F, 0x1E)
+checkHex("a half-row that was not asked for reads no key", ioInZx81(0xFEFE) & 0x1F, 0x1F)
+checkHex("two half-rows asked at once give both", ioInZx81(0xFCFE) & 0x1F, 0x1E)
+pressKey("a", false)
+checkHex("nothing down reads all ones", ioInZx81(0x00FE) & 0x1F, 0x1F)
+check("a port with bit 0 set is not the keyboard", ioInZx81(0x00FF), 0xFF)
+
+ioOutZx81(0xFE, 0)
+check("OUT to FE turns the NMI generator on", nmiOn, true)
+ioOutZx81(0xFD, 0)
+check("OUT to FD turns it off", nmiOn, false)
+
+## ── The line and the interrupts ──────────────────────────────────────────────────────────────────────────────────────────────
+
+## A halted processor with the NMI generator on is woken at the end of the line by a non-maskable interrupt, which pushes where it was.
+powerOn(rom, nil)
+nmiOn = true
+iff1 = 0
+haltedFlag = true
+regSP = 0x7FF0
+regPC = 0x4001
+machineRun(LINE_T - lineT + 20)
+check("a line gives a non-maskable interrupt, which wakes a HALT", haltedFlag, false)
+checkHex("and pushes the address after the HALT", read16(0x7FEE), 0x4001)
+check("the line is 207 T-states", LINE_T, 207)
+
+## With the interrupts allowed, R asks for the maskable one while its bit 6 is clear.
+powerOn(rom, nil)
+nmiOn = false
+iff1 = 1
+imMode = 1
+haltedFlag = true
+regSP = 0x7FF0
+regPC = 0x4001
+regR = 0x00
+machineRun(40)
+check("a halted processor is woken by the interrupt R asks for", haltedFlag, false)
+checkHex("which pushed the address after the HALT", read16(0x7FEE), 0x4001)
+
+powerOn(rom, nil)
+nmiOn = false
+iff1 = 1
+haltedFlag = true
+regSP = 0x7FF0
+regPC = 0x4001
+regR = 0x70
+machineRun(40)
+check("while bit 6 is set, it is not asked for", haltedFlag, true)
+machineRun(40)
+check("but R goes on counting through the HALT (a refresh a cycle) and reaches it", haltedFlag, false)
+
+## ── The ROM boots ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+powerOn(rom, nil)
+check("nothing is on the screen before the ROM has run", screenRows().len(), 0)
+frames(150)
+check("the ROM reaches its prompt", atPrompt(), true)
+check("which is a K in the bottom line, the keyword cursor", screenRows()[24].trim(), "K")
+check("and nothing above", screenRows()[23].trim(), "")
+check("the screen is shown fifty times a second, as the ROM draws it", frameCount > 100, true)
+var ink = 0
+for l = 184, 191 do
+    for c = 0, 3 do
+        if shown[l * PIC_W + c + 1] <> 0 then
+            ink += 1
+        end
+    end
+end
+check("the cursor is in the picture: pixels in the bottom-left corner", ink > 0, true)
+var other = 0
+for l = 0, 183 do
+    for c = 0, PIC_W - 1 do
+        if shown[l * PIC_W + c + 1] <> 0 then
+            other += 1
+        end
+    end
+end
+check("and the rest is blank", other, 0)
+var dirty = 0
+for l = 1, PIC_H do
+    if dirtyLines[l] then
+        dirty += 1
+    end
+end
+check("the lines drawn are marked for whoever draws them", dirty > 0, true)
+
+## ── BASIC on the keys ────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+enter("10 PRINT " + QUOTE + "HELLO" + QUOTE)
+check("a line typed is in the program", runUntil("10", 10), true)
+enter("RUN")
+check("and runs", runUntil("HELLO", 300), true)
+check("it ends with the report 0/10", onScreen("0/10"), true)
+
+## ── The tape ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+var written = []
+tapeWritten = func(name, bytes)
+    written.push([name, bytes])
+end
+enter("SAVE " + QUOTE + "MINE" + QUOTE)
+frames(40)
+check("a SAVE hands its program over once, under its name", written.len(), 1)
+check("with the name that was given", written[1][1], "MINE")
+var saved = written[1][2]
+check("it begins with the system variables: VERSN, 0", saved[1], 0)
+var eLine = saved[12] | (saved[13] << 8)
+check("and holds what E_LINE says: from 4009 to the end of the program", #saved, eLine - 0x4009)
+
+enter("NEW")
+frames(150)
+check("NEW starts the machine over, as at power-on: the prompt is back", atPrompt(), true)
+check("NEW forgets the program", runUntil("10 PRINT", 5), false)
+tapeEject()
+tapeLibrary = func(name)
+    if name == "MINE" then
+        return saved
+    end
+    return nil
+end
+enter("LOAD " + QUOTE + "MINE" + QUOTE)
+frames(40)
+enter("LIST")
+check("a LOAD of that name brings it back", runUntil("10 PRINT", 20), true)
+
+powerOn(rom, saved)
+var waited = 0
+while not tapeFinished() and waited < 3000 do
+    frames(10)
+    waited += 10
+end
+check("a tape in the drive is read by the LOAD that is typed at the prompt, to its end", tapeFinished(), true)
+frames(40)
+enter("LIST")
+check("and the program it holds is there", runUntil("10 PRINT", 20), true)
+tapeEject()
+check("the machine has no tape", tapeBytes, nil)
+tapeLibrary = nil
+
+## A LOAD of a name nothing has waits, as the machine does without a tape: nothing is loaded.
+powerOn(rom, nil)
+frames(150)
+enter("LOAD " + QUOTE + "NOPE" + QUOTE)
+frames(100)
+check("nothing was loaded: there is no program to list", screenRows()[1].trim(), "")
+check("and the machine is still waiting in the LOAD", atPrompt(), false)
+
+## ── The programs of the example ──────────────────────────────────────────────────────────────────────────────────────────────
+
+check("the menu lists BASIC and the programs that are there", choiceLabels(menuEntries()).join(","), "BASIC,Hello,Squares,Plot")
+check("they are in groups", choiceGroups(menuEntries()).join(","), ",Programs,Programs,Programs")
+var expected = {"programs/hello.p": "HELLO FROM THE ZX81", "programs/squares.p": "81", "programs/plot.p": ""}
+for entry in menuEntries() do
+    if entry[2] <> "" then
+        var bytes = file.read(entry[2])
+        var last = bytes[12] | (bytes[13] << 8)
+        check("{entry[2]} holds what its E_LINE says", #bytes, last - 0x4009)
+        powerOn(rom, bytes)
+        if expected[entry[2]] == "" then
+            frames(700)
+            var inked = 0
+            for b in shown do
+                if b <> 0 then
+                    inked += 1
+                end
+            end
+            check("{entry[2]} is loaded and runs by itself: it draws", inked > 50, true)
+        else
+            check("{entry[2]} is loaded and runs by itself", runUntil(expected[entry[2]], 2500), true)
+        end
+    end
+end
+
+print("zx81: ALL GREEN")

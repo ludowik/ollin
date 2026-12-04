@@ -1,0 +1,123 @@
+## The ZX81's keyboard from the host's (docs/samples/zx81/keys.ol): the keys a character is made of, a line of BASIC typed as the keys the ZX81 has for its
+## keywords, the keys that need SHIFT, and the host's keys held on the matrix. The matrix itself (the counts of the keys held, the typed characters one
+## after the other) is ../lib/keymatrix.ol's, tested with the Oric.
+
+import "keys.ol"
+
+import "../lib/emu_testlib.ol"
+
+## Whether the key of that name is down on the matrix.
+func down(name)
+    var key = KEY_AT[name]
+    return (keyRows[key[1] + 1] & (1 << key[2])) <> 0
+end
+
+## The queue as text: "row,column" for a key, with a "+" when SHIFT goes with it.
+func queued()
+    var parts = []
+    for p in typedQueue do
+        parts.push("{p[1]},{p[2]}" + (p[3] and "+" or ""))
+    end
+    typedQueue = []
+    return parts.join(" ")
+end
+
+## ── What a character is made of ──────────────────────────────────────────────────────────────────────────────────────────────
+
+keysReset()
+typeText("a1 ")
+check("a letter, a digit and a space are one key each", queued(), "1,0 3,0 7,0")
+typeText("A")
+check("a capital is the letter's key: there is no caps lock", queued(), "1,0")
+typeText("(" + QUOTE + "$" + "?:;")
+check("a symbol is the key it is on, with SHIFT (I, P, U, C, Z and X)", queued(), "5,2+ 5,0+ 5,3+ 0,3+ 0,1+ 0,2+")
+typeText("=+-*/<>,£")
+check("and so are the operators (L, K, J, B, V, N, M, the full stop and SPACE)", queued(), "6,1+ 6,2+ 6,3+ 7,4+ 0,4+ 7,3+ 7,2+ 7,1+ 7,0+")
+typeText("a" + NEWLINE + "~{}")
+check("ENTER is a key, and what the ZX81 cannot make is dropped", queued(), "1,0 6,0")
+
+## ── A line of BASIC ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+typeLine("10 PRINT " + QUOTE + "HI " + "A" + QUOTE)
+check("the digits of the line number, PRINT as its one key, the string key by key (the space inside it too)", queued(), "3,0 4,0 5,0 5,0+ 6,4 5,2 7,0 1,0 5,0+")
+typeLine("LOAD " + QUOTE + QUOTE)
+check("a line with no number begins with its keyword (LOAD is J)", queued(), "6,3 5,0+ 5,0+")
+typeLine("20 GOTO 10")
+check("the spaces outside a string are left out", queued(), "3,1 4,0 1,4 3,0 4,0")
+typeLine("30 IF A=1 THEN PRINT A")
+check("THEN is SHIFT and 3, and a keyword after it is a key again", queued(), "3,2 4,0 5,3 1,0 6,1+ 3,0 3,2+ 5,0 1,0")
+
+## What the host's keyboard types: the same keys, with a word held back until it is whole.
+keysReset()
+hostType("print")
+check("the letters of a word are held back, not typed as P, R, I, N, T", queued(), "")
+hostType(" ")
+check("the end of the word makes it the PRINT key", queued(), "5,0")
+hostType("x" + QUOTE + "ab" + QUOTE)
+check("what follows is typed key by key, the letters of a string at once", queued(), "0,2 5,0+ 1,0 7,4 5,0+")
+hostType(NEWLINE)
+check("ENTER ends the line, and the next one begins with a keyword again", queued(), "6,0")
+hostType("goto")
+for i = 1, 26 do
+    keysTick()
+end
+check("a pause also ends a word", queued(), "")
+check("(the key is down on the matrix once the queue is served)", keysBusy(), true)
+keysReset()
+hostType("10 if a then print ")
+check("a line with a number, an IF, a THEN and a PRINT", queued(), "3,0 4,0 5,3 1,0 3,2+ 5,0")
+keysReset()
+check("a reset forgets a half-typed word", hostWord, "")
+
+## ── The keys that need SHIFT, and the host's ─────────────────────────────────────────────────────────────────────────────────
+
+keysReset()
+pressKey("left", true)
+check("the left arrow is SHIFT and 5", down("shift") and down("5"), true)
+pressKey("left", false)
+check("and lets go of both", keyRows.join(","), "0,0,0,0,0,0,0,0")
+for pair in [["backspace", "0"], ["down", "6"], ["up", "7"], ["right", "8"], ["escape", "space"]] do
+    pressKey(pair[1], true)
+    check("{pair[1]} is SHIFT and {pair[2]}", down("shift") and down(pair[2]), true)
+    pressKey(pair[1], false)
+end
+check("nothing is left down", keyRows.join(","), "0,0,0,0,0,0,0,0")
+
+var held = {}
+hostDown = func(name) return held[name] == true end
+held["left"] = true
+keysTick()
+check("a key the host holds is down on the matrix", down("5") and down("shift"), true)
+held["left"] = false
+keysTick()
+check("and goes up with it", keyRows.join(","), "0,0,0,0,0,0,0,0")
+
+## A Return pressed right after a fast line takes its turn behind the characters still to be typed.
+keysReset()
+typeText("ab")
+held["return"] = true
+keysTick()
+check("a Return the host holds does not overtake the characters waiting", down("return"), false)
+check("it queues behind them", queued(), "7,4 6,0")
+held["return"] = false
+for i = 1, 40 do
+    keysTick()
+end
+keysReset()
+
+## A typed character stays down for a few frames, then up, and the next waits its turn (the ROM wants a key down for a couple of its scans).
+keysReset()
+typeText("a")
+keysTick()
+check("a typed character goes down on the next frame", down("a"), true)
+for i = 1, pressFrames do
+    keysTick()
+end
+check("and up after its time", down("a"), false)
+check("the queue is empty again", keysBusy(), true)
+for i = 1, releaseFrames + 2 do
+    keysTick()
+end
+check("until the gap is over", keysBusy(), false)
+
+print("zx81 keys: ALL GREEN")

@@ -1,0 +1,81 @@
+# Sinclair ZX81
+
+A ZX81 with 16 KB of RAM written entirely in Ollin, running the machine's own 8 KB ROM. The files:
+
+- `cpu_z80.ol`: the Z80, complete: the main page and the CB, DD, FD, ED, DDCB and FDCB pages, the undocumented opcodes and flag bits (3 and 5), the
+  hidden MEMPTR register and the Q latch that some flags depend on, the block instructions with their repeat-time flags, DAA, the three interrupt modes,
+  the non-maskable interrupt, HALT and the one-instruction delay of EI. `step()` runs one instruction and returns its T-states.
+- `bus.ol`: the memory map: ROM at 0000 and again at 2000, RAM at 4000, the upper half of the address space showing the lower one.
+- `machine.ol`: the machine around the processor: the 207 T-state line, the NMI generator and the maskable interrupt, the keyboard half-rows, and the
+  video (below).
+- `keys.ol`: the host's keyboard onto the matrix (`../lib/keymatrix.ol`, shared with the Oric), and a line of BASIC typed as the keys that make it.
+- `tape.ol`: `.P` files, read and written (below).
+- `session.ol`: power-on and what goes on from image to image, without a screen: the tests run it as it is.
+- `programs.ol`: the program menu.
+- `zx81.ol`: the screen, the touch keyboard, the program menu.
+
+## The video
+
+The ZX81 has no video chip with a memory of its own. The picture is the display file, a list of the characters of the screen in the RAM, which the ROM
+runs as code from the upper half of the address space. The video chip (the ULA) sees each instruction fetched there, takes the byte for a character code,
+gives the processor a NOP instead, and draws the 8 pixels of that character for the line it is on (the character set is in the ROM at 1E00, read at the
+address the I register and the code make). A row of the screen ends with a NEWLINE (76, a HALT that is run for real), and each of the 8 lines of a row is
+one pass over it. So the emulator does the same: `cpu_z80.ol` calls a hook for every opcode fetched with address line 15 set, and `machine.ol` draws
+from it. Nothing in the picture is read from the display file by the emulator itself: a ROM that builds its display differently, or a program that
+draws with the processor's own timing, shows up as it is. What is not modelled: the programs that draw the picture themselves (pseudo high resolution,
+WRX) beyond what falls out of the processor's own timing, and contention (the processor is never held up).
+
+The maskable interrupt is not a line of its own: the ULA pulls it low while bit 6 of R is low, which is how the ROM's own `SLOW` mode and the
+wait for a key work. A HALT is fast-forwarded to the next line or the next interrupt, with R advanced as the refreshes would have.
+
+## The ROM
+
+`zx81.rom` is the 8 KB ROM of the ZX81 (the second edition, 1981), kept in the repository at the owner's request, as for the Oric's and the Vectrex's. It is
+`src/roms/zx81.rom` of github.com/hammingweight/zx81-javascript-emulator, branch `master` (the commit was not recorded); SHA-1
+`7b143ee964e9ada89d1f9e88f0bd48d919184cfc`. It is not our work: the ROM is the property of its rights holders, and nothing here says that it may be
+redistributed. The licence of the repository it came from was not checked either.
+
+## The tapes
+
+A program menu starts the BASIC prompt or one of the `.P` files of `programs/`, which the machine loads with the ROM's own `LOAD ""`. A `.P` file is the
+memory of the ZX81 from its system variables (4009) to the end of the program, as the ROM sends it to the tape, without the name and the pulses. The
+tape routines of the ROM wait for pulses on the keyboard port, which this machine does not make, so (as the other emulators do) `tape.ol` takes over
+four routines, by address: LOAD-WAIT (0347) and LOAD-BYTE (034C) for loading, SAVE-LEADER (02FC) and SAVE-BYTE (031E) for saving; the machine does what
+they would have done from the bytes, and the rest (the messages, the name, the program's run) is the ROM's own. A `SAVE` is accepted and finishes; the
+bytes it produced are handed to `tapeWritten`, which the program does not use: **a program saved from the screen is not kept**.
+
+`programs/hello.p`, `squares.p` and `plot.p` are ours. Their BASIC programs were typed into the emulated machine by `tools/zx81_tapes.ol`, saved by its
+own `SAVE`, and the bytes were collected by `tools/gen_zx81_tapes.py` (run it from the repository root after building `build/ollin`; about a minute a
+program; the files are not the same byte for byte each time, because FRAMES, a system variable, is part of what is saved). The listings:
+
+```
+HELLO                                   SQUARES                PLOT
+10 PRINT "HELLO FROM THE ZX81"          10 FOR I=1 TO 20       10 FOR I=0 TO 63
+20 PRINT                                20 PRINT I,I*I         20 PLOT I,I*I/92
+30 FOR I=1 TO 8                         30 NEXT I              30 PLOT I,43-I*I/92
+40 PRINT I,"OLLIN"                                             40 PLOT I,22
+50 NEXT I                                                      50 NEXT I
+```
+
+## The keyboard
+
+The 40 keys of the ZX81 are 8 half-rows of 5, selected by the high byte of the port address and read with a 0 for a key that is down. A key stays down
+for four pictures and up for four before the next one, because the ROM scans the keyboard once a picture and debounces. On the host's keyboard
+a letter is the letter's key, which at the start of a line is a keyword (`P` is `PRINT`); typing whole words (`print`) gives the keyword key too, by holding
+a word back until a non-letter or a short pause ends it. Backspace is SHIFT and 0, the arrows SHIFT and 5 to 8, escape is BREAK (SHIFT and SPACE). On a
+touch screen the keys of the machine are on the screen, with the keywords written on them (blue) and what SHIFT gives (orange); SHIFT latches for
+one key; KBD raises the system keyboard instead, which gives the picture the room (`keyboard.covered`).
+
+## What is verified
+
+- `cpu_z80_test.ol`: 3,796 single-instruction cases (`z80_cases.bin`, built by `tools/gen_z80_cases.py` from the SingleStepTests/z80 project, whose cases come
+  from an independent model of the real chip: every register, the flags, MEMPTR, Q, the memory, the ports and the T-states), the CP/M program `prelim.com`
+  (from github.com/superzazu/z80, `roms/`), and the interrupts, HALT, EI and the fetch hook. `zexdoc.cim` and `zexall.cim` (the Z80 instruction
+  exercisers, same source) are kept for a long by-hand run: `cpm.ol`-style, with a BDOS at 0005, they take much longer than the suite.
+- `keys_test.ol`: the keys, the keywords, SHIFT, the typing of a word.
+- `zx81_test.ol`: the memory and the ports, the line and the interrupts, the boot to the `K` prompt, the picture's pixels, BASIC typed and run, SAVE and
+  LOAD, the `LOAD` of an unknown name, and the programs of the menu.
+
+## Limits
+
+16 KB only (no 1 KB, no 56 KB), no sound (the ZX81 has none), no printer, no pseudo high resolution or WRX, no contention, and a saved program is not kept.

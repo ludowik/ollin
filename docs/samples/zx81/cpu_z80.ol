@@ -1,0 +1,1308 @@
+## The Zilog Z80 of the ZX81, one instruction at a time, with the number of T-states each takes: every documented opcode, the prefixes CB, DD, ED and FD,
+## and the undocumented ones (the halves of IX and IY, SLL, the copies a DDCB instruction leaves in a register, the duplicate ED opcodes, IN F,(C)). The
+## flags X and Y (bits 3 and 5) are modelled, with the MEMPTR register that BIT n,(HL) needs, and with the Q register that SCF and CCF read.
+##
+## Conventions. A byte is an integer 0..255 and a word 0..65535, kept so by masking. `0` is FALSE in Ollin, so a flag test is a comparison with
+## 0, never the bare value. The registers B C D E H L F A are one array, in the order of their 3-bit codes (F stands where the code 6 of the
+## opcodes, "(HL)", would be: that code never indexes the array), so an opcode is decoded to a register by `rg[code + 1]`. IX and IY are `xy[1]`
+## and `xy[2]`, which a DD or an FD prefix selects by `cpuPfx`. The flags are the byte F, built from the tables SZ53 and SZ53P.
+##
+## What is not modelled: the contention of the memory (the ZX81 has none), the exact moment inside an instruction at which a read or a write
+## happens (the machine sees the whole instruction at once), and the interrupt mode 0 with anything but RST 38 on the bus.
+
+import "bus.ol"
+
+const FS = 0x80
+const FZ = 0x40
+const FY = 0x20
+const FH = 0x10
+const FX = 0x08
+const FP = 0x04
+const FN = 0x02
+const FC = 0x01
+
+global rg = [0].repeat(8)       ## B C D E H L F A
+global rg2 = [0].repeat(8)      ## the same, shadow set
+global xy = [0, 0]              ## IX, IY
+global regSP = 0xFFFF
+global regPC = 0
+global regI = 0
+global regR = 0
+global regWZ = 0                ## MEMPTR
+global regQ = 0                 ## the flags if the last instruction changed them, else 0 (read by SCF and CCF)
+global iff1 = 0
+global iff2 = 0
+global imMode = 0
+global haltedFlag = false
+global eiDelay = 0              ## 1 right after an EI: the next instruction runs before an interrupt is taken
+global irqLine = false          ## the lines the outside world raises: INT is a level, NMI an edge taken once
+global nmiPending = false
+global cpuPfx = 0               ## 0 none, 1 DD (IX), 2 FD (IY): the prefix of the instruction being run
+global idxAddr = 0              ## the address (IX+d) of the instruction being run, once its displacement is read
+global fetchHook = nil          ## function(address, opcode): called for an opcode fetched from the upper half of the address space (the ZX81's video)
+
+## The flags of a byte: sign, zero and the bits 3 and 5 copied; and the same with the parity in bit 2.
+global SZ53 = [0].repeat(256)
+global SZ53P = [0].repeat(256)
+global PARITY = [0].repeat(256)
+
+for v = 0, 255 do
+    var bits = 0
+    for b = 0, 7 do
+        bits += (v >> b) & 1
+    end
+    var f = (v & (FS | FY | FX))
+    if v == 0 then
+        f = f | FZ
+    end
+    PARITY[v + 1] = (bits & 1) == 0 and FP or 0
+    SZ53[v + 1] = f
+    SZ53P[v + 1] = f | PARITY[v + 1]
+end
+
+## ── Registers ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+func cpuReset()
+    for i = 1, 8 do
+        rg[i] = 0
+        rg2[i] = 0
+    end
+    rg[8] = 0xFF
+    rg[7] = 0xFF
+    xy[1] = 0
+    xy[2] = 0
+    regSP = 0xFFFF
+    regPC = 0
+    regI = 0
+    regR = 0
+    regWZ = 0
+    regQ = 0
+    iff1 = 0
+    iff2 = 0
+    imMode = 0
+    haltedFlag = false
+    eiDelay = 0
+    irqLine = false
+    nmiPending = false
+    cpuPfx = 0
+end
+
+func getBC()
+    return (rg[1] << 8) | rg[2]
+end
+
+func getDE()
+    return (rg[3] << 8) | rg[4]
+end
+
+func getHL()
+    return (rg[5] << 8) | rg[6]
+end
+
+func getAF()
+    return (rg[8] << 8) | rg[7]
+end
+
+func setBC(v)
+    rg[1] = v >> 8
+    rg[2] = v & 0xFF
+end
+
+func setDE(v)
+    rg[3] = v >> 8
+    rg[4] = v & 0xFF
+end
+
+func setHL(v)
+    rg[5] = v >> 8
+    rg[6] = v & 0xFF
+end
+
+func setAF(v)
+    rg[8] = v >> 8
+    rg[7] = v & 0xFF
+end
+
+## HL, or IX or IY under a prefix: what the instructions that name HL mean.
+func getHLx()
+    if cpuPfx == 0 then
+        return (rg[5] << 8) | rg[6]
+    end
+    return xy[cpuPfx]
+end
+
+func setHLx(v)
+    if cpuPfx == 0 then
+        rg[5] = v >> 8
+        rg[6] = v & 0xFF
+    else
+        xy[cpuPfx] = v
+    end
+end
+
+## The register pair `p` (0 BC, 1 DE, 2 HL or IX or IY, 3 SP).
+func getRP(p)
+    switch p
+    case 0
+        return (rg[1] << 8) | rg[2]
+    case 1
+        return (rg[3] << 8) | rg[4]
+    case 2
+        return getHLx()
+    end
+    return regSP
+end
+
+func setRP(p, v)
+    switch p
+    case 0
+        rg[1] = v >> 8
+        rg[2] = v & 0xFF
+    case 1
+        rg[3] = v >> 8
+        rg[4] = v & 0xFF
+    case 2
+        setHLx(v)
+    else
+        regSP = v
+    end
+end
+
+## The pair of PUSH and POP: 0 BC, 1 DE, 2 HL (or IX, IY), 3 AF.
+func getRP2(p)
+    if p == 3 then
+        return (rg[8] << 8) | rg[7]
+    end
+    return getRP(p)
+end
+
+func setRP2(p, v)
+    if p == 3 then
+        rg[8] = v >> 8
+        rg[7] = v & 0xFF
+    else
+        setRP(p, v)
+    end
+end
+
+## ── Memory and the instruction stream ─────────────────────────────────────────────────────────────────────────────────────────
+
+func push16(v)
+    regSP = (regSP - 1) & 0xFFFF
+    write8(regSP, v >> 8)
+    regSP = (regSP - 1) & 0xFFFF
+    write8(regSP, v & 0xFF)
+end
+
+func pop16()
+    var lo = read8(regSP)
+    regSP = (regSP + 1) & 0xFFFF
+    var hi = read8(regSP)
+    regSP = (regSP + 1) & 0xFFFF
+    return lo | (hi << 8)
+end
+
+## The next opcode (a refresh cycle: R counts it). One fetched from the upper half of the address space is the video chip's business.
+func fetchOp()
+    var a = regPC
+    var op = mem[(a & addrMask) + 1]
+    regPC = (a + 1) & 0xFFFF
+    regR = (regR & 0x80) | ((regR + 1) & 0x7F)
+    if (a & 0x8000) <> 0 and fetchHook <> nil then
+        op = fetchHook(a, op)
+    end
+    return op
+end
+
+func fetch8()
+    var v = mem[(regPC & addrMask) + 1]
+    regPC = (regPC + 1) & 0xFFFF
+    return v
+end
+
+func fetch16()
+    var lo = mem[(regPC & addrMask) + 1]
+    var hi = mem[((regPC + 1) & addrMask) + 1]
+    regPC = (regPC + 2) & 0xFFFF
+    return lo | (hi << 8)
+end
+
+func fetchS8()
+    var v = mem[(regPC & addrMask) + 1]
+    regPC = (regPC + 1) & 0xFFFF
+    if v >= 0x80 then
+        v -= 0x100
+    end
+    return v
+end
+
+## The address of the operand "(HL)": HL, or IX+d under a prefix (the displacement has been read, see `readDisplacement`).
+func memAddr()
+    if cpuPfx == 0 then
+        return (rg[5] << 8) | rg[6]
+    end
+    return idxAddr
+end
+
+func readDisplacement()
+    var d = fetchS8()
+    idxAddr = (xy[cpuPfx] + d) & 0xFFFF
+    regWZ = idxAddr
+end
+
+## An 8-bit operand by its code: a register (the halves of IX and IY under a prefix), or memory for 6.
+func rdReg(r)
+    if r == 6 then
+        return read8(memAddr())
+    end
+    if cpuPfx <> 0 and (r == 4 or r == 5) then
+        if r == 4 then
+            return xy[cpuPfx] >> 8
+        end
+        return xy[cpuPfx] & 0xFF
+    end
+    return rg[r + 1]
+end
+
+func wrReg(r, v)
+    if r == 6 then
+        write8(memAddr(), v)
+        return
+    end
+    if cpuPfx <> 0 and (r == 4 or r == 5) then
+        if r == 4 then
+            xy[cpuPfx] = (xy[cpuPfx] & 0xFF) | (v << 8)
+        else
+            xy[cpuPfx] = (xy[cpuPfx] & 0xFF00) | v
+        end
+        return
+    end
+    rg[r + 1] = v
+end
+
+## ── Arithmetic and logic ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+## The operation `y` (ADD ADC SUB SBC AND XOR OR CP) of A with `v`.
+func alu(y, v)
+    var a = rg[8]
+    var r = 0
+    var res = 0
+    var f = 0
+    switch y
+    case 0
+        r = a + v
+        res = r & 0xFF
+        f = SZ53[res + 1] | ((a ~ v ~ res) & FH) | ((((a ~ v ~ 0x80) & (a ~ res)) & 0x80) >> 5) | (r >> 8)
+        rg[8] = res
+    case 1
+        r = a + v + (rg[7] & FC)
+        res = r & 0xFF
+        f = SZ53[res + 1] | ((a ~ v ~ res) & FH) | ((((a ~ v ~ 0x80) & (a ~ res)) & 0x80) >> 5) | (r >> 8)
+        rg[8] = res
+    case 2
+        r = a - v
+        res = r & 0xFF
+        f = SZ53[res + 1] | ((a ~ v ~ res) & FH) | ((((a ~ v) & (a ~ res)) & 0x80) >> 5) | FN
+        if r < 0 then
+            f = f | FC
+        end
+        rg[8] = res
+    case 3
+        r = a - v - (rg[7] & FC)
+        res = r & 0xFF
+        f = SZ53[res + 1] | ((a ~ v ~ res) & FH) | ((((a ~ v) & (a ~ res)) & 0x80) >> 5) | FN
+        if r < 0 then
+            f = f | FC
+        end
+        rg[8] = res
+    case 4
+        res = a & v
+        f = SZ53P[res + 1] | FH
+        rg[8] = res
+    case 5
+        res = a ~ v
+        f = SZ53P[res + 1]
+        rg[8] = res
+    case 6
+        res = a | v
+        f = SZ53P[res + 1]
+        rg[8] = res
+    else
+        r = a - v
+        res = r & 0xFF
+        f = (SZ53[res + 1] & (FS | FZ)) | (v & (FY | FX)) | ((a ~ v ~ res) & FH) | ((((a ~ v) & (a ~ res)) & 0x80) >> 5) | FN
+        if r < 0 then
+            f = f | FC
+        end
+    end
+    rg[7] = f
+end
+
+func inc8(v)
+    var res = (v + 1) & 0xFF
+    var f = (rg[7] & FC) | SZ53[res + 1]
+    if (v & 0x0F) == 0x0F then
+        f = f | FH
+    end
+    if v == 0x7F then
+        f = f | FP
+    end
+    rg[7] = f
+    return res
+end
+
+func dec8(v)
+    var res = (v - 1) & 0xFF
+    var f = (rg[7] & FC) | SZ53[res + 1] | FN
+    if (v & 0x0F) == 0 then
+        f = f | FH
+    end
+    if v == 0x80 then
+        f = f | FP
+    end
+    rg[7] = f
+    return res
+end
+
+## ADD HL,rr (also ADD IX,rr and ADD IY,rr): S, Z and P/V stay, the bits 3 and 5 come from the high byte of the result.
+func add16(hl, v)
+    var r = hl + v
+    var f = (rg[7] & (FS | FZ | FP)) | ((r >> 8) & (FY | FX))
+    if ((hl & 0xFFF) + (v & 0xFFF)) > 0xFFF then
+        f = f | FH
+    end
+    if r > 0xFFFF then
+        f = f | FC
+    end
+    rg[7] = f
+    regWZ = (hl + 1) & 0xFFFF
+    return r & 0xFFFF
+end
+
+func adc16(hl, v)
+    var c = rg[7] & FC
+    var r = hl + v + c
+    var res = r & 0xFFFF
+    var f = (res >> 8) & (FS | FY | FX)
+    if res == 0 then
+        f = f | FZ
+    end
+    if ((hl & 0xFFF) + (v & 0xFFF) + c) > 0xFFF then
+        f = f | FH
+    end
+    if (((hl ~ v ~ 0x8000) & (hl ~ res)) & 0x8000) <> 0 then
+        f = f | FP
+    end
+    if r > 0xFFFF then
+        f = f | FC
+    end
+    rg[7] = f
+    regWZ = (hl + 1) & 0xFFFF
+    return res
+end
+
+func sbc16(hl, v)
+    var c = rg[7] & FC
+    var r = hl - v - c
+    var res = r & 0xFFFF
+    var f = ((res >> 8) & (FS | FY | FX)) | FN
+    if res == 0 then
+        f = f | FZ
+    end
+    if ((hl & 0xFFF) - (v & 0xFFF) - c) < 0 then
+        f = f | FH
+    end
+    if (((hl ~ v) & (hl ~ res)) & 0x8000) <> 0 then
+        f = f | FP
+    end
+    if r < 0 then
+        f = f | FC
+    end
+    rg[7] = f
+    regWZ = (hl + 1) & 0xFFFF
+    return res
+end
+
+## The rotates and shifts of the CB page, by the operation code `y` (RLC RRC RL RR SLA SRA SLL SRL): the result, and the flags.
+func rotateShift(y, v)
+    var res = 0
+    var c = 0
+    switch y
+    case 0
+        res = ((v << 1) | (v >> 7)) & 0xFF
+        c = v >> 7
+    case 1
+        res = ((v >> 1) | (v << 7)) & 0xFF
+        c = v & 1
+    case 2
+        res = ((v << 1) | (rg[7] & FC)) & 0xFF
+        c = v >> 7
+    case 3
+        res = (v >> 1) | ((rg[7] & FC) << 7)
+        c = v & 1
+    case 4
+        res = (v << 1) & 0xFF
+        c = v >> 7
+    case 5
+        res = (v >> 1) | (v & 0x80)
+        c = v & 1
+    case 6
+        res = ((v << 1) | 1) & 0xFF
+        c = v >> 7
+    else
+        res = v >> 1
+        c = v & 1
+    end
+    rg[7] = SZ53P[res + 1] | c
+    return res
+end
+
+func daa()
+    var a = rg[8]
+    var f = rg[7]
+    var diff = 0
+    var carry = f & FC
+    if (f & FH) <> 0 or (a & 0x0F) > 9 then
+        diff = 6
+    end
+    if carry <> 0 or a > 0x99 then
+        diff = diff | 0x60
+        carry = FC
+    end
+    var half = 0
+    var res = 0
+    if (f & FN) == 0 then
+        res = (a + diff) & 0xFF
+        if (a & 0x0F) > 9 then
+            half = FH
+        end
+    else
+        res = (a - diff) & 0xFF
+        if (f & FH) <> 0 and (a & 0x0F) < 6 then
+            half = FH
+        end
+    end
+    rg[8] = res
+    rg[7] = SZ53P[res + 1] | (f & FN) | carry | half
+end
+
+## The condition `cc` (NZ Z NC C PO PE P M) against the flags.
+func condition(cc)
+    var f = rg[7]
+    switch cc
+    case 0
+        return (f & FZ) == 0
+    case 1
+        return (f & FZ) <> 0
+    case 2
+        return (f & FC) == 0
+    case 3
+        return (f & FC) <> 0
+    case 4
+        return (f & FP) == 0
+    case 5
+        return (f & FP) <> 0
+    case 6
+        return (f & FS) == 0
+    end
+    return (f & FS) <> 0
+end
+
+## Which instructions write the flags, for Q (SCF and CCF read it): the main page, the CB page by its first two bits, and the ED page.
+global FLAGS_MAIN = [false].repeat(256)
+global FLAGS_ED = [false].repeat(256)
+for op = 0, 255 do
+    var x = op >> 6
+    var y = (op >> 3) & 7
+    var z = op & 7
+    FLAGS_MAIN[op + 1] = x == 2 or (x == 3 and z == 6) or (x == 0 and (z == 4 or z == 5 or z == 7 or (z == 1 and (y & 1) == 1)))
+    var ed = false
+    if x == 1 then
+        ed = z == 0 or z == 2 or z == 4 or op == 0x57 or op == 0x5F or op == 0x67 or op == 0x6F
+    elseif x == 2 then
+        ed = y >= 4 and z <= 3
+    end
+    FLAGS_ED[op + 1] = ed
+end
+
+## ── Interrupts ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+## Takes the non-maskable interrupt: 11 T-states, a call of 0066.
+func takeNmi()
+    nmiPending = false
+    haltedFlag = false
+    regR = (regR & 0x80) | ((regR + 1) & 0x7F)
+    iff2 = iff1
+    iff1 = 0
+    push16(regPC)
+    regPC = 0x66
+    regWZ = 0x66
+    return 11
+end
+
+## Takes the maskable interrupt, in the mode the program chose: a restart to 0038 (modes 0 and 1) or the vector in the table of I (mode 2).
+func takeIrq()
+    haltedFlag = false
+    regR = (regR & 0x80) | ((regR + 1) & 0x7F)
+    iff1 = 0
+    iff2 = 0
+    push16(regPC)
+    if imMode == 2 then
+        regPC = read16((regI << 8) | 0xFF)
+        regWZ = regPC
+        return 19
+    end
+    regPC = 0x38
+    regWZ = 0x38
+    return 13
+end
+
+## ── The instructions ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+## The CB page: rotates, shifts, BIT, RES and SET, on a register or on (HL); under a prefix the operand is (IX+d) and the displacement came first.
+func execCB(op)
+    var x = op >> 6
+    var y = (op >> 3) & 7
+    var z = op & 7
+    var t = 8
+    if cpuPfx <> 0 then
+        var addr = idxAddr
+        var v = read8(addr)
+        if x == 1 then
+            var f = (rg[7] & FC) | (SZ53[(v & (1 << y)) + 1] & (FS | FZ)) | FH | ((addr >> 8) & (FY | FX))
+            if (v & (1 << y)) == 0 then
+                f = f | FP
+            end
+            rg[7] = f
+            return 20
+        end
+        var r = 0
+        if x == 0 then
+            r = rotateShift(y, v)
+        elseif x == 2 then
+            r = v & ~(1 << y) & 0xFF
+        else
+            r = v | (1 << y)
+        end
+        write8(addr, r)
+        if z <> 6 then
+            rg[z + 1] = r
+        end
+        return 23
+    end
+    if z == 6 then
+        t = 15
+    end
+    var v = 0
+    if z == 6 then
+        v = read8((rg[5] << 8) | rg[6])
+    else
+        v = rg[z + 1]
+    end
+    if x == 1 then
+        var f = (rg[7] & FC) | FH
+        if z == 6 then
+            f = f | ((regWZ >> 8) & (FY | FX))
+            t = 12
+        else
+            f = f | (v & (FY | FX))
+        end
+        if (v & (1 << y)) == 0 then
+            f = f | FP | FZ
+        else
+            f = f | (v & (1 << y) & FS)
+        end
+        rg[7] = f
+        return t
+    end
+    var r = 0
+    if x == 0 then
+        r = rotateShift(y, v)
+    elseif x == 2 then
+        r = v & ~(1 << y) & 0xFF
+    else
+        r = v | (1 << y)
+    end
+    if z == 6 then
+        write8((rg[5] << 8) | rg[6], r)
+    else
+        rg[z + 1] = r
+    end
+    return t
+end
+
+## The block instructions of the ED page: `y` 4 to 7 (increment, decrement, increment and repeat, decrement and repeat) for `z` 0 to 3
+## (LD, CP, IN, OUT).
+func execBlock(y, z)
+    var dec = (y & 1) == 1
+    var repeat = y >= 6
+    var hl = getHL()
+    var bc = 0
+    var t = 16
+    switch z
+    case 0
+        var v = read8(hl)
+        var de = getDE()
+        write8(de, v)
+        bc = (getBC() - 1) & 0xFFFF
+        setBC(bc)
+        if dec then
+            setHL((hl - 1) & 0xFFFF)
+            setDE((de - 1) & 0xFFFF)
+        else
+            setHL((hl + 1) & 0xFFFF)
+            setDE((de + 1) & 0xFFFF)
+        end
+        var n = (v + rg[8]) & 0xFF
+        var f = (rg[7] & (FS | FZ | FC)) | (n & FX) | ((n << 4) & FY)
+        if bc <> 0 then
+            f = f | FP
+        end
+        rg[7] = f
+        if repeat and bc <> 0 then
+            regPC = (regPC - 2) & 0xFFFF
+            regWZ = (regPC + 1) & 0xFFFF
+            rg[7] = (f & ~(FY | FX)) | ((regPC >> 8) & (FY | FX))
+            t = 21
+        end
+    case 1
+        var v = read8(hl)
+        var r = rg[8] - v
+        var res = r & 0xFF
+        var h = (rg[8] ~ v ~ res) & FH
+        bc = (getBC() - 1) & 0xFFFF
+        setBC(bc)
+        if dec then
+            setHL((hl - 1) & 0xFFFF)
+            regWZ = (regWZ - 1) & 0xFFFF
+        else
+            setHL((hl + 1) & 0xFFFF)
+            regWZ = (regWZ + 1) & 0xFFFF
+        end
+        var n = res
+        if h <> 0 then
+            n = (n - 1) & 0xFF
+        end
+        var f = (rg[7] & FC) | (SZ53[res + 1] & (FS | FZ)) | h | FN | (n & FX) | ((n << 4) & FY)
+        if bc <> 0 then
+            f = f | FP
+        end
+        rg[7] = f
+        if repeat and bc <> 0 and res <> 0 then
+            regPC = (regPC - 2) & 0xFFFF
+            regWZ = (regPC + 1) & 0xFFFF
+            rg[7] = (f & ~(FY | FX)) | ((regPC >> 8) & (FY | FX))
+            t = 21
+        end
+    case 2
+        var port = getBC()
+        var v = 0
+        if ioIn <> nil then
+            v = ioIn(port)
+        end
+        if dec then
+            regWZ = (port - 1) & 0xFFFF
+        else
+            regWZ = (port + 1) & 0xFFFF
+        end
+        rg[1] = (rg[1] - 1) & 0xFF
+        write8(hl, v)
+        if dec then
+            setHL((hl - 1) & 0xFFFF)
+        else
+            setHL((hl + 1) & 0xFFFF)
+        end
+        var k = 0
+        if dec then
+            k = v + ((rg[2] - 1) & 0xFF)
+        else
+            k = v + ((rg[2] + 1) & 0xFF)
+        end
+        var f = SZ53[rg[1] + 1]
+        if (v & 0x80) <> 0 then
+            f = f | FN
+        end
+        if k > 255 then
+            f = f | FH | FC
+        end
+        f = (f & ~FP) | PARITY[((k & 7) ~ rg[1]) + 1]
+        rg[7] = f
+        if repeat and rg[1] <> 0 then
+            regPC = (regPC - 2) & 0xFFFF
+            regWZ = (regPC + 1) & 0xFFFF
+            rg[7] = blockRepeatFlags(f, v, k)
+            t = 21
+        end
+    else
+        var v = read8(hl)
+        rg[1] = (rg[1] - 1) & 0xFF
+        var port = getBC()
+        if dec then
+            regWZ = (port - 1) & 0xFFFF
+            setHL((hl - 1) & 0xFFFF)
+        else
+            regWZ = (port + 1) & 0xFFFF
+            setHL((hl + 1) & 0xFFFF)
+        end
+        if ioOut <> nil then
+            ioOut(port, v)
+        end
+        var k = v + rg[6]
+        var f = SZ53[rg[1] + 1]
+        if (v & 0x80) <> 0 then
+            f = f | FN
+        end
+        if k > 255 then
+            f = f | FH | FC
+        end
+        f = (f & ~FP) | PARITY[((k & 7) ~ rg[1]) + 1]
+        rg[7] = f
+        if repeat and rg[1] <> 0 then
+            regPC = (regPC - 2) & 0xFFFF
+            regWZ = (regPC + 1) & 0xFFFF
+            rg[7] = blockRepeatFlags(f, v, k)
+            t = 21
+        end
+    end
+    return t
+end
+
+## The flags of INIR, INDR, OTIR and OTDR when they go round again, which is what the real chip does and the documents do not say: the bits 3
+## and 5 come from the high byte of the address the instruction runs from, and the parity and the half-carry are changed by the bit 7 of the
+## byte transferred and by the carry.
+func blockRepeatFlags(f, v, k)
+    var res = (f & ~(FY | FX)) | ((regPC >> 8) & (FY | FX))
+    var b = rg[1]
+    var p = res & FP
+    if (res & FC) <> 0 then
+        var h = 0
+        if (v & 0x80) <> 0 then
+            p = p ~ PARITY[((b - 1) & 7) + 1] ~ FP
+            if (b & 0x0F) == 0 then
+                h = FH
+            end
+        else
+            p = p ~ PARITY[((b + 1) & 7) + 1] ~ FP
+            if (b & 0x0F) == 0x0F then
+                h = FH
+            end
+        end
+        return (res & ~(FP | FH)) | p | h
+    end
+    p = p ~ PARITY[(b & 7) + 1] ~ FP
+    return (res & ~FP) | p
+end
+
+## The ED page.
+func execED(op)
+    var x = op >> 6
+    var y = (op >> 3) & 7
+    var z = op & 7
+    var p = y >> 1
+    var q = y & 1
+    if x == 2 then
+        if y >= 4 and z <= 3 then
+            return execBlock(y, z)
+        end
+        return 8
+    end
+    if x <> 1 then
+        return 8
+    end
+    switch z
+    case 0
+        var port = getBC()
+        var v = 0
+        if ioIn <> nil then
+            v = ioIn(port)
+        end
+        regWZ = (port + 1) & 0xFFFF
+        rg[7] = (rg[7] & FC) | SZ53P[v + 1]
+        if y <> 6 then
+            rg[y + 1] = v
+        end
+        return 12
+    case 1
+        var port = getBC()
+        var v = 0
+        if y <> 6 then
+            v = rg[y + 1]
+        end
+        regWZ = (port + 1) & 0xFFFF
+        if ioOut <> nil then
+            ioOut(port, v)
+        end
+        return 12
+    case 2
+        var hl = getHL()
+        var v = getRP(p)
+        if q == 0 then
+            setHL(sbc16(hl, v))
+        else
+            setHL(adc16(hl, v))
+        end
+        return 15
+    case 3
+        var addr = fetch16()
+        regWZ = (addr + 1) & 0xFFFF
+        if q == 0 then
+            write16(addr, getRP(p))
+        else
+            setRP(p, read16(addr))
+        end
+        return 20
+    case 4
+        var a = rg[8]
+        rg[8] = 0
+        alu(2, a)
+        return 8
+    case 5
+        iff1 = iff2
+        regPC = pop16()
+        regWZ = regPC
+        return 14
+    case 6
+        imMode = [0, 0, 1, 2, 0, 0, 1, 2][y + 1]
+        return 8
+    end
+    switch y
+    case 0
+        regI = rg[8]
+        return 9
+    case 1
+        regR = rg[8]
+        return 9
+    case 2
+        var v = regI
+        rg[8] = v
+        var f = (rg[7] & FC) | SZ53[v + 1]
+        if iff2 == 1 then
+            f = f | FP
+        end
+        rg[7] = f
+        return 9
+    case 3
+        var v = regR
+        rg[8] = v
+        var f = (rg[7] & FC) | SZ53[v + 1]
+        if iff2 == 1 then
+            f = f | FP
+        end
+        rg[7] = f
+        return 9
+    case 4
+        var hl = getHL()
+        var m = read8(hl)
+        var a = rg[8]
+        var na = (a & 0xF0) | (m & 0x0F)
+        write8(hl, ((m >> 4) | ((a & 0x0F) << 4)) & 0xFF)
+        rg[8] = na
+        rg[7] = (rg[7] & FC) | SZ53P[na + 1]
+        regWZ = (hl + 1) & 0xFFFF
+        return 18
+    case 5
+        var hl = getHL()
+        var m = read8(hl)
+        var a = rg[8]
+        var na = (a & 0xF0) | (m >> 4)
+        write8(hl, ((m << 4) | (a & 0x0F)) & 0xFF)
+        rg[8] = na
+        rg[7] = (rg[7] & FC) | SZ53P[na + 1]
+        regWZ = (hl + 1) & 0xFFFF
+        return 18
+    end
+    return 8
+end
+
+## The main page, once the prefixes DD and FD are taken off (`cpuPfx` says which). Returns the T-states.
+func execMain(op)
+    var x = op >> 6
+    var y = (op >> 3) & 7
+    var z = op & 7
+    var t = 4
+    if x == 1 then
+        if op == 0x76 then
+            haltedFlag = true
+            return 4
+        end
+        if y == 6 or z == 6 then
+            if cpuPfx <> 0 then
+                readDisplacement()
+                t = 15
+            else
+                t = 7
+            end
+            if y == 6 then
+                write8(memAddr(), rg[z + 1])
+            else
+                rg[y + 1] = read8(memAddr())
+            end
+            return t
+        end
+        if cpuPfx <> 0 then
+            wrReg(y, rdReg(z))
+            return 4
+        end
+        rg[y + 1] = rg[z + 1]
+        return 4
+    end
+    if x == 2 then
+        if z == 6 then
+            if cpuPfx <> 0 then
+                readDisplacement()
+                t = 15
+            else
+                t = 7
+            end
+            alu(y, read8(memAddr()))
+            return t
+        end
+        alu(y, rdReg(z))
+        return 4
+    end
+    if x == 0 then
+        switch z
+        case 0
+            switch y
+            case 0
+                return 4
+            case 1
+                var a = rg[8]
+                var f = rg[7]
+                rg[8] = rg2[8]
+                rg[7] = rg2[7]
+                rg2[8] = a
+                rg2[7] = f
+                return 4
+            case 2
+                var d = fetchS8()
+                rg[1] = (rg[1] - 1) & 0xFF
+                if rg[1] <> 0 then
+                    regPC = (regPC + d) & 0xFFFF
+                    regWZ = regPC
+                    return 13
+                end
+                return 8
+            case 3
+                var d = fetchS8()
+                regPC = (regPC + d) & 0xFFFF
+                regWZ = regPC
+                return 12
+            end
+            var d = fetchS8()
+            if condition(y - 4) then
+                regPC = (regPC + d) & 0xFFFF
+                regWZ = regPC
+                return 12
+            end
+            return 7
+        case 1
+            var p = y >> 1
+            if (y & 1) == 0 then
+                setRP(p, fetch16())
+                return 10
+            end
+            setHLx(add16(getHLx(), getRP(p)))
+            return 11
+        case 2
+            switch y
+            case 0
+                var bc = getBC()
+                write8(bc, rg[8])
+                regWZ = ((bc + 1) & 0xFF) | (rg[8] << 8)
+                return 7
+            case 1
+                var bc = getBC()
+                rg[8] = read8(bc)
+                regWZ = (bc + 1) & 0xFFFF
+                return 7
+            case 2
+                var de = getDE()
+                write8(de, rg[8])
+                regWZ = ((de + 1) & 0xFF) | (rg[8] << 8)
+                return 7
+            case 3
+                var de = getDE()
+                rg[8] = read8(de)
+                regWZ = (de + 1) & 0xFFFF
+                return 7
+            case 4
+                var addr = fetch16()
+                write16(addr, getHLx())
+                regWZ = (addr + 1) & 0xFFFF
+                return 16
+            case 5
+                var addr = fetch16()
+                setHLx(read16(addr))
+                regWZ = (addr + 1) & 0xFFFF
+                return 16
+            case 6
+                var addr = fetch16()
+                write8(addr, rg[8])
+                regWZ = ((addr + 1) & 0xFF) | (rg[8] << 8)
+                return 13
+            end
+            var addr = fetch16()
+            rg[8] = read8(addr)
+            regWZ = (addr + 1) & 0xFFFF
+            return 13
+        case 3
+            var p = y >> 1
+            if (y & 1) == 0 then
+                setRP(p, (getRP(p) + 1) & 0xFFFF)
+            else
+                setRP(p, (getRP(p) - 1) & 0xFFFF)
+            end
+            return 6
+        case 4
+            if y == 6 then
+                if cpuPfx <> 0 then
+                    readDisplacement()
+                    t = 19
+                else
+                    t = 11
+                end
+                write8(memAddr(), inc8(read8(memAddr())))
+                return t
+            end
+            wrReg(y, inc8(rdReg(y)))
+            return 4
+        case 5
+            if y == 6 then
+                if cpuPfx <> 0 then
+                    readDisplacement()
+                    t = 19
+                else
+                    t = 11
+                end
+                write8(memAddr(), dec8(read8(memAddr())))
+                return t
+            end
+            wrReg(y, dec8(rdReg(y)))
+            return 4
+        case 6
+            if y == 6 then
+                if cpuPfx <> 0 then
+                    readDisplacement()
+                    var n = fetch8()
+                    write8(memAddr(), n)
+                    return 15
+                end
+                write8(memAddr(), fetch8())
+                return 10
+            end
+            wrReg(y, fetch8())
+            return 7
+        end
+        var a = rg[8]
+        var f = rg[7]
+        var r = 0
+        var c = 0
+        switch y
+        case 0
+            r = ((a << 1) | (a >> 7)) & 0xFF
+            c = a >> 7
+        case 1
+            r = ((a >> 1) | (a << 7)) & 0xFF
+            c = a & 1
+        case 2
+            r = ((a << 1) | (f & FC)) & 0xFF
+            c = a >> 7
+        case 3
+            r = (a >> 1) | ((f & FC) << 7)
+            c = a & 1
+        case 4
+            daa()
+            return 4
+        case 5
+            r = a ~ 0xFF
+            rg[8] = r
+            rg[7] = (f & (FS | FZ | FP | FC)) | FH | FN | (r & (FY | FX))
+            return 4
+        case 6
+            rg[7] = (f & (FS | FZ | FP)) | FC | (((regQ ~ f) | a) & (FY | FX))
+            return 4
+        else
+            var cf = f & FC
+            var h = 0
+            if cf <> 0 then
+                h = FH
+            end
+            rg[7] = (f & (FS | FZ | FP)) | h | (((regQ ~ f) | a) & (FY | FX)) | (cf ~ 1)
+            return 4
+        end
+        rg[8] = r
+        rg[7] = (f & (FS | FZ | FP)) | (r & (FY | FX)) | c
+        return 4
+    end
+    switch z
+    case 0
+        if condition(y) then
+            regPC = pop16()
+            regWZ = regPC
+            return 11
+        end
+        return 5
+    case 1
+        var p = y >> 1
+        if (y & 1) == 0 then
+            setRP2(p, pop16())
+            return 10
+        end
+        switch p
+        case 0
+            regPC = pop16()
+            regWZ = regPC
+            return 10
+        case 1
+            for i = 1, 6 do
+                var tmp = rg[i]
+                rg[i] = rg2[i]
+                rg2[i] = tmp
+            end
+            return 4
+        case 2
+            regPC = getHLx()
+            return 4
+        end
+        regSP = getHLx()
+        return 6
+    case 2
+        var addr = fetch16()
+        regWZ = addr
+        if condition(y) then
+            regPC = addr
+        end
+        return 10
+    case 3
+        switch y
+        case 0
+            var addr = fetch16()
+            regPC = addr
+            regWZ = addr
+            return 10
+        case 2
+            var n = fetch8()
+            var port = (rg[8] << 8) | n
+            if ioOut <> nil then
+                ioOut(port, rg[8])
+            end
+            regWZ = (((n + 1) & 0xFF)) | (rg[8] << 8)
+            return 11
+        case 3
+            var n = fetch8()
+            var port = (rg[8] << 8) | n
+            regWZ = (port + 1) & 0xFFFF
+            if ioIn <> nil then
+                rg[8] = ioIn(port)
+            else
+                rg[8] = 0xFF
+            end
+            return 11
+        case 4
+            var sp = regSP
+            var lo = read8(sp)
+            var hi = read8((sp + 1) & 0xFFFF)
+            var hl = getHLx()
+            write8(sp, hl & 0xFF)
+            write8((sp + 1) & 0xFFFF, hl >> 8)
+            setHLx(lo | (hi << 8))
+            regWZ = lo | (hi << 8)
+            return 19
+        case 5
+            var de = getDE()
+            var hl = getHL()
+            setDE(hl)
+            setHL(de)
+            return 4
+        case 6
+            iff1 = 0
+            iff2 = 0
+            return 4
+        end
+        iff1 = 1
+        iff2 = 1
+        eiDelay = 1
+        return 4
+    case 4
+        var addr = fetch16()
+        regWZ = addr
+        if condition(y) then
+            push16(regPC)
+            regPC = addr
+            return 17
+        end
+        return 10
+    case 5
+        if (y & 1) == 0 then
+            push16(getRP2(y >> 1))
+            return 11
+        end
+        var addr = fetch16()
+        push16(regPC)
+        regPC = addr
+        regWZ = addr
+        return 17
+    case 6
+        alu(y, fetch8())
+        return 7
+    end
+    push16(regPC)
+    regPC = y * 8
+    regWZ = regPC
+    return 11
+end
+
+## Runs one instruction (or takes an interrupt, or goes through one more cycle of a HALT) and returns the T-states it took.
+func step()
+    var canInt = eiDelay == 0
+    if eiDelay > 0 then
+        eiDelay -= 1
+    end
+    if nmiPending then
+        return takeNmi()
+    end
+    if irqLine and iff1 == 1 and canInt then
+        return takeIrq()
+    end
+    if haltedFlag then
+        regR = (regR & 0x80) | ((regR + 1) & 0x7F)
+        return 4
+    end
+    var t = 0
+    var writes = false
+    cpuPfx = 0
+    var op = fetchOp()
+    while op == 0xDD or op == 0xFD do
+        cpuPfx = op == 0xDD and 1 or 2
+        t += 4
+        regQ = 0
+        op = fetchOp()
+    end
+    if op == 0xED then
+        cpuPfx = 0
+        op = fetchOp()
+        t += execED(op)
+        writes = FLAGS_ED[op + 1]
+    elseif op == 0xCB then
+        if cpuPfx <> 0 then
+            readDisplacement()
+            var cb = fetch8()
+            t += execCB(cb) - 4
+            writes = (cb >> 6) <> 2 and (cb >> 6) <> 3
+        else
+            op = fetchOp()
+            t += execCB(op)
+            writes = (op >> 6) <> 2 and (op >> 6) <> 3
+        end
+    else
+        t += execMain(op)
+        writes = FLAGS_MAIN[op + 1]
+    end
+    if writes then
+        regQ = rg[7]
+    else
+        regQ = 0
+    end
+    return t
+end
