@@ -254,7 +254,7 @@ Le site (`docs/`) est une **SPA** : une seule page hôte, plusieurs vues montée
   `inputmode="none"`, comme le puits de `pg-text-input.js` armé, n'en est pas un) ; sans lui le corps reste à `position: fixed`
   plein cadre. Confirmé sur l'iPhone de l'utilisateur (`#/perf` affiche la zone sûre rapportée, « safe area reported »). **Décision de
   l'utilisateur, sans défaut observé** : le kiosque (`play.html`) n'a AUCUNE marge `env(safe-area-inset-*)`, le programme remplit tout
-  l'écran, sous l'encoche et la barre d'accueil ; `run.html` garde les siennes (côtés, bas).
+  l'écran, sous l'encoche et la barre d'accueil ; `run.html` n'en a plus non plus (l'utilisateur a constaté, sur un iPhone en paysage, des bandes inutilisées à gauche, à droite et en bas : la barre d'outils seule reste au-dessus du programme).
   ⚠ **Après une rotation portrait → paysage → portrait, iOS laisse la page DÉFILÉE de la hauteur de la barre d'état** (mesuré par un
   journal de la mise en page et des touchers, retiré depuis : `scrollY` 53, canvas à −5 au lieu de 48) alors que le corps est en `position: fixed; overflow: hidden` : l'image
   est peinte à un endroit et les contacts lus à un autre (« je clique au-dessus du bouton et il s'active »), dans `run` comme dans `play`.
