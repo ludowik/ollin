@@ -4,6 +4,7 @@
 import "session.ol"
 import "programs.ol"
 import "../lib/gamekit.ol"
+import "../lib/speedmeter.ol"
 import "../lib/area.ol"
 import "../lib/choices.ol"
 
@@ -75,8 +76,10 @@ end
 
 func update()
     if inMenu or problem <> nil then
+        speedReset()
         return
     end
+    speedBegin(totalCycles)
     try
         var budget = math.min(math.floor(CPU_HZ * deltaTime), MAX_CYCLES_PER_FRAME)
         if booting then
@@ -86,6 +89,7 @@ func update()
     catch e
         problem = e
     end
+    speedEnd(totalCycles, CPU_HZ)
 end
 
 ## ── The picture ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -275,6 +279,7 @@ func draw()
     renderPicture()
     var x, y, w, h = pictureRect()
     image.draw(vidImage, x, y, w, h)
+    drawSpeed(W - 4)
     if elapsedTime < noticeUntil then
         label(notice, CX, y + 14, 15, Color(0.8, 0.4, 0), "center")
     end
