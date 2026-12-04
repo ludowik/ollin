@@ -168,9 +168,12 @@ const KEYS = [
 ]
 const BUTTONS = [["KBD", ""], ["BREAK", "escape"], ["MENU", ""]]
 
-## The keyboard's height, from the area: its rows and the row of buttons.
+## The keyboard's height, from the area: its rows and the row of buttons. A key is as large as the width allows, but the keyboard never takes more than
+## about three fifths of the height (a phone held sideways), so that the picture keeps its place above it.
 func keyH()
-    return math.clamp(W * 0.115, 36, 64)
+    var byWidth = math.clamp(W * 0.115, 36, 64)
+    var byHeight = (visibleH() * 0.58 - 6) / 5
+    return math.min(byWidth, byHeight)
 end
 
 func keyboardHeight()
