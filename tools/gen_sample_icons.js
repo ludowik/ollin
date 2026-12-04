@@ -30,7 +30,8 @@ const SETTLE_LONG = {                  // the heavier ones bake a world or load 
   'earth/earth.ol': 10000,
   'transforms_3d/transforms_3d.ol': 7000,
   'primitives_3d/primitives_3d.ol': 7000,
-  'parser/parser.ol': 27000,         // the tree is only worth a picture once a few nodes are in it
+  'parser/parser.ol': 27000,
+  'zx81/zx81.ol': 50000,           // the Hello tape is loaded by the ROM at the machine's own pace, then run         // the tree is only worth a picture once a few nodes are in it
 }
 // Examples whose picture is no use as an icon, though they draw: the generated tile reads better.
 const NO_ICON = {
@@ -79,6 +80,14 @@ const SPECS = {
     async play(page) {
       await page.keyboard.press('Enter')
       await page.waitForTimeout(6000)
+    },
+  },
+  //   ZX81: the program menu comes first; the second line is the Hello program, which the ROM loads and runs by itself, and its text is the picture.
+  'zx81/zx81.ol': {
+    async play(page) {
+      await page.keyboard.press('ArrowDown')
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(40000)
     },
   },
   'blockudoku/blockudoku.ol': {

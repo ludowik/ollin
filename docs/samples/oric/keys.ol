@@ -15,6 +15,7 @@
 
 import "machine.ol"
 import "ula.ol"
+import "../lib/keymatrix.ol"
 
 ## [row, column] of each key.
 const KEY_AT = {
@@ -47,38 +48,7 @@ const HELD = ["return", "escape", "backspace", "left", "right", "up", "down"]
 const HELD_WITH_CTRL = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z",
                         "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "space"]
 
-const PRESS_FRAMES = 3          ## how long a typed character stays down, then up
-const RELEASE_FRAMES = 2
-
-global typedQueue = []          ## [row, column, shift] still to press
-global pulse = nil              ## the one being pressed
-global pulseFrames = 0
-global heldKeys = {}            ## name -> true while the host holds it
-global hostDown = nil           ## a function (name) -> whether the host holds the key: the keyboard module when nil (tests give their own)
-global keyCount = [0].repeat(64)    ## how many sources hold each key, row by row
-
-## A key is down while at least one source holds it (the host's key, a typed character, a button of the touch strip): each press is matched by
-## its own release, so the end of a typed character does not let go of a key the host still holds.
-func setKey(row, col, down)
-    var at = row * 8 + col + 1
-    keyCount[at] = math.max(0, keyCount[at] + (down and 1 or -1))
-    if keyCount[at] > 0 then
-        keyRows[row + 1] = keyRows[row + 1] | (1 << col)
-    else
-        keyRows[row + 1] = keyRows[row + 1] & ~(1 << col) & 0xFF
-    end
-end
-
-## The key of that name goes down or up.
-func pressKey(name, down)
-    var key = KEY_AT[name]
-    setKey(key[1], key[2], down)
-end
-
-## Whether typed characters are still waiting to go down and up.
-func keysBusy()
-    return #typedQueue > 0 or pulse <> nil or pulseFrames <> 0
-end
+keyTable = KEY_AT
 
 ## Whether the Oric's CAPS lock is on: "CAPS" is written at the end of the first row of its screen.
 func capsOn()
@@ -88,7 +58,7 @@ end
 
 ## Switches the CAPS lock, as the machine does for CTRL+T, once the characters already typed are through.
 func toggleCaps()
-    var t = KEY_AT["t"]
+    var t = keyTable["t"]
     typedQueue.push([t[1], t[2], false, true, false])
 end
 
@@ -130,47 +100,6 @@ func pressPulse(p, down)
 end
 
 ## Once a frame (without a keyboard, as in the tests, only the typed characters): the held keys follow the host, and the typed characters go down and up in turn.
-func hostHolds(name)
-    if hostDown <> nil then
-        return hostDown(name)
-    end
-    return keyboard <> nil and keyboard.isDown(name)
-end
-
-## Follows the host's keys of `names`: one goes down on the matrix when the host's does, and up when it lets go. With `ordered`, a key that goes down
-## while typed characters are still waiting takes its turn behind them, as a pulse of its own, instead of overtaking them: a Return pressed right
-## after a fast line would otherwise run the line before its last characters were typed.
-func followHost(names, allowed, ordered)
-    for name in names do
-        var down = allowed and hostHolds(name)
-        var state = heldKeys[name]          ## nil or false: not down; true: down on the matrix; "queued": went down behind the typed characters
-        if down and not state then
-            if ordered and keysBusy() then
-                var key = KEY_AT[name]
-                typedQueue.push([key[1], key[2], false])
-                heldKeys[name] = "queued"
-            else
-                heldKeys[name] = true
-                pressKey(name, true)
-            end
-        elseif state and not down then
-            if state == true then
-                pressKey(name, false)
-            end
-            heldKeys[name] = false
-        end
-    end
-end
-
-func anyHeld(names)
-    for name in names do
-        if heldKeys[name] then
-            return true
-        end
-    end
-    return false
-end
-
 func keysTick()
     followHost(HELD, true, true)
     var ctrlChord = hostHolds("ctrl") and not hostHolds("alt")
@@ -178,27 +107,9 @@ func keysTick()
     var withKey = anyHeld(HELD)
     followHost(["shift", "alt"], withKey, false)
     followHost(["ctrl"], withKey or (ctrlChord and anyHeld(HELD_WITH_CTRL)), false)
-    if pulse <> nil then
-        pulseFrames -= 1
-        if pulseFrames <= 0 then
-            pressPulse(pulse, false)
-            pulse = nil
-            pulseFrames = -RELEASE_FRAMES
-        end
-    elseif pulseFrames < 0 then
-        pulseFrames += 1
-    elseif #typedQueue > 0 then
-        pulse = typedQueue.dequeue()
-        pressPulse(pulse, true)
-        pulseFrames = PRESS_FRAMES
-    end
+    pulseTick(pressPulse)
 end
 
 func keysReset()
-    typedQueue = []
-    pulse = nil
-    pulseFrames = 0
-    heldKeys = {}
-    keyCount = [0].repeat(64)
-    clearKeys()
+    keysResetState()
 end

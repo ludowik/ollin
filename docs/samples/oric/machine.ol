@@ -13,16 +13,11 @@
 import "../lib/via6522.ol"
 import "../lib/psg.ol"
 import "cpu6502.ol"
+import "../lib/keymatrix.ol"
 
 const CPU_HZ = 1000000
 const FRAME_CYCLES = 20000      ## 50 images a second
 const AY_CUT_HZ = 20            ## the cut of the capacitor that couples the sound: not known for the Oric, chosen low so as to remove only the constant
-
-global keyRows = [0].repeat(8)      ## the pressed keys: bit c of keyRows[r + 1] is the key at row r, column c
-
-func clearKeys()
-    keyRows = [0].repeat(8)
-end
 
 func keyLine()
     return (keyRows[(viaPinsB() & 7) + 1] & ~psgRegs[PSG_REG_PORT_A + 1] & 0xFF) <> 0 and (psgRegs[PSG_REG_MIXER + 1] & 0x40) <> 0

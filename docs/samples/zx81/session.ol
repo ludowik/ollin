@@ -1,0 +1,118 @@
+## A session of the machine, as the program runs it and without anything drawn: power-on with or without a tape, and what goes on from image to
+## image. zx81.ol puts a screen on top of this; the tests run it as it is.
+
+import "machine.ol"
+import "keys.ol"
+import "tape.ol"
+
+
+
+global booting = false
+global autoText = nil           ## what is typed once the machine is at its prompt
+
+## The ZX81 as it is at power-on, with `tapeBytes` in the drive (nil for none). The ROM is the 8 KB of `rom`.
+func powerOn(rom, tape)
+    tapeEject()
+    loadRom(rom)
+    machineReset()
+    tapeTraps()
+    keysReset()
+    booting = true
+    autoText = nil
+    if tape <> nil then
+        tapeInsert(tape)
+        autoText = LOAD_TEXT
+    end
+end
+
+## The display file as text: the 24 rows of 32 characters the ZX81 shows, a character it has no equivalent of as "?". The first byte of the file is
+## a NEWLINE, and each row ends with one, so a row shorter than 32 is a row the screen did not fill.
+func screenRows()
+    var rows = []
+    var a = read16(0x400C)
+    if a < 0x4000 or a > 0x7FFF then
+        return rows
+    end
+    a += 1
+    var row = ""
+    var guard = 0
+    while rows.len() < 24 and guard < 1000 do
+        var c = read8(a)
+        a += 1
+        guard += 1
+        if c == 0x76 then
+            rows.push(row)
+            row = ""
+        else
+            var v = c & 0x7F
+            var ch = "?"
+            if v == 0 then
+                ch = " "
+            elseif v >= 0x26 and v <= 0x3F then
+                ch = string.fromCode(65 + v - 0x26)
+            elseif v >= 0x1C and v <= 0x25 then
+                ch = string.fromCode(48 + v - 0x1C)
+            elseif v == 0x0D then
+                ch = "$"
+            elseif v == 0x0B then
+                ch = string.fromCode(34)
+            elseif v == 0x1B then
+                ch = "."
+            elseif v == 0x19 then
+                ch = ";"
+            elseif v == 0x1A then
+                ch = ","
+            elseif v == 0x0E then
+                ch = ":"
+            elseif v == 0x0F then
+                ch = "?"
+            elseif v == 0x10 then
+                ch = "("
+            elseif v == 0x11 then
+                ch = ")"
+            elseif v == 0x14 then
+                ch = "="
+            elseif v == 0x15 then
+                ch = "+"
+            elseif v == 0x16 then
+                ch = "-"
+            elseif v == 0x17 then
+                ch = "*"
+            elseif v == 0x18 then
+                ch = "/"
+            end
+            row += ch
+        end
+    end
+    return rows
+end
+
+## Whether `text` is on the screen.
+func onScreen(text)
+    for row in screenRows() do
+        if row.find(text) <> nil then
+            return true
+        end
+    end
+    return false
+end
+
+## The machine has booted: the bottom line of the screen holds the cursor of the line being typed (a K, since the keys give keywords) and nothing else.
+func atPrompt()
+    var rows = screenRows()
+    return frameCount > 5 and #rows == 24 and rows[24].trim() == "K"
+end
+
+## One image of the host: the machine runs `budget` T-states, the held keys follow the host, and what a tape needs typed is typed.
+func runSession(budget)
+    machineRun(budget)
+    if booting and atPrompt() then
+        booting = false
+        if autoText <> nil then
+            typeLine(autoText)
+            typeText(NEWLINE)
+            autoText = nil
+        end
+    end
+    keysTick()
+end
