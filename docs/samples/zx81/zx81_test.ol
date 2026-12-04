@@ -202,15 +202,15 @@ check("and the machine is still waiting in the LOAD", atPrompt(), false)
 
 ## ── The programs of the example ──────────────────────────────────────────────────────────────────────────────────────────────
 
-check("the menu lists BASIC and the programs that are there", choiceLabels(menuEntries()).join(","), "BASIC,Hello,Squares,Plot")
-check("they are in groups", choiceGroups(menuEntries()).join(","), ",Programs,Programs,Programs")
-var expected = {"programs/hello.p": "HELLO FROM THE ZX81", "programs/squares.p": "81", "programs/plot.p": ""}
+check("the menu lists BASIC and the programs that are there", choiceLabels(menuEntries()).join(","), "BASIC,Hello,Squares,Plot,3D Monster Maze")
+check("they are in groups", choiceGroups(menuEntries()).join(","), ",Programs,Programs,Programs,Games")
+var expected = {"programs/hello.p": "HELLO FROM THE ZX81", "programs/squares.p": "81", "programs/plot.p": "", "programs/monstermaze.p": "ANYONE THERE?"}
 for entry in menuEntries() do
     if entry[2] <> "" then
         var bytes = file.read(entry[2])
         var last = bytes[12] | (bytes[13] << 8)
-        check("{entry[2]} holds what its E_LINE says", #bytes, last - 0x4009)
-        powerOn(rom, bytes)
+        check("{entry[2]} is at least as long as its E_LINE says (a tape of someone else's may carry bytes after the end)", #bytes >= last - 0x4009, true)
+        powerOn(rom, bytes, entry[4])
         if expected[entry[2]] == "" then
             frames(700)
             var inked = 0
@@ -221,7 +221,7 @@ for entry in menuEntries() do
             end
             check("{entry[2]} is loaded and runs by itself: it draws", inked > 50, true)
         else
-            check("{entry[2]} is loaded and runs by itself", runUntil(expected[entry[2]], 2500), true)
+            check("{entry[2]} is loaded and runs", runUntil(expected[entry[2]], 2500), true)
         end
     end
 end

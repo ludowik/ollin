@@ -9,9 +9,11 @@ import "tape.ol"
 
 global booting = false
 global autoText = nil           ## what is typed once the machine is at its prompt
+global autoRun = nil            ## what is typed once the tape has been loaded (a program that was not saved to run by itself is started by a RUN)
 
-## The ZX81 as it is at power-on, with `tapeBytes` in the drive (nil for none). The ROM is the 8 KB of `rom`.
-func powerOn(rom, tape)
+## The ZX81 as it is at power-on, with `tapeBytes` in the drive (nil for none), and `runText` to type once the program is loaded (nil for none). The ROM is the
+## 8 KB of `rom`.
+func powerOn(rom, tape, runText)
     tapeEject()
     loadRom(rom)
     machineReset()
@@ -19,10 +21,18 @@ func powerOn(rom, tape)
     keysReset()
     booting = true
     autoText = nil
+    autoRun = nil
     if tape <> nil then
         tapeInsert(tape)
         autoText = LOAD_TEXT
+        autoRun = runText
     end
+end
+
+## The LOAD has finished: the ROM reports 0/0 on the bottom line, which it does when a program was loaded without being run.
+func loadedQuietly()
+    var rows = screenRows()
+    return #rows == 24 and rows[24].trim() == "0/0"
 end
 
 ## The display file as text: the 24 rows of 32 characters the ZX81 shows, a character it has no equivalent of as "?". The first byte of the file is
@@ -113,6 +123,10 @@ func runSession(budget)
             typeText(NEWLINE)
             autoText = nil
         end
+    elseif autoRun <> nil and autoText == nil and tapeCurrent <> nil and loadedQuietly() then
+        typeLine(autoRun)
+        typeText(NEWLINE)
+        autoRun = nil
     end
     keysTick()
 end
