@@ -399,7 +399,7 @@ pre:hover .code-actions,
   <div class="logo">
     <h1>Ollin</h1>
     <p>Documentation</p>
-    <p style="font-size:0.72em;color:var(--muted);margin-top:4px">Version: <span data-build-date>2026-12-03 20:52</span></p>
+    <p style="font-size:0.72em;color:var(--muted);margin-top:4px">Version: <span data-build-date>2026-12-04 18:40</span></p>
   </div>
   <div class="section-label">Getting started</div>
   <a href="#intro">Introduction</a>
@@ -460,7 +460,7 @@ pre:hover .code-actions,
 <main>
 
 <div class="hero">
-  <h1>Ollin <span data-build-date style="font-size:0.34em;font-weight:600;color:var(--text-dim);letter-spacing:0;vertical-align:middle;margin-left:8px">2026-12-03 20:52</span></h1>
+  <h1>Ollin <span data-build-date style="font-size:0.34em;font-weight:600;color:var(--text-dim);letter-spacing:0;vertical-align:middle;margin-left:8px">2026-12-04 18:40</span></h1>
   <p class="subtitle">Minimal · Expressive · Dynamically typed · Compiled · Embeddable</p>
 
   <div class="badges">
@@ -3189,6 +3189,7 @@ image.endDraw()
   <tbody>
     <tr><td><code>window.width</code></td><td>int</td><td>The render area's width, in pixels</td></tr>
     <tr><td><code>window.height</code></td><td>int</td><td>The render area's height, in pixels</td></tr>
+    <tr><td><code>window.safeTop</code>, <code>window.safeRight</code>, <code>window.safeBottom</code>, <code>window.safeLeft</code></td><td>int</td><td>How far, in pixels, the parts of the screen that the device may cut off reach into the area: a notch, rounded corners, the home bar of a phone. A program draws over the whole area and keeps what must be touched — buttons, keys — out of these margins. They are <code>0</code> on a desktop, and they follow the area when it changes (<code>gfx.fitArea</code>).</td></tr>
   </tbody>
 </table>
 <p>One callback belongs to this module: <code>window.resized(w, h)</code>, called <strong>once per change</strong> of the area after a program asked to follow it with <code>gfx.fitArea()</code>. When it runs, <code>W</code>, <code>H</code>, <code>SIZE</code> and the others already hold the new size, so anything drawn from them has re-placed itself; the callback is for what the script <em>keeps</em> — a layout it computed once, a camera, a neutral position.</p>

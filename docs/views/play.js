@@ -307,5 +307,6 @@ export async function init(ctx) {
     window.__ollinFrameError = undefined
     window.__ollinRenderW = undefined   // a size hint private to this view: it must not leak
     window.__ollinRenderH = undefined
+    window.__ollinSafe = undefined
   }
 }

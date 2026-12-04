@@ -8,6 +8,10 @@
 #include <utility>
 #include <vector>
 
+// Puts the host's safe-area margins (window.safeTop/Right/Bottom/Left) into the `window` module's map: made at start-up, and again when
+// the area changes (window_module.cpp).
+void window_set_safe(Value& win);
+
 // A script-side handle is an instance of a native class carrying {slot, gen}: `slot` is where the thing lives in the
 // module's table, `gen` is bumped when the slot is freed, so a handle kept too long is told from the thing that took
 // its place. Never a pointer: a callback may grow the table. read_slot_handle checks the receiver first, because a method

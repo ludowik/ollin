@@ -80,7 +80,7 @@ export function loadProjectIntoRuntime(m, project) {
   } catch (_) { /* best-effort preloading */ }
 }
 
-// Hands the engine the pane's size as window.__ollinRenderW/H: the `window` module reads that pair when a
+// Hands the engine the pane's size as window.__ollinRenderW/H (and its safe margins, __ollinSafe): the `window` module reads that pair when a
 // program starts and, for a program that called gfx.fitArea, the engine reads it again on every frame
 // to follow the area. A hidden pane measures 0 x 0: `onlyIfShown` leaves the pair alone then, whereas a
 // launch measures once the pane is shown and publishes whatever it finds.
@@ -91,6 +91,29 @@ export function publishRenderArea(pane, onlyIfShown = false) {
   if (onlyIfShown && !(w > 0 && h > 0)) return
   window.__ollinRenderW = w
   window.__ollinRenderH = h
+  window.__ollinSafe = safeInsets(r)
+}
+
+// How far into the pane the parts of the screen that a device may cut off reach — the notch, the rounded corners, the home bar —,
+// in pixels, as window.safeTop/Right/Bottom/Left. env(safe-area-inset-*) are measured from the edges of the viewport (and are
+// zero unless the page asked for viewport-fit=cover, which the run and play views do), so a pane that starts below a bar has
+// less to give up than the viewport. A custom property reads back as the expression written for it, so the values are put in the
+// paddings of a hidden probe, which read back resolved.
+function safeInsets(rect) {
+  const probe = document.createElement('div')
+  probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;top:0;left:0;'
+    + 'padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'
+  document.body.appendChild(probe)
+  const style = getComputedStyle(probe)
+  const edge = (name) => parseFloat(style[name]) || 0
+  const top = edge('paddingTop'), right = edge('paddingRight'), bottom = edge('paddingBottom'), left = edge('paddingLeft')
+  probe.remove()
+  return {
+    top: Math.max(0, top - rect.top),
+    right: Math.max(0, right - (window.innerWidth - rect.right)),
+    bottom: Math.max(0, bottom - (window.innerHeight - rect.bottom)),
+    left: Math.max(0, left - rect.left),
+  }
 }
 
 // Keeps that pair equal to the pane's size as it CHANGES — a rotation, a window resize, a moved divider.

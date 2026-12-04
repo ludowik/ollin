@@ -45,7 +45,7 @@ const sync = createRemoteSync({
 disposers.push(() => sync.cancel())
 // A render-size hint private to this view, cleared on unmount so as not to leak into the #/run
 // view (which sets its own, but no residue is left all the same).
-disposers.push(() => { window.__ollinRenderW = undefined; window.__ollinRenderH = undefined })
+disposers.push(() => { window.__ollinRenderW = undefined; window.__ollinRenderH = undefined; window.__ollinSafe = undefined })
 
 // PHONES only, not tablets or iPads, whose interface stays the desktop one: a coarse pointer AND
 // a small screen. The short side separates phones (at most ~430) from iPads (at least 744)

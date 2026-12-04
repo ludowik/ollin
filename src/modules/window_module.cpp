@@ -2,7 +2,25 @@
 #include "value.h"
 
 #ifdef __EMSCRIPTEN__
+#include <emscripten/em_asm.h>
 #include <emscripten/val.h>
+
+// The parts of the area that the device may cut off (a notch, rounded corners, the home bar), as the host measured them
+// (window.__ollinSafe, docs/lib/pg-run.js): a program keeps what it needs to touch out of them. Zero when the host says nothing.
+void window_set_safe(Value& win) {
+    static int s_safe[4];
+    EM_ASM({
+        var s = window.__ollinSafe || {};
+        HEAP32[$0 >> 2] = Math.round(s.top || 0);
+        HEAP32[($0 >> 2) + 1] = Math.round(s.right || 0);
+        HEAP32[($0 >> 2) + 2] = Math.round(s.bottom || 0);
+        HEAP32[($0 >> 2) + 3] = Math.round(s.left || 0);
+    }, s_safe);
+    win.map_set(Value(std::string("safeTop")), Value((int64_t)s_safe[0]));
+    win.map_set(Value(std::string("safeRight")), Value((int64_t)s_safe[1]));
+    win.map_set(Value(std::string("safeBottom")), Value((int64_t)s_safe[2]));
+    win.map_set(Value(std::string("safeLeft")), Value((int64_t)s_safe[3]));
+}
 
 Value make_window_module() {
     // Available drawing area: the playground's #output-pane container when it
@@ -36,15 +54,23 @@ Value make_window_module() {
     Value m = Value::make_map();
     m.map_set(Value(std::string("width")), Value((int64_t)w));
     m.map_set(Value(std::string("height")), Value((int64_t)h));
+    window_set_safe(m);
     return m;
 }
 
 #elif defined(OLLIN_HAS_RAYLIB)
 
+void window_set_safe(Value&) {
+}
+
 Value make_window_module() {
     return MapBuilder()
         .int_num("width", 800)
         .int_num("height", 600)
+        .int_num("safeTop", 0)
+        .int_num("safeRight", 0)
+        .int_num("safeBottom", 0)
+        .int_num("safeLeft", 0)
         .done();
 }
 
