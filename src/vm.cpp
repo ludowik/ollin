@@ -1448,6 +1448,28 @@ dispatch_loop:
         NEXT();
 
     op_CALL_FUNC: {
+        {
+            const FuncProto& fp = ch->funcs[B];
+            if (!fp.variadic && (int)C == (int)fp.n_fixed) {
+                // The ordinary call: exactly the fixed parameters, no varargs, no closure. What
+                // push_frame does for everything else (defaults, the vararg area) has nothing to do here.
+                int nb = base + (int)A;
+                int end = nb + std::max((int)fp.reg_count, (int)C);
+                grow_regs((size_t)end);
+                if (end > va_low_)
+                    lift_varargs_above(end);
+                call_stack.emplace_back();
+                Frame& fr = call_stack.back();
+                fr.return_ip = ip;
+                fr.reg_base = nb;
+                fr.varargs_base = nb + fp.reg_count;
+                fr.n_varargs = 0;
+                fr.return_dest = -1;
+                ip = fp.addr;
+                SET_BASE(nb);
+                NEXT();
+            }
+        }
         ip = push_frame(base + A, (FuncIdx)B, C, ClosureRef(), ip, -1);
         SET_BASE(call_stack.back().reg_base);
         NEXT();
