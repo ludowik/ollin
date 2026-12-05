@@ -25,6 +25,7 @@ global inMenu = true
 global changedAt = -1               ## when the screen last changed between menu and machine (elapsedTime), so that a tap is not taken twice
 global vidImage = nil
 global touchSeen = false
+global vidLines = 0                 ## the lines of the picture that `vidImage` holds: the 192 of the ROM's 24 rows, or more when the program draws more
 global shiftLatched = false         ## SHIFT of the touch keyboard was touched: the next key goes with it
 global notice = ""
 global noticeUntil = 0
@@ -96,7 +97,8 @@ func setup()
     end
     refreshEntries()
     machineReset()
-    vidImage = image.create(PIC_W * 8, PIC_H)
+    vidLines = PIC_NORMAL
+    vidImage = image.create(PIC_W * 8, vidLines)
 end
 
 func update()
@@ -140,10 +142,23 @@ for v = 0, 255 do
     RUNS.push(runs)
 end
 
+## The lines the picture has: 24 rows of 8, as the ROM makes it, or more rows when the program's display file has them (ZX Chess has 31), whole rows.
+func pictureLines()
+    return math.clamp((shownLines + 7) // 8 * 8, PIC_NORMAL, PIC_H)
+end
+
 ## Draws the lines of the picture that changed since the last time: the paper, then the runs of ink over it.
 func renderPicture()
+    var lines = pictureLines()
+    if lines <> vidLines then
+        vidLines = lines
+        vidImage = image.create(PIC_W * 8, lines)
+        for l = 1, PIC_H do
+            dirtyLines[l] = true
+        end
+    end
     var any = false
-    for l = 1, PIC_H do
+    for l = 1, lines do
         if dirtyLines[l] then
             any = true
             break
@@ -154,7 +169,7 @@ func renderPicture()
     end
     image.beginDraw(vidImage)
     gfx.noStroke()
-    for l = 1, PIC_H do
+    for l = 1, lines do
         if dirtyLines[l] then
             dirtyLines[l] = false
             var y = l - 1
@@ -280,9 +295,9 @@ func pictureRect()
     if keysOut() then
         room -= keyboardHeight()
     end
-    var s = math.min(W / (PIC_W * 8), room / PIC_H)
+    var s = math.min(W / (PIC_W * 8), room / vidLines)
     var w = PIC_W * 8 * s
-    var h = PIC_H * s
+    var h = vidLines * s
     return (W - w) / 2, (room - h) / 2, w, h
 end
 

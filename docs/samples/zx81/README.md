@@ -28,6 +28,14 @@ WRX) beyond what falls out of the processor's own timing, and contention (the pr
 The maskable interrupt is not a line of its own: the ULA pulls it low while bit 6 of R is low, which is how the ROM's own `SLOW` mode and the
 wait for a key work. A HALT is fast-forwarded to the next line or the next interrupt, with R advanced as the refreshes would have.
 
+## The picture
+
+The ROM makes a display file of 24 rows, 192 lines, and the picture is that. A program that sets up its own display file may have more (ZX Chess has 31
+rows: seven blank ones above a board of eight ranks of three rows, then the letters of the files), and a real television shows them as far as it goes. The
+machine keeps up to 256 lines (`PIC_H`, machine.ol) and the screen draws as many whole rows as the last picture had, never fewer than the 192 of the 24
+rows (`pictureLines`, zx81.ol): the picture of BASIC is the one it always was, and a taller one makes the picture taller (and its pixels smaller, the
+whole picture being fitted to the area).
+
 ## The memory
 
 The last line of the program menu, *Memory*, is the RAM that is plugged in: return, a touch, or left and right change it between 1, 16 (the default), 32 and 48 KB,
