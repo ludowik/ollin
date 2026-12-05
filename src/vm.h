@@ -275,6 +275,28 @@ class VM {
     // ⚠ NO default argument on `return_dest`, on purpose: a removed parameter once let a stale
     // `false` slide into it in SILENCE, a bool converting to int. Spelled out at every site, the
     // next signature change is a compile error wherever it lands instead of a wrong register.
+    // The ordinary call, in line: a function that is not variadic, given exactly its fixed parameters, so
+    // there are no defaults to fill and no vararg area. Returns where the callee's code starts. The
+    // closure, if the callee has one, is the caller's to put in the frame. Measured (see CLAUDE.md,
+    // "convention d'appel"): the same work behind push_frame's signature costs about 40 instructions more.
+    // `plain_call` says whether a call qualifies; both are written here so that they cannot drift apart.
+    static bool plain_call(const FuncProto& fp, int argc) {
+        return !fp.variadic && argc == (int)fp.n_fixed;
+    }
+    [[gnu::always_inline]] uint32_t push_plain_frame(int new_base, const FuncProto& fp, int argc, uint32_t return_ip) {
+        int end = new_base + std::max((int)fp.reg_count, argc);
+        grow_regs((size_t)end);
+        if (end > va_low_)
+            lift_varargs_above(end);
+        call_stack.emplace_back();
+        Frame& fr = call_stack.back();
+        fr.return_ip = return_ip;
+        fr.reg_base = new_base;
+        fr.varargs_base = new_base + fp.reg_count;
+        fr.n_varargs = 0;
+        fr.return_dest = -1;
+        return fp.addr;
+    }
     uint32_t push_frame(int new_base, FuncIdx fi, int argc, ClosureRef fuv,
                         uint32_t return_ip, int return_dest);
 

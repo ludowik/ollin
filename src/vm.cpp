@@ -1450,22 +1450,9 @@ dispatch_loop:
     op_CALL_FUNC: {
         {
             const FuncProto& fp = ch->funcs[B];
-            if (!fp.variadic && (int)C == (int)fp.n_fixed) {
-                // The ordinary call: exactly the fixed parameters, no varargs, no closure. What
-                // push_frame does for everything else (defaults, the vararg area) has nothing to do here.
+            if (plain_call(fp, C)) {
                 int nb = base + (int)A;
-                int end = nb + std::max((int)fp.reg_count, (int)C);
-                grow_regs((size_t)end);
-                if (end > va_low_)
-                    lift_varargs_above(end);
-                call_stack.emplace_back();
-                Frame& fr = call_stack.back();
-                fr.return_ip = ip;
-                fr.reg_base = nb;
-                fr.varargs_base = nb + fp.reg_count;
-                fr.n_varargs = 0;
-                fr.return_dest = -1;
-                ip = fp.addr;
+                ip = push_plain_frame(nb, fp, C, ip);
                 SET_BASE(nb);
                 NEXT();
             }
@@ -1865,6 +1852,23 @@ dispatch_loop:
             if (!done)
                 ip = addr;
             goto call_dyn_done;
+        }
+        {
+            // A function value or a closure called with its own parameters and nothing else: no
+            // ClosureRef is built unless the closure captured something.
+            const Value& fv = R[B];
+            Closure* cl = fv.is_closure() ? fv.as_closure() : nullptr;
+            if (cl != nullptr || fv.is_func_val()) {
+                const FuncProto& fp = ch->funcs[cl != nullptr ? cl->func_idx : (FuncIdx)fv.as_int()];
+                if (plain_call(fp, argc_dyn)) {
+                    int nb = base + (int)A;
+                    ip = push_plain_frame(nb, fp, argc_dyn, ip);
+                    if (cl != nullptr && !cl->upvals.empty())
+                        call_stack.back().closure = ClosureRef(cl);
+                    SET_BASE(nb);
+                    NEXT();
+                }
+            }
         }
         {
             ClosureRef fuv;
