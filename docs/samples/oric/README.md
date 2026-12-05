@@ -3,7 +3,8 @@
 An Oric Atmos with 48 KB written entirely in Ollin, running the machine's own BASIC 1.1 ROM. The files:
 
 - `cpu6502.ol`: the MOS 6502, the undocumented opcodes included (they are emulated, not refused; the twelve that halt the processor stop the
-  emulation with an error, except the one used by the tape, below), NMOS decimal arithmetic, cycles with page crossings.
+  emulation with an error, except the one used by the tape, below), NMOS decimal arithmetic, cycles with page crossings. `execute` does any instruction
+  from the globals; `cpuRun` is the loop the machine runs, with the registers in local variables and the common instructions written out (see "Speed").
 - `bus.ol`: the memory map (RAM 0000-BFFF, the I/O page at 0300, ROM at C000) and the hook the video uses to know which lines changed.
 - `machine.ol`: the 6522 VIA (`../lib/via6522.ol`, shared with the Vectrex), the AY-3-8912 on its port A (`../lib/psg.ol`, shared with the Vectrex), the
   keyboard matrix, the IRQ line.
@@ -67,6 +68,19 @@ The tapes of `games/` are not ours: `games/README.md` says what they are and whe
 To add a tape of your own, put its `.tap` file in a folder beside the program (`games/` for a program that is not yours; in the browser, a resource of the project) and add a line to the
 list of `programs.ol`, with the title of the group it goes under. A tape is read through the ROM's routines, so a tape with a machine code program or a header the ROM does not like behaves as it
 would on the machine.
+
+## Speed
+
+The machine is run by `cpuRun` (`cpu6502.ol`) and `machineRun` (`machine.ol`). What costs time in Ollin is a function call, a global variable and every copy of a
+value, so the loop keeps the registers, the flags, the arrays and its constants in local variables, does the common instructions itself, and hands the rest
+(the undocumented opcodes, the decimal mode, `PHP`, `PLP`, `RTI`, `BRK`, the pointer jump) to `execute`, which does every instruction from the globals. The ROM's
+wait for a key (the loop the BASIC prompt spends its time in) is run in bulk up to the next event of the VIA, which leaves the machine exactly as the rounds would have.
+Measured on one machine, in the native interpreter, against the same code before (the same program, run alternately): a BASIC loop of arithmetic is 1.7 times faster
+(about 11 million cycles a second, eleven times the Atmos's clock), the typing session and the tape loading about 2 to 2.5 times, and the whole benchmark 2.1 times.
+
+Both shortcuts have to leave no trace: `fastPaths` false (which also turns `fastCpu` off) runs every instruction by `execute`, and `oric_test.ol` runs the same session both ways
+(boot, typing during the wait, a BASIC program) and compares the cycle, the registers, the memory, the screen and the frame count; `cpu6502_test.ol` runs the 1,952 cases
+of the independent set through both, then 6,720 random states (operands at the edges: zero, the sign, equal operands, decimal mode) through both and compares everything.
 
 ## What is verified, and what is not
 

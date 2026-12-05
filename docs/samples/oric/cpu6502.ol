@@ -1,6 +1,7 @@
 ## The MOS 6502 of the Oric, one instruction at a time, with the number of cycles each takes: the documented opcodes and the usual
 ## undocumented ones. The decoding is a table built once from the structure of the opcode map (aaabbbcc), so that an opcode, its addressing
-## mode and its class (read, store, read-modify-write) are in one place; `step` fetches an opcode, finds its operand and runs it.
+## mode and its class (read, store, read-modify-write) are in one place. `execute` does one instruction of any kind from the globals; `cpuRun`, which the machine
+## uses, keeps the registers in local variables and does the common instructions itself, handing the others to `execute`.
 ##
 ## Conventions. A byte is an integer 0..255 and a word 0..65535, kept so by masking. `0` is FALSE in Ollin, so every flag is a 0 or a 1 that is
 ## compared, never tested. The flags are separate globals (fN fV fD fI fZ fC) and are packed into a byte only when the processor pushes them.
@@ -10,6 +11,7 @@
 ## the analog instability of XAA and LXA (a fixed constant is used) .
 
 import "bus.ol"
+import "../lib/via6522.ol"          ## the console's clock (totalCycles) and the time of the next event of the chip (viaDue), which `cpuRun` watches
 
 global regA = 0
 global regX = 0
@@ -26,6 +28,8 @@ global fC = 0
 global irqLine = false        ## the lines the outside world raises and lowers: IRQ is level, NMI an edge taken once
 global nmiPending = false
 global instrPC = 0            ## where the instruction being run began, for the error messages
+global watchPc = -1           ## an address at which `cpuRun` hands back control, for a machine that does something of its own when the program gets there (-1: none)
+global fastCpu = true         ## false makes `cpuRun` hand every instruction to `execute`, which does them all from the globals: the tests compare the two
 global trapHook = nil         ## function(address) -> cycles, or nil when the halting opcode there is not its own: called when one is run (see execute)
 
 ## Addressing modes.
@@ -126,7 +130,11 @@ enum Op
     JAM = 69,
 end
 
-## One word per opcode: the operation (bits 0-7), the mode (8-11), the class (12-13) and the base cycles (16 up): one read per instruction.
+## One word per opcode: the operation (bits 0-7), the mode (8-11), the class (12-13), whether it reads the byte its address names (a read or a read-modify-write),
+## whether `cpuRun` does it itself (with or without the decimal mode) and the base cycles (20 up): one read per instruction.
+const READS = 0x4000
+const FAST = 0x8000
+const FASTBIN = 0x10000          ## the instructions that `cpuRun` does even in the decimal mode: not ADC and SBC
 global decoded = [0].repeat(256)
 
 const GROUP1 = [Op.ORA, Op.AND, Op.EOR, Op.ADC, Op.STA, Op.LDA, Op.CMP, Op.SBC]
@@ -292,9 +300,27 @@ func cyclesOf(o, mode, cls)
     return [0, 0, 0, 5, 6, 0, 6, 7, 7, 8, 8][mode + 1]
 end
 
+const FAST_OPS = [Op.LDA, Op.LDX, Op.LDY, Op.STA, Op.STX, Op.STY, Op.ORA, Op.AND, Op.EOR, Op.ADC, Op.SBC, Op.CMP, Op.CPX, Op.CPY, Op.BIT, Op.ASL, Op.ROL,
+    Op.LSR, Op.ROR, Op.DEC, Op.INC, Op.BRA, Op.JMP, Op.JSR, Op.RTS, Op.PHA, Op.PLA, Op.TAX, Op.TAY, Op.TXA, Op.TYA, Op.TSX, Op.TXS, Op.INX, Op.INY, Op.DEX, Op.DEY,
+    Op.CLC, Op.SEC, Op.CLI, Op.SEI, Op.CLV, Op.CLD, Op.SED, Op.NOP]
+
+## The Z flag of a byte, by the byte plus one: a read of a table costs less than a comparison turned into a 0 or a 1.
+global zeroFlag = [0].repeat(256)
+zeroFlag[1] = 1
+
 for op = 0, 255 do
     var o, mode, cls = decode(op)
-    decoded[op + 1] = o | (mode << 8) | (cls << 12) | (cyclesOf(o, mode, cls) << 16)
+    var word = o | (mode << 8) | (cls << 12) | (cyclesOf(o, mode, cls) << 20)
+    if cls == Cls.READ or cls == Cls.RMW then
+        word = word | READS
+    end
+    if FAST_OPS.has(o) and not (o == Op.JMP and mode == Mode.IND) then
+        word = word | FAST
+        if o <> Op.ADC and o <> Op.SBC then
+            word = word | FASTBIN
+        end
+    end
+    decoded[op + 1] = word
 end
 
 ## ── Registers and flags ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -440,7 +466,7 @@ func interrupt(vector, returnTo, b)
     return 7
 end
 
-## Runs the next instruction, or services an interrupt, and returns the cycles it took.
+## Runs the next instruction, or services an interrupt, and returns the cycles it took: the clock is the caller's to advance.
 func step()
     if nmiPending then
         nmiPending = false
@@ -449,7 +475,11 @@ func step()
     if irqLine and fI == 0 then
         return interrupt(0xFFFE, regPC, 0)
     end
-    return execute()
+    var before = totalCycles
+    cpuRun(before)
+    var took = totalCycles - before
+    totalCycles = before
+    return took
 end
 
 ## The value an instruction of a "magic" kind (XAA, LXA) mixes in: unstable on a real chip.
@@ -464,7 +494,7 @@ func execute()
     var o = word & 0xFF
     var mode = (word >> 8) & 0xF
     var cls = (word >> 12) & 3
-    var cycles = word >> 16
+    var cycles = word >> 20
     var ea = 0
     var base = 0
     var crossed = false
@@ -800,4 +830,390 @@ func execute()
         cycles = taken
     end
     return cycles
+end
+
+## Runs instructions, at least one, until the clock `totalCycles` reaches `bound` or the next event of the VIA, until an interrupt can be taken, or until the PC is
+## `watchPc`.
+##
+## This is the loop that runs the machine, and it is written for the speed of the interpreter it runs on, which charges for a call, for a global and for every copy of a
+## value: the registers and the flags are local variables here and go back to the globals only when the loop ends or hands an instruction to `execute`, the arrays and
+## the constants it uses are in local variables, and the common instructions are done in the loop. `execute` does all of them, one at a time, from the globals, and is
+## what runs the rare instructions (the undocumented ones, the decimal mode, the interrupt returns); `fastCpu` false sends everything there, which the tests compare.
+func cpuRun(bound)
+    var ram = mem
+    var dec = decoded
+    var kinds = pageKind
+    var zf = zeroFlag
+    var kindIo = PAGE_IO
+    var kindRam = PAGE_RAM
+    var k1 = 1
+    var m3 = 3
+    var mF = 0xF
+    var m8 = 0xFF
+    var h80 = 0x80
+    var mHi = 0xFF00
+    var m16 = 0xFFFF
+    var p1 = 0x100
+    var s6 = 6
+    var s7 = 7
+    var s8 = 8
+    var s12 = 12
+    var s20 = 20
+    var ra = regA
+    var rx = regX
+    var ry = regY
+    var rs = regS
+    var pc = regPC
+    var nF = fN
+    var vF = fV
+    var dF = fD
+    var iF = fI
+    var zF = fZ
+    var cF = fC
+    var t = totalCycles
+    var irq = false
+    var nmi = false
+    var watch = watchPc
+    var stop = -1
+    var gate = 0
+    if fastCpu then
+        gate = dF == 1 and FASTBIN or FAST
+    end
+    while true do
+        var op = ram[pc + 1]
+        var word = dec[op + 1]
+        var cycles = word >> s20
+        if (word & gate) == 0 then
+            totalCycles = t
+            regA = ra
+            regX = rx
+            regY = ry
+            regS = rs
+            regPC = pc
+            fN = nF
+            fV = vF
+            fD = dF
+            fI = iF
+            fZ = zF
+            fC = cF
+            cycles = execute()
+            ra = regA
+            rx = regX
+            ry = regY
+            rs = regS
+            pc = regPC
+            nF = fN
+            vF = fV
+            dF = fD
+            iF = fI
+            zF = fZ
+            cF = fC
+            t = totalCycles
+            stop = -1
+            if fastCpu then
+                gate = dF == 1 and FASTBIN or FAST
+            end
+        else
+            pc = (pc + 1) & m16
+            var ea = 0
+            var crossed = false
+            switch (word >> s8) & mF
+            case Mode.IMM
+                ea = pc
+                pc = (pc + 1) & m16
+            case Mode.ZP
+                ea = ram[pc + 1]
+                pc = (pc + 1) & m16
+            case Mode.ZPX
+                ea = (ram[pc + 1] + rx) & m8
+                pc = (pc + 1) & m16
+            case Mode.ZPY
+                ea = (ram[pc + 1] + ry) & m8
+                pc = (pc + 1) & m16
+            case Mode.ABS
+                ea = ram[pc + 1] | (ram[((pc + 1) & m16) + 1] << s8)
+                pc = (pc + 2) & m16
+            case Mode.ABX
+                var base = ram[pc + 1] | (ram[((pc + 1) & m16) + 1] << s8)
+                ea = (base + rx) & m16
+                crossed = (base & mHi) <> (ea & mHi)
+                pc = (pc + 2) & m16
+            case Mode.ABY
+                var base = ram[pc + 1] | (ram[((pc + 1) & m16) + 1] << s8)
+                ea = (base + ry) & m16
+                crossed = (base & mHi) <> (ea & mHi)
+                pc = (pc + 2) & m16
+            case Mode.IZX
+                var ptr = (ram[pc + 1] + rx) & m8
+                ea = ram[ptr + 1] | (ram[((ptr + 1) & m8) + 1] << s8)
+                pc = (pc + 1) & m16
+            case Mode.IZY
+                var ptr = ram[pc + 1]
+                var base = ram[ptr + 1] | (ram[((ptr + 1) & m8) + 1] << s8)
+                ea = (base + ry) & m16
+                crossed = (base & mHi) <> (ea & mHi)
+                pc = (pc + 1) & m16
+            end
+            if crossed and ((word >> s12) & m3) == Cls.READ then
+                cycles += 1
+            end
+            var m = 0
+            if (word & READS) <> 0 then
+                if kinds[(ea >> s8) + 1] == kindIo then
+                    totalCycles = t
+                    m = ioRead(ea)
+                    stop = -1
+                else
+                    m = ram[ea + 1]
+                end
+            end
+            var o = word & m8
+            switch o
+            case Op.LDA
+                ra = m
+                nF = m >> s7
+                zF = zf[m + 1]
+            case Op.LDX
+                rx = m
+                nF = m >> s7
+                zF = zf[m + 1]
+            case Op.LDY
+                ry = m
+                nF = m >> s7
+                zF = zf[m + 1]
+            case Op.STA, Op.STX, Op.STY
+                var v = ra
+                if o == Op.STX then
+                    v = rx
+                elseif o == Op.STY then
+                    v = ry
+                end
+                if kinds[(ea >> s8) + 1] == kindRam then
+                    ram[ea + 1] = v
+                else
+                    totalCycles = t
+                    write8(ea, v)
+                    stop = -1
+                end
+            case Op.ORA
+                ra = ra | m
+                nF = ra >> s7
+                zF = zf[ra + 1]
+            case Op.AND
+                ra = ra & m
+                nF = ra >> s7
+                zF = zf[ra + 1]
+            case Op.EOR
+                ra = ra ~ m
+                nF = ra >> s7
+                zF = zf[ra + 1]
+            case Op.ADC
+                var sum = ra + m + cF
+                vF = ((ra ~ sum) & (m ~ sum) & h80) >> s7
+                cF = sum >> s8
+                ra = sum & m8
+                nF = ra >> s7
+                zF = zf[ra + 1]
+            case Op.SBC
+                var diff = ra - m - 1 + cF
+                var r = diff & m8
+                vF = ((ra ~ m) & (ra ~ r) & h80) >> s7
+                cF = (diff + 256) >> s8
+                ra = r
+                nF = r >> s7
+                zF = zf[r + 1]
+            case Op.CMP, Op.CPX, Op.CPY
+                var reg = ra
+                if o == Op.CPX then
+                    reg = rx
+                elseif o == Op.CPY then
+                    reg = ry
+                end
+                var d = reg - m
+                cF = (d + 256) >> s8
+                d = d & m8
+                nF = d >> s7
+                zF = zf[d + 1]
+            case Op.BIT
+                nF = m >> s7
+                vF = (m >> s6) & k1
+                zF = zf[(m & ra) + 1]
+            case Op.ASL, Op.ROL, Op.LSR, Op.ROR, Op.DEC, Op.INC
+                var acc = ((word >> s8) & mF) == Mode.ACC
+                if acc then
+                    m = ra
+                end
+                var r = 0
+                switch o
+                case Op.ASL
+                    cF = m >> s7
+                    r = (m << k1) & m8
+                case Op.ROL
+                    r = ((m << k1) | cF) & m8
+                    cF = m >> s7
+                case Op.LSR
+                    cF = m & k1
+                    r = m >> k1
+                case Op.ROR
+                    r = (m >> k1) | (cF << s7)
+                    cF = m & k1
+                case Op.DEC
+                    r = (m - 1) & m8
+                else
+                    r = (m + 1) & m8
+                end
+                nF = r >> s7
+                zF = zf[r + 1]
+                if acc then
+                    ra = r
+                elseif kinds[(ea >> s8) + 1] == kindRam then
+                    ram[ea + 1] = r
+                else
+                    totalCycles = t
+                    write8(ea, r)
+                    stop = -1
+                end
+            case Op.BRA
+                var off = ram[pc + 1]
+                pc = (pc + 1) & m16
+                var take = false
+                switch op
+                case 0x10
+                    take = nF == 0
+                case 0x30
+                    take = nF == 1
+                case 0x50
+                    take = vF == 0
+                case 0x70
+                    take = vF == 1
+                case 0x90
+                    take = cF == 0
+                case 0xB0
+                    take = cF == 1
+                case 0xD0
+                    take = zF == 0
+                else
+                    take = zF == 1
+                end
+                if take then
+                    if off >= 0x80 then
+                        off -= 0x100
+                    end
+                    var target = (pc + off) & m16
+                    cycles += 1
+                    if (target & mHi) <> (pc & mHi) then
+                        cycles += 1
+                    end
+                    pc = target
+                end
+            case Op.JMP
+                pc = ea
+            case Op.JSR
+                var ret = (pc - 1) & m16
+                ram[p1 + rs + 1] = ret >> s8
+                rs = (rs - 1) & m8
+                ram[p1 + rs + 1] = ret & m8
+                rs = (rs - 1) & m8
+                pc = ea
+            case Op.RTS
+                rs = (rs + 1) & m8
+                var lo = ram[p1 + rs + 1]
+                rs = (rs + 1) & m8
+                pc = (((ram[p1 + rs + 1] << s8) | lo) + 1) & m16
+            case Op.PHA
+                ram[p1 + rs + 1] = ra
+                rs = (rs - 1) & m8
+            case Op.PLA
+                rs = (rs + 1) & m8
+                ra = ram[p1 + rs + 1]
+                nF = ra >> s7
+                zF = zf[ra + 1]
+            case Op.TAX
+                rx = ra
+                nF = ra >> s7
+                zF = zf[ra + 1]
+            case Op.TAY
+                ry = ra
+                nF = ra >> s7
+                zF = zf[ra + 1]
+            case Op.TXA
+                ra = rx
+                nF = rx >> s7
+                zF = zf[rx + 1]
+            case Op.TYA
+                ra = ry
+                nF = ry >> s7
+                zF = zf[ry + 1]
+            case Op.TSX
+                rx = rs
+                nF = rs >> s7
+                zF = zf[rs + 1]
+            case Op.TXS
+                rs = rx
+            case Op.INX
+                rx = (rx + 1) & m8
+                nF = rx >> s7
+                zF = zf[rx + 1]
+            case Op.INY
+                ry = (ry + 1) & m8
+                nF = ry >> s7
+                zF = zf[ry + 1]
+            case Op.DEX
+                rx = (rx - 1) & m8
+                nF = rx >> s7
+                zF = zf[rx + 1]
+            case Op.DEY
+                ry = (ry - 1) & m8
+                nF = ry >> s7
+                zF = zf[ry + 1]
+            case Op.CLC
+                cF = 0
+            case Op.SEC
+                cF = 1
+            case Op.CLI
+                iF = 0
+                stop = -1
+            case Op.SEI
+                iF = 1
+            case Op.CLV
+                vF = 0
+            case Op.CLD
+                dF = 0
+                gate = FAST
+            case Op.SED
+                dF = 1
+                gate = FASTBIN
+            end
+        end
+        t += cycles
+        if t >= stop or pc == watch then
+            if stop < 0 then
+                irq = irqLine
+                nmi = nmiPending
+                stop = bound
+                if viaDue < stop then
+                    stop = viaDue
+                end
+                if nmi or (irq and iF == 0) then
+                    stop = 0
+                end
+                if t < stop and pc <> watch then
+                    continue
+                end
+            end
+            totalCycles = t
+            regA = ra
+            regX = rx
+            regY = ry
+            regS = rs
+            regPC = pc
+            fN = nF
+            fV = vF
+            fD = dF
+            fI = iF
+            fZ = zF
+            fC = cF
+            return
+        end
+    end
 end
