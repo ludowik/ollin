@@ -3010,6 +3010,7 @@ Trois questions n'ont qu'UN lieu de réponse dans `vm.cpp`, et le contourner a d
   ⚠ `CALL_METHOD` normalise son bloc d'arguments lui-même et n'emploie donc pas
   `push_frame_self` : un builtin appelé en méthode lit ces registres-là, si bien que passer par le
   helper les décalerait deux fois.
+- **`CALL_FUNC` a un chemin court pour l'appel ordinaire** (fonction non variadique appelée avec exactement ses paramètres fixes, sans fermeture) : il empile le cadre en ligne, sans passer par `push_frame` (ni défauts, ni zone de varargs, ni `ClosureRef` par valeur, ni prologue). Mesuré en instructions exécutées (`icount.sh` et les huit autres scripts de `bench/`) : `fib` −18,7 %, `calls` −20,0 %, `closures` −4,4 %, tous les autres à ±0,4 %. Mesuré en temps : `fib` environ −10 à −15 %. Il ne vaut que pour `CALL_FUNC` (un nom de fonction connu à la compilation) : `CALL_DYN` et `CALL_METHOD` passent encore par `push_frame`, qui reste l'unique chemin des appels variadiques, à arguments par défaut ou à fermeture. Les champs du cadre y sont posés comme dans `push_frame` : toute modification du cadre se fait aux deux endroits.
 - **L'invariant du fichier de registres** — la fenêtre et la zone de varargs d'un cadre ne
   recouvrent jamais celles d'un autre cadre vivant — est IMPOSÉ par `lift_varargs_above`, appelée
   par `push_frame`, par `push_frame_self` avant sa glissade et par les deux queues `...`. Rien ne
