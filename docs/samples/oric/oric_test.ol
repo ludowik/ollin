@@ -271,6 +271,37 @@ regPC = 0x0200
 mem[0x0201] = 0x02
 check("a halting opcode that is not a tape routine is refused with a tape in", failure(func() step() end), "illegal opcode 02 at 0200")
 
+## ── The fast paths ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+## The machine skips the ROM's key-wait loop in bulk. It must be exact: the same session run with and without the skip ends in the same cycle, the
+## same registers, the same memory and the same screen, even though keys are typed while the loop waits.
+
+## Everything that could tell two runs of the same session apart.
+func fingerprint()
+    var h = 0
+    for i = 1, 0xC000 do
+        h = (h * 31 + mem[i]) & 0xFFFFFFF
+    end
+    return "{totalCycles} {regA} {regX} {regY} {regS} {regPC} {fN}{fV}{fD}{fI}{fZ}{fC} {h} {vidFrames} {screenRows().join("|")}"
+end
+
+func fastSession(fast)
+    fastPaths = fast
+    boot(nil)
+    runFrames(60)
+    enter("PRINT 7*6", 5)
+    runFrames(37)
+    enter("10 FOR I=1 TO 300:A=A+I:NEXT", 3)
+    enter("RUN", 30)
+    var f = fingerprint()
+    fastPaths = true
+    return f
+end
+
+var slow = fastSession(false)
+var quick = fastSession(true)
+check("the key-wait skip changes nothing the machine can tell", quick, slow)
+check("the session printed the product", onScreen("42"), true)
+
 ## The menu lists what was saved, the newest first, after the programs that come with the example.
 for name in savedNames() do
     forgetTape(name)

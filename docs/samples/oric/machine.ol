@@ -73,6 +73,67 @@ func machineReset()
     psgReset()
     cpuReset()
     clearKeys()
+    fastCpu = fastPaths
+    findKeyWait()
+end
+
+## ── The wait for a key ──────────────────────────────────────────────────────────────────────────────────────────────────────
+
+## At the BASIC prompt, and in any program that asks the ROM for a key, the processor spends its time in one loop of the ROM: JSR to the vector in page 2 (which
+## is a JMP to the routine at EB78), which loads the key flag at 02DF and returns when it is clear, and a BPL that goes round again. Nothing in it changes anything
+## but the stack bytes the JSR writes (the same ones every time) and A, which is reloaded from the flag, so a round is the same as the one before until an
+## interrupt arrives, and the interrupt handler is what sets the flag. `keyWaitRun` does the rounds that fit before the next event of the VIA in one go, which is
+## all that a machine waiting for a key does; the exact moment of the interrupt is still found by the instructions that follow.
+const KEY_WAIT_PC = 0xC5E8
+const KEY_WAIT_ROUND = 25       ## cycles of a round: JSR 6, JMP 3, LDA 4, BPL 3, RTS 6, BPL 3
+const KEY_FLAG = 0x02DF
+
+global fastPaths = true         ## the wait for a key is done in one go and `cpuRun` does the common instructions itself; false runs every instruction by `execute`, which the tests compare with
+
+func findKeyWait()
+    watchPc = -1
+    if not fastPaths then
+        return
+    end
+    var at = KEY_WAIT_PC
+    var code = [0x20, 0x3B, 0x02, 0x10, 0xFB]
+    for i = 1, #code do
+        if mem[at + i] <> code[i] then
+            return
+        end
+    end
+    var routine = [0xAD, 0xDF, 0x02, 0x10, 0x0B]
+    for i = 1, #routine do
+        if mem[0xEB78 + i] <> routine[i] then
+            return
+        end
+    end
+    if mem[0xEB88 + 1] <> 0x60 then
+        return
+    end
+    watchPc = KEY_WAIT_PC
+end
+
+## The cycles of the rounds of the wait that can be done before `limit` or the next event of the VIA, and what they leave behind (what the last of them would have
+## left: A, N and Z, and the two bytes of the return address on the stack), or 0 when the processor is not in the wait, the vector has been changed or a key is there.
+func keyWaitRun(limit)
+    if mem[0x23B + 1] <> 0x4C or mem[0x23C + 1] <> 0x78 or mem[0x23D + 1] <> 0xEB or mem[KEY_FLAG + 1] >= 0x80 then
+        return 0
+    end
+    var room = limit
+    if viaDue < room then
+        room = viaDue
+    end
+    var rounds = (room - totalCycles - 1) // KEY_WAIT_ROUND
+    if rounds < 1 then
+        return 0
+    end
+    mem[0x100 + regS + 1] = 0xC5
+    mem[0x100 + ((regS - 1) & 0xFF) + 1] = 0xEA
+    regA = mem[KEY_FLAG + 1]
+    fN = 0
+    fZ = regA == 0 and 1 or 0
+    return rounds * KEY_WAIT_ROUND
 end
 
 func catchUpVia()
@@ -88,7 +149,10 @@ func machineRun(budget)
         if nmiPending or (irqLine and fI == 0) then
             totalCycles += step()
         else
-            totalCycles += execute()
+            if regPC == watchPc then
+                totalCycles += keyWaitRun(limit)
+            end
+            cpuRun(limit)
         end
         if totalCycles >= viaDue then
             catchUpVia()
