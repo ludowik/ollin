@@ -22,7 +22,8 @@ const CPU_HZ = 3250000
 const LINE_T = 207              ## T-states in a line
 const FRAME_T = 64584           ## 312 lines: a frame a fiftieth of a second
 const PIC_W = 32                ## bytes in a line of the picture: 256 pixels
-const PIC_H = 192
+const PIC_H = 256              ## lines of the picture that are kept: a program may draw more than the 192 of the 24 rows the ROM makes (ZX Chess has 31 rows)
+const PIC_NORMAL = 192          ## the lines of the 24 rows of the ROM
 
 global nmiOn = false
 global vsyncOn = false

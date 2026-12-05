@@ -222,6 +222,10 @@ for entry in menuEntries() do
             check("{entry[2]} is loaded and runs by itself: it draws", inked > 50, true)
         else
             check("{entry[2]} is loaded and runs", runUntil(expected[entry[2]], 2500), true)
+            if entry[2] == "games/zxchess.p" then
+                frames(20)
+                check("ZX Chess has more than the 24 rows of the ROM's screen, and the picture keeps them (a board of 8 ranks of 3 rows)", shownLines > PIC_NORMAL, true)
+            end
         end
     end
 end
