@@ -12,7 +12,7 @@
 ##    sync). The black-and-white screen is 256 by 192 pixels, as the ROM draws it. The tricks that draw the picture themselves (pseudo high
 ##    resolution, WRX) are not modelled beyond what falls out of the processor's own timing;
 ##  - the keyboard: 8 half-rows of 5 keys, selected by the high byte of the port address (a 0 selects), read on port FE with a 0 for a key that is down;
-##  - the memory: 16 KB of RAM, the ROM twice, everything seen twice (bus.ol); no contention.
+##  - the memory: 1, 16, 32 or 48 KB of RAM, the ROM twice, the lower half seen again above it for fetches (bus.ol); no contention.
 ## The tape is in tape.ol: the ROM's loading and saving routines are replaced by the machine, as an emulator of the Oric does.
 
 import "../lib/keymatrix.ol"
