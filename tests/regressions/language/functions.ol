@@ -578,3 +578,47 @@ func wrNext()
 end
 wrRows[wrR][wrR] = wrNext()
 assert(wrRows[1][1] == 7 and wrRows[2][2] == 0)
+
+## The ordinary call (a function that is not variadic, given exactly its parameters) takes a short way in the VM; every other
+## shape of call must still take the long one, by name and through a value alike.
+func pcAdd(a, b)
+    return a + b
+end
+func pcDefault(a, b = 10)
+    return a + b
+end
+func pcRest(a, ...)
+    return a + #[...]
+end
+var pcByValue = pcAdd
+var pcDefaultValue = pcDefault
+var pcRestValue = pcRest
+assert(pcAdd(1, 2) == 3 and pcByValue(1, 2) == 3)
+assert(pcDefault(1) == 11 and pcDefault(1, 2) == 3)
+assert(pcDefaultValue(1) == 11 and pcDefaultValue(1, 2) == 3)
+assert(pcRest(1) == 1 and pcRest(1, 7, 8) == 3)
+assert(pcRestValue(1) == 1 and pcRestValue(1, 7, 8) == 3)
+var pcN = 0
+var pcCount = func(step)
+    pcN = pcN + step
+    return pcN
+end
+assert(pcCount(2) == 2 and pcCount(3) == 5 and pcN == 5)
+func pcMake(start)
+    var n = start
+    return func(step)
+        n = n + step
+        return n
+    end
+end
+var pcA = pcMake(10)
+var pcB = pcMake(100)
+assert(pcA(1) == 11 and pcB(1) == 101 and pcA(1) == 12 and pcB(5) == 106)
+var pcSum = 0
+for i = 1, 5 do
+    var inc = func(x)
+        return x + i
+    end
+    pcSum = pcSum + inc(10)
+end
+assert(pcSum == 65)
