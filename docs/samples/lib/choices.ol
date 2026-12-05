@@ -14,6 +14,30 @@ func startsGroup(i, groups)
     return groups <> nil and groups[i] <> "" and (i == 1 or groups[i] <> groups[i - 1])
 end
 
+## How the buttons of a grouped list are laid out: where the first begins and how much each pitch, height and title room is scaled. A long list is moved up a
+## little and squeezed, down to a little more than half, so that it ends above the hint instead of running off the area. A list with no groups is not
+## squeezed (its length is not known here).
+func choiceLayout(groups)
+    var top = H * 0.32
+    var scale = 1
+    if groups <> nil then
+        var need = #groups * 68
+        for k = 1, #groups do
+            if startsGroup(k, groups) then
+                need += GROUP_ROOM
+            end
+        end
+        var floor = H - 50
+        if top + need > floor then
+            top = math.max(H * 0.24, floor - need)
+        end
+        if top + need > floor then
+            scale = math.max(0.55, (floor - top) / need)
+        end
+    end
+    return top, scale
+end
+
 func choiceRect(i, groups)
     var w = math.min(W - 40, 420)
     var room = 0
@@ -24,7 +48,8 @@ func choiceRect(i, groups)
             end
         end
     end
-    return (W - w) / 2, H * 0.32 + (i - 1) * 68 + room, w, 54
+    var top, scale = choiceLayout(groups)
+    return (W - w) / 2, top + ((i - 1) * 68 + room) * scale, w, 54 * scale
 end
 
 ## The button a point is on, among `count`, or nil.
@@ -83,7 +108,8 @@ func drawChoices(title, subtitle, labels, chosen, hint, groups)
     for i = 1, #labels do
         var x, y, w, h = choiceRect(i, groups)
         if startsGroup(i, groups) then
-            label(groups[i], x + 4, y - GROUP_ROOM / 2, 14, Color(0.5), "left")
+            var top, scale = choiceLayout(groups)
+            label(groups[i], x + 4, y - GROUP_ROOM * scale / 2, 14, Color(0.5), "left")
         end
         var on = i == chosen
         gfx.strokeSize(2)

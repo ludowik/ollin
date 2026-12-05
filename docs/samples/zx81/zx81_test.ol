@@ -261,4 +261,47 @@ var fastRun = session(true)
 var slowRun = session(false)
 check("the fast paths and the instruction-by-instruction run agree on everything", fastRun, slowRun)
 
+## ── The RAM that is plugged in ───────────────────────────────────────────────────────────────────────────────────────────────────
+
+## A machine with `kb` KB of RAM, booted to its prompt.
+func bootWith(kb)
+    ramKb = kb
+    powerOn(rom, nil)
+    frames(150)
+end
+
+bootWith(16)
+check("16 KB (the default): the ROM finds its RAMTOP at 8000", read16(0x4004), 0x8000)
+write8(0x9000, 0x55)
+check("16 KB: the upper half is the lower half again (a write at 9000 is seen at 1000: ROM, so not written; at 5000 it is)", read8(0x1000) <> 0x55, true)
+write8(0xD000, 0x66)
+check("16 KB: and D000 is 5000", read8(0x5000), 0x66)
+
+bootWith(48)
+check("48 KB: the ROM still looks for RAM only up to 8000", read16(0x4004), 0x8000)
+check("48 KB: the machine boots to its prompt, the picture made from the lower half", atPrompt(), true)
+write8(0x9000, 0x55)
+write8(0xF000, 0x77)
+check("48 KB: the upper half is RAM of its own", "{read8(0x9000)},{read8(0xF000)}", "85,119")
+check("48 KB: and it is not the lower half", read8(0x1000) <> 0x55 and read8(0x5000) <> 0x66, true)
+enter("POKE 40000,170")
+check("48 KB: BASIC writes it by POKE (40000 is 9C40)", read8(40000), 170)
+
+bootWith(32)
+write8(0xB000, 0x11)
+write8(0xC000, 0x22)
+check("32 KB: RAM up to BFFF", read8(0xB000), 0x11)
+check("32 KB: and nothing above it: a write is lost, a read gives the open bus", read8(0xC000), UNPOPULATED)
+check("32 KB: the machine boots to its prompt", atPrompt(), true)
+
+bootWith(1)
+check("1 KB: the ROM finds the end of the 1 KB it has", read16(0x4004), 0x4400)
+write8(0x4123, 0x99)
+check("1 KB: the RAM repeats: a write at 4123 is seen at 4523 and at 7D23", "{read8(0x4523)},{read8(0x7D23)}", "153,153")
+check("1 KB: the machine boots to its prompt", atPrompt(), true)
+enter("PRINT 2+3")
+check("1 KB: and runs BASIC", onScreen("5"), true)
+
+ramKb = 16
+
 print("zx81: ALL GREEN")

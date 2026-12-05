@@ -43,4 +43,19 @@ var entries = [["A", ""], ["B", "choices_test.ol"], ["C", "no_such_file.bin"]]
 check("the labels of the entries", choiceLabels(entries).join(","), "A,B,C")
 check("an entry is offered when it needs no file or its file is there", choiceLabels(availableEntries(entries)).join(","), "A,B")
 
+## A long list in groups does not run off the area: it is moved up and squeezed so that its last button ends above the hint, and the buttons never overlap.
+var longGroups = ["", "P", "P", "P", "G", "G", "O"]
+W = 480
+H = 800
+var lx, ly, lw, lh = choiceRect(7, longGroups)
+check("the last button of a long list ends above the hint", ly + lh <= H - 50 + 0.001, true)
+var fx, fy, fw, fh = choiceRect(1, longGroups)
+var sx, sy, sw, sh = choiceRect(2, longGroups)
+check("and the buttons do not overlap", sy >= fy + fh, true)
+H = 1400
+var tx, ty, tw, th = choiceRect(1, longGroups)
+check("in a tall area the list is not squeezed", th, 54)
+var ux, uy = choiceRect(9, nil)
+check("an ungrouped list keeps its places, whatever its length", uy, H * 0.32 + 8 * 68)
+
 print("choices: ALL GREEN")

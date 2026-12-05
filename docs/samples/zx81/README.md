@@ -1,6 +1,6 @@
 # Sinclair ZX81
 
-A ZX81 with 16 KB of RAM written entirely in Ollin, running the machine's own 8 KB ROM. The files:
+A ZX81 with 1, 16, 32 or 48 KB of RAM (16 by default) written entirely in Ollin, running the machine's own 8 KB ROM. The files:
 
 - `cpu_z80.ol`: the Z80, complete: the main page and the CB, DD, FD, ED, DDCB and FDCB pages, the undocumented opcodes and flag bits (3 and 5), the
   hidden MEMPTR register and the Q latch that some flags depend on, the block instructions with their repeat-time flags, DAA, the three interrupt modes,
@@ -27,6 +27,19 @@ WRX) beyond what falls out of the processor's own timing, and contention (the pr
 
 The maskable interrupt is not a line of its own: the ULA pulls it low while bit 6 of R is low, which is how the ROM's own `SLOW` mode and the
 wait for a key work. A HALT is fast-forwarded to the next line or the next interrupt, with R advanced as the refreshes would have.
+
+## The memory
+
+The last line of the program menu, *Memory*, is the RAM that is plugged in: return, a touch, or left and right change it between 1, 16 (the default), 32 and 48 KB,
+and the choice is kept for the next time (the `data` module). It is read when the machine is powered on (`ramKb`, bus.ol), so it takes effect with the next program.
+
+- **1 KB**: the machine as it was sold. The RAM is repeated every 1 KB up to 7FFF, as it is on the real board, and the ROM finds its end (RAMTOP 4400).
+- **16 KB**: the pack that most programs want, and what the machine had before this choice existed.
+- **32 and 48 KB**: more RAM above, at 8000 (up to BFFF for 32, to FFFF for 48), which answers the loads and stores of the program and not the fetches of
+  instructions. That is how the pack is wired: an instruction fetched from the upper half is the video chip's business (it takes it for a character code),
+  so the picture is still made from the lower half, and the upper RAM holds data only (PEEK and POKE, machine code that loads and stores), never code. The ROM
+  looks for RAM up to 8000 only, so BASIC's RAMTOP stays there (a pack does not extend the BASIC program, it is for the program that uses it). Above the 32 KB
+  pack there is nothing: a read gives FF and a write is lost.
 
 ## The ROM
 
@@ -98,4 +111,4 @@ shown over the picture, in a corner, while the machine runs slow (`../lib/speedm
 
 ## Limits
 
-16 KB only (no 1 KB, no 56 KB), no sound (the ZX81 has none), no printer, no pseudo high resolution or WRX, no contention, and a saved program is not kept.
+no 56 KB pack with RAM at 2000 (the packs are 1, 16, 32 and 48 KB), no sound (the ZX81 has none), no printer, no pseudo high resolution or WRX, no contention, and a saved program is not kept.

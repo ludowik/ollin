@@ -30,6 +30,26 @@ global notice = ""
 global noticeUntil = 0
 global holding = {}                 ## finger -> [key name, whether SHIFT goes with it]
 
+const MEMORY_KEY = "memory"
+
+## The menu: the programs, then the RAM that is plugged in. The last line is not a program: it changes the memory (return, a touch, or left and right).
+func refreshEntries()
+    entries = menuEntries()
+    entries.push(["Memory: {ramKb} KB", "", "Options", nil, "memory"])
+end
+
+func isMemoryEntry(i)
+    return entries[i][5] == "memory"
+end
+
+## The next size of RAM (or the one before, for `step` -1), kept for the next time.
+func changeMemory(step)
+    var at = RAM_SIZES.indexOf(ramKb)
+    ramKb = RAM_SIZES[(at - 1 + step) % #RAM_SIZES + 1]
+    data.set(MEMORY_KEY, ramKb)
+    refreshEntries()
+end
+
 func tryLoadRom()
     if not file.exists(ROM_FILE) then
         problem = "{ROM_FILE} not found"
@@ -70,7 +90,11 @@ func setup()
     gfx.fitArea()
     gfx.antialias(false)
     tryLoadRom()
-    entries = menuEntries()
+    var kept = data.get(MEMORY_KEY)
+    if RAM_SIZES.has(kept) then
+        ramKb = kept
+    end
+    refreshEntries()
     machineReset()
     vidImage = image.create(PIC_W * 8, PIC_H)
 end
@@ -271,7 +295,11 @@ func draw()
         return
     end
     if inMenu then
-        drawChoices("OLLIN ZX81", "choose a program", choiceLabels(entries), choice, "up and down, then return - or touch a line", choiceGroups(entries))
+        var hint = "up and down, then return - or touch a line"
+        if isMemoryEntry(choice) then
+            hint = "return or a touch: the next size; left and right: either way"
+        end
+        drawChoices("OLLIN ZX81", "choose a program", choiceLabels(entries), choice, hint, choiceGroups(entries))
         return
     end
     renderPicture()
@@ -305,7 +333,11 @@ func tap(x, y)
         var i = choiceAt(x, y, #entries, choiceGroups(entries))
         if i <> nil then
             choice = i
-            startProgram(i)
+            if isMemoryEntry(i) then
+                changeMemory(1)
+            else
+                startProgram(i)
+            end
         end
     end
 end
@@ -370,8 +402,14 @@ func keyboard.pressed(key)
         var moved = moveChoice(key, choice, #entries)
         if moved <> nil then
             choice = moved
+        elseif isMemoryEntry(choice) and (key == "left" or key == "right") then
+            changeMemory(key == "right" and 1 or -1)
         elseif key == "return" or key == "space" then
-            startProgram(choice)
+            if isMemoryEntry(choice) then
+                changeMemory(1)
+            else
+                startProgram(choice)
+            end
         end
     elseif key == "tab" then
         backToMenu()
