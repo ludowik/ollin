@@ -921,6 +921,90 @@ for op in writtenOut do
     end
 end
 
+## ── The loop that runs the program gives what execute gives ────────────────────────────────────────────────────────────────────
+## cpuRun does most instructions itself (cpuFast) with the registers in local variables. For every opcode it does, the same random machine is
+## run one instruction through it and through cpuRun with `fastCpu` off (which sends every instruction to execute): the registers, the flags,
+## the PC, the clock, the RAM, the VIA and the count of bus writes must come out alike, errors included. The program is in the cartridge's
+## ROM, where the loop does it; the data is in the RAM, the VIA's page or the ROM according to the address the random bytes make.
+const CODE = 0x0100
+var addressBytes = [0xC8, 0xC9, 0xCA, 0xCB, 0xCC, 0xD0, 0xD8, 0x00, 0x01, 0x7F, 0x80, 0xE0, 0xFF]
+
+func operandByte()
+    if rnd(2) == 0 then
+        return addressBytes[rnd(#addressBytes) + 1]
+    end
+    return edgeByte()
+end
+
+func fastMachine(op, at)
+    randomMachine(op)
+    mem[at + 1] = op
+    mem[at + 2] = operandByte()
+    mem[at + 3] = operandByte()
+    mem[at + 4] = operandByte()
+    regPC = at
+    if rnd(4) == 0 then
+        regDP = 0
+    end
+    if rnd(8) == 0 then
+        rg[RS] = [0xC7FF, 0xC800, 0xCBFF, 0xCFFF, 0xD000, 0x0100, 0xFFFF][rnd(7) + 1]
+    end
+    totalCycles = 0
+    busWrites = 0
+end
+
+func fastSignature(cycles, err)
+    return "{signature(cycles, err)} {regPC} {totalCycles} {busWrites} {viaDdrb} {viaDdra} {viaIfr} {viaIer} {viaClock} {viaT2} {viaAcr}"
+end
+
+func runOnce(op, fast, at)
+    fastCpu = fast
+    fastMachine(op, at)
+    var result = ""
+    try
+        result = fastSignature(cpuRun(1), "")
+    catch e
+        result = fastSignature(-1, "{e}")
+    end
+    fastCpu = true
+    return result
+end
+
+var fastOps = []
+for op = 0, 255 do
+    if FAST[op + 1] <> 0 then
+        fastOps.push(op)
+    end
+end
+assert(#fastOps > 100, "the fast loop does {#fastOps} opcodes")
+for op in fastOps do
+    var trials = 30
+    var kind = (FAST[op + 1] >> 8) & 0xFF
+    if kind >= Fk.CMP and kind <= Fk.ADD or kind == Fk.SUBD or kind == Fk.ADDD or kind == Fk.CMPX or kind == Fk.NEGM or kind == Fk.ASL or kind == Fk.DEC or kind == Fk.INC then
+        trials = 200
+    end
+    for trial = 1, trials do
+        var state = seed
+        var fast = runOnce(op, true, CODE)
+        seed = state
+        var general = runOnce(op, false, CODE)
+        assert(fast == general, "opcode 0x{op:02X} in the fast loop differs from execute (trial {trial}): {fast} against {general}")
+    end
+end
+
+## An instruction whose bytes are not all in ROM (the last bytes of the cartridge's space, the last of the address space) is left to execute.
+for at in [0x7FFC, 0x7FFD, 0x7FFE, 0x7FFF, 0xFFFC, 0xFFFD, 0xFFFE, 0xFFFF, 0xC800, 0xD000] do
+    for op in [0xB6, 0xCC, 0x86, 0x26, 0x7E] do
+        for trial = 1, 10 do
+            var state = seed
+            var fast = runOnce(op, true, at)
+            seed = state
+            var general = runOnce(op, false, at)
+            assert(fast == general, "opcode 0x{op:02X} at 0x{at:04X} in the fast loop differs from execute (trial {trial}): {fast} against {general}")
+        end
+    end
+end
+
 ## ── Reset, and what is refused ───────────────────────────────────────────────────────────────────────────────────────────────
 boot([0x12])
 cpuReset()
