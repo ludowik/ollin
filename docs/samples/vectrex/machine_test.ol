@@ -58,4 +58,38 @@ check("the stick (50) is above the DAC (10): PB5 is up", viaRead(REG_ORB) & 0x20
 viaWrite(REG_ORA, 100)
 check("and not above 100", viaRead(REG_ORB) & 0x20, 0)
 
+## ── The fast loop changes nothing the machine can tell ─────────────────────────────────────────────────────────────────────────
+## The system ROM and a cartridge run for a while through the loop that keeps the registers in local variables (cpuFast) and through the
+## general one (fastCpu off): the registers, the clock, the memory, the VIA, the beam and the skipped cycles must be the same, which also
+## checks the waiting loops it skips and the writes to the VIA it makes.
+func fingerprint()
+    var h = 0
+    for i = 1, 0x10000 do
+        h = (h * 31 + mem[i]) & 0xFFFFFFF
+    end
+    var lines = 0
+    for l in beamLines do
+        lines = (lines * 7 + l[1] + l[2] * 3 + l[5] * 5 + l[6]) & 0xFFFFFFF
+    end
+    return "{regPC} {regA} {regB} {regDP} {regCC} {rg.join(",")} {totalCycles} {busWrites} {skippedCycles} {viaClock} {viaT1} {viaT2} {viaSr} {viaIfr} {viaIer} {viaOrb} {viaOra} {h} {#beamLines} {lines} {beamX} {beamY}"
+end
+
+func session(fast)
+    fastCpu = fast
+    loadBios(file.read("bios.bin"))
+    loadCartridge(file.read("game.bin"))
+    machineReset()
+    busWrites = 0
+    for i = 1, 80 do
+        cpuRun(25000)
+    end
+    fastCpu = true
+    return fingerprint()
+end
+
+var general = session(false)
+var quick = session(true)
+check("the same session run both ways ends alike", quick, general)
+assert(skippedCycles > 0, "the session skipped waiting loops")
+
 print("vectrex machine: ALL GREEN")

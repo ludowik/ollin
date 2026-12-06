@@ -1298,6 +1298,681 @@ func execute()
     end
 end
 
+
+## ── The loop that runs the program ───────────────────────────────────────────────────────────────────────────────────────────
+## What costs time in Ollin is a call, a global variable and every copy of a value, so `cpuFast` keeps the registers, the clock and the
+## tables in local variables and does the instructions that make most of a run itself, from a decoded table (`FAST`); every other
+## instruction, and every interrupt, is handed to `execute` and `stepWithInterrupts` with the registers written back to the globals first
+## and read again after. `fastCpu` false runs everything through them, which the tests compare.
+## The most frequent opcodes have a case of their own in the loop; the table (`FAST`) also lists them, which is what the test walks, and is the
+## decoding of all the others.
+global fastCpu = true
+
+enum Fm
+    NONE,
+    IMM8,
+    IMM16,
+    DIR,
+    EXT,
+    IDX,
+    REL,
+end
+
+enum Fk
+    NOP = 1,
+    BRANCH,
+    LD,
+    ST,
+    BIT,
+    AND,
+    OR,
+    EOR,
+    CMP,
+    SUB,
+    ADD,
+    DEC,
+    INC,
+    CLR,
+    TST,
+    DECM,
+    INCM,
+    CLRM,
+    TSTM,
+    LDD,
+    LDX,
+    LDU,
+    SUBD,
+    ADDD,
+    CMPX,
+    LEA,
+    RTS,
+    JSR,
+    JMP,
+    NEGM,
+    ASL,
+end
+
+## The word of an opcode the fast loop does: its addressing mode (bits 0-2), whether it reads memory (bit 3), its cycles before what an
+## indexed address adds (bits 4-7), what it does (bits 8-15) and whether it works on B (bit 16). Zero is an opcode it leaves to `execute`.
+const READS = 8
+const ON_B = 0x10000
+const WIDE = 0x20000                ## the operand is a word
+global FAST = [0].repeat(256)
+global NZ = [0].repeat(256)     ## the N and Z bits of an 8-bit result
+global IDX_OK = [0].repeat(256) ## the post-bytes of an indexed address the fast loop computes: a 5-bit offset, `,R`, `A,X` and `,U+`
+
+func fastDef(op, mode, cycles, kind, flags)
+    FAST[op + 1] = mode | (cycles << 4) | (kind << 8) | flags
+end
+
+for v = 0, 255 do
+    if v == 0 then
+        NZ[v + 1] = CC_Z
+    elseif v >= 0x80 then
+        NZ[v + 1] = CC_N
+    end
+    if v < 0x80 or (v & 0x9F) == 0x84 or v == 0x86 or v == 0xC0 then
+        IDX_OK[v + 1] = 1
+    end
+end
+
+fastDef(0x12, Fm.NONE, 2, Fk.NOP, 0)
+for op = 0x20, 0x2F do
+    fastDef(op, Fm.REL, 3, Fk.BRANCH, 0)
+end
+for op = 0x80, 0xFF do
+    var low = op & 0xF
+    var mode = [Fm.IMM8, Fm.DIR, Fm.IDX, Fm.EXT][((op >> 4) & 3) + 1]
+    var cycles = T8[((op >> 4) & 3) + 1]
+    var side = op >= 0xC0 and ON_B or 0
+    var reads = READS
+    if mode == Fm.IMM8 then
+        reads = 0               ## an immediate operand is read by the decoding
+    end
+    switch low
+    case 0
+        fastDef(op, mode, cycles, Fk.SUB, side | reads)
+    case 1
+        fastDef(op, mode, cycles, Fk.CMP, side | reads)
+    case 4
+        fastDef(op, mode, cycles, Fk.AND, side | reads)
+    case 5
+        fastDef(op, mode, cycles, Fk.BIT, side | reads)
+    case 6
+        fastDef(op, mode, cycles, Fk.LD, side | reads)
+    case 7
+        if mode <> Fm.IMM8 then
+            fastDef(op, mode, cycles, Fk.ST, side)
+        end
+    case 8
+        fastDef(op, mode, cycles, Fk.EOR, side | reads)
+    case 0xA
+        fastDef(op, mode, cycles, Fk.OR, side | reads)
+    case 0xB
+        fastDef(op, mode, cycles, Fk.ADD, side | reads)
+    end
+end
+## The word operations: LDD, LDX, LDU, SUBD, ADDD and CMPX, in their four modes from `base` (0x80 for the A column, 0xC0 for the B one).
+func fastDef16(base, kind, extra)
+    for m = 0, 3 do
+        var mode = [Fm.IMM16, Fm.DIR, Fm.IDX, Fm.EXT][m + 1]
+        var flags = WIDE
+        if m > 0 then
+            flags = flags | READS
+        end
+        fastDef(base + (m << 4), mode, T8[m + 1] + extra, kind, flags)
+    end
+end
+
+fastDef16(0xCC, Fk.LDD, 1)
+fastDef16(0x8E, Fk.LDX, 1)
+fastDef16(0xCE, Fk.LDU, 1)
+fastDef16(0x83, Fk.SUBD, 2)
+fastDef16(0xC3, Fk.ADDD, 2)
+fastDef16(0x8C, Fk.CMPX, 2)
+for op = 0x30, 0x33 do
+    fastDef(op, Fm.IDX, 4, Fk.LEA, 0)
+end
+fastDef(0x39, Fm.NONE, 5, Fk.RTS, 0)
+fastDef(0x9D, Fm.DIR, 7, Fk.JSR, 0)
+fastDef(0xAD, Fm.IDX, 7, Fk.JSR, 0)
+fastDef(0xBD, Fm.EXT, 8, Fk.JSR, 0)
+fastDef(0x0E, Fm.DIR, 3, Fk.JMP, 0)
+fastDef(0x6E, Fm.IDX, 3, Fk.JMP, 0)
+fastDef(0x7E, Fm.EXT, 4, Fk.JMP, 0)
+fastDef(0x00, Fm.DIR, 6, Fk.NEGM, READS)
+fastDef(0x60, Fm.IDX, 6, Fk.NEGM, READS)
+fastDef(0x70, Fm.EXT, 7, Fk.NEGM, READS)
+fastDef(0x48, Fm.NONE, 2, Fk.ASL, 0)
+fastDef(0x58, Fm.NONE, 2, Fk.ASL, ON_B)
+
+for side = 0, 1 do
+    var base = side == 0 and 0x40 or 0x50
+    var flag = 0
+    if side == 1 then
+        flag = ON_B
+    end
+    fastDef(base | 0xA, Fm.NONE, 2, Fk.DEC, flag)
+    fastDef(base | 0xC, Fm.NONE, 2, Fk.INC, flag)
+    fastDef(base | 0xD, Fm.NONE, 2, Fk.TST, flag)
+    fastDef(base | 0xF, Fm.NONE, 2, Fk.CLR, flag)
+end
+for mode = 0, 2 do
+    var high = [0x00, 0x60, 0x70][mode + 1]
+    var fm = [Fm.DIR, Fm.IDX, Fm.EXT][mode + 1]
+    var cycles = mode == 2 and 7 or 6
+    fastDef(high | 0xA, fm, cycles, Fk.DECM, READS)
+    fastDef(high | 0xC, fm, cycles, Fk.INCM, READS)
+    fastDef(high | 0xD, fm, cycles, Fk.TSTM, READS)
+    fastDef(high | 0xF, fm, cycles, Fk.CLRM, READS)
+end
+
+func cpuFast()
+    var ram = mem
+    var xs = rg
+    var ft = FAST
+    var nz = NZ
+    var okx = IDX_OK
+    var limit = runLimit
+    var cartEnd = CART_END
+    var biosBase = BIOS_BASE
+    var ramBase = RAM_BASE
+    var ramEnd = RAM_END
+    var viaBase = VIA_BASE
+    var viaEnd = VIA_END
+    var romLow = CART_END - 3        ## below it and from BIOS_BASE to romHigh, an instruction and its operand bytes are all in ROM
+    var romHigh = 0xFFFD
+    var wideEnd = CART_END - 1
+    var m3 = 3
+    var m7 = 7
+    var mF = 0xF
+    var m8 = 0xFF
+    var m16 = 0xFFFF
+    var m1FF = 0x1FF
+    var mRam = RAM_SIZE - 1
+    var mNZV = 0xF1
+    var m1FFFF = 0x1FFFF
+    var h8000 = 0x8000
+    var rs = RS
+    var leaTarget = LEA_TARGET
+    var s4 = 4
+    var s7 = 7
+    var s8 = 8
+    var h80 = 0x80
+    var k1 = 1
+    var k2 = 2
+    var rx = RX
+    var ru = RU
+    var a = regA
+    var b = regB
+    var dp = regDP
+    var cc = regCC
+    var pc = regPC
+    var t = totalCycles
+    var due = viaDue
+    var bw = busWrites
+    var pend = attention or (viaIfr & viaIer & 0x7F) <> 0
+    var lim = 0
+    while t < limit do
+        if t >= due then
+            totalCycles = t
+            viaSync()
+            due = viaDue
+            pend = attention or (viaIfr & viaIer & 0x7F) <> 0
+        end
+        lim = limit
+        if pend then
+            lim = 0
+        elseif due < lim then
+            lim = due
+        end
+        if pend and t < limit then
+            totalCycles = t
+            regA = a
+            regB = b
+            regDP = dp
+            regCC = cc
+            regPC = pc
+            busWrites = bw
+            var taken = stepWithInterrupts()
+            attention = irqLine or firqLine or nmiPending or syncing or waitingCwai
+            a = regA
+            b = regB
+            dp = regDP
+            cc = regCC
+            pc = regPC
+            t = totalCycles + taken
+            bw = busWrites
+            due = viaDue
+            pend = attention or (viaIfr & viaIer & 0x7F) <> 0
+            continue
+        end
+        while t < lim do
+            var slow = false
+            var cycles = 0
+            var op = ram[pc + 1]
+            if pc < romLow or (pc >= biosBase and pc < romHigh) then
+                switch op
+                case 0x12
+                    pc += 1
+                    cycles = 2
+                case 0x86
+                    a = ram[pc + 2]
+                    cc = (cc & mNZV) | nz[a + 1]
+                    pc += 2
+                    cycles = 2
+                case 0xC6
+                    b = ram[pc + 2]
+                    cc = (cc & mNZV) | nz[b + 1]
+                    pc += 2
+                    cycles = 2
+                case 0x97, 0xD7
+                    var v = a
+                    if op == 0xD7 then
+                        v = b
+                    end
+                    cc = (cc & mNZV) | nz[v + 1]
+                    var ea = (dp << s8) | ram[pc + 2]
+                    pc += 2
+                    cycles = 4
+                    bw += 1
+                    if ea >= ramBase and ea < ramEnd then
+                        ram[ramBase + (ea & mRam) + 1] = v
+                    elseif ea >= viaBase and ea < viaEnd then
+                        totalCycles = t
+                        viaWrite(ea & mF, v)
+                        lim = 0
+                    end
+                case 0x5A
+                    var res = (b - 1) & m8
+                    cc = (cc & mNZV) | nz[res + 1] | (b == h80 and k2 or 0)
+                    b = res
+                    pc += 1
+                    cycles = 2
+                case 0x26, 0x27, 0x2A, 0x20
+                    var holds = true
+                    if op == 0x26 then
+                        holds = (cc & s4) == 0
+                    elseif op == 0x27 then
+                        holds = (cc & s4) <> 0
+                    elseif op == 0x2A then
+                        holds = (cc & s8) == 0
+                    end
+                    cycles = 3
+                    var rel = ram[pc + 2]
+                    var ip = pc
+                    pc += 2
+                    if holds then
+                        if rel >= h80 then
+                            rel -= 0x100
+                            pc = (pc + rel) & m16
+                            if rel >= -8 then
+                                totalCycles = t
+                                regA = a
+                                regB = b
+                                regDP = dp
+                                regCC = cc
+                                regPC = pc
+                                busWrites = bw
+                                instrPC = ip
+                                if op == 0x26 then
+                                    skipDelayLoop()
+                                end
+                                skipIdleLoop()
+                                a = regA
+                                b = regB
+                                cc = regCC
+                                t = totalCycles
+                            end
+                        else
+                            pc = (pc + rel) & m16
+                        end
+                    end
+                else
+                    var w = ft[op + 1]
+                    if w == 0 or ((w & m7) == Fm.IDX and okx[ram[pc + 2] + 1] == 0) then
+                        slow = true
+                    else
+                        cycles = (w >> s4) & mF
+                        var kind = (w >> s8) & m8
+                        var ip = pc
+                        var ea = 0
+                        var m = 0
+                        switch w & m7
+                        case Fm.NONE
+                            pc += 1
+                        case Fm.IMM8
+                            m = ram[pc + 2]
+                            pc += 2
+                        case Fm.IMM16
+                            m = (ram[pc + 2] << s8) | ram[pc + 3]
+                            pc += 3
+                        case Fm.DIR
+                            ea = (dp << s8) | ram[pc + 2]
+                            pc += 2
+                        case Fm.EXT
+                            ea = (ram[pc + 2] << s8) | ram[pc + 3]
+                            pc += 3
+                        case Fm.IDX
+                            var pb = ram[pc + 2]
+                            var rn = ((pb >> 5) & m3) + 1
+                            pc += 2
+                            if pb < h80 then
+                                var off = pb & 0x1F
+                                if off >= 0x10 then
+                                    off -= 0x20
+                                end
+                                ea = (xs[rn] + off) & m16
+                                cycles += 1
+                            elseif pb == 0xC0 then
+                                ea = xs[ru]
+                                xs[ru] = (ea + 1) & m16
+                                cycles += 2
+                            elseif pb == 0x86 then
+                                var sa = a
+                                if sa >= h80 then
+                                    sa -= 0x100
+                                end
+                                ea = (xs[rx] + sa) & m16
+                                cycles += 1
+                            else
+                                ea = xs[rn]
+                            end
+                        case Fm.REL
+                            m = ram[pc + 2]
+                            pc += 2
+                        end
+                        if (w & WIDE) <> 0 and (w & READS) <> 0 then
+                            if ea < wideEnd or (ea >= biosBase and ea < 0xFFFF) then
+                                m = (ram[ea + 1] << s8) | ram[ea + 2]
+                            elseif ea >= ramBase and ea < ramEnd - 1 then
+                                m = (ram[ramBase + (ea & mRam) + 1] << s8) | ram[ramBase + ((ea + 1) & mRam) + 1]
+                            else
+                                totalCycles = t
+                                m = read16(ea)
+                                lim = 0
+                            end
+                        elseif (w & READS) <> 0 then
+                            if ea < cartEnd or ea >= biosBase then
+                                m = ram[ea + 1]
+                            elseif ea >= ramBase and ea < ramEnd then
+                                m = ram[ramBase + (ea & mRam) + 1]
+                            elseif ea >= viaBase and ea < viaEnd then
+                                totalCycles = t
+                                m = viaRead(ea & mF)
+                                lim = 0
+                            else
+                                m = 0xFF
+                            end
+                        end
+                        var acc = a
+                        if (w & ON_B) <> 0 then
+                            acc = b
+                        end
+                        var out = -1                    ## the byte to write back to `ea`
+                        var store = false               ## the result goes back to the accumulator
+                        switch kind
+                        case Fk.NOP
+                        case Fk.BRANCH
+                            var holds = false
+                            switch op
+                            case 0x21
+                                holds = false
+                            case 0x22
+                                holds = (cc & 5) == 0
+                            case 0x23
+                                holds = (cc & 5) <> 0
+                            case 0x24
+                                holds = (cc & k1) == 0
+                            case 0x25
+                                holds = (cc & k1) <> 0
+                            case 0x28
+                                holds = (cc & k2) == 0
+                            case 0x29
+                                holds = (cc & k2) <> 0
+                            case 0x2B
+                                holds = (cc & s8) <> 0
+                            case 0x2C
+                                holds = (((cc >> 3) ~ (cc >> 1)) & k1) == 0
+                            case 0x2D
+                                holds = (((cc >> 3) ~ (cc >> 1)) & k1) <> 0
+                            case 0x2E
+                                holds = (cc & s4) == 0 and (((cc >> 3) ~ (cc >> 1)) & k1) == 0
+                            case 0x2F
+                                holds = (cc & s4) <> 0 or (((cc >> 3) ~ (cc >> 1)) & k1) <> 0
+                            end
+                            if holds then
+                                var rel = m
+                                if rel >= h80 then
+                                    rel -= 0x100
+                                end
+                                pc = (pc + rel) & m16
+                                if rel < 0 and rel >= -8 then
+                                    totalCycles = t
+                                    regA = a
+                                    regB = b
+                                    regDP = dp
+                                    regCC = cc
+                                    regPC = pc
+                                    busWrites = bw
+                                    instrPC = ip
+                                    skipIdleLoop()
+                                    a = regA
+                                    b = regB
+                                    cc = regCC
+                                    t = totalCycles
+                                end
+                            end
+                        case Fk.LD
+                            acc = m
+                            cc = (cc & mNZV) | nz[m + 1]
+                            store = true
+                        case Fk.ST
+                            out = acc
+                            cc = (cc & mNZV) | nz[acc + 1]
+                        case Fk.BIT
+                            cc = (cc & mNZV) | nz[(acc & m) + 1]
+                        case Fk.AND
+                            acc = acc & m
+                            cc = (cc & mNZV) | nz[acc + 1]
+                            store = true
+                        case Fk.OR
+                            acc = acc | m
+                            cc = (cc & mNZV) | nz[acc + 1]
+                            store = true
+                        case Fk.EOR
+                            acc = acc ~ m
+                            cc = (cc & mNZV) | nz[acc + 1]
+                            store = true
+                        case Fk.CMP, Fk.SUB
+                            var diff = (acc - m) & m1FF
+                            var res = diff & m8
+                            cc = (cc & 0xF0) | (((acc ~ m) & (acc ~ diff) & h80) >> 6) | ((diff >> s8) & k1) | nz[res + 1]
+                            if kind == Fk.SUB then
+                                acc = res
+                                store = true
+                            end
+                        case Fk.ADD
+                            var sum = acc + m
+                            var res = sum & m8
+                            cc = (cc & 0xD0) | (((acc ~ m ~ sum) << 1) & 0x20) | (((acc ~ sum) & (m ~ sum) & h80) >> 6) | ((sum >> s8) & k1) | nz[res + 1]
+                            acc = res
+                            store = true
+                        case Fk.DEC
+                            var res = (acc - 1) & m8
+                            cc = (cc & mNZV) | nz[res + 1] | (acc == h80 and k2 or 0)
+                            acc = res
+                            store = true
+                        case Fk.INC
+                            var res = (acc + 1) & m8
+                            cc = (cc & mNZV) | nz[res + 1] | (acc == 0x7F and k2 or 0)
+                            acc = res
+                            store = true
+                        case Fk.CLR
+                            cc = (cc & 0xF0) | CC_Z
+                            acc = 0
+                            store = true
+                        case Fk.TST
+                            cc = (cc & mNZV) | nz[acc + 1]
+                        case Fk.DECM
+                            out = (m - 1) & m8
+                            cc = (cc & mNZV) | nz[out + 1] | (m == h80 and k2 or 0)
+                        case Fk.INCM
+                            out = (m + 1) & m8
+                            cc = (cc & mNZV) | nz[out + 1] | (m == 0x7F and k2 or 0)
+                        case Fk.CLRM
+                            cc = (cc & 0xF0) | CC_Z
+                            out = 0
+                        case Fk.TSTM
+                            cc = (cc & mNZV) | nz[m + 1]
+                        case Fk.LDD, Fk.LDX, Fk.LDU
+                            var flag16 = 0
+                            if m == 0 then
+                                flag16 = CC_Z
+                            elseif m >= h8000 then
+                                flag16 = CC_N
+                            end
+                            cc = (cc & mNZV) | flag16
+                            if kind == Fk.LDD then
+                                a = m >> s8
+                                b = m & m8
+                            elseif kind == Fk.LDX then
+                                xs[rx] = m
+                            else
+                                xs[ru] = m
+                            end
+                        case Fk.SUBD, Fk.CMPX
+                            var d16 = xs[rx]
+                            if kind == Fk.SUBD then
+                                d16 = (a << s8) | b
+                            end
+                            var diff16 = (d16 - m) & m1FFFF
+                            var res16 = diff16 & m16
+                            var flagz = 0
+                            if res16 == 0 then
+                                flagz = CC_Z
+                            elseif res16 >= h8000 then
+                                flagz = CC_N
+                            end
+                            cc = (cc & 0xF0) | (((d16 ~ m) & (d16 ~ diff16) & h8000) >> 14) | ((diff16 >> 16) & k1) | flagz
+                            if kind == Fk.SUBD then
+                                a = res16 >> s8
+                                b = res16 & m8
+                            end
+                        case Fk.ADDD
+                            var d16 = (a << s8) | b
+                            var sum16 = d16 + m
+                            var res16 = sum16 & m16
+                            var flagz = 0
+                            if res16 == 0 then
+                                flagz = CC_Z
+                            elseif res16 >= h8000 then
+                                flagz = CC_N
+                            end
+                            cc = (cc & 0xF0) | (((d16 ~ sum16) & (m ~ sum16) & h8000) >> 14) | ((sum16 >> 16) & k1) | flagz
+                            a = res16 >> s8
+                            b = res16 & m8
+                        case Fk.LEA
+                            xs[leaTarget[(op & m3) + 1]] = ea
+                            if op < 0x32 then
+                                cc = cc & 0xFB
+                                if ea == 0 then
+                                    cc = cc | CC_Z
+                                end
+                            end
+                        case Fk.RTS
+                            var sp = xs[rs]
+                            xs[rs] = (sp + 2) & m16
+                            if sp >= ramBase and sp < ramEnd - 1 then
+                                pc = (ram[ramBase + (sp & mRam) + 1] << s8) | ram[ramBase + ((sp + 1) & mRam) + 1]
+                            else
+                                totalCycles = t
+                                pc = read16(sp)
+                                lim = 0
+                            end
+                        case Fk.JSR
+                            var sp = (xs[rs] - 2) & m16
+                            xs[rs] = sp
+                            if sp >= ramBase and sp < ramEnd - 1 then
+                                bw += 2
+                                ram[ramBase + (sp & mRam) + 1] = pc >> s8
+                                ram[ramBase + ((sp + 1) & mRam) + 1] = pc & m8
+                            else
+                                totalCycles = t
+                                busWrites = bw
+                                write16(sp, pc)
+                                bw = busWrites
+                                lim = 0
+                            end
+                            pc = ea
+                        case Fk.JMP
+                            pc = ea
+                        case Fk.NEGM
+                            var diffn = (0 - m) & m1FF
+                            out = diffn & m8
+                            cc = (cc & 0xF0) | (((0 ~ m) & (0 ~ diffn) & h80) >> 6) | ((diffn >> s8) & k1) | nz[out + 1]
+                        case Fk.ASL
+                            var shifted = (acc << k1) & m8
+                            cc = (cc & 0xF0) | (acc >> s7) | ((((acc >> s7) ~ (acc >> 6)) & k1) << 1) | nz[shifted + 1]
+                            acc = shifted
+                            store = true
+                        end
+                        if store then
+                            if (w & ON_B) <> 0 then
+                                b = acc
+                            else
+                                a = acc
+                            end
+                        end
+                        if out >= 0 then
+                            bw += 1
+                            if ea >= ramBase and ea < ramEnd then
+                                ram[ramBase + (ea & mRam) + 1] = out
+                            elseif ea >= viaBase and ea < viaEnd then
+                                totalCycles = t
+                                viaWrite(ea & mF, out)
+                                lim = 0
+                            end
+                        end
+                    end
+                end
+            else
+                slow = true
+            end
+            if slow then
+                totalCycles = t
+                regA = a
+                regB = b
+                regDP = dp
+                regCC = cc
+                regPC = pc
+                busWrites = bw
+                cycles = execute()
+                a = regA
+                b = regB
+                dp = regDP
+                cc = regCC
+                pc = regPC
+                t = totalCycles
+                bw = busWrites
+                lim = 0
+            end
+            t += cycles
+        end
+        if lim == 0 then
+            due = viaDue
+            pend = attention or (viaIfr & viaIer & 0x7F) <> 0
+        end
+    end
+    totalCycles = t
+    regA = a
+    regB = b
+    regDP = dp
+    regCC = cc
+    regPC = pc
+    busWrites = bw
+end
+
 ## Runs instructions until at least `budget` cycles have gone by; returns the cycles actually run.
 func cpuRun(budget)
     var start = totalCycles
@@ -1305,6 +1980,9 @@ func cpuRun(budget)
     idleBranch = -1             ## the host may have changed an input since the last run: a trip seen then is not compared with one seen now
     attention = irqLine or firqLine or nmiPending or syncing or waitingCwai
     try
+        if fastCpu then
+            cpuFast()
+        end
         while totalCycles < runLimit do
             ## the body of step, written out: this is the loop that runs for the whole of the program
             var cycles = 0

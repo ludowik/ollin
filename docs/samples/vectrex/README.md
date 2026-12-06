@@ -138,6 +138,14 @@ cycles, and the state after one instruction of every opcode (three pages, tens o
 the version without any of this; `cpu_test.ol` also runs small programs both ways, and the opcodes written out in `execute` against the
 general path.
 
+The processor's own loop (`cpuFast`, in `cpu.ol`) keeps the registers, the clock and its tables in local variables and does the common
+instructions itself from a decoded table, handing the others and every interrupt to `execute`. In the same process it is 1.15 times faster than
+the general loop, natively and in Chromium (2.4 to 2.8 million cycles a second there, on the container used for these measurements). That is less than for the Oric, because the
+time of a run is mostly not the processor's: of a run of the system ROM and Vexpawn, roughly a quarter goes to the writes to the VIA's registers
+(each one brings the chip up to date, tells the beam and the controls), a fifth to the events that bring it up to date, and a tenth to recognising waiting loops.
+`cpu_test.ol` runs every opcode the loop does, from random states, through it and through `execute` and compares everything;
+`machine_test.ol` runs a whole session both ways.
+
 ## Choices the processor makes where the hardware is not defined
 
 - An illegal opcode, an illegal indexed post-byte, or EXG/TFR between an 8-bit and a 16-bit register stops with an error naming
