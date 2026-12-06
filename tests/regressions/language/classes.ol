@@ -311,3 +311,67 @@ end
 assert(len(cxEmpty) == 0 and cxSeen == 0, "an instance with no field has none, and iterating it finds none")
 assert(cxEmpty and true, "and it is truthy all the same")
 assert(not ({} and true), "while an empty map is still false")
+
+## The ordinary method call (not variadic, given exactly its parameters) takes a short way in the VM; every other shape of
+## method call must still take the long one.
+class McBase
+    func init(v)
+        self.v = v
+    end
+    func plain(x)
+        return self.v + x
+    end
+    func withDefault(x, y = 10)
+        return self.v + x + y
+    end
+    func rest(x, ...)
+        return self.v + x + #[...]
+    end
+    static func twice(x)
+        return x * 2
+    end
+    func who()
+        return "base"
+    end
+end
+class McKid extends McBase
+    func who()
+        return "kid+" + super.who()
+    end
+    func plain(x)
+        return super.plain(x) * 2
+    end
+end
+var mcO = McBase(100)
+var mcK = McKid(1)
+assert(mcO.plain(5) == 105 and mcK.plain(5) == 12, "a plain method, inherited and overridden")
+assert(mcO.withDefault(1) == 111 and mcO.withDefault(1, 2) == 103, "a method with a default parameter, with and without it")
+assert(mcO.rest(1) == 101 and mcO.rest(1, 7, 8) == 103, "a variadic method")
+assert(McBase.twice(4) == 8 and mcO.twice(4) == 8, "a static method, by class and by instance")
+assert(mcK.who() == "kid+base", "super inside a method")
+mcO.cb = func(me, x)
+    return x + 1000 + me.v
+end
+assert(mcO.cb(1) == 1101, "a field that holds a function is called like a method, with self first")
+var mcN = 7
+class McClosure
+    func init()
+        self.k = 3
+    end
+    func get(x)
+        return x + self.k + mcN
+    end
+end
+var mcC = McClosure()
+mcN = 10
+assert(mcC.get(1) == 14, "a method that reads a variable of the enclosing scope")
+assert("abc".len() == 3 and [1, 2, 3].len() == 3 and {a: 1}.len() == 1, "the methods of strings, arrays and maps")
+assert([1, 2, 3].map(func(x)
+    return x * 2
+end).join(",") == "2,4,6", "a method given a function")
+assert(math.floor(2.5) == 2 and {f: math.sin}.f(0) == 0, "a module function is not given self, nor a builtin held by a map")
+var mcLoop = 0
+for i = 1, 5 do
+    mcLoop = mcLoop + mcO.plain(i)
+end
+assert(mcLoop == 515, "the same call site, many times")
