@@ -2012,10 +2012,7 @@ dispatch_loop:
             } else if (B == 2) {
                 argc = C + last_results_;
             }
-            // The callee is read IN PLACE and never copied: the slide below overwrites its register, so
-            // everything the call needs from it (a builtin's address, a function's index, a closure that
-            // captured something) is taken out first.
-            const Value& fn = regs[cb + 1];
+            Value fn = regs[cb + 1];
             if (fn.is_class()) {
                 bool done;
                 uint32_t addr = instantiate_class(cb, 2, argc, fn, done);
@@ -2030,14 +2027,6 @@ dispatch_loop:
                 fn_is_static = ch->funcs[fn.as_closure()->func_idx].is_static;
             else if (fn.is_static_builtin())
                 fn_is_static = true;
-            const bool fn_is_builtin = fn.is_builtin();
-            Value::BuiltinFn builtin_fn = nullptr;
-            FuncIdx fi = 0;
-            ClosureRef fuv;
-            if (fn_is_builtin)
-                builtin_fn = fn.as_builtin();
-            else
-                fi = resolve_func_val(fn, fuv, METHOD_NOT_CALLABLE);
             Value& recv = regs[cb];
             // Maps do not inject self in general: a module such as `math` must not receive
             // itself, so math.noise(x) calls noise(x) — and every OTHER module is a map too
@@ -2053,8 +2042,8 @@ dispatch_loop:
             // unrelated builtin under one of its own keys (`{f: math.sin}`), and calling THAT
             // must never inject self either — is_map_module_fn alone already excludes it, since
             // math.sin isn't one of them.
-            bool map_pseudo_call = recv.is_map() && recv.mptr->kind != Map::MODULE && fn_is_builtin &&
-                                    is_map_module_fn(builtin_fn);
+            bool map_pseudo_call = recv.is_map() && recv.mptr->kind != Map::MODULE && fn.is_builtin() &&
+                                    is_map_module_fn(fn.as_builtin());
             bool recv_is_instance = is_instance(recv) || recv.is_string() || recv.is_array() || map_pseudo_call;
             bool inject_self = recv_is_instance && !fn_is_static;
             // The block is normalised HERE and not through push_frame_self, because a builtin
@@ -2069,18 +2058,15 @@ dispatch_loop:
             for (int i = 0; i < argc; ++i)
                 regs[cb + off + i] = std::move(regs[cb + 2 + i]);
             int total = argc + off;
-            if (fn_is_builtin) {
-                invoke_builtin_regs(builtin_fn, cb, total);
+            if (fn.is_builtin()) {
+                invoke_builtin_regs(fn.as_builtin(), cb, total);
                 if (__builtin_expect(yield_pending_, 0))
                     return;
                 goto call_method_done;
             }
-            const FuncProto& fp = ch->funcs[fi];
-            if (plain_call(fp, total)) {
-                fp_addr = push_plain_frame(cb, fp, total, ip);
-                if (fuv)
-                    call_stack.back().closure = std::move(fuv);
-            } else {
+            {
+                ClosureRef fuv;
+                FuncIdx fi = resolve_func_val(fn, fuv, METHOD_NOT_CALLABLE);
                 fp_addr = push_frame(cb, fi, total, std::move(fuv), ip, -1);
             }
         }
