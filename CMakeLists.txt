@@ -194,7 +194,17 @@ else()
         # that touched nothing the benchmark runs. One region over the whole function keeps R in a register whatever the
         # handlers contain: the same benchmarks back within 0.6 % of the figures before the change, fib and closures below.
         # GCC only: the option does not exist in clang.
-        set_source_files_properties(src/vm.cpp PROPERTIES COMPILE_OPTIONS "-fira-region=one")
+        set(VM_GCC_OPTIONS -fira-region=one)
+        # x86-64 also pushes the stack arguments of a call with more than six (push_frame has seven, `this` included),
+        # which moves rsp inside run_goto, so GCC keeps rbp as a FRAME POINTER and the function has one callee-saved
+        # register fewer than it could. -maccumulate-outgoing-args reserves the argument area once, in the prologue, and
+        # rbp is a register again. Measured against the build without it, same machine, minimum of 15 alternated runs:
+        # time fib -9.8 %, loop -12.6 %, calls -7.3 %; instructions fib -5.2 %, loop -2.5 %, calls -3.8 %. The WASM
+        # build (clang) has no such frame pointer and does not use this.
+        if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
+            list(APPEND VM_GCC_OPTIONS -maccumulate-outgoing-args)
+        endif()
+        set_source_files_properties(src/vm.cpp PROPERTIES COMPILE_OPTIONS "${VM_GCC_OPTIONS}")
     endif()
 
     find_program(EMCC emcc)
