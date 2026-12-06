@@ -449,18 +449,29 @@ end
 const TIMER_REGS = (1 << REG_T1CH) | (1 << REG_T2CH) | (1 << REG_SR) | (1 << REG_ACR)
 
 func viaWrite(reg, v)
-    viaSync()
+    var late = totalCycles - viaClock       ## viaSync and viaFlush written out: a write is made at every few instructions of a program that draws
+    if late > 0 then
+        var eventsPassed = totalCycles >= viaDue
+        viaClock = totalCycles
+        viaAdvance(late)
+        if eventsPassed then
+            viaDue = viaClock + viaCyclesToEvent()
+        end
+    end
     if viaDebt > 0 then
-        viaFlush()
+        if viaTickHook <> nil then
+            viaTickHook(viaDebt)
+        end
+        viaDebt = 0
     end
     switch reg
     case REG_ORB
         viaOrb = v
-        clearFlags(IRQ_CB1 | IRQ_CB2)
+        viaIfr = viaIfr & ~(IRQ_CB1 | IRQ_CB2) & 0x7F          ## clearFlags
     case REG_ORA, REG_ORA2
         viaOra = v
         if reg == REG_ORA then
-            clearFlags(IRQ_CA1 | IRQ_CA2)
+            viaIfr = viaIfr & ~(IRQ_CA1 | IRQ_CA2) & 0x7F
         end
     case REG_DDRB
         viaDdrb = v
