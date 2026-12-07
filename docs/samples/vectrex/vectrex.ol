@@ -2,12 +2,11 @@
 ## other files are, which ROMs it runs on and what is verified.
 
 import "bus.ol"
-import "machine.ol"
 import "beam.ol"
 import "controls.ol"
 import "../lib/psg.ol"
 import "touchpad.ol"
-import "cartridges.ol"
+import "session.ol"
 import "../lib/gamekit.ol"
 import "../lib/speedmeter.ol"
 import "../lib/choices.ol"
@@ -45,8 +44,7 @@ end
 ## Puts a cartridge in the slot and starts the console from power-on.
 func startCartridge(i)
     try
-        insertCartridge(entries[i])
-        machineReset()
+        powerOn(entries[i])
         inMenu = false
     catch e
         problem = e
@@ -61,9 +59,6 @@ func backToMenu()
     changedAt = elapsedTime
 end
 
-const CPU_HZ = 1500000
-const SPEAKER_CUT_HZ = 90       ## 1 / (2 pi * 8 ohms * 220 uF), the capacitor of the power board that couples the speaker
-const PERSISTENCE = 30000       ## cycles a line stays lit: one frame of the console's 50 Hz
 const MAX_CYCLES_PER_FRAME = 100000
 
 func setup()
@@ -71,7 +66,6 @@ func setup()
     gfx.fitArea()
     biosLoaded = tryLoad(BIOS_FILE, loadBios)
     entries = availableEntries(CARTRIDGES)
-    psgSetClock(CPU_HZ, SPEAKER_CUT_HZ)
     audioOut = sound.stream(psgRate)
     audioOut.start()
 end
@@ -176,14 +170,13 @@ func update()
     readControls()
     speedBegin(totalCycles)
     try
-        cpuRun(math.min(math.floor(CPU_HZ * deltaTime), MAX_CYCLES_PER_FRAME))
+        runSession(math.min(math.floor(CPU_HZ * deltaTime), MAX_CYCLES_PER_FRAME))
     catch e
         problem = e
+        return
     end
-    psgRun(totalCycles)
     psgFeed(audioOut)
     speedEnd(totalCycles, CPU_HZ)
-    beamForget(PERSISTENCE)
 end
 
 ## The picture's place: the largest 33 x 41 rectangle the area holds, centred, or at the top while the touch controls need the room below.

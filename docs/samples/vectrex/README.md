@@ -1,7 +1,7 @@
 # Vectrex (work in progress)
 
 A Vectrex console written entirely in Ollin. So far: the memory bus (`bus.ol`), the Motorola 6809 (`cpu.ol`), the 6522 VIA
-(`../lib/via6522.ol`, shared with the Oric), the beam that draws the vectors (`beam.ol`), the controls (`controls.ol`: joysticks and buttons), the sound chip itself (`../lib/psg.ol`, shared with the Oric, with the protocol of its bus) and `machine.ol`, which resets them together and wires the VIA's two hooks to the beam and the controls. `vectrex.ol` shows the screen and reads the keyboard (the arrows are
+(`../lib/via6522.ol`, shared with the Oric), the beam that draws the vectors (`beam.ol`), the controls (`controls.ol`: joysticks and buttons), the sound chip itself (`../lib/psg.ol`, shared with the Oric, with the protocol of its bus) and `machine.ol`, which resets them together, wires the VIA's two hooks to the beam and the controls and runs the console and the sound chip (`machineRun`). `session.ol` is what the program does at power-on and for each image (`powerOn`, `runSession`), under the same names as the Oric's and the ZX81's. `vectrex.ol` shows the screen and reads the keyboard (the arrows are
 joystick 1, A S D F its four buttons) and the touch screen (`touchpad.ol`: an analogue stick on the left half, four buttons at the
 bottom right; they appear at the first touch, and a keyboard axis wins over the stick). The chip's samples go to the engine's `sound.stream`; a menu (`cartridges.ol`) starts either the console's built-in game, Mine Storm, or a cartridge from a short list.
 
