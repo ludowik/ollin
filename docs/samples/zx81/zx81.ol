@@ -3,14 +3,11 @@
 
 import "session.ol"
 import "programs.ol"
-import "../lib/gamekit.ol"
-import "../lib/speedmeter.ol"
+import "../lib/emushell.ol"
 import "../lib/area.ol"
 import "../lib/touchkeys.ol"
-import "../lib/choices.ol"
 
 const ROM_FILE = "zx81.rom"
-const NOTICE_SECONDS = 3
 const MAX_CYCLES_PER_FRAME = 130000     ## what one frame of the host may run: a slower machine plays in slow motion
 const BOOT_CYCLES = 400000              ## while the machine boots, which takes 2 million T-states, it runs faster than it would
 
@@ -18,17 +15,10 @@ const PAPER = Color(0.93)
 const INK = Color(0.05)
 
 global romBytes = nil
-global problem = nil
-global entries = []                 ## the lines of the program menu
-global choice = 1
-global inMenu = true
-global changedAt = -1               ## when the screen last changed between menu and machine (elapsedTime), so that a tap is not taken twice
 global vidImage = nil
 global touchSeen = false
 global vidLines = 0                 ## the lines of the picture that `vidImage` holds: the 192 of the ROM's 24 rows, or more when the program draws more
 global shiftLatched = false         ## SHIFT of the touch keyboard was touched: the next key goes with it
-global notice = ""
-global noticeUntil = 0
 global holding = {}                 ## finger -> [key name, whether SHIFT goes with it]
 
 const MEMORY_KEY = "memory"
@@ -51,16 +41,17 @@ func changeMemory(step)
     refreshEntries()
 end
 
-func tryLoadRom()
-    if not file.exists(ROM_FILE) then
-        problem = "{ROM_FILE} not found"
-        return
-    end
-    try
-        romBytes = file.read(ROM_FILE)
-        loadRom(romBytes)
-    catch e
-        problem = e
+func keepRom(bytes)
+    romBytes = bytes
+    loadRom(bytes)
+end
+
+## What choosing a line of the menu does: the memory line changes the memory, any other starts its program.
+func activate(i)
+    if isMemoryEntry(i) then
+        changeMemory(1)
+    else
+        startProgram(i)
     end
 end
 
@@ -80,17 +71,11 @@ func startProgram(i)
     changedAt = elapsedTime
 end
 
-func backToMenu()
-    problem = nil
-    inMenu = true
-    changedAt = elapsedTime
-end
-
 func setup()
-    gfx.canvas(480, 640, "Ollin ZX81")
-    gfx.fitArea()
+    setupCanvas("Ollin ZX81")
     gfx.antialias(false)
-    tryLoadRom()
+    requireFile(ROM_FILE, keepRom)
+    onActivate = activate
     var kept = data.get(MEMORY_KEY)
     if RAM_SIZES.has(kept) then
         ramKb = kept
@@ -102,21 +87,15 @@ func setup()
 end
 
 func update()
-    if inMenu or problem <> nil then
+    if not playing() then
         speedReset()
         return
     end
-    speedBegin(totalCycles)
-    try
-        var budget = math.min(math.floor(CPU_HZ * deltaTime), MAX_CYCLES_PER_FRAME)
-        if booting then
-            budget = BOOT_CYCLES
-        end
-        runSession(budget)
-    catch e
-        problem = e
+    var budget = frameBudget(MAX_CYCLES_PER_FRAME)
+    if booting then
+        budget = BOOT_CYCLES
     end
-    speedEnd(totalCycles, CPU_HZ)
+    runMachine(budget)
 end
 
 ## ── The picture ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -304,9 +283,7 @@ end
 func draw()
     gfx.clear(Color(0.12))
     if problem <> nil then
-        label("OLLIN ZX81", CX, 90, 32, palette.WHITE, "center")
-        label("{problem}", CX, 230, 14, palette.RED, "center")
-        label("press return or touch the screen for the menu", CX, 280, 14, palette.GRAY, "center")
+        drawProblem("OLLIN ZX81")
         return
     end
     if inMenu then
@@ -314,16 +291,14 @@ func draw()
         if isMemoryEntry(choice) then
             hint = "return or a touch: the next size; left and right: either way"
         end
-        drawChoices("OLLIN ZX81", "choose a program", choiceLabels(entries), choice, hint, choiceGroups(entries))
+        drawMenu("OLLIN ZX81", "choose a program", hint)
         return
     end
     renderPicture()
     var x, y, w, h = pictureRect()
     image.draw(vidImage, x, y, w, h)
     drawSpeed(W - 4)
-    if elapsedTime < noticeUntil then
-        label(notice, CX, y + 14, 15, Color(0.8, 0.4, 0), "center")
-    end
+    drawNotice(y, Color(0.8, 0.4, 0))
     if touchSeen and not keyboardUp() then
         drawHideKeys()
     end
@@ -336,32 +311,10 @@ end
 
 ## ── The inputs ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-## A tap or a click: it chooses an entry of the menu, or leaves an error for the menu. A touch on a single finger comes as a touch and as a click
-## both, in the same frame: the second would act on the screen the first has just brought up, so it is ignored.
-func tap(x, y)
-    if elapsedTime == changedAt then
-        return
-    end
-    if problem <> nil then
-        backToMenu()
-    elseif inMenu then
-        var i = choiceAt(x, y, #entries, choiceGroups(entries))
-        if i <> nil then
-            choice = i
-            if isMemoryEntry(i) then
-                changeMemory(1)
-            else
-                startProgram(i)
-            end
-        end
-    end
-end
-
 ## A press on the machine's screen: a key holds its key while it is down (with SHIFT if that was touched first), SHIFT latches, the buttons act; anything
 ## else raises the system keyboard.
 func press(id, x, y)
-    if inMenu or problem <> nil then
-        tap(x, y)
+    if menuTap(x, y) then
         return
     end
     if touchSeen and not keyboardUp() and hideKeysAt(x, y) then
@@ -409,30 +362,15 @@ func release(id)
 end
 
 func keyboard.pressed(key)
-    if problem <> nil then
-        if key == "return" or key == "escape" then
-            backToMenu()
-        end
-    elseif inMenu then
-        var moved = moveChoice(key, choice, #entries)
-        if moved <> nil then
-            choice = moved
-        elseif isMemoryEntry(choice) and (key == "left" or key == "right") then
-            changeMemory(key == "right" and 1 or -1)
-        elseif key == "return" or key == "space" then
-            if isMemoryEntry(choice) then
-                changeMemory(1)
-            else
-                startProgram(choice)
-            end
-        end
-    elseif key == "tab" then
-        backToMenu()
+    if choosing() and isMemoryEntry(choice) and (key == "left" or key == "right") then
+        changeMemory(key == "right" and 1 or -1)
+    else
+        menuKey(key, ["tab"])
     end
 end
 
 func keyboard.typed(text)
-    if not inMenu and problem == nil then
+    if playing() then
         hostType(text)
     end
 end

@@ -7,42 +7,21 @@ import "controls.ol"
 import "../lib/psg.ol"
 import "touchpad.ol"
 import "session.ol"
-import "../lib/gamekit.ol"
-import "../lib/speedmeter.ol"
-import "../lib/choices.ol"
+import "../lib/emushell.ol"
 import "../lib/area.ol"
 
 const BIOS_FILE = "bios.bin"
 
 global audioOut = nil          ## the stream the chip's samples go to
 global biosLoaded = false
-global problem = nil
-global entries = []            ## the lines of the cartridge menu
-global choice = 1              ## the line the menu stands on
-global inMenu = true
-global changedAt = -1          ## when the screen last changed between menu and game (elapsedTime), so that a tap is not taken twice
-
-## Loads the file `name` through `loader` when it exists; true when something was loaded.
-func tryLoad(name, loader)
-    if not file.exists(name) then
-        return false
-    end
-    try
-        loader(file.read(name))
-    catch e
-        problem = e
-        return false
-    end
-    return true
-end
 
 ## The console runs once it has its system ROM, a cartridge has been chosen and nothing has gone wrong.
 func running()
-    return biosLoaded and problem == nil and not inMenu
+    return biosLoaded and playing()
 end
 
 ## Puts a cartridge in the slot and starts the console from power-on.
-func startCartridge(i)
+func startProgram(i)
     try
         powerOn(entries[i])
         inMenu = false
@@ -52,22 +31,16 @@ func startCartridge(i)
     changedAt = elapsedTime
 end
 
-## Back to the menu, whatever the console was doing: an error does not keep the player from choosing again.
-func backToMenu()
-    problem = nil
-    inMenu = true
-    changedAt = elapsedTime
-end
-
 const MAX_CYCLES_PER_FRAME = 100000
 
 func setup()
-    gfx.canvas(480, 640, "Ollin Vectrex")
-    gfx.fitArea()
+    setupCanvas("Ollin Vectrex")
+    onActivate = startProgram
     biosLoaded = tryLoad(BIOS_FILE, loadBios)
     entries = availableEntries(CARTRIDGES)
     audioOut = sound.stream(psgRate)
     audioOut.start()
+    afterRun = func() psgFeed(audioOut) end
 end
 
 ## Joystick 1 from the keyboard (the arrows, and A S D F for the four buttons) and from the touch pad: what the keyboard says wins on
@@ -105,21 +78,9 @@ func onMenuButton(x, y)
     return touchSeen and inRect(x, y, rectOf(menuButtonRect()))
 end
 
-## A tap or a click: it chooses an entry of the menu, or leaves a game or an error for the menu. A touch on a single finger comes as a touch
-## and as a click both, in the same frame: the second would act on the screen the first has just brought up, so it is ignored.
+## A tap or a click: the menu and the errors have it, a game has the button that leaves it.
 func tap(x, y)
-    if elapsedTime == changedAt then
-        return
-    end
-    if problem <> nil then
-        backToMenu()
-    elseif inMenu then
-        var i = choiceAt(x, y, #entries)
-        if i <> nil then
-            choice = i
-            startCartridge(i)
-        end
-    elseif onMenuButton(x, y) then
+    if not menuTap(x, y) and onMenuButton(x, y) then
         backToMenu()
     end
 end
@@ -129,20 +90,7 @@ func mouse.pressed(x, y)
 end
 
 func keyboard.pressed(key)
-    if problem <> nil then
-        if key == "m" or key == "escape" or key == "return" then
-            backToMenu()
-        end
-    elseif inMenu then
-        var moved = moveChoice(key, choice, #entries)
-        if moved <> nil then
-            choice = moved
-        elseif key == "return" or key == "space" then
-            startCartridge(choice)
-        end
-    elseif key == "m" or key == "escape" then
-        backToMenu()
-    end
+    menuKey(key, ["m", "escape"])
 end
 
 func touch.pressed(id, x, y)
@@ -168,15 +116,7 @@ func update()
         return
     end
     readControls()
-    speedBegin(totalCycles)
-    try
-        runSession(math.min(math.floor(CPU_HZ * deltaTime), MAX_CYCLES_PER_FRAME))
-    catch e
-        problem = e
-        return
-    end
-    psgFeed(audioOut)
-    speedEnd(totalCycles, CPU_HZ)
+    runMachine(frameBudget(MAX_CYCLES_PER_FRAME))
 end
 
 ## The picture's place: the largest 33 x 41 rectangle the area holds, centred, or at the top while the touch controls need the room below.
@@ -208,10 +148,6 @@ func drawBeam()
     end
 end
 
-func drawMenu()
-    drawChoices("OLLIN VECTREX", "choose a cartridge", choiceLabels(entries), choice, "up and down, then return - or touch a line")
-end
-
 func draw()
     gfx.clear(palette.BLACK)
     if running() then
@@ -232,7 +168,7 @@ func draw()
         return
     end
     if biosLoaded and problem == nil then
-        drawMenu()
+        drawMenu("OLLIN VECTREX", "choose a cartridge", "up and down, then return - or touch a line")
         return
     end
     label("OLLIN VECTREX", CX, 90, 32, palette.WHITE, "center")
