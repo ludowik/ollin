@@ -1,0 +1,120 @@
+## What the emulators' programs share (docs/samples/lib/emushell.ol): the menu and the error, the keys and the taps that act on them, and an image run under
+## the speed meter. The machine is a stub (emushell_testlib.ol) with the three names the file asks for, and it comes first, as a machine's files do.
+
+import "emushell_testlib.ol"
+import "emushell.ol"
+import "emu_testlib.ol"
+
+W = 480
+H = 640
+CX = 240
+
+global started = []
+func start(i)
+    started.push(i)
+    inMenu = false
+end
+onActivate = start
+entries = [["A", "", ""], ["B", "", ""], ["C", "", ""]]
+
+## ── The state ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+check("the menu is up at first", choosing(), true)
+check("and nothing is running", playing(), false)
+choice = 2
+inMenu = false
+check("a started program is running", playing(), true)
+problem = "oops"
+check("an error stops it", playing(), false)
+check("and is not the menu", choosing(), false)
+changedAt = -5
+backToMenu()
+check("back to the menu leaves the error", problem, nil)
+check("and shows the menu", choosing(), true)
+check("and notes when", changedAt, elapsedTime)
+
+## ── Keys ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+choice = 1
+check("down moves the choice", menuKey("down", ["tab"]), true)
+check("to the next line", choice, 2)
+menuKey("up", ["tab"])
+menuKey("up", ["tab"])
+check("up stops at the first", choice, 1)
+menuKey("return", ["tab"])
+check("return starts the line", started.join(","), "1")
+check("and the machine runs", playing(), true)
+check("a key for the machine is not taken", menuKey("a", ["tab"]), false)
+check("the key for the menu is", menuKey("tab", ["tab"]), true)
+check("and goes back", choosing(), true)
+menuKey("down", ["tab"])
+menuKey("space", ["tab"])
+check("space starts it too", started.join(","), "1,2")
+backToMenu()
+check("a menu key does nothing in the menu but move", menuKey("tab", ["tab"]), true)
+check("and does not start anything", #started, 2)
+problem = "oops"
+check("on an error every key is taken", menuKey("a", ["m"]), true)
+check("and does not leave it", problem, "oops")
+menuKey("m", ["m"])
+check("the key of the menu leaves it", problem, nil)
+problem = "oops"
+menuKey("escape", ["m"])
+check("so does escape", problem, nil)
+problem = "oops"
+menuKey("return", ["m"])
+check("so does return", problem, nil)
+
+## ── Taps ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+changedAt = -1
+choice = 1
+started = []
+var x, y, w, h = choiceRect(2, choiceGroups(entries))
+check("a tap on a button of the menu is for the menu", menuTap(x + 5, y + 5), true)
+check("and starts that line", started.join(","), "2")
+check("and moves the choice", choice, 2)
+check("a tap in the machine is not for the menu", menuTap(x + 5, y + 5), false)
+changedAt = elapsedTime
+check("a tap in the frame of a change is ignored (taken)", menuTap(x + 5, y + 5), true)
+check("and does nothing", #started, 1)
+changedAt = -1
+problem = "oops"
+check("a tap on an error is taken", menuTap(1, 1), true)
+check("and goes back to the menu", choosing(), true)
+check("a tap beside the buttons starts nothing", menuTap(1, 1) and #started, 1)
+
+## ── Files ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+global got = nil
+func keep(bytes)
+    got = bytes
+end
+check("a file that is not there is not loaded", tryLoad("emushell_absent.bin", keep), false)
+check("and is not an error", problem, nil)
+requireFile("emushell_absent.bin", keep)
+check("a required one is", problem, "emushell_absent.bin not found")
+problem = nil
+check("a file that is there is loaded", tryLoad("emushell_test.ol", keep), true)
+check("with its bytes", #got > 100, true)
+func refuse(bytes)
+    throw "no good"
+end
+check("a loader that refuses makes it false", tryLoad("emushell_test.ol", refuse), false)
+check("and the problem", problem, "no good")
+problem = nil
+
+## ── One image ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+check("the budget is the time that went by", frameBudget(100000) <= 1000, true)
+check("and at most what is allowed", frameBudget(0), 0)
+global after = 0
+afterRun = func() after += 1 end
+runMachine(40)
+check("an image runs the machine", ran.join(","), "40")
+check("and then what the program asked", after, 1)
+check("and no error", problem, nil)
+fail = true
+runMachine(40)
+check("an error of the machine is shown", problem, "the machine broke")
+problem = nil
+fail = false
+check("a notice lasts a few seconds", (showNotice("saved") or noticeUntil) - elapsedTime, NOTICE_SECONDS)
+check("and says what", notice, "saved")
+
+print("emushell: ALL GREEN")

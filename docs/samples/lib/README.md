@@ -54,3 +54,18 @@ the previous, play/pause and next keys of an Apple keyboard (with fn, unless the
 
 Their headers give the wiring. Both are classes, and a class cannot receive a callback, so the host forwards the mouse
 events to them by hand.
+
+## emushell.ol — the program of an emulator
+
+What the Oric, the ZX81 and the Vectrex share in the file that shows them: the menu and its choice, the screen of an error, the way back to the
+menu, the keys and the taps that act on them (`menuKey`, `menuTap`), a message over the picture, and one image of the machine under the speed
+meter (`runMachine`). The program keeps its picture, its own keys and what starting a line does.
+
+### Wiring it
+
+The machine's files come first, because the shell uses three names they define: `runSession(budget)`, `CPU_HZ` and `totalCycles`
+(`import "session.ol"`, then `import "../lib/emushell.ol"`). In `setup()` the program sets `onActivate`, the function that starts a line of the
+menu, and `afterRun` if the machine has something to do in the time of an image (the sound). The callbacks (`keyboard.pressed`,
+`mouse.pressed`, `touch.pressed`, `draw`, `update`) stay in the program, which calls `menuKey(key, backKeys)` and `menuTap(x, y)` first and
+handles what they leave: both return whether they took the key or the tap. A program must not declare a function with the name of one of the
+shell's (`drawMenu`, `backToMenu`…): the later declaration replaces the other, and a `drawMenu` that calls `drawMenu` calls itself.

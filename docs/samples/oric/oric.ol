@@ -4,42 +4,24 @@
 
 import "session.ol"
 import "programs.ol"
-import "../lib/gamekit.ol"
-import "../lib/speedmeter.ol"
+import "../lib/emushell.ol"
 import "../lib/area.ol"
 import "../lib/touchkeys.ol"
-import "../lib/choices.ol"
 
 const ROM_FILE = "atmos.rom"
-const NOTICE_SECONDS = 3
 const MAX_CYCLES_PER_FRAME = 100000 ## what one frame of the host may run: a slower machine plays in slow motion
 
 const COLORS = [Color(0, 0, 0), Color(1, 0, 0), Color(0, 1, 0), Color(1, 1, 0), Color(0, 0, 1), Color(1, 0, 1), Color(0, 1, 1), Color(1, 1, 1)]
 
 global romBytes = nil
-global problem = nil
-global entries = []                 ## the lines of the program menu
-global choice = 1
-global inMenu = true
-global changedAt = -1               ## when the screen last changed between menu and machine (elapsedTime), so that a tap is not taken twice
 global audioOut = nil
 global vidImage = nil
 global touchSeen = false
-global notice = ""                 ## a short message over the picture, for NOTICE_SECONDS
-global noticeUntil = 0
 global holding = {}                 ## finger -> the button it holds
 
-func tryLoadRom()
-    if not file.exists(ROM_FILE) then
-        problem = "{ROM_FILE} not found"
-        return
-    end
-    try
-        romBytes = file.read(ROM_FILE)
-        loadRom(romBytes)
-    catch e
-        problem = e
-    end
+func keepRom(bytes)
+    romBytes = bytes
+    loadRom(bytes)
 end
 
 ## Starts the entry `i` of the menu from power-on.
@@ -67,47 +49,33 @@ func programSaved(name, bytes)
     try
         saveTape(name, bytes)
         entries = menuEntries()
-        notice = "saved {name}"
+        showNotice("saved {name}")
     catch e
-        notice = "could not save {name}"
+        showNotice("could not save {name}")
     end
-    noticeUntil = elapsedTime + NOTICE_SECONDS
-end
-
-func backToMenu()
-    problem = nil
-    inMenu = true
-    changedAt = elapsedTime
 end
 
 func setup()
-    gfx.canvas(480, 640, "Ollin Oric")
-    gfx.fitArea()
+    setupCanvas("Ollin Oric")
     gfx.antialias(false)
-    tryLoadRom()
+    requireFile(ROM_FILE, keepRom)
+    onActivate = startProgram
     entries = menuEntries()
     tapeLibrary = savedTape
     tapeWritten = programSaved
     machineReset()
     audioOut = sound.stream(psgRate)
     audioOut.start()
+    afterRun = func() psgFeed(audioOut) end
     vidImage = image.create(SCREEN_W, SCREEN_H)
 end
 
 func update()
-    if inMenu or problem <> nil then
+    if not playing() then
         speedReset()
         return
     end
-    speedBegin(totalCycles)
-    try
-        runSession(math.min(math.floor(CPU_HZ * deltaTime), MAX_CYCLES_PER_FRAME))
-    catch e
-        problem = e
-        return
-    end
-    psgFeed(audioOut)
-    speedEnd(totalCycles, CPU_HZ)
+    runMachine(frameBudget(MAX_CYCLES_PER_FRAME))
 end
 
 ## ── The picture ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -178,9 +146,7 @@ end
 func draw()
     gfx.clear(palette.BLACK)
     if problem <> nil then
-        label("OLLIN ORIC", CX, 90, 32, palette.WHITE, "center")
-        label("{problem}", CX, 230, 14, palette.RED, "center")
-        label("press return or touch the screen for the menu", CX, 280, 14, palette.GRAY, "center")
+        drawProblem("OLLIN ORIC")
         return
     end
     if inMenu then
@@ -188,7 +154,7 @@ func draw()
         if entries[choice][4] <> nil then
             hint = "delete forgets the saved program"
         end
-        drawChoices("OLLIN ORIC", "choose a program", choiceLabels(entries), choice, hint, choiceGroups(entries))
+        drawMenu("OLLIN ORIC", "choose a program", hint)
         return
     end
     if ulaDirty() then
@@ -200,9 +166,7 @@ func draw()
     var x, y, w, h = pictureRect()
     image.draw(vidImage, x, y, w, h)
     drawSpeed(W - 4)
-    if elapsedTime < noticeUntil then
-        label(notice, CX, y + 14, 15, Color(1, 0.8, 0.2), "center")
-    end
+    drawNotice(y, Color(1, 0.8, 0.2))
     if touchSeen and not keyboardUp() then
         drawHideKeys()
         if not keysCollapsed() then
@@ -215,27 +179,9 @@ end
 
 ## ── The inputs ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-## A tap or a click: it chooses an entry of the menu, or leaves an error for the menu. A touch on a single finger comes as a touch and as a click
-## both, in the same frame: the second would act on the screen the first has just brought up, so it is ignored.
-func tap(x, y)
-    if elapsedTime == changedAt then
-        return
-    end
-    if problem <> nil then
-        backToMenu()
-    elseif inMenu then
-        var i = choiceAt(x, y, #entries, choiceGroups(entries))
-        if i <> nil then
-            choice = i
-            startProgram(i)
-        end
-    end
-end
-
 ## A press on the machine's screen: a button of the strip holds its key while it is down, the others act; anything else raises the system keyboard.
 func press(id, x, y)
-    if inMenu or problem <> nil then
-        tap(x, y)
+    if menuTap(x, y) then
         return
     end
     if touchSeen and not keyboardUp() and hideKeysAt(x, y) then
@@ -270,30 +216,17 @@ func release(id)
 end
 
 func keyboard.pressed(key)
-    if problem <> nil then
-        if key == "return" or key == "escape" then
-            backToMenu()
-        end
-    elseif inMenu then
-        var moved = moveChoice(key, choice, #entries)
-        if moved <> nil then
-            choice = moved
-        elseif key == "return" or key == "space" then
-            startProgram(choice)
-        elseif (key == "delete" or key == "backspace") and entries[choice][4] <> nil then
-            forgetTape(entries[choice][4])
-            entries = menuEntries()
-            choice = math.min(choice, #entries)
-        end
-    elseif key == "tab" then
-        backToMenu()
-    elseif key == "f2" then
+    if choosing() and (key == "delete" or key == "backspace") and entries[choice][4] <> nil then
+        forgetTape(entries[choice][4])
+        entries = menuEntries()
+        choice = math.min(choice, #entries)
+    elseif not menuKey(key, ["tab"]) and key == "f2" then
         toggleCaps()
     end
 end
 
 func keyboard.typed(text)
-    if not inMenu and problem == nil then
+    if playing() then
         typeText(text)
     end
 end

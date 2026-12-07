@@ -1,0 +1,166 @@
+## What the program of an emulator (Oric, ZX81, Vectrex) has in common with the others: the list of what can be started and the choice in it, the screen of
+## an error, the way back to the menu, the key and the touch that act on them, a short message over the picture, and one image of the machine run under
+## the speed meter. What a machine adds is its picture, its keys, and what starting an entry does.
+##
+## The machine's files give three names, which are the same for the three: `runSession(budget)` runs one image, `CPU_HZ` is its clock and `totalCycles`
+## counts it. The program gives `onActivate`, the function that starts an entry of the menu, and `afterRun` if it has something to do in the time of an
+## image (the sound). Imported with a path relative to the importing file, "../lib/emushell.ol".
+
+import "choices.ol"
+import "gamekit.ol"
+import "speedmeter.ol"
+
+const NOTICE_SECONDS = 3
+
+global problem = nil            ## what went wrong, shown until the player goes back to the menu: a file that is missing, an error of the machine
+global entries = []             ## the lines of the menu
+global choice = 1               ## the line the menu stands on
+global inMenu = true
+global changedAt = -1           ## when the screen last changed between menu and machine (elapsedTime), so that a tap is not taken twice
+global notice = ""              ## a short message over the picture, for NOTICE_SECONDS
+global noticeUntil = 0
+global onActivate = nil         ## function(i): what choosing the entry `i` of the menu does
+global afterRun = nil           ## function(): called after the machine has run an image, in the time the speed meter counts
+
+## ── Files ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+## Reads the file `name` and hands its bytes to `loader`. Returns whether it did: a file that is not there is not an error (false), one that the loader refuses
+## is (`problem`, and false).
+func tryLoad(name, loader)
+    if not file.exists(name) then
+        return false
+    end
+    try
+        loader(file.read(name))
+    catch e
+        problem = e
+        return false
+    end
+    return true
+end
+
+## The same for a file that the machine cannot do without: a missing one is a problem.
+func requireFile(name, loader)
+    if not tryLoad(name, loader) and problem == nil then
+        problem = "{name} not found"
+    end
+end
+
+## ── The state ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+## Back to the menu, whatever the machine was doing: an error does not keep the player from choosing again.
+func backToMenu()
+    problem = nil
+    inMenu = true
+    changedAt = elapsedTime
+end
+
+## The menu is up and nothing is wrong.
+func choosing()
+    return inMenu and problem == nil
+end
+
+## The machine is running: a program has been started and nothing is wrong.
+func playing()
+    return not inMenu and problem == nil
+end
+
+func showNotice(text)
+    notice = text
+    noticeUntil = elapsedTime + NOTICE_SECONDS
+end
+
+## ── Inputs ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+## A tap or a click on the menu or on an error. Returns whether it was for them (or to be ignored): false means the machine is running and the tap is the
+## program's. A touch on a single finger comes as a touch and as a click both, in the same frame: the second would act on the screen the first has just
+## brought up, so it is ignored.
+func menuTap(x, y)
+    if elapsedTime == changedAt then
+        return true
+    end
+    if problem <> nil then
+        backToMenu()
+        return true
+    end
+    if inMenu then
+        var i = choiceAt(x, y, #entries, choiceGroups(entries))
+        if i <> nil then
+            choice = i
+            onActivate(i)
+        end
+        return true
+    end
+    return false
+end
+
+## A key on the menu, on an error, or the key that leaves the machine for the menu (one of `backKeys`). Returns whether it was taken: a key for the machine is not.
+## Return and escape leave an error; up and down move in the menu, and return or space start the line.
+func menuKey(key, backKeys)
+    if problem <> nil then
+        if key == "return" or key == "escape" or backKeys.has(key) then
+            backToMenu()
+        end
+        return true
+    end
+    if inMenu then
+        var moved = moveChoice(key, choice, #entries)
+        if moved <> nil then
+            choice = moved
+        elseif key == "return" or key == "space" then
+            onActivate(choice)
+        end
+        return true
+    end
+    if backKeys.has(key) then
+        backToMenu()
+        return true
+    end
+    return false
+end
+
+## ── The machine ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+## The cycles to run in this image of the host: the time that went by, but no more than `most`, so that a slower machine plays in slow motion instead of freezing.
+func frameBudget(most)
+    return math.min(math.floor(CPU_HZ * deltaTime), most)
+end
+
+## One image of the machine, under the speed meter. An error stops it and is shown.
+func runMachine(budget)
+    speedBegin(totalCycles)
+    try
+        runSession(budget)
+        if afterRun <> nil then
+            afterRun()
+        end
+    catch e
+        problem = e
+        return
+    end
+    speedEnd(totalCycles, CPU_HZ)
+end
+
+## ── The screen ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+func setupCanvas(name)
+    gfx.canvas(480, 640, name)
+    gfx.fitArea()
+end
+
+func drawMenu(title, subtitle, hint)
+    drawChoices(title, subtitle, choiceLabels(entries), choice, hint, choiceGroups(entries))
+end
+
+func drawProblem(title)
+    label(title, CX, 90, 32, palette.WHITE, "center")
+    label("{problem}", CX, 230, 14, palette.RED, "center")
+    label("press return or touch the screen for the menu", CX, 280, 14, palette.GRAY, "center")
+end
+
+## The message of `showNotice`, over the picture, from `y`.
+func drawNotice(y, colour)
+    if elapsedTime < noticeUntil then
+        label(notice, CX, y + 14, 15, colour, "center")
+    end
+end
