@@ -37,7 +37,7 @@ func setup()
     setupCanvas("Ollin Vectrex")
     onActivate = startProgram
     biosLoaded = tryLoad(BIOS_FILE, loadBios)
-    entries = availableEntries(CARTRIDGES)
+    entries = menuEntries()
     audioOut = sound.stream(psgRate)
     audioOut.start()
     afterRun = func() psgFeed(audioOut) end

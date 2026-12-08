@@ -9,6 +9,11 @@ const CARTRIDGES = [
     ["Vexpawn", "game.bin"]
 ]
 
+## The lines of the menu: the built-in game and the cartridges that are there. An entry is [label, file].
+func menuEntries()
+    return availableEntries(CARTRIDGES)
+end
+
 ## Puts `entry` in the slot; the next machineReset starts it. A refused file (too big) throws.
 func insertCartridge(entry)
     var bytes = []
