@@ -1,0 +1,51 @@
+## A session of the machine, as the program runs it and without anything drawn: power-on with or without a tape, and what goes on from image to image.
+## spectrum.ol puts a screen on top of this; the tests run it as it is.
+
+import "machine.ol"
+import "video.ol"
+import "keys.ol"
+import "tape.ol"
+import "snapshot.ol"
+
+const LOAD_TEXT = "LOAD " + QUOTE + QUOTE      ## the command that loads the tape in the drive, whatever its name
+
+global booting = false
+global autoText = nil           ## what is typed once the machine is at its prompt
+
+## The Spectrum as it is at power-on, with `tape` in the drive (nil for none): it is loaded by itself once the machine is at its prompt. Or, with a `snapshot`
+## (nil for none), as that file says, at once. The ROM is the 16 KB of `rom`.
+func powerOn(rom, tape, snapshot)
+    tapeEject()
+    loadRom(rom)
+    machineReset()
+    tapeTraps()
+    keysReset()
+    booting = true
+    autoText = nil
+    if snapshot <> nil then
+        loadSna(snapshot)
+        booting = false
+    elseif tape <> nil then
+        tapeInsert(tape)
+        autoText = LOAD_TEXT
+    end
+end
+
+## The machine has booted: the bottom line of the screen shows the copyright message the ROM puts there.
+func atPrompt()
+    return onScreen("1982 Sinclair")
+end
+
+## One image of the host: the machine runs `budget` T-states, the held keys follow the host, and what a tape needs typed is typed.
+func runSession(budget)
+    machineRun(budget)
+    if booting and atPrompt() then
+        booting = false
+        if autoText <> nil then
+            typeLine(autoText)
+            typeText(NEWLINE)
+            autoText = nil
+        end
+    end
+    keysTick()
+end

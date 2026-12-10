@@ -1,0 +1,213 @@
+## The machine as a whole (docs/samples/spectrum): the ROM boots to its copyright line and finds 48 KB, the interrupt of the frame counts the frames and the keyboard
+## types into BASIC, a program is saved and loaded back by the ROM's own SAVE and LOAD, the loudspeaker plays the ROM's BEEP routine at the pitch it was asked, a
+## snapshot starts a machine where the first one was, and the game of the menu loads and answers a key. Nothing here needs a screen: the picture is read from
+## the memory.
+
+import "session.ol"
+import "programs.ol"
+import "../lib/emu_testlib.ol"
+
+var rom = file.read("spectrum.rom")
+
+func runImages(n)
+    for i = 1, n do
+        runSession(70000)
+    end
+end
+
+## Runs until `text` is on the screen, at most `images` images; returns whether it came.
+func runUntil(text, images)
+    for i = 1, images do
+        runSession(70000)
+        if onScreen(text) then
+            return true
+        end
+    end
+    return false
+end
+
+func boot(tape, snapshot)
+    powerOn(rom, tape, snapshot)
+    var guard = 0
+    while booting and guard < 400 do
+        runSession(500000)
+        guard += 1
+    end
+end
+
+## Types a line and lets the machine run it.
+func enter(text, images)
+    typeLine(text)
+    typeText(NEWLINE)
+    var guard = 0
+    while keysBusy() and guard < 2000 do
+        runSession(70000)
+        guard += 1
+    end
+    runImages(images)
+end
+
+## ── The ROM boots ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+boot(nil, nil)
+check("the ROM has put its copyright line on the screen", onScreen("1982 Sinclair Research Ltd"), true)
+check("the machine found 48 KB of RAM: the top of the memory the ROM keeps is the last byte of the RAM less the room it needs", read16(0x5CB2), 65367)
+check("the border is white at power-on", border, 7)
+
+## ── The interrupt of the frame ───────────────────────────────────────────────────────────────────────────────────────────────
+var f0 = read8(0x5C78) | (read8(0x5C79) << 8)
+var c0 = frameCount
+runImages(50)
+var f1 = read8(0x5C78) | (read8(0x5C79) << 8)
+check("the ROM's own frame counter (FRAMES) goes up once for each frame the machine ran", f1 - f0, frameCount - c0)
+assert(frameCount - c0 >= 49 and frameCount - c0 <= 51, "50 images of 70,000 cycles are about 50 frames: {frameCount - c0}")
+check("a frame is 69,888 cycles", FRAME_T, 69888)
+
+## ── BASIC ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+enter("PRINT 6*7", 5)
+check("PRINT 6*7 prints 42", onScreen("42"), true)
+check("and the ROM says it went well", onScreen("0 OK"), true)
+enter("PRINT " + QUOTE + "Hello" + QUOTE, 5)
+check("a string is printed as it was typed, capitals and all", onScreen("Hello"), true)
+
+## ── A HALT is run in one go, and the machine cannot tell ─────────────────────────────────────────────────────────────────────
+func fingerprint()
+    var h = 0
+    for i = 1, 0x10000 do
+        h = (h * 31 + mem[i]) & 0xFFFFFFF
+    end
+    return "{totalCycles} {frameCount} {frameT} {regPC} {regSP} {rg.join(",")} {regI} {regR} {iff1} {border} {h} {screenRows().join("|")}"
+end
+
+func pauseSession(fast)
+    fastPaths = fast
+    boot(nil, nil)
+    enter("PRINT 1", 3)
+    enter("PAUSE 100", 0)
+    runImages(250)
+    enter("PRINT 2", 3)
+    var f = fingerprint()
+    fastPaths = true
+    return f
+end
+
+var slow = pauseSession(false)
+var quick = pauseSession(true)
+check("the same session with the HALT run one step at a time ends alike", quick, slow)
+
+## ── The loudspeaker ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+## The ROM's BEEPER routine at 03B5, asked for middle C (261.6 Hz) for a second: DE the number of periods, HL the pitch.
+boot(nil, nil)
+var code = [0x21, 0x6A, 0x06, 0x11, 0x06, 0x01, 0xCD, 0xB5, 0x03, 0x76]
+for i = 1, #code do
+    mem[0x8000 + i] = code[i]
+end
+regPC = 0x8000
+regSP = 0xFF00
+beeperReset()
+beepAt = totalCycles
+var t0 = totalCycles
+machineRun(3600000)
+var samples = beeperTake(totalCycles)
+var rising = 0
+for i = 2, #samples do
+    if samples[i - 1] < 0 and samples[i] >= 0 then
+        rising += 1
+    end
+end
+var seconds = (totalCycles - t0) / CPU_HZ
+var pitch = rising / (seconds - 0.0)
+assert(rising >= 255 and rising <= 270, "BEEP at 261.6 Hz for a second makes about 262 periods: {rising}")
+
+## ── The tape: a program saved is a program loaded ──────────────────────────────────────────────────────────────────────────
+var saved = nil
+var savedName = nil
+tapeWritten = func(name, bytes)
+    savedName = name
+    saved = bytes
+end
+boot(nil, nil)
+tapeWritten = func(name, bytes)
+    savedName = name
+    saved = bytes
+end
+enter("10 PRINT " + QUOTE + "HI THERE" + QUOTE, 2)
+enter("SAVE " + QUOTE + "TEST" + QUOTE, 5)
+check("the ROM asks to start the tape", onScreen("Start tape"), true)
+typeText(" ")
+var guard = 0
+while saved == nil and guard < 400 do
+    runSession(70000)
+    guard += 1
+end
+check("a program is saved by the ROM's own SAVE: its name", savedName, "TEST")
+check("it is a header and a block of the program", #tapeParse(saved), 2)
+check("the header says a program", tapeInfo(saved)[1][1], 0)
+
+tapeWritten = nil
+boot(saved, nil)
+var loaded = false
+for i = 1, 400 do
+    runSession(70000)
+    if tapeFinished() then
+        loaded = true
+        break
+    end
+end
+check("the machine loads the tape by itself", loaded, true)
+runImages(30)
+check("the ROM says which program it found", onScreen("Program: TEST"), true)
+enter("RUN", 5)
+check("and the program runs: what it prints is on the screen", onScreen("HI THERE"), true)
+
+## ── A snapshot ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
+boot(nil, nil)
+enter("PRINT 6*7", 5)
+border = 2
+var sna = makeSna()
+check("a snapshot is 27 bytes and the 48 KB", #sna, 49179)
+checkHex("it keeps the stack pointer in the header", sna[24] | (sna[25] << 8), (regSP - 2) & 0xFFFF)
+check("and the border", sna[27], 2)
+var pc = regPC
+boot(nil, sna)
+check("loading it gives back the screen", onScreen("42"), true)
+check("and the border", border, 2)
+checkHex("and the program counter, taken from the stack", regPC, pc)
+runImages(10)
+enter("PRINT 100", 5)
+check("and the machine goes on from there: it takes a line", onScreen("100"), true)
+check("a file of the wrong size is refused", failure(func() loadSna([1, 2, 3]) end) <> nil, true)
+
+## ── The game of the menu ─────────────────────────────────────────────────────────────────────────────────────────────────────
+var entries = menuEntries()
+check("the menu has BASIC first", entries[1][1], "BASIC")
+check("and then a game", entries[2][1], "Manic Miner")
+boot(file.read(entries[2][2]), nil)
+loaded = false
+for i = 1, 400 do
+    runSession(70000)
+    if tapeFinished() then
+        loaded = true
+        break
+    end
+end
+check("the tape of the game is read to its end by the ROM's own loader", loaded, true)
+runImages(60)
+var drawn = 0
+for cell = 0, 767 do
+    for line = 0, 7 do
+        if mem[cellAddr(cell, line) + 1] <> 0 then
+            drawn += 1
+            break
+        end
+    end
+end
+assert(drawn > 100, "the title screen is drawn: {drawn} cells have something in them")
+pressFrames = 40
+typeText(NEWLINE)
+check("a key at the title brings the first cavern", runUntil("Central Cavern", 400), true)
+runImages(5)
+check("with the score", onScreen("High Score 000000"), true)
+check("and the air", onScreen("AIR"), true)
+pressFrames = 4
+
+print("spectrum machine: ALL GREEN")
