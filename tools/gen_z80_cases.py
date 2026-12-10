@@ -1,4 +1,4 @@
-"""Builds docs/samples/zx81/z80_cases.bin: a few single-instruction cases for every opcode of the Z80, taken from the SingleStepTests/z80 project
+"""Builds docs/samples/lib/z80_cases.bin: a few single-instruction cases for every opcode of the Z80, taken from the SingleStepTests/z80 project
 (github.com/SingleStepTests/z80, directory v1: for each instruction, 1000 cases made by an independent, hardware-accurate model, with the state of
 the processor before and after, the memory it touched, the ports it used and one entry for each T-state it took).
 
@@ -23,7 +23,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASE = "https://raw.githubusercontent.com/SingleStepTests/z80/main/v1/"
-OUT = os.path.join(ROOT, "docs", "samples", "zx81", "z80_cases.bin")
+OUT = os.path.join(ROOT, "docs", "samples", "lib", "z80_cases.bin")
 
 PREFIXES = (0xCB, 0xDD, 0xED, 0xFD)
 

@@ -2,7 +2,7 @@
 
 A ZX81 with 1, 16, 32 or 48 KB of RAM (16 by default) written entirely in Ollin, running the machine's own 8 KB ROM. The files:
 
-- `cpu_z80.ol`: the Z80, complete: the main page and the CB, DD, FD, ED, DDCB and FDCB pages, the undocumented opcodes and flag bits (3 and 5), the
+- `../lib/z80.ol`: the Z80, complete: the main page and the CB, DD, FD, ED, DDCB and FDCB pages, the undocumented opcodes and flag bits (3 and 5), the
   hidden MEMPTR register and the Q latch that some flags depend on, the block instructions with their repeat-time flags, DAA, the three interrupt modes,
   the non-maskable interrupt, HALT and the one-instruction delay of EI. `step()` runs one instruction and returns its T-states.
 - `bus.ol`: the memory map: ROM at 0000 and again at 2000, RAM at 4000, the upper half of the address space showing the lower one.
@@ -20,7 +20,7 @@ The ZX81 has no video chip with a memory of its own. The picture is the display 
 runs as code from the upper half of the address space. The video chip (the ULA) sees each instruction fetched there, takes the byte for a character code,
 gives the processor a NOP instead, and draws the 8 pixels of that character for the line it is on (the character set is in the ROM at 1E00, read at the
 address the I register and the code make). A row of the screen ends with a NEWLINE (76, a HALT that is run for real), and each of the 8 lines of a row is
-one pass over it. So the emulator does the same: `cpu_z80.ol` calls a hook for every opcode fetched with address line 15 set, and `machine.ol` draws
+one pass over it. So the emulator does the same: `../lib/z80.ol` calls a hook for every opcode fetched with address line 15 set, and `machine.ol` draws
 from it. Nothing in the picture is read from the display file by the emulator itself: a ROM that builds its display differently, or a program that
 draws with the processor's own timing, shows up as it is. What is not modelled: the programs that draw the picture themselves (pseudo high resolution,
 WRX) beyond what falls out of the processor's own timing, and contention (the processor is never held up).
@@ -106,7 +106,7 @@ shown over the picture, in a corner, while the machine runs slow (`../lib/speedm
 
 ## What is verified
 
-- `cpu_z80_test.ol`: 3,796 single-instruction cases (`z80_cases.bin`, built by `tools/gen_z80_cases.py` from the SingleStepTests/z80 project, whose cases come
+- `../lib/z80_test.ol`: 3,796 single-instruction cases (`../lib/z80_cases.bin`, built by `tools/gen_z80_cases.py` from the SingleStepTests/z80 project, whose cases come
   from an independent model of the real chip: every register, the flags, MEMPTR, Q, the memory, the ports and the T-states), the CP/M program `prelim.com`
   (from github.com/superzazu/z80, `roms/`), and the interrupts, HALT, EI and the fetch hook. `zexdoc.cim` and `zexall.cim` (the Z80 instruction
   exercisers, same source) are kept for a long by-hand run, outside the suite. **`zexdoc` has been run in full: all 67 tests pass** (checksums of the real chip
