@@ -16,7 +16,8 @@
 ## The tape is in tape.ol: the ROM's loading and saving routines are replaced by the machine, as an emulator of the Oric does.
 
 import "../lib/keymatrix.ol"
-import "cpu_z80.ol"
+import "bus.ol"
+import "../lib/z80.ol"
 
 const CPU_HZ = 3250000
 const LINE_T = 207              ## T-states in a line

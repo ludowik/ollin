@@ -8,8 +8,6 @@
 ## answer the DATA accesses to the upper half (`dataMask`) but not the fetches, so that the picture is still made from the lower half: a program can keep
 ## data up there (PEEK, POKE, machine code that loads and stores) and cannot run code from it. The ROM only looks for RAM up to 8000, so its RAMTOP stays there
 ## whatever the pack: what is above it is for the program's own use.
-##
-## The processor tests run on 64 KB of plain RAM instead: `busMapFlat`.
 
 global mem = [0].repeat(0x10000 + 1)
 global addrMask = 0x7FFF         ## the fetches of instructions and the video
@@ -44,15 +42,6 @@ func busMapZx81()
         dataMask = 0xFFFF
         ramHi = 0xFFFF
     end
-end
-
-## 64 KB of plain RAM, for the tests of the processor.
-func busMapFlat()
-    addrMask = 0xFFFF
-    dataMask = 0xFFFF
-    ramLo = 0
-    ramHi = 0xFFFF
-    ramMirror = 0
 end
 
 func busClearRam()

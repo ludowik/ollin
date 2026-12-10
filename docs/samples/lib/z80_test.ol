@@ -1,4 +1,4 @@
-## The Z80 (docs/samples/zx81/cpu_z80.ol), checked against data it did not write: z80_cases.bin holds a few single-instruction cases for every
+## The Z80 (docs/samples/lib/z80.ol), checked against data it did not write: z80_cases.bin holds a few single-instruction cases for every
 ## opcode (3 for each of the main, CB and ED pages, 2 for each of the DD, FD, DDCB and FDCB pages: 3,796 in all), taken from the SingleStepTests
 ## project (github.com/SingleStepTests/z80, directory v1: cases made by an independent model of the real chip). A case is the state of the
 ## processor before (the registers of both sets, I, R, IX, IY, the internal MEMPTR and Q, the flip-flops), the memory it touches, the ports it
@@ -7,7 +7,8 @@
 ## Then the CP/M program `prelim.com`, which the exercisers `zexdoc.cim` and `zexall.cim` start with, and what the cases do not reach: the
 ## interrupts, HALT, the delay of EI and the fetch hook the video uses.
 
-import "cpu_z80.ol"
+import "z80_testlib.ol"
+import "z80.ol"
 
 import "../lib/emu_testlib.ol"
 
@@ -309,4 +310,4 @@ check("which saw the address and the opcode", seen[1][1] == 0x8000 and seen[1][2
 check("and replaced the instruction (a NOP: A did not change)", rg[8], 0xFF)
 fetchHook = nil
 
-print("cpu_z80: ALL GREEN")
+print("z80: ALL GREEN")
