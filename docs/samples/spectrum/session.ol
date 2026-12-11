@@ -49,3 +49,33 @@ func runSession(budget)
     end
     keysTick()
 end
+
+## ── A snapshot at any moment ─────────────────────────────────────────────────────────────────────────────────────────────────
+## `quickSave` keeps the machine as it is, `quickLoad` puts it back and it goes on from there. It is a .SNA snapshot (`makeSna`) with what that format does not
+## say: whether the processor was in a HALT, both interrupt flip-flops, and where the tape was, so that a game that goes back to the tape finds it where it was.
+global quick = nil
+
+func quickSave()
+    quick = {sna: makeSna(), halted: haltedFlag, iff1: iff1, eiDelay: eiDelay, tape: tapePos}
+end
+
+func hasQuick()
+    return quick <> nil
+end
+
+## Returns whether there was a snapshot to go back to.
+func quickLoad()
+    if quick == nil then
+        return false
+    end
+    loadSna(quick.sna)
+    haltedFlag = quick.halted
+    iff1 = quick.iff1
+    eiDelay = quick.eiDelay
+    tapePos = quick.tape
+    keysReset()
+    beeperReset()
+    booting = false
+    autoText = nil
+    return true
+end

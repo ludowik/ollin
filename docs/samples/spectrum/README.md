@@ -46,6 +46,14 @@ being the reference checksum.
 A program menu starts the BASIC prompt or one of the tapes of `games/`, which are other people's programs (`games/README.md` says where they come from). To add a tape,
 put its .TAP file beside the program and add a line to the list of `programs.ol`; a file with the extension .sna is started as a snapshot.
 
+## A snapshot at any moment
+
+F4 keeps the machine as it is (`quickSave`, `session.ol`) and F5 puts it back (`quickLoad`): the program goes on from there, with no menu, and a message over the picture says which
+happened (F5 before any F4 says there is none). It is a .SNA snapshot (`snapshot.ol`) with what that format does not keep: whether the processor was in a HALT, both interrupt
+flip-flops, and where the tape was. The snapshot lives in memory, for the time the program runs: it is not kept when the page is closed. In the browser the host
+(`keepReloadKey`, `docs/lib/pg-run.js`) lets F5 reach the program instead of reloading the page, while a program has the canvas; Ctrl+R still reloads. There is no key on the
+touch keyboard for it.
+
 ## What is verified, and what is not
 
 No real Spectrum was available, so "verified" means checked against a source that could be read, or against the ROM's own behaviour.
