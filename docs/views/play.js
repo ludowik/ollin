@@ -18,7 +18,7 @@
 export async function init(ctx) {
   const { getOllin } = ctx
   const { sampleFromAnchor, fetchSample, loadProjectIntoRuntime, launchProgram, preloadProgramAssets, resumeLoop,
-          isStandaloneApp, watchRenderArea, releaseProgramHolds, keepReloadKey } = await import('../lib/pg-run.js?v=' + ctx.v)
+          isStandaloneApp, watchRenderArea, releaseProgramHolds } = await import('../lib/pg-run.js?v=' + ctx.v)
   const Samples = await import('../lib/pg-samples.js?v=' + ctx.v)
   const { keepPageAtTop } = await import('../lib/pg-viewport.js?v=' + ctx.v)
 
@@ -53,7 +53,6 @@ export async function init(ctx) {
   // ── What the browser would otherwise do with a gesture ────────────────────────────────────────
   listen(document, 'contextmenu', (e) => e.preventDefault())
   listen(document, 'gesturestart', (e) => e.preventDefault())     // Safari's pinch zoom
-  listeners.push(keepReloadKey(canvasEl, false))                  // F5 goes to the program, not to the browser
 
   // Back is neutralised: one entry is pushed, and pushed again every time it is popped, so that the
   // entry before this page can never be reached by Back.
