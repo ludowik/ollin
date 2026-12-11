@@ -55,6 +55,11 @@ func ioOutSpectrum(port, v)
     end
 end
 
+## The ports look at the clock (the loudspeaker's edges are stamped with it), which the burst loop does not keep up to date between instructions.
+func setClock(t)
+    totalCycles = t
+end
+
 ## ── The machine ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 ## The machine as it is at power-on, with the ROM loaded by loadRom. The RAM is cleared.
@@ -62,6 +67,11 @@ func machineReset()
     busClearRam()
     ioIn = ioInSpectrum
     ioOut = ioOutSpectrum
+    plainReads = true
+    burstStop = trapTab
+    burstStopBelow = 0x600
+    burstPlainFrom = SCREEN_END
+    burstClock = setClock
     cpuReset()
     clearKeys()
     totalCycles = 0
@@ -84,6 +94,18 @@ func endFrame()
 end
 
 ## Runs instructions until at least `budget` T-states have gone by; returns the T-states actually run.
+## One instruction, or the machine's own version of a routine of the ROM.
+func stepOne()
+    if regPC < 0x600 and trapTab[regPC + 1] and trapHook <> nil then
+        var taken = trapHook(regPC)
+        if taken <> nil then
+            return taken
+        end
+    end
+    return step()
+end
+
+## Runs `budget` T-states, or a little more (the instruction that crosses the end is finished); returns what it ran.
 func machineRun(budget)
     var start = totalCycles
     var limit = start + budget
@@ -100,14 +122,16 @@ func machineRun(budget)
             t = ((t + 3) >> 2) << 2
             regR = (regR & 0x80) | ((regR + (t >> 2)) & 0x7F)
         else
-            var taken = nil
-            if regPC < 0x600 and trapTab[regPC + 1] and trapHook <> nil then
-                taken = trapHook(regPC)
+            if fastPaths and not irqLine and eiDelay == 0 and not nmiPending and not haltedFlag then
+                ## Nothing can interrupt the processor before the frame ends: the plain instructions run in one loop (`z80Burst`).
+                var bound = FRAME_T - frameT
+                if limit - totalCycles < bound then
+                    bound = limit - totalCycles
+                end
+                t = z80Burst(bound, totalCycles)
             end
-            if taken == nil then
-                t = step()
-            else
-                t = taken
+            if t == 0 then
+                t = stepOne()
             end
         end
         totalCycles += t

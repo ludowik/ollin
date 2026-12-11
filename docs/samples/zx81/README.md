@@ -108,7 +108,8 @@ shown over the picture, in a corner, while the machine runs slow (`../lib/speedm
 
 - `../lib/z80_test.ol`: 3,796 single-instruction cases (`../lib/z80_cases.bin`, built by `tools/gen_z80_cases.py` from the SingleStepTests/z80 project, whose cases come
   from an independent model of the real chip: every register, the flags, MEMPTR, Q, the memory, the ports and the T-states), the CP/M program `prelim.com`
-  (from github.com/superzazu/z80, `roms/`), and the interrupts, HALT, EI and the fetch hook. `zexdoc.cim` and `zexall.cim` (the Z80 instruction
+  (from github.com/superzazu/z80, `roms/`), the interrupts, HALT, EI and the fetch hook, and 1,500 random machines run both through `step` and through `z80Burst`, the loop the Spectrum uses, which must come out alike
+  in everything (the ZX81 does not use it: its video fetches opcodes through the hook). `zexdoc.cim` and `zexall.cim` (the Z80 instruction
   exercisers, same source) are kept for a long by-hand run, outside the suite. **`zexdoc` has been run in full: all 67 tests pass** (checksums of the real chip
   for the documented flags), about 47 billion T-states in all; the longest test alone (`aluop a,<b,c,d,e,h,l,(hl),a>`) is 2.5 billion instructions. Each test
   was run in its own process, four at a time, from a copy of `zexdoc.cim` whose table of tests (at 013A, a list of words ended by 0) holds that one test.

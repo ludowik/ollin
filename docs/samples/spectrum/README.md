@@ -67,8 +67,15 @@ and its sound chip; the tape's pulses, and with them the tape in a real recorder
 
 ## Speed
 
-The machine has to run at 3.5 million T-states a second. Measured on one container, running Manic Miner (the title screen's music and the game): **about 17 million natively**, 4.8 times the
-real machine, and **about 4.5 million in the browser (Chromium, WebAssembly)**, 1.3 times. That leaves little room on a slower machine: the program caps the work of a frame
+The machine has to run at 3.5 million T-states a second. The processor loop that makes most of the speed is `z80Burst` (`../lib/z80.ol`): between two interrupts the machine hands it
+the plain instructions (loads, increments, jumps, calls, the arithmetic of the accumulator, port access, and LDIR as a whole), which it runs with the program counter and the
+stack pointer in local variables, and it sends the rest (the prefixed instructions, EXX, DAA, HALT, EI...) one at a time to `step`. `fastPaths` false (a test setting) runs
+everything through `step`, which is how the tests compare the two.
+
+Measured on one container, on Manic Miner, **before** this loop: about 17 million T-states a second natively and 4.5 million in the browser (Chromium, WebAssembly), 1.3 times the
+real machine. **With it**: the loading and the title (the tape routine, the music) run at 34 million natively against 12 without it (2.8 times faster), and the first cavern, with
+the miner standing or walking, at about 130 million natively and **58 million in the browser, 17 times the real machine**. That second figure is flattered by what that game does
+in a frame (most of its time is an LDIR copy, which the loop does in one go), so a game that computes more will gain less; the program caps the work of a frame
 (`MAX_CYCLES_PER_FRAME`), so a machine too slow plays in slow motion instead of freezing, and the speed indicator over the picture says so.
 
 ## Running the tests
