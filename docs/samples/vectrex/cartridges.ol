@@ -6,7 +6,12 @@ import "bus.ol"
 
 const CARTRIDGES = [
     ["Mine Storm", ""],
-    ["Vexpawn", "game.bin"]
+    ["Vexpawn", "game.bin"],
+    ["Berzerk", "games/berzerk.bin"],
+    ["Scramble", "games/scramble.bin"],
+    ["Star Trek: The Motion Picture", "games/startrek.bin"],
+    ["Web Wars", "games/webwars.bin"],
+    ["Fortress of Narzod", "games/narzod.bin"]
 ]
 
 ## The lines of the menu: the built-in game and the cartridges that are there. An entry is [label, file].

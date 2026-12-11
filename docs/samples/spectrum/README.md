@@ -50,11 +50,11 @@ put its .TAP file beside the program and add a line to the list of `programs.ol`
 
 The loudspeaker is one bit (bit 4 of port FE), so the machine's own sound is a square wave, which is bright and harsh. `beeper.ol` turns the changes of that bit into samples
 (each is the mean of the speaker over the time it covers, so a high note does not fold back into a lower one), takes out what is under 30 Hz (the coupling), and then does
-what a small speaker in a plastic case does: two filters of the second order, a high-pass at 300 Hz and a low-pass at 5.5 kHz, with no peak. The level is about half of what the
+what a small speaker in a plastic case does: two filters of the second order, a high-pass at 300 Hz and a low-pass at 4 kHz, with no peak. The level is about half of what the
 square wave alone would give (a note's peak is under 0.7 of the full scale, against 0.98 before). **These cuts are an approximation, chosen by ear and from the usual figures for
 small speakers; no real machine was measured**, and they are the constants `SPEAKER_LOW_HZ` and `SPEAKER_HIGH_HZ` of `beeper.ol` if they want changing; `beepFilter` false gives the
 square wave as it is. `beeper_test.ol` checks the response by frequency (a square wave of 80 Hz keeps about a third of its level, one of 1 kHz nearly all of it, one of 12 kHz about
-an eighth) and that the filters' memory goes from one call to the next.
+a fifteenth, one of 8 kHz about a fifth) and that the filters' memory goes from one call to the next.
 
 ## A snapshot at any moment
 

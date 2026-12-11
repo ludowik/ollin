@@ -19,3 +19,18 @@ this line and run this program in FAST mode). The machine code is addressed as i
 bytes before the real start, in the middle of a routine, which runs to a `DI` and a `HALT` that nothing can end. The menu therefore types what the line asks
 for, `3` (which deletes the line), `FAST` and `RUN` (the fourth element of its line in `../programs.ol` is the list of lines). Then the title comes up: "PLAY,
 ANALYSE OR LOAD (P,A,L)?" (`zx81_test.ol`). No game was played.
+
+## The games added later
+
+Both came from www.zx81.nl/dload/software/, as the zips below, unpacked as they were (the file name inside is the one of the table), and both run on the 16 KB of RAM the machine has by default.
+They load and come up to their first screen (`zx81_test.ol` checks it); **neither was played**. Rights: those of their authors, and nothing here says that they may be redistributed.
+
+| File | Game | Origin | SHA-1 of the zip | SHA-1 of the tape | Bytes |
+|---|---|---|---|---|---|
+| `mazogs.p` | Mazogs (Bug-Byte, 1982, by Don Priestley) | `m/MAZOGS.ZIP`, `MAZOGS.P` | `2bc053d85d12ffbc3ef3a4ea9ae9afbc1bb7b529` | `3371fe6f4ae07111e80ce913f4b4bce7a485387f` | 12,898 |
+| `flight.p` | Flight Simulation (Psion, 1982) | `f/FLIGHT.ZIP`, `FLIGHT.P` | `d663ba3ce3331c40d6aed800a8178de0d2552aeb` | `54763f7150e3c0221b59d4dee87a5ba420c41825` | 13,795 |
+
+Mazogs was saved to run by itself and starts as soon as it is loaded (its picture comes up with the text "A MAZE ADVENTURE GAME"); Flight Simulation was not, so the menu types RUN after the LOAD, as for 3D
+Monster Maze, and its title screen asks whether to do just the final approach (Y or N).
+
+**Rath of Kong** was asked for and is not here: the archive has no game of that name (the only game of that kind in its folders, `k/KONG.ZIP`, is *Crazy Kong*, a different program, which was not taken).

@@ -12,7 +12,7 @@ const AUDIO_RATE = 44100
 const BEEPER_CUT_HZ = 30
 const BEEPER_GAIN = 0.3
 const SPEAKER_LOW_HZ = 300          ## below it the small speaker gives less and less
-const SPEAKER_HIGH_HZ = 5500        ## above it too
+const SPEAKER_HIGH_HZ = 4000        ## above it too
 const SPEAKER_Q = 0.707             ## no peak at the cut
 
 ## The coefficients [b0, b1, b2, a1, a2] of a filter of the second order (the "Audio EQ Cookbook" of R. Bristow-Johnson), `kind` being "low" or "high".

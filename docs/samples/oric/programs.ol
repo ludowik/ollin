@@ -15,7 +15,10 @@ const PROGRAMS = [
     ["Colours", "tapes/colours.tap", "Demos"],
     ["Circles", "tapes/circles.tap", "Demos"],
     ["Music", "tapes/music.tap", "Demos"],
-    ["L'Aigle d'Or", "games/aigle_dor.tap", "Games"]
+    ["L'Aigle d'Or", "games/aigle_dor.tap", "Games"],
+    ["Manic Miner", "games/manic_miner.tap", "Games"],
+    ["3D Fongus", "games/3d_fongus.tap", "Games"],
+    ["Le Diamant de l'Ile Maudite", "games/diamant_ile_maudite.tap", "Games"]
 ]
 
 ## The lines of the menu: BASIC and the tapes that are there, then the programs saved from the BASIC, the newest first. An entry is

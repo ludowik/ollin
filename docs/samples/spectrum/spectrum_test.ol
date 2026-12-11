@@ -281,4 +281,25 @@ check("a snapshot keeps a HALT and the interrupt flip-flop (a .SNA file cannot)"
 quickForget()
 quickName = ""
 
+## ── The other games of games/ ──────────────────────────────────────────────────────────────────────────────────────────────────
+## Each tape is made of whole blocks, is read to its end by the ROM's own LOAD (the machine takes the loader's routine, whatever calls it, headerless blocks included) and
+## leaves no tape error on the screen. What the game does after that is its own: they were looked at in the program, as far as their first screens, and not played.
+for name in ["games/jetsetwilly.tap", "games/brucelee.tap", "games/cauldron.tap", "games/lordsofmidnight.tap"] do
+    var bytes = file.read(name)
+    var used = 0
+    for b in tapeParse(bytes) do
+        used += 2 + b[2]
+    end
+    check("{name} is made of whole blocks", used, #bytes)
+    boot(bytes, nil)
+    var guard = 0
+    while tapePos <= #tapeBlocks and guard < 3000 do
+        runSession(70000)
+        guard += 1
+    end
+    check("{name} is read to its end by the ROM's own LOAD", tapePos > #tapeBlocks, true)
+    runImages(30)
+    check("without a tape error", onScreen("Tape loading error"), false)
+end
+
 print("spectrum machine: ALL GREEN")
