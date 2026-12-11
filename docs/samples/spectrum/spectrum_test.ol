@@ -91,8 +91,8 @@ func pauseSession(fast)
 end
 
 var slow = pauseSession(false)
-var quick = pauseSession(true)
-check("the same session with the HALT run one step at a time ends alike", quick, slow)
+var stepped = pauseSession(true)
+check("the same session with the HALT run one step at a time ends alike", stepped, slow)
 
 ## ── The loudspeaker ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 ## The ROM's BEEPER routine at 03B5, asked for middle C (261.6 Hz) for a second: DE the number of periods, HL the pitch.
@@ -236,7 +236,8 @@ check("with CAPS SHIFT it is the jump key: the miner is in the air", walk(40)[2]
 plainArrows = true
 
 ## ── A snapshot at any moment ─────────────────────────────────────────────────────────────────────────────────────────────────
-quick = nil
+quickName = "test snapshot"
+quickForget()
 check("there is no snapshot to go back to before one is taken", quickLoad(), false)
 runImages(100)
 var xSaved = read8(0x806C)
@@ -249,6 +250,25 @@ check("puts the miner where he was", read8(0x806C), xSaved)
 check("and the screen shows the game", onScreen("Central Cavern") and onScreen("AIR"), true)
 var again = walk(60)
 check("from there the game runs: the miner walks as before", again[1], moved[1])
+
+## A new run of the same game: nothing in memory, and the store has the snapshot.
+quick = nil
+check("a snapshot is gone back to in a later run, from the store", quickLoad(), true)
+check("which puts the miner where he was", read8(0x806C), xSaved)
+quick = nil
+quickName = "another game"
+check("the snapshot of one game is not the other's", quickLoad(), false)
+quickName = "test snapshot"
+data.set(quickKey(), {sna: [1, 2, 3], halted: false, iff1: 0, eiDelay: 0, tape: 1})
+quick = nil
+check("a store that holds something else than a snapshot is not trusted", quickLoad(), false)
+quickSave()
+var stored = data.get(quickKey())
+stored.sna[100] = 300
+data.set(quickKey(), stored)
+quick = nil
+check("nor is a snapshot with a byte that is not one", quickLoad(), false)
+quickSave()
 haltedFlag = true
 iff1 = 1
 eiDelay = 0
@@ -257,6 +277,7 @@ haltedFlag = false
 iff1 = 0
 quickLoad()
 check("a snapshot keeps a HALT and the interrupt flip-flop (a .SNA file cannot)", haltedFlag and iff1 == 1, true)
-quick = nil
+quickForget()
+quickName = ""
 
 print("spectrum machine: ALL GREEN")

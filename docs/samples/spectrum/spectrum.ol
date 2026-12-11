@@ -42,6 +42,8 @@ func startProgram(i)
         end
         powerOn(romBytes, tape, snapshot)
         plainArrows = file_name <> ""
+        quick = nil
+        quickName = file_name == "" and "basic" or file_name
         inMenu = false
         capsLatched = false
         symLatched = false
@@ -233,13 +235,24 @@ end
 
 ## The picture's place: as large as the area above the keys allows, with room around it for the border, the pixels all the same size, in the middle.
 func pictureRect()
+    var room = roomHeight()
+    var margin = borderMargin()
+    var s = math.min((W - 2 * margin) / 256, (room - 2 * margin) / 192)
+    return (W - 256 * s) / 2, (room - 192 * s) / 2, 256 * s, 192 * s
+end
+
+## The height the picture may use: the area, less the keys of the screen when they are out.
+func roomHeight()
     var room = visibleH()
     if keysOut() then
         room -= keyboardHeight()
     end
-    var margin = math.min(W, room) * 0.05
-    var s = math.min((W - 2 * margin) / 256, (room - 2 * margin) / 192)
-    return (W - 256 * s) / 2, (room - 192 * s) / 2, 256 * s, 192 * s
+    return room
+end
+
+## The border colour is the machine's: it fills a band round the picture, as wide as the room the picture was left (`pictureRect`), and not the whole screen.
+func borderMargin()
+    return math.min(W, roomHeight()) * 0.05
 end
 
 func draw()
@@ -252,9 +265,12 @@ func draw()
         drawMenu("OLLIN SPECTRUM", "choose a program", "up and down, then return - or touch a line")
         return
     end
-    gfx.clear(COLOURS[border + 1])
     renderPicture()
     var x, y, w, h = pictureRect()
+    var m = borderMargin()
+    gfx.noStroke()
+    gfx.fill(COLOURS[border + 1])
+    gfx.rect(x - m, y - m, w + 2 * m, h + 2 * m)
     image.draw(vidImage, x, y, w, h)
     drawSpeed(W - 4)
     drawNotice(y, Color(0.8, 0.4, 0))
@@ -335,7 +351,7 @@ func keyboard.pressed(key)
     end
     if key == "f8" then
         quickSave()
-        showNotice("snapshot taken - F9 goes back to it")
+        showNotice("snapshot taken and kept - F9 goes back to it, even next time")
     elseif key == "f9" then
         if quickLoad() then
             showNotice("back to the snapshot")
