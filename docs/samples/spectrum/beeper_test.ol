@@ -6,6 +6,7 @@ import "../lib/emu_testlib.ol"
 func reset()
     beeperReset(0)
     beepHz = 3500000
+    beepFilter = false          ## the square wave as it is, but where the speaker's filters are what is tested
 end
 
 ## A square wave of `hz` Hertz for `seconds`, as the edges the machine would note.
@@ -99,5 +100,77 @@ check("after a reset at a late clock only the time since then is made into sampl
 ## And if the clock jumps all the same, one call never makes more than a second of samples.
 reset()
 check("a clock far ahead of the samples gives a second of them at most", len(beeperTake(3500000 * 600)) <= AUDIO_RATE + 1, true)
+
+## ── The speaker's filters ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+## The level (root mean square) of a square wave of `hz` Hertz, in the second half of a second (the filters have settled), with or without the filters.
+func level(hz, filtered)
+    reset()
+    beepFilter = filtered
+    square(hz, 1)
+    var samples = beeperTake(beepHz)
+    var sum = 0
+    var n = 0
+    for i = #samples // 2, #samples do
+        sum += samples[i] * samples[i]
+        n += 1
+    end
+    return math.sqrt(sum / n)
+end
+
+var low = level(80, true) / level(80, false)
+var mid = level(1000, true) / level(1000, false)
+var high = level(12000, true) / level(12000, false)
+assert(low < 0.4, "the speaker gives little of a note below its range (what is left of a square wave is its higher harmonics): {low}")
+assert(mid > 0.8 and mid < 1.05, "and keeps a note of the middle of its range: {mid}")
+assert(high < 0.3, "and little of a very high one: {high}")
+check("so the middle is the loudest of the three", mid > low and mid > high, true)
+
+## The memory of the filters goes from one call to the next: a tone in eight calls is the tone of one, as without them.
+reset()
+beepFilter = true
+square(1000, 0.4)
+var filteredWhole = beeperTake(beepHz * 0.4)
+reset()
+beepFilter = true
+square(1000, 0.4)
+var filteredParts = []
+for k = 1, 8 do
+    for v in beeperTake(beepHz * 0.05 * k) do
+        filteredParts.push(v)
+    end
+end
+var drift = 0
+for i = 1, #filteredWhole do
+    if math.abs(filteredParts[i] - filteredWhole[i]) > 0.000001 then
+        drift += 1
+    end
+end
+check("the filtered samples are the same in eight calls as in one", drift, 0)
+
+## And a reset forgets them: silence after a tone is silence.
+reset()
+beepFilter = true
+square(1000, 0.1)
+beeperTake(beepHz * 0.1)
+beeperReset(beepHz * 0.1)
+var after = beeperTake(beepHz * 0.2)
+peak = 0
+for v in after do
+    peak = math.max(peak, math.abs(v))
+end
+check("after a reset the filters are empty", peak, 0)
+
+## The level of a note is moderate: the square wave does not come out at the full scale.
+reset()
+beepFilter = true
+square(1000, 0.5)
+var moderate = beeperTake(beepHz * 0.5)
+peak = 0
+for v in moderate do
+    peak = math.max(peak, math.abs(v))
+end
+assert(peak > 0.1 and peak < 0.6, "a note of the middle of the range is at a moderate level: {peak}")
+beepFilter = true
 
 print("spectrum beeper: ALL GREEN")
