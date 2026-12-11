@@ -83,6 +83,14 @@ held["left"] = true
 keysTick()
 check("the left arrow is CAPS SHIFT and 5", down("shift") and down("5"), true)
 held["left"] = false
+keysTick()
+plainArrows = true
+held["left"] = true
+keysTick()
+check("for a game the left arrow is the key 5 alone: CAPS SHIFT with it is a key of the bottom row, a jump", down("5") and not down("shift"), true)
+held["left"] = false
+keysTick()
+plainArrows = false
 held["escape"] = true
 keysTick()
 check("escape is BREAK: CAPS SHIFT and space", down("shift") and down("space"), true)
