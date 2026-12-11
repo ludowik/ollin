@@ -163,3 +163,20 @@ time of a run is mostly not the processor's: of a run of the system ROM and Vexp
     ./build/ollin docs/samples/vectrex/touchpad_test.ol
     ./build/ollin docs/samples/vectrex/machine_test.ol
     ./build/ollin docs/samples/vectrex/cartridges_test.ol
+
+## The cartridges of `games/`
+
+Five commercial cartridges, other people's programs kept here to try the emulator on real software; nothing here says that they may be redistributed (the rights are those of GCE, Milton Bradley and the
+authors of each). Each is a dump of the cartridge's ROM, 4 or 8 KB, which begins with the copyright line `g GCE` that the system ROM reads (`cartridges_test.ol` checks it). They were started from the menu and
+looked at in the browser, each on its first screen with the game drawn and moving; **none was played through**.
+
+| File | Game | Origin | SHA-1 | Bytes |
+|---|---|---|---|---|
+| `berzerk.bin` | Berzerk (1982) | archive.org item `vectrex-berzerk`, `Berzerk-1982.vec` | `e4badd494ed548721328ef869d33ad70e3e522c9` | 4,096 |
+| `scramble.bin` | Scramble (1982) | `GeneralComputerVectrex-GoodVect-1.06.rar` (item `vectrex-goodvect-archive-1.06`), `Scramble (1982).7z` | `38e38b5c60466146d4648f8929b5ce3a08dcbe0d` | 4,096 |
+| `startrek.bin` | Star Trek: The Motion Picture (1982) | archive.org item `vectrex-startrek`, `StarTrek-TheMotionPicture-1982.vec` | `3a2ee61316fb316d9e9efdf5ee405e813475b466` | 4,096 |
+| `webwars.bin` | Web Wars (1983) | the same GoodVect rar, `Web Warp (1983).7z` (which holds Web Warp and Web Wars), `Web Wars (1983).vec` | `08e2df9f7769c16a4d730adf8d659f8ea4be7f9d` | 8,192 |
+| `narzod.bin` | Fortress of Narzod (1982) | item `vectrex-fortressofnarzon`, `FortressofNarzod-1982.vec` | `286e061331289b031de33725a4966c379c1df47f` | 8,192 |
+
+Berzerk, Scramble and Fortress of Narzod were taken from the single-game items and the GoodVect set both, and the checksums agree. The ".vec" files are the plain bytes of the ROM under another extension,
+renamed `.bin`; the variants marked `[b1]`, `[o1]` or "prototype" of the same sets were not used. Mine Storm, the built-in game, is the system ROM's own and needs no cartridge.

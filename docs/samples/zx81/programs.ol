@@ -13,7 +13,9 @@ const PROGRAMS = [
     ["Squares", "programs/squares.p", "Programs"],
     ["Plot", "programs/plot.p", "Programs"],
     ["3D Monster Maze", "games/monstermaze.p", "Games", ["RUN"]],
-    ["ZX Chess", "games/zxchess.p", "Games", ["3", "FAST", "RUN"]]
+    ["ZX Chess", "games/zxchess.p", "Games", ["3", "FAST", "RUN"]],
+    ["Mazogs", "games/mazogs.p", "Games"],
+    ["Flight Simulation", "games/flight.p", "Games", ["RUN"]]
 ]
 
 ## The lines of the menu: BASIC and the tapes that are there. An entry is [label, file, group, run]: the file of a tape ("" for none), the title of the

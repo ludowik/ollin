@@ -10,7 +10,17 @@ import "../lib/emu_testlib.ol"
 var entries = menuEntries()
 check("the built-in game is always first", entries[1][1], "Mine Storm")
 check("a cartridge whose file is there is listed", entries[2][1], "Vexpawn")
-check("and nothing else", #entries, 2)
+check("so are the commercial ones of games/, in the order of the list", entries.map(func(e) return e[1] end).join(","), "Mine Storm,Vexpawn,Berzerk,Scramble,Star Trek: The Motion Picture,Web Wars,Fortress of Narzod")
+check("and nothing else", #entries, 7)
+
+## A cartridge of the console begins with the copyright line the system ROM reads, "g GCE" and the year: the dumps of games/ all do (a file that was cut or was not a cartridge would not).
+for entry in entries do
+    if entry[2] <> "" then
+        var bytes = file.read(entry[2])
+        check("{entry[1]} begins with the copyright line of a cartridge", "{string.fromCode(bytes[1])}{string.fromCode(bytes[2])}{string.fromCode(bytes[3])}{string.fromCode(bytes[4])}{string.fromCode(bytes[5])}", "g GCE")
+        check("{entry[1]} fits the slot", #bytes <= 0x8000, true)
+    end
+end
 
 ## ── The slot ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 busReset()

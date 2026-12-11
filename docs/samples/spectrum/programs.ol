@@ -8,7 +8,11 @@ import "../lib/choices.ol"
 
 const PROGRAMS = [
     ["BASIC", "", ""],
-    ["Manic Miner", "games/manicminer.tap", "Games"]
+    ["Manic Miner", "games/manicminer.tap", "Games"],
+    ["Jet Set Willy", "games/jetsetwilly.tap", "Games"],
+    ["Bruce Lee", "games/brucelee.tap", "Games"],
+    ["Cauldron", "games/cauldron.tap", "Games"],
+    ["The Lords of Midnight", "games/lordsofmidnight.tap", "Games"]
 ]
 
 ## The lines of the menu: BASIC and the tapes that are there. An entry is [label, file, group]: the file of a tape ("" for none), and the title of the group

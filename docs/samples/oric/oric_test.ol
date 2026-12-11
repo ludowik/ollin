@@ -73,16 +73,21 @@ check("its auto-run flag", info[2], AUTO_NONE)
 check("its name", info[3], "AB")
 check("bytes that are no tape", tapeInfo([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]), nil)
 check("a tape cut after its sync", tapeInfo([0x16, 0x16, 0x24]), nil)
+const CODE_FIRST = ["games/diamant_ile_maudite.tap"]       ## a game whose tape begins with a file of machine code (a small loader), not a BASIC program
 for p in PROGRAMS do
     if p[2] <> "" then
         var i = tapeInfo(file.read(p[2]))
         check("{p[2]} is a tape", i <> nil, true)
-        check("{p[2]} is a BASIC program", i[1], TYPE_BASIC)
-        check("that starts by itself once loaded", i[2] <> AUTO_NONE, true)
+        if CODE_FIRST.has(p[2]) then
+            check("{p[2]} begins with a file of machine code", i[1], 0x80)
+        else
+            check("{p[2]} is a BASIC program", i[1], TYPE_BASIC)
+            check("that starts by itself once loaded", i[2] <> AUTO_NONE, true)
+        end
     end
 end
 
-check("the menu lists BASIC and the tapes that are there", choiceLabels(availableEntries(PROGRAMS)).join(","), "BASIC,Colours,Circles,Music,L'Aigle d'Or")
+check("the menu lists BASIC and the tapes that are there", choiceLabels(availableEntries(PROGRAMS)).join(","), "BASIC,Colours,Circles,Music,L'Aigle d'Or,Manic Miner,3D Fongus,Le Diamant de l'Ile Maudite")
 
 ## ── The ROM boots ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 boot(nil)
@@ -184,6 +189,17 @@ check("the game's title screen comes up from its own two files", runUntil("APPUY
 check("without an error", onScreen("ERROR"), false)
 typeText(" ")
 check("a key goes through to the game, which shows its commands", runUntil("COMMANDES", 800), true)
+
+## The other games of games/ come up from their tapes too, each as far as its first screen (no game was played).
+boot("games/manic_miner.tap")
+check("Manic Miner (the conversion for the Oric) waits for a key at its title", runUntil("PLEASE PRESS ANY KEY", 3000), true)
+check("without an error", onScreen("ERROR"), false)
+boot("games/3d_fongus.tap")
+check("3D Fongus shows its rules from its three files", runUntil("difficulte", 3000), true)
+check("without an error", onScreen("ERROR"), false)
+boot("games/diamant_ile_maudite.tap")
+check("Le Diamant de l'Ile Maudite, three tapes in one, asks for ESC from its first part", runUntil("Press.ESC pour jouer", 3000), true)
+check("without an error", onScreen("ERROR"), false)
 
 ## ── The tape goes out ────────────────────────────────────────────────────────────────────────────────────────────────────────
 tapeEject()
@@ -306,12 +322,12 @@ check("the session printed the product", onScreen("42"), true)
 for name in savedNames() do
     forgetTape(name)
 end
-check("with nothing saved, the menu is the fixed programs", choiceLabels(menuEntries()).join(","), "BASIC,Colours,Circles,Music,L'Aigle d'Or")
+check("with nothing saved, the menu is the fixed programs", choiceLabels(menuEntries()).join(","), "BASIC,Colours,Circles,Music,L'Aigle d'Or,Manic Miner,3D Fongus,Le Diamant de l'Ile Maudite")
 saveTape("OLD", file.read("tapes/colours.tap"))
 saveTape("NEW", file.read("tapes/circles.tap"))
 var listed = menuEntries()
-check("a saved program is a line of the menu, the newest first", choiceLabels(listed).join(","), "BASIC,Colours,Circles,Music,L'Aigle d'Or,NEW (saved),OLD (saved)")
-check("the lines are listed in groups: the demos, the games, then the saved programs", choiceGroups(listed).join(","), ",Demos,Demos,Demos,Games,Saved,Saved")
+check("a saved program is a line of the menu, the newest first", choiceLabels(listed).join(","), "BASIC,Colours,Circles,Music,L'Aigle d'Or,Manic Miner,3D Fongus,Le Diamant de l'Ile Maudite,NEW (saved),OLD (saved)")
+check("the lines are listed in groups: the demos, the games, then the saved programs", choiceGroups(listed).join(","), ",Demos,Demos,Demos,Games,Games,Games,Games,Saved,Saved")
 var fixed = #availableEntries(PROGRAMS)
 check("and the line says which program it is", listed[fixed + 1][4], "NEW")
 for i = 1, fixed do
