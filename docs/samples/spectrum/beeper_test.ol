@@ -4,7 +4,7 @@ import "beeper.ol"
 import "../lib/emu_testlib.ol"
 
 func reset()
-    beeperReset()
+    beeperReset(0)
     beepHz = 3500000
 end
 
@@ -89,5 +89,15 @@ check("a speaker already low does not change when it is set low", #beepEdges, 0)
 beeperEdge(100, 1)
 beeperEdge(200, 1)
 check("nor one already high", #beepEdges, 2)
+
+## A reset at a later clock: the samples start from there (the machine is not at zero when a snapshot is loaded in a run that has gone on for minutes).
+reset()
+beeperReset(3500000 * 600)
+var later = beeperTake(3500000 * 600 + 35000)
+check("after a reset at a late clock only the time since then is made into samples", len(later), 440)
+
+## And if the clock jumps all the same, one call never makes more than a second of samples.
+reset()
+check("a clock far ahead of the samples gives a second of them at most", len(beeperTake(3500000 * 600)) <= AUDIO_RATE + 1, true)
 
 print("spectrum beeper: ALL GREEN")

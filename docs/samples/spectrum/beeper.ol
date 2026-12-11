@@ -14,10 +14,12 @@ global beepHpIn = 0
 global beepHpOut = 0
 global beepHz = 3500000         ## the processor's clock, set by the machine
 
-func beeperReset()
+## The speaker silent from the clock `at` on: the samples are made from there, so it is the machine's clock when the machine is not at zero (a snapshot loaded
+## in a run that has gone on for minutes), or the first call of `beeperTake` would make every sample of the minutes that went by.
+func beeperReset(at)
     beepLevel = 0
     beepEdges = []
-    beepAt = 0
+    beepAt = at
     beepHpIn = 0
     beepHpOut = 0
 end
@@ -48,6 +50,9 @@ func beeperTake(upTo)
     var x1 = beepHpIn
     var y1 = beepHpOut
     var from = beepAt
+    if upTo - from > beepHz then
+        from = upTo - beepHz            ## never more than a second of samples at once, whatever happened to the clock
+    end
     while from + step <= upTo do
         var to = from + step
         var area = 0                ## cycles at 1 in [from, to)

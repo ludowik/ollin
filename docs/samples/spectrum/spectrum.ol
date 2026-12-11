@@ -150,7 +150,8 @@ const KEYS = [
     [["CAPS", "shift", "", ""], ["Z", "z", ":", "COPY"], ["X", "x", "£", "CLEAR"], ["C", "c", "?", "CONT"], ["V", "v", "/", "CLS"],
      ["B", "b", "*", "BORDER"], ["N", "n", ",", "NEXT"], ["M", "m", ".", "PAUSE"], ["SYM", "symbol", "", ""], ["SPACE", "space", "", ""]]
 ]
-const BUTTONS = [["KBD", ""], ["BREAK", "escape"], ["MENU", ""]]
+## The buttons of the last row: [what is written on it, the key it holds, a small word over it]. F8 and F9 are the keys of the host that keep and bring back a snapshot.
+const BUTTONS = [["KBD", "", ""], ["BREAK", "escape", ""], ["MENU", "", ""], ["F8", "", "snapshot"], ["F9", "", "go back"]]
 
 ## The keyboard's height, from the area: its rows and the row of buttons. A key is as large as the width allows, but the keyboard never takes more than
 ## about three fifths of the height (a phone held sideways), so that the picture keeps its place above it.
@@ -164,14 +165,14 @@ func keyboardHeight()
     return 5 * keyH() + 6
 end
 
-## The rectangle of key `n` of row `row` (1 to 4, ten to a row), and of button `n` of row 5 (three).
+## The rectangle of key `n` of row `row` (1 to 4, ten to a row), and of button `n` of row 5 (one of BUTTONS).
 func keyRect(row, n)
     var h = keyH()
     var top = visibleH() - keyboardHeight()
     var left = safeLeft()
     var width = W - left - safeRight()
     if row == 5 then
-        var cell = width / 3
+        var cell = width / #BUTTONS
         return left + (n - 1) * cell + 2, top + 4 * h + 4, cell - 4, h - 4
     end
     var cell = width / 10
@@ -187,7 +188,7 @@ func keyAt(x, y)
             end
         end
     end
-    for n = 1, 3 do
+    for n = 1, #BUTTONS do
         if inRect(x, y, rectOf(keyRect(5, n))) then
             return ["button", BUTTONS[n]]
         end
@@ -220,9 +221,9 @@ func drawKeyboard()
             drawTouchKey(x, y, w, h, k[1], k[3], k[4], (k[2] == "shift" and capsLatched) or (k[2] == "symbol" and symLatched))
         end
     end
-    for n = 1, 3 do
+    for n = 1, #BUTTONS do
         var x, y, w, h = keyRect(5, n)
-        drawTouchKey(x, y, w, h, BUTTONS[n][1], "", "", false)
+        drawTouchKey(x, y, w, h, BUTTONS[n][1], "", BUTTONS[n][3], false)
     end
 end
 
@@ -309,6 +310,10 @@ func press(id, x, y)
             keyboard.show()
         elseif k[1] == "MENU" then
             backToMenu()
+        elseif k[1] == "F8" then
+            takeSnapshot()
+        elseif k[1] == "F9" then
+            goBackToSnapshot()
         else
             holding[id] = [k[2], false, false]
             pressKey(k[2], true)
@@ -345,19 +350,27 @@ func release(id)
     end
 end
 
+func takeSnapshot()
+    quickSave()
+    showNotice("snapshot kept - F9 goes back to it")
+end
+
+func goBackToSnapshot()
+    if quickLoad() then
+        showNotice("back to the snapshot")
+    else
+        showNotice("no snapshot yet - F8 takes one")
+    end
+end
+
 func keyboard.pressed(key)
     if menuKey(key, ["tab"]) or not playing() then
         return
     end
     if key == "f8" then
-        quickSave()
-        showNotice("snapshot taken and kept - F9 goes back to it, even next time")
+        takeSnapshot()
     elseif key == "f9" then
-        if quickLoad() then
-            showNotice("back to the snapshot")
-        else
-            showNotice("no snapshot yet - F8 takes one")
-        end
+        goBackToSnapshot()
     end
 end
 
