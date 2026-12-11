@@ -81,7 +81,7 @@ func machineReset()
     flashPhase = 0
     flashChanged = false
     beepHz = CPU_HZ
-    beeperReset()
+    beeperReset(0)
 end
 
 ## The end of a frame: the flash may turn over.

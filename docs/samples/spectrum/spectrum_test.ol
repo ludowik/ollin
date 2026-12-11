@@ -103,7 +103,7 @@ for i = 1, #code do
 end
 regPC = 0x8000
 regSP = 0xFF00
-beeperReset()
+beeperReset(0)
 beepAt = totalCycles
 var t0 = totalCycles
 machineRun(3600000)
@@ -247,6 +247,7 @@ var moved = walk(60)
 check("the game goes on after it (the miner walked)", read8(0x806C) <> xSaved, true)
 check("going back to the snapshot", quickLoad(), true)
 check("puts the miner where he was", read8(0x806C), xSaved)
+check("and the loudspeaker goes on from the clock the machine is at: samples are not made for the whole run again", beepAt, totalCycles)
 check("and the screen shows the game", onScreen("Central Cavern") and onScreen("AIR"), true)
 var again = walk(60)
 check("from there the game runs: the miner walks as before", again[1], moved[1])

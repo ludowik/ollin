@@ -103,7 +103,7 @@ func quickLoad()
     eiDelay = quick.eiDelay
     tapePos = quick.tape
     keysReset()
-    beeperReset()
+    beeperReset(totalCycles)
     booting = false
     autoText = nil
     return true

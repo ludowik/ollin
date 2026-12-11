@@ -55,7 +55,7 @@ flip-flops, and where the tape was.
 The snapshot is also put in the browser's store (the `data` module), one per program, under the name of its file (the BASIC prompt has its own): a later run of the same game, even
 on its title or while it loads, goes back to it with F9. What is read back is only trusted when it is a snapshot (the right number of bytes, each between 0 and 255, the other fields
 of the right kind): the store is written by a program and can be edited by anyone, and a loaded snapshot of the wrong shape would stop the machine. It takes about 130 KB in the store,
-which belongs to this browser on this device (it does not follow the user to another, and clearing the site's data removes it). There is no key on the touch keyboard for it.
+which belongs to this browser on this device (it does not follow the user to another, and clearing the site's data removes it). On a touch screen the two buttons F8 and F9 of the last row of the keyboard do the same.
 (F5, the first choice, is the browser's reload, which the engine does not stop; F8 and F9 have no meaning for a browser.)
 
 ## What is verified, and what is not
