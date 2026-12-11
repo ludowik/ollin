@@ -59,13 +59,21 @@ keyTable = KEY_AT
 pressFrames = 4             ## the ROM scans the keyboard once a frame and wants a key down for a couple of scans, then up again before the next one
 releaseFrames = 4
 
+## The arrows are the keys 5 to 8 with CAPS SHIFT, which is what the editor of BASIC wants, but a game reads them as the digit keys alone, and a CAPS SHIFT held
+## with them is a key of the bottom row, which Manic Miner takes for a jump (the player jumped without stopping while an arrow was held). So for a program that
+## is a game (`plainArrows`, set by the program that starts it) the arrows are the digit keys alone.
+global plainArrows = false
+const ARROWS = ["left", "down", "up", "right"]
+
 ## The key of a name goes down or up: a key the Spectrum makes with CAPS SHIFT goes with it, and ctrl and alt are SYMBOL SHIFT.
 func pressSpectrum(name, down)
     var base = COMBOS[name]
     if base <> nil then
         var key = KEY_AT[base]
         setKey(key[1], key[2], down)
-        setKey(0, 0, down)
+        if not (plainArrows and ARROWS.has(name)) then
+            setKey(0, 0, down)
+        end
         return
     end
     if name == "ctrl" or name == "alt" then

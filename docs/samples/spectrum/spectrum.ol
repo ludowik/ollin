@@ -41,6 +41,7 @@ func startProgram(i)
             tape = file.read(file_name)
         end
         powerOn(romBytes, tape, snapshot)
+        plainArrows = file_name <> ""
         inMenu = false
         capsLatched = false
         symLatched = false

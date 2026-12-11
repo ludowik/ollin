@@ -210,4 +210,29 @@ check("with the score", onScreen("High Score 000000"), true)
 check("and the air", onScreen("AIR"), true)
 pressFrames = 4
 
+## ── The arrows in a game ─────────────────────────────────────────────────────────────────────────────────────────────────────
+## The game keeps the miner's x position at 806C and a flag at 806B that is 1 while he is in the air. Held, the right arrow must walk him without a jump: with CAPS SHIFT
+## it is a key of the bottom row, which the game takes for the jump key (the player jumped without stopping, which the program's arrows did before `plainArrows`).
+func walk(frames)
+    var x0 = read8(0x806C)
+    var airborne = 0
+    pressSpectrum("right", true)
+    for i = 1, frames do
+        runSession(70000)
+        airborne += read8(0x806B)
+    end
+    pressSpectrum("right", false)
+    runImages(40)
+    return [read8(0x806C) - x0, airborne]
+end
+runImages(100)
+plainArrows = true
+var walked = walk(40)
+check("a game's arrow walks the miner", walked[1] > 0, true)
+check("without a jump", walked[2], 0)
+plainArrows = false
+runImages(100)
+check("with CAPS SHIFT it is the jump key: the miner is in the air", walk(40)[2] > 0, true)
+plainArrows = true
+
 print("spectrum machine: ALL GREEN")
