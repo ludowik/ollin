@@ -50,7 +50,12 @@ put its .TAP file beside the program and add a line to the list of `programs.ol`
 
 F8 keeps the machine as it is (`quickSave`, `session.ol`) and F9 puts it back (`quickLoad`): the program goes on from there, with no menu, and a message over the picture says which
 happened (F9 before any F8 says there is none). It is a .SNA snapshot (`snapshot.ol`) with what that format does not keep: whether the processor was in a HALT, both interrupt
-flip-flops, and where the tape was. The snapshot lives in memory, for the time the program runs: it is not kept when the page is closed. There is no key on the touch keyboard for it.
+flip-flops, and where the tape was.
+
+The snapshot is also put in the browser's store (the `data` module), one per program, under the name of its file (the BASIC prompt has its own): a later run of the same game, even
+on its title or while it loads, goes back to it with F9. What is read back is only trusted when it is a snapshot (the right number of bytes, each between 0 and 255, the other fields
+of the right kind): the store is written by a program and can be edited by anyone, and a loaded snapshot of the wrong shape would stop the machine. It takes about 130 KB in the store,
+which belongs to this browser on this device (it does not follow the user to another, and clearing the site's data removes it). There is no key on the touch keyboard for it.
 (F5, the first choice, is the browser's reload, which the engine does not stop; F8 and F9 have no meaning for a browser.)
 
 ## What is verified, and what is not
@@ -63,7 +68,7 @@ No real Spectrum was available, so "verified" means checked against a source tha
   makes 262 periods in the second it was asked; a snapshot of the machine starts a new one where the first was (our own snapshots only: no one else's was tried).
 - **The game**, Manic Miner, is loaded by the ROM from its tape, shows its title and, on a key, its first cavern, with the score and the air (`spectrum_test.ol`). It was seen
   running in colour in the program. **No game was played through**, and the effect of the keys on the miner was not checked (`spectrum_test.ol` checks only the key that starts the game).
-- **The colours** are the machine's eight, normal or bright, and the border follows port FE. The levels (205 of 255 for a colour without brightness) are the usual ones; none was
+- **The colours** are the machine's eight, normal or bright, and the border follows port FE: it fills a band round the picture, not the whole screen. The levels (205 of 255 for a colour without brightness) are the usual ones; none was
   measured on a screen.
 
 Not done: the **contention** of the memory (the video chip slowing the processor down for the memory they share, from 4000 to 7FFF, while it draws the picture), so a program that
