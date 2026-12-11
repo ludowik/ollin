@@ -1987,6 +1987,7 @@ initProjects()
 // Output.
 const outputEl   = document.getElementById('output')
 const canvasEl   = document.getElementById('canvas')
+disposers.push(Run.keepReloadKey(canvasEl, true))   // F5 with the canvas focused goes to the program, not to the browser
 const outputPane = document.getElementById('output-pane')
 const dividerEl  = document.getElementById('divider')
 const outputHdr  = document.getElementById('output-header')

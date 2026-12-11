@@ -13,7 +13,7 @@ export async function init(ctx) {
   // so the module registry does not grow.
   const Store = await (await import('../lib/pg-provider.js?v=' + ctx.v)).getProvider(ctx.v)
   const Thumb = await import('../lib/pg-thumb.js?v=' + ctx.v)   // the picture of a project's tile
-  const { loadProjectIntoRuntime, launchProgram, resumeLoop, sampleFromAnchor, fetchSample, watchRenderArea, releaseProgramHolds } = await import('../lib/pg-run.js?v=' + ctx.v)
+  const { loadProjectIntoRuntime, launchProgram, resumeLoop, sampleFromAnchor, fetchSample, watchRenderArea, releaseProgramHolds, keepReloadKey } = await import('../lib/pg-run.js?v=' + ctx.v)
   const { pinToVisualViewport, keepPageAtTop } = await import('../lib/pg-viewport.js?v=' + ctx.v)
 
   // The full-screen bar sticks to the top of the visible area when the keyboard opens. PHONES
@@ -32,6 +32,7 @@ export async function init(ctx) {
   const pane = document.getElementById('output-pane')
   canvasEl.style.display = 'none'
   pane.appendChild(canvasEl)
+  const unkeepReload = keepReloadKey(canvasEl, false)   // F5 goes to the program
   const unwatchArea = watchRenderArea(pane)   // a rotation resizes the pane: the engine follows (gfx.fitArea)
 
   function showText(text) {
@@ -198,6 +199,7 @@ export async function init(ctx) {
 
   const stop = () => {
     if (cancelThumb) cancelThumb()
+    unkeepReload()
     unwatchArea()
     releaseProgramHolds()
     try { mod && mod.pauseMainLoop && mod.pauseMainLoop() } catch (_) {}

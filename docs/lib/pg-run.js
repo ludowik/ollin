@@ -125,6 +125,20 @@ export function watchRenderArea(pane) {
   return () => observer.disconnect()
 }
 
+// F5 is the browser's reload, which a program cannot refuse by itself (the engine's keyboard layer only stops Backspace and Tab), but a program may use it
+// (the Spectrum's "back to the snapshot"). While a program has a canvas open, F5 on its own goes to the program: Ctrl+R and the browser's button still reload.
+// `onCanvas` limits it to the canvas having the focus, for the editor, where F5 on the text is the browser's. Returns what removes the listener.
+export function keepReloadKey(canvasEl, onCanvas) {
+  const onKey = (e) => {
+    if (e.key !== 'F5' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
+    if (canvasEl.style.display !== 'block') return
+    if (onCanvas && e.target !== canvasEl) return
+    e.preventDefault()
+  }
+  window.addEventListener('keydown', onKey, true)
+  return () => window.removeEventListener('keydown', onKey, true)
+}
+
 // What a program holds while it runs and the host must release when it stops: a graphics program that does not follow
 // the area makes the engine lock the screen's orientation, and keep its canvas whole by scaling it down to fit where the
 // browser refuses (otherwise the whole site would stay locked), and a program that writes text keeps the keyboard of a

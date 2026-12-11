@@ -235,4 +235,28 @@ runImages(100)
 check("with CAPS SHIFT it is the jump key: the miner is in the air", walk(40)[2] > 0, true)
 plainArrows = true
 
+## ── A snapshot at any moment ─────────────────────────────────────────────────────────────────────────────────────────────────
+quick = nil
+check("there is no snapshot to go back to before one is taken", quickLoad(), false)
+runImages(100)
+var xSaved = read8(0x806C)
+quickSave()
+check("a snapshot is kept", hasQuick(), true)
+var moved = walk(60)
+check("the game goes on after it (the miner walked)", read8(0x806C) <> xSaved, true)
+check("going back to the snapshot", quickLoad(), true)
+check("puts the miner where he was", read8(0x806C), xSaved)
+check("and the screen shows the game", onScreen("Central Cavern") and onScreen("AIR"), true)
+var again = walk(60)
+check("from there the game runs: the miner walks as before", again[1], moved[1])
+haltedFlag = true
+iff1 = 1
+eiDelay = 0
+quickSave()
+haltedFlag = false
+iff1 = 0
+quickLoad()
+check("a snapshot keeps a HALT and the interrupt flip-flop (a .SNA file cannot)", haltedFlag and iff1 == 1, true)
+quick = nil
+
 print("spectrum machine: ALL GREEN")

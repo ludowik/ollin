@@ -330,7 +330,19 @@ func release(id)
 end
 
 func keyboard.pressed(key)
-    menuKey(key, ["tab"])
+    if menuKey(key, ["tab"]) or not playing() then
+        return
+    end
+    if key == "f4" then
+        quickSave()
+        showNotice("snapshot taken - F5 goes back to it")
+    elseif key == "f5" then
+        if quickLoad() then
+            showNotice("back to the snapshot")
+        else
+            showNotice("no snapshot yet - F4 takes one")
+        end
+    end
 end
 
 func keyboard.typed(text)
