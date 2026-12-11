@@ -48,11 +48,10 @@ put its .TAP file beside the program and add a line to the list of `programs.ol`
 
 ## A snapshot at any moment
 
-F4 keeps the machine as it is (`quickSave`, `session.ol`) and F5 puts it back (`quickLoad`): the program goes on from there, with no menu, and a message over the picture says which
-happened (F5 before any F4 says there is none). It is a .SNA snapshot (`snapshot.ol`) with what that format does not keep: whether the processor was in a HALT, both interrupt
-flip-flops, and where the tape was. The snapshot lives in memory, for the time the program runs: it is not kept when the page is closed. In the browser the host
-(`keepReloadKey`, `docs/lib/pg-run.js`) lets F5 reach the program instead of reloading the page, while a program has the canvas; Ctrl+R still reloads. There is no key on the
-touch keyboard for it.
+F8 keeps the machine as it is (`quickSave`, `session.ol`) and F9 puts it back (`quickLoad`): the program goes on from there, with no menu, and a message over the picture says which
+happened (F9 before any F8 says there is none). It is a .SNA snapshot (`snapshot.ol`) with what that format does not keep: whether the processor was in a HALT, both interrupt
+flip-flops, and where the tape was. The snapshot lives in memory, for the time the program runs: it is not kept when the page is closed. There is no key on the touch keyboard for it.
+(F5, the first choice, is the browser's reload, which the engine does not stop; F8 and F9 have no meaning for a browser.)
 
 ## What is verified, and what is not
 

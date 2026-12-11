@@ -333,14 +333,14 @@ func keyboard.pressed(key)
     if menuKey(key, ["tab"]) or not playing() then
         return
     end
-    if key == "f4" then
+    if key == "f8" then
         quickSave()
-        showNotice("snapshot taken - F5 goes back to it")
-    elseif key == "f5" then
+        showNotice("snapshot taken - F9 goes back to it")
+    elseif key == "f9" then
         if quickLoad() then
             showNotice("back to the snapshot")
         else
-            showNotice("no snapshot yet - F4 takes one")
+            showNotice("no snapshot yet - F8 takes one")
         end
     end
 end
