@@ -139,8 +139,10 @@ end
 ## The beam is a spot of light with a size and a glow, not a line a pixel wide. A long line hides that; a shot, a spark or a letter is a few units of beam, and
 ## drawn as a thin grey line it is nearly invisible (the shots of Fortress of Narzod are stars of 200 to 300 units, about 4 pixels). A line shorter than GLOW_PX on the
 ## screen gets a soft disc under it, and everything is drawn additively, as light is: the glows of the lines of a star add up to the dim round spot a screen shows.
+const GLOW_SCREEN = 525         ## the width of the picture, in pixels, that the sizes below are for: on a larger screen they grow with it
 const GLOW_PX = 6
 const GLOW_RADIUS = 4
+const DOT_RADIUS = 2.5          ## the bright core of a dot (a line that has no length)
 const GLOW_SHARE = 0.5         ## the brightness of the glow, as a part of the brightness of the line
 global glowColors = []
 for b = 0, 127 do
@@ -148,25 +150,31 @@ for b = 0, 127 do
 end
 
 ## One line of the beam, `level` being its brightness (1 to 127).
-func drawLine(ln, level, cx, cy, k)
+func drawLine(ln, level, cx, cy, k, scale)
     var x0 = cx + ln[1] * k
     var y0 = cy - ln[2] * k
     var x1 = cx + ln[3] * k
     var y1 = cy - ln[4] * k
-    if math.abs(x1 - x0) + math.abs(y1 - y0) < GLOW_PX then
+    var length = math.abs(x1 - x0) + math.abs(y1 - y0)
+    if length < GLOW_PX * scale then
         gfx.noStroke()
         gfx.fill(glowColors[level + 1])
-        gfx.circle((x0 + x1) / 2, (y0 + y1) / 2, GLOW_RADIUS)
-        gfx.fill(lineColors[level + 1])
-        gfx.circle((x0 + x1) / 2, (y0 + y1) / 2, GLOW_RADIUS / 2)
+        gfx.circle((x0 + x1) / 2, (y0 + y1) / 2, GLOW_RADIUS * scale)
     end
-    gfx.stroke(lineColors[level + 1])
-    gfx.line(x0, y0, x1, y1)
+    if length < 1 then
+        gfx.noStroke()
+        gfx.fill(lineColors[level + 1])
+        gfx.circle(x0, y0, DOT_RADIUS * scale)
+    else
+        gfx.stroke(lineColors[level + 1])
+        gfx.line(x0, y0, x1, y1)
+    end
 end
 
 func drawBeam()
     var left, top, w, h = screenRect()
     var k = w / SCREEN_W
+    var scale = math.max(1, w / GLOW_SCREEN)
     var cx = left + w / 2
     var cy = top + h / 2
     gfx.blendMode("add")
@@ -174,11 +182,11 @@ func drawBeam()
     for g in beamGhosts do
         var factor = ghostFactor(beamTime - g[1])
         for ln in g[2] do
-            drawLine(ln, math.floor(ln[5] * factor), cx, cy, k)
+            drawLine(ln, math.floor(ln[5] * factor), cx, cy, k, scale)
         end
     end
     for ln in beamLines do
-        drawLine(ln, ln[5], cx, cy, k)
+        drawLine(ln, ln[5], cx, cy, k, scale)
     end
     ghostsKeep()
 end
