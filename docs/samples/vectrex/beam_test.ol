@@ -136,4 +136,34 @@ beamForget(50)
 check("a line that ended before the window goes", #beamLines, 1)
 check("and the recent one stays", beamLines[1][3], 2)
 
+## ── The ghosts: what the phosphor still shows ───────────────────────────────────────────────────────────────────────────────────
+check("a ghost as old as nothing is as bright as its lines", ghostFactor(0), 1)
+check("one half-life old, half", ghostFactor(GHOST_HALF_LIFE), 0.5)
+check("two, a quarter", ghostFactor(2 * GHOST_HALF_LIFE), 0.25)
+
+beamReset()
+beamLines = [[0, 0, 1, 1, 100, 0, 1, 1]]
+beamTime = 1000
+ghostsKeep()
+check("the first picture is kept", #beamGhosts, 1)
+check("with the time it was kept at", beamGhosts[1][1], 1000)
+check("and its lines", #beamGhosts[1][2], 1)
+beamLines.push([0, 0, 2, 2, 100, 1500, 1, 1])
+beamTime = 1000 + GHOST_SPACING - 1
+ghostsKeep()
+check("a picture too soon after the last is not kept", #beamGhosts, 1)
+check("and the ghost is a copy: the line added since is not in it", #beamGhosts[1][2], 1)
+beamTime = 1000 + GHOST_SPACING
+ghostsKeep()
+check("one that is far enough is", #beamGhosts, 2)
+beamTime = 1000 + GHOST_SPAN + 1
+ghostsKeep()
+check("a ghost older than the span is dropped, the new picture kept", #beamGhosts, 2)
+check("it is the oldest that goes", beamGhosts[1][1], 1000 + GHOST_SPACING)
+beamTime = 1000 + 10 * GHOST_SPAN
+ghostsKeep()
+check("after a long time only the present picture is left", #beamGhosts, 1)
+beamReset()
+check("a reset forgets them", #beamGhosts, 0)
+
 print("vectrex beam: ALL GREEN")
