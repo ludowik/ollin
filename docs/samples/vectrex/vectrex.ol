@@ -142,10 +142,18 @@ func drawBeam()
     var cx = left + w / 2
     var cy = top + h / 2
     gfx.strokeSize(2)
+    for g in beamGhosts do
+        var factor = ghostFactor(beamTime - g[1])
+        for ln in g[2] do
+            gfx.stroke(lineColors[math.floor(ln[5] * factor) + 1])
+            gfx.line(cx + ln[1] * k, cy - ln[2] * k, cx + ln[3] * k, cy - ln[4] * k)
+        end
+    end
     for ln in beamLines do
         gfx.stroke(lineColors[ln[5] + 1])
         gfx.line(cx + ln[1] * k, cy - ln[2] * k, cx + ln[3] * k, cy - ln[4] * k)
     end
+    ghostsKeep()
 end
 
 func draw()

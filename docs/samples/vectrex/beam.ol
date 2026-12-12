@@ -25,6 +25,34 @@ global beamBright = 0         ## the brightness hold
 global beamTime = 0           ## cycles the beam has run: totalCycles, once the VIA is caught up (viaCatchUp)
 global beamLines = []         ## [x0, y0, x1, y1, brightness, the time it ended, dx, dy], oldest first
 
+## The phosphor does not go out all at once: what was on the screen a moment ago is still there, dimmer. A game that redraws too slowly (Berzerk with many robots, at about 27 Hz,
+## which flickers on the real console too) would show, with lines that vanish a frame after they were drawn, a picture with whole parts missing in turns. So the picture
+## is kept as it was at a few earlier moments (the ghosts), and drawn under the present one with a brightness that halves every GHOST_HALF_LIFE cycles. A game that redraws at
+## 50 Hz is not changed (its lines are redrawn on top of their ghosts); a moving shape leaves a trail that fades. THE DECAY IS AN APPROXIMATION: no real screen was measured.
+const GHOST_HALF_LIFE = 20000   ## cycles for the brightness of a ghost to halve (13 ms at 1.5 MHz)
+const GHOST_SPACING = 20000     ## a ghost is kept at most this often: a fast host does not keep hundreds of them, and each is drawn again every image
+const GHOST_SPAN = 60000        ## older, a ghost is under an eighth of its brightness and is dropped
+global beamGhosts = []          ## [[the time, the lines then]], oldest first
+
+## The brightness of a ghost that is `age` cycles old, as a fraction of the brightness of its lines.
+func ghostFactor(age)
+    return 0.5 ^ (age / GHOST_HALF_LIFE)
+end
+
+## Keeps the picture as it is now as a ghost, unless the last one is too recent, and drops the ghosts that are too old. Called once an image has been drawn.
+func ghostsKeep()
+    var kept = []
+    for g in beamGhosts do
+        if beamTime - g[1] <= GHOST_SPAN then
+            kept.push(g)
+        end
+    end
+    if #kept == 0 or beamTime - kept[#kept][1] >= GHOST_SPACING then
+        kept.push([beamTime, beamLines.copy()])
+    end
+    beamGhosts = kept
+end
+
 ## After a write to a port: while the mux is enabled, the hold it selects follows the DAC. Given the pins, which the write hook has read once
 ## for all the parts that watch them.
 func beamMuxPins(b, a)
@@ -111,6 +139,7 @@ func beamForget(cycles)
 end
 
 func beamReset()
+    beamGhosts = []
     beamX = 0
     beamY = 0
     beamYHold = 0

@@ -23,6 +23,17 @@ list. M (or the MENU button that shows once the screen has been touched) goes ba
 `Binary/Vexpawn.bin` from github.com/Kokovec/Vexpawn at commit `ea0e40a5b37ea98bea533361d7ce01ccac7bc2c3`; SHA-1 `7287b93dd150bb15ab4cb8536ee4d0262a6bce67`. It is released under the GNU GPL
 version 3, whose text is in `LICENSE-vexpawn`; the sources are in that repository. Any other cartridge of up to 32 KB can replace it.
 
+## The picture, and the flicker of some games
+
+The picture is the lines the beam has drawn in the last frame (30,000 cycles, one 50 Hz frame of the console), at the brightness the game gave them, with under them **the ghosts**: the picture as it was
+at up to three earlier moments (at least 20,000 cycles apart, up to 60,000 back), drawn dimmer, the brightness halving every 20,000 cycles (`GHOST_HALF_LIFE` in `beam.ol`). It stands for the phosphor, which does not
+go out at once. **The decay is an approximation: no real screen was measured.**
+
+A game that redraws its whole picture at 50 Hz (Vexpawn: 30,015 cycles between two redraws of a line, measured) looks as it always did, since its lines are redrawn on top of their ghosts. A game that cannot
+keep up flickers on the real console as well: Berzerk with many robots redraws every 55,000 cycles or so (about 27 Hz), and some of its objects are drawn only every other time. Before the ghosts a line vanished one frame after it
+was drawn; now it fades, and the brightness of the whole picture changes from one image to the next by 12 % on average (90 % of the images: under 21 %) instead of 26 % (52 %), measured on Berzerk
+with many robots. The flicker is reduced, not removed, and a moving shape leaves a faint trail for a frame or two. `beam_test.ol` checks the ghosts' bookkeeping (which are kept, which are dropped, their brightness).
+
 ## What is verified, and what is not
 
 No real console was available, so "verified" means compared with a source that could be read. The sources: the Motorola MC6809 programming
