@@ -14,6 +14,10 @@
 
 import "../lib/via6522.ol"
 
+## An unblanked beam that stands still (the ramp off) draws a dot. The system ROM's Dot routines hold it for about 34 cycles (a loop of Vec_Dot_Dwell, 7, turns) and a game draws its shots
+## and its stars that way; but every line is also preceded by 4 to 15 cycles with the beam on and the ramp not yet started, and that is a lead-in, not a dot of the picture.
+const DOT_MIN_TICKS = 24
+
 const SCREEN_W = 33000
 const SCREEN_H = 41000
 
@@ -80,19 +84,24 @@ func beamRun(ticks)
         beamY = 0
         return
     end
-    if (viaAcr & 0x80) <> 0 then                                        ## not viaRampOn()
-        if viaPb7 <> 0 then
-            return
-        end
+    var ramp = true                                                     ## viaRampOn()
+    if (viaAcr & 0x80) <> 0 then
+        ramp = viaPb7 == 0
     elseif ((viaOrb & viaDdrb) | (viaInB & ~viaDdrb & 0xFF)) >= 0x80 then
+        ramp = false
+    end
+    var dx = 0
+    var dy = 0
+    if ramp then
+        var dac = (viaOra & viaDdra) | (viaInA & ~viaDdra & 0xFF)        ## signed8(viaPinsA())
+        if dac >= 0x80 then
+            dac -= 0x100
+        end
+        dx = dac - beamZero
+        dy = beamYHold - beamZero
+    elseif beamBright <= 0 or ticks < DOT_MIN_TICKS then
         return
     end
-    var dac = (viaOra & viaDdra) | (viaInA & ~viaDdra & 0xFF)            ## signed8(viaPinsA())
-    if dac >= 0x80 then
-        dac -= 0x100
-    end
-    var dx = dac - beamZero
-    var dy = beamYHold - beamZero
     var x1 = beamX + dx * ticks
     var y1 = beamY + dy * ticks
     if beamBright > 0 then

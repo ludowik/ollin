@@ -166,4 +166,35 @@ check("after a long time only the present picture is left", #beamGhosts, 1)
 beamReset()
 check("a reset forgets them", #beamGhosts, 0)
 
+## ── A dot: the beam on and standing still (the ramp off), as the system ROM's Dot routines hold it ───────────────────────────────
+func dotAfter(cycles)
+    powerOn()
+    hold(0, 0)
+    hold(1, 0)
+    hold(2, 100)
+    viaWrite(REG_SR, 0xFF)                      ## CB2 unblanked
+    advance(2)
+    beamLines = []
+    beamX = 500
+    beamY = -300
+    advance(cycles)
+    return beamLines
+end
+var dot = dotAfter(34)
+check("a beam held on for 34 cycles with the ramp off draws one dot", #dot, 1)
+check("a dot has no length in X", dot[1][1] == dot[1][3], true)
+check("nor in Y", dot[1][2] == dot[1][4], true)
+check("it is where the beam stood in X", dot[1][1], 500)
+check("and in Y", dot[1][2], -300)
+check("and has the brightness", dot[1][5], 100)
+check("the lead-in of a line (the beam on a few cycles before the ramp starts) is not a dot", #dotAfter(DOT_MIN_TICKS - 1), 0)
+check("a beam that is blanked draws no dot", (func()
+    powerOn()
+    hold(2, 100)
+    advance(2)
+    beamLines = []
+    advance(34)
+    return #beamLines
+end)(), 0)
+
 print("vectrex beam: ALL GREEN")

@@ -34,11 +34,14 @@ keep up flickers on the real console as well: Berzerk with many robots redraws e
 was drawn; now it fades, and the brightness of the whole picture changes from one image to the next by 12 % on average (90 % of the images: under 21 %) instead of 26 % (52 %), measured on Berzerk
 with many robots. The flicker is reduced, not removed, and a moving shape leaves a faint trail for a frame or two. `beam_test.ol` checks the ghosts' bookkeeping (which are kept, which are dropped, their brightness).
 
-A shot, a spark or a star is a vector of a few units (the shots of Fortress of Narzod are stars of eight lines of 200 to 300 units, in a screen 33,000 units wide: about 4 pixels). On a screen the beam is a spot with
-a glow, so such a thing is a small round light, as in a recording of the real console; drawn as a thin grey line it was nearly invisible. `drawLine` (`vectrex.ol`) therefore puts a soft disc (`GLOW_PX`,
-`GLOW_RADIUS`, `GLOW_SHARE`) under every line shorter than 6 pixels, text included, and the whole picture is drawn additively (`blendMode("add")`), so the glows of the lines of a star add up to one round spot.
-**The glow is an approximation: its size and strength were chosen to look like a recording of the console, not measured.** What the game draws was checked on the beam data: the enemy missiles are
-these stars. A shot of the ship drawn as a line going up the corridor was not found in the beam data (the sound and the score show that the shots exist); that is not explained.
+**The dots.** The shots of the ship in Fortress of Narzod are dots: the system ROM's Dot routines hold the beam on, standing still (the ramp off), for about 34 cycles. The model only drew a beam
+that moved, so these shots were never drawn at all (the sound and the score showed they existed). `beamRun` now draws a zero-length line when the beam is on and stands still for at least `DOT_MIN_TICKS`
+(24) cycles; shorter, it is the lead-in of a line (4 to 15 cycles with the beam on and the ramp not yet started), which a real beam shows as a faint brighter start and the picture must not. Checked on the beam data:
+a column of dots rises from the ship at about 1,000 units an image, their brightness falling from 120 to 80 with the distance, as in a recording of the real game; `beam_test.ol` checks the dot, its minimum and the blanked beam.
+
+**The glow.** The beam is a spot with a glow, not a line a pixel wide. A dot, or a star (the enemy missiles are stars of eight lines of 200 to 300 units, about 4 pixels), drawn as a thin grey line is nearly invisible.
+`drawLine` (`vectrex.ol`) puts a soft disc (`GLOW_PX`, `GLOW_RADIUS`, `GLOW_SHARE`) and a brighter core under every line shorter than 6 pixels, text included, and the whole picture is drawn additively
+(`blendMode("add")`), so the glows of the lines of a star add up to one round spot. **The glow is an approximation: its size and strength were chosen to look like a recording of the console, not measured.**
 
 ## What is verified, and what is not
 

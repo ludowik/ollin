@@ -140,8 +140,8 @@ end
 ## drawn as a thin grey line it is nearly invisible (the shots of Fortress of Narzod are stars of 200 to 300 units, about 4 pixels). A line shorter than GLOW_PX on the
 ## screen gets a soft disc under it, and everything is drawn additively, as light is: the glows of the lines of a star add up to the dim round spot a screen shows.
 const GLOW_PX = 6
-const GLOW_RADIUS = 3
-const GLOW_SHARE = 0.45         ## the brightness of the glow, as a part of the brightness of the line
+const GLOW_RADIUS = 4
+const GLOW_SHARE = 0.5         ## the brightness of the glow, as a part of the brightness of the line
 global glowColors = []
 for b = 0, 127 do
     glowColors.push(Color(b / 127 * GLOW_SHARE))
@@ -157,6 +157,8 @@ func drawLine(ln, level, cx, cy, k)
         gfx.noStroke()
         gfx.fill(glowColors[level + 1])
         gfx.circle((x0 + x1) / 2, (y0 + y1) / 2, GLOW_RADIUS)
+        gfx.fill(lineColors[level + 1])
+        gfx.circle((x0 + x1) / 2, (y0 + y1) / 2, GLOW_RADIUS / 2)
     end
     gfx.stroke(lineColors[level + 1])
     gfx.line(x0, y0, x1, y1)
