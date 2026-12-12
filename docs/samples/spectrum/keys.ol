@@ -203,8 +203,6 @@ func typeLine(text)
     typeFragment(text)
 end
 
-global hostWord = ""            ## the letters typed on the host's keyboard that may be a keyword, which only the end of the word tells
-global hostWordAge = 0          ## frames since the last of them
 
 ## What the host's keyboard typed that no held key has covered: a character the host's keys do not hold is pressed for a few frames. A held key is followed by
 ## `keysTick` as long as it is down, which is what a game needs, so the character it types is not pressed a second time.

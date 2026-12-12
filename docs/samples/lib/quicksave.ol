@@ -8,8 +8,13 @@ import "keep.ol"
 global quick = nil              ## the state in memory, or nil
 global quickName = ""           ## the program the snapshot belongs to; none, and nothing is stored
 
+## The key of the store that keeps the snapshot of the program called `name`.
+func quickKeyOf(name)
+    return "snapshot " + name
+end
+
 func quickKey()
-    return "snapshot " + quickName
+    return quickKeyOf(quickName)
 end
 
 ## Whether a snapshot can be gone back to: one in memory, or else a valid one in the store for this program (`valid` is the function that says what is valid).

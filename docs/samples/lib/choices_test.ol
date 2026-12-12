@@ -58,4 +58,18 @@ check("in a tall area the list is not squeezed", th, 54)
 var ux, uy = choiceRect(9, nil)
 check("an ungrouped list keeps its places, whatever its length", uy, H * 0.32 + 8 * 68)
 
+## A phone held sideways: nine lines in three groups in 390 pixels. Every button stays on the screen, and the first starts under the subtitle (which stands at H * 0.14 + 40).
+W = 844
+H = 390
+CX = 422
+var phoneGroups = ["", "Demos", "Demos", "Demos", "Games", "Games", "Games", "Games", "Options"]
+var pfx, pfy, pfw, pfh = choiceRect(1, phoneGroups)
+check("the first button starts under the subtitle", pfy >= H * 0.14 + 40 + 8, true)
+var plx, ply, plw, plh = choiceRect(9, phoneGroups)
+check("the last button of nine ends on the screen", ply + plh <= H, true)
+check("and above the hint", ply + plh <= H - 50 + 0.001, true)
+var pmx, pmy, pmw, pmh = choiceRect(5, phoneGroups)
+check("every button can be touched where it is drawn", choiceAt(pmx + pmw / 2, pmy + pmh / 2, 9, phoneGroups), 5)
+check("a squeezed button is still as high as a line of text", pmh >= 14, true)
+
 print("choices: ALL GREEN")

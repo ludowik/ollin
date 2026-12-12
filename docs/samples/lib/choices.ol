@@ -6,7 +6,7 @@ import "gamekit.ol"
 import "area.ol"
 
 ## A list may be split in groups, each with a title over its first button: `groups` has the group of every entry ("" for none), and the lines
-## after a title are lower by the room of that title. Without `groups`, which is what a list of one kind has, there is no title.
+## after a title are lower by the room of that title. Without `groups` (nil) there is no title; the programs pass `choiceGroups(entries)`, which is never nil.
 const GROUP_ROOM = 30
 
 ## Whether the button `i` begins a group, which then has a title over it.
@@ -14,9 +14,12 @@ func startsGroup(i, groups)
     return groups <> nil and groups[i] <> "" and (i == 1 or groups[i] <> groups[i - 1])
 end
 
-## How the buttons of a grouped list are laid out: where the first begins and how much each pitch, height and title room is scaled. A long list is moved up a
-## little and squeezed, down to a little more than half, so that it ends above the hint instead of running off the area. A list with no groups is not
+## How the buttons of a grouped list are laid out: where the first begins and how much each pitch, height and title room is scaled. A long list is moved up
+## and squeezed so that it ends above the hint instead of running off the area: it goes no higher than under the subtitle, and it is squeezed as much as that needs
+## (down to 0.3, below which a button is too small to be a button), so that every line can be touched even on a phone held sideways. A list with no groups is not
 ## squeezed (its length is not known here).
+const SQUEEZE_LEAST = 0.3
+
 func choiceLayout(groups)
     var top = H * 0.32
     var scale = 1
@@ -28,11 +31,12 @@ func choiceLayout(groups)
             end
         end
         var floor = H - 50
+        var highest = math.max(H * 0.24, H * 0.14 + 52)        ## under the subtitle, which stands at H * 0.14 + 40
         if top + need > floor then
-            top = math.max(H * 0.24, floor - need)
+            top = math.max(highest, floor - need)
         end
         if top + need > floor then
-            scale = math.max(0.55, (floor - top) / need)
+            scale = math.max(SQUEEZE_LEAST, (floor - top) / need)
         end
     end
     return top, scale
@@ -101,6 +105,12 @@ func moveChoice(key, choice, count)
     return nil
 end
 
+## How much the buttons are squeezed, for the size of their text.
+func scaleOf(groups)
+    var top, scale = choiceLayout(groups)
+    return scale
+end
+
 ## `labels` are the texts of the buttons and `chosen` the one that stands out.
 func drawChoices(title, subtitle, labels, chosen, hint, groups)
     label(title, CX, H * 0.14, 32, palette.WHITE, "center")
@@ -117,7 +127,8 @@ func drawChoices(title, subtitle, labels, chosen, hint, groups)
         gfx.stroke(on and palette.WHITE or Color(0.5))
         gfx.rect(x, y, w, h, 12)
         gfx.noStroke()
-        label(labels[i], x + w / 2, y + h / 2, 22, on and palette.WHITE or Color(0.75), "center")
+        var size = math.clamp(40 * scaleOf(groups), 12, 22)
+        label(labels[i], x + w / 2, y + h / 2, size, on and palette.WHITE or Color(0.75), "center")
     end
     label(hint, CX, H - 24, 13, Color(1, 0.5), "center")
 end

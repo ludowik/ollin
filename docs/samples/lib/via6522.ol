@@ -132,7 +132,7 @@ func shiftsOut()
 end
 
 ## CB2: the shift register's output while it shifts, else what PCR makes of it (110 low, 111 high; the input modes read as high).
-## viaCb2 and viaCa2 are the reference of the formulas written out in beamRun (beam.ol), which the tests of via_test.ol check.
+## viaCb2 and viaCa2 are the reference of the formulas written out in beamRun (beam.ol), which the tests of via6522_test.ol and of vectrex/beam_test.ol check.
 func viaCb2()
     if shiftsOut() then
         return viaCb2Out

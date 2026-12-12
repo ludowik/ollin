@@ -35,10 +35,10 @@ end
 
 ## The next size of RAM (or the one before, for `step` -1), kept for the next time.
 func changeMemory(step)
-    var at = RAM_SIZES.indexOf(ramKb)
-    ramKb = RAM_SIZES[(at - 1 + step) % #RAM_SIZES + 1]
+    ramKb = ramSizeAfter(ramKb, step)
     data.set(MEMORY_KEY, ramKb)
     refreshEntries()
+    changedAt = elapsedTime
 end
 
 func keepRom(bytes)
@@ -347,7 +347,9 @@ func press(id, x, y)
             pressKey(k[2], true)
         end
     elseif k[2] == "shift" then
-        shiftLatched = not shiftLatched
+        if firstThisFrame("shift") then
+            shiftLatched = not shiftLatched
+        end
     else
         holding[id] = [k[2], shiftLatched]
         pressKey(k[2], true)

@@ -22,7 +22,6 @@ const BORDCR = 0x5C48           ## the system variable the ROM puts the border f
 global tapeBytes = nil          ## the .TAP file in the drive (an array of bytes), or nil
 global tapeBlocks = []          ## where each block starts in it: its first byte (the flag), and its length
 global tapePos = 1              ## the next block (1-based)
-global tapeLibrary = nil        ## function(name) -> the bytes of a program of that name, or nil
 global tapeWritten = nil        ## function(name, bytes): a program was saved
 global recBlocks = []           ## what a SAVE has sent so far: one array of bytes (flag, data, parity) per block
 
@@ -81,6 +80,7 @@ end
 
 ## Ends a routine of the tape as the ROM's end of it does, and returns to its caller.
 func tapeReturn()
+    beeperEdge(totalCycles, 0)
     border = (read8(BORDCR) >> 3) & 7
     iff1 = 1
     iff2 = 1

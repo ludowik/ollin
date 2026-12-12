@@ -30,7 +30,7 @@ func menuEntries()
     var shown = 0
     for i = #names, 1, -1 do
         if shown < MAX_SAVED_IN_MENU then
-            list.push(["{names[i]} (saved)", "", "Saved", names[i]])
+            list.push([savedLabel(names[i]), "", "Saved", names[i]])
             shown += 1
         end
     end
