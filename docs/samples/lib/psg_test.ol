@@ -444,6 +444,9 @@ bad = psgState()
 bad.toneA = 5
 check("a tone level out of its range is not valid", psgStateValid(bad), false)
 bad = psgState()
+bad.latch = 200
+check("a latched register that is not one of the 16 is not valid", psgStateValid(bad), false)
+bad = psgState()
 bad.hpIn = "x"
 check("a filter value that is not a number is not valid", psgStateValid(bad), false)
 

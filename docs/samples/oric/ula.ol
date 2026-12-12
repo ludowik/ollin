@@ -62,14 +62,19 @@ func markAll()
     end
 end
 
-func ulaReset()
-    vidFrames = 0
-    vidFlashPhase = 0
+## Every line is drawn again from nothing: none is taken to be as it was, and what the lines before it left in force (the mode, the flashing) is forgotten.
+func ulaRedrawAll()
     markAll()
     for i = 1, SCREEN_H do
         vidModeOut[i] = 2
         vidFlash[i] = false
     end
+end
+
+func ulaReset()
+    vidFrames = 0
+    vidFlashPhase = 0
+    ulaRedrawAll()
 end
 
 ## A write at `a`, in the RAM the video reads (bus.ol): the lines that show that byte are drawn again. A byte of a character set (or of the

@@ -338,7 +338,9 @@ check("so there is nothing to go back to", quickLoad(), false)
 var reference = snapshotRun()
 runFrames(300)
 check("the program went on and printed its sum", onScreen("500500"), true)
+recBytes = [1, 2, 3]
 check("a snapshot can be gone back to", quickLoad(), true)
+check("a CSAVE in progress is forgotten", #recBytes, 0)
 check("and the sum is not on the screen yet", onScreen("500500"), false)
 runFrames(40)
 check("the machine goes on exactly as it did the first time", fingerprint(), reference)
@@ -368,6 +370,16 @@ stored.machine.via.t1 = "x"
 data.set(quickKey(), stored)
 quick = nil
 check("neither is one with a timer that is not a number", hasQuick(), false)
+stored.machine.via.t1 = 5
+stored.machine.via.total += 5000000
+data.set(quickKey(), stored)
+quick = nil
+check("nor one whose console clock is far ahead of the VIA's", hasQuick(), false)
+stored.machine.via.total -= 5000000
+stored.frameClock = 1 << 30
+data.set(quickKey(), stored)
+quick = nil
+check("nor one with more cycles waiting for a frame than a frame holds", hasQuick(), false)
 quickForget()
 check("forgetting it empties the store", data.get(quickKey()), nil)
 quickOpen("")

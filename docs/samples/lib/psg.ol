@@ -394,7 +394,7 @@ end
 func psgStateValid(s)
     return isShaped(s, ["envAlt", "envHold", "envHolding"],
         {clock: [0, 1 << 60], countA: [0, 0xFFFFFF], countB: [0, 0xFFFFFF], countC: [0, 0xFFFFFF], toneA: [0, 1], toneB: [0, 1], toneC: [0, 1], noiseCount: [0, 0xFFFFFF],
-         lfsr: [0, 0x1FFFF], envCount: [0, 0xFFFFFFF], envStep: [0, 15], envAttack: [0, 15], latch: [0, 255], bus: [0, 255]}, {hpIn: [-1000, 1000], hpOut: [-1000, 1000]})
+         lfsr: [0, 0x1FFFF], envCount: [0, 0xFFFFFFF], envStep: [0, 15], envAttack: [0, 15], latch: [0, 15], bus: [0, 255]}, {hpIn: [-1000, 1000], hpOut: [-1000, 1000]})
         and isBytes(s.regs, 16)
 end
 

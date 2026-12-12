@@ -49,6 +49,7 @@ end
 
 func machineStateValid(s)
     return typeof(s) == "map" and cpuStateValid(s.cpu) and viaStateValid(s.via) and psgStateValid(s.psg) and beamStateValid(s.beam) and isBytes(s.ram, RAM_SIZE)
+        and s.via.total - s.psg.clock >= 0 and s.via.total - s.psg.clock <= VIA_MAX_LAG
 end
 
 ## Puts the console back as `machineState` gave it (valid: `machineStateValid`), on the cartridge that is in the slot.

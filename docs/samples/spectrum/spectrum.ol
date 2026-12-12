@@ -57,6 +57,8 @@ func setup()
     gfx.antialias(false)
     requireFile(ROM_FILE, keepRom)
     onActivate = startProgram
+    snapshotSave = quickSave
+    snapshotLoad = quickLoad
     entries = menuEntries()
     machineReset()
     audioOut = sound.stream(AUDIO_RATE)
@@ -349,28 +351,11 @@ func release(id)
     end
 end
 
-func takeSnapshot()
-    quickSave()
-    showNotice("snapshot kept - F9 goes back to it")
-end
-
-func goBackToSnapshot()
-    if quickLoad() then
-        showNotice("back to the snapshot")
-    else
-        showNotice("no snapshot yet - F8 takes one")
-    end
-end
-
 func keyboard.pressed(key)
     if menuKey(key, ["tab"]) or not playing() then
         return
     end
-    if key == "f8" then
-        takeSnapshot()
-    elseif key == "f9" then
-        goBackToSnapshot()
-    end
+    snapshotKey(key)
 end
 
 func keyboard.typed(text)
