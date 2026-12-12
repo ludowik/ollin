@@ -320,9 +320,13 @@ func press(id, x, y)
             pressKey(k[2], true)
         end
     elseif k[2] == "shift" then
-        capsLatched = not capsLatched
+        if firstThisFrame("caps") then
+            capsLatched = not capsLatched
+        end
     elseif k[2] == "symbol" then
-        symLatched = not symLatched
+        if firstThisFrame("symbol") then
+            symLatched = not symLatched
+        end
     else
         holding[id] = [k[2], capsLatched, symLatched]
         pressKey(k[2], true)

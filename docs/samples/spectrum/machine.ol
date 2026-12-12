@@ -18,7 +18,6 @@ import "../lib/z80.ol"
 import "beeper.ol"
 
 const CPU_HZ = 3500000
-const LINE_T = 224
 const FRAME_T = 69888           ## 312 lines
 const INT_T = 32                ## how long the interrupt is held at the start of a frame
 
@@ -93,7 +92,6 @@ func endFrame()
     end
 end
 
-## Runs instructions until at least `budget` T-states have gone by; returns the T-states actually run.
 ## One instruction, or the machine's own version of a routine of the ROM.
 func stepOne()
     if regPC < 0x600 and trapTab[regPC + 1] and trapHook <> nil then

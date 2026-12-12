@@ -19,7 +19,6 @@ func visibleH()
 end
 
 global keysHidden = false
-global keysToggledAt = -1       ## when the button last acted (elapsedTime)
 
 func isLandscape()
     return W > H
@@ -39,14 +38,23 @@ func hideKeysAt(x, y)
     return isLandscape() and inRect(x, y, hideKeysRect())
 end
 
-## Touching the button: the keys go away, or come back. A touch on a single finger comes as a touch and as a click both, in the same frame: the second
-## would undo the first, so a toggle in a frame that has already had one is ignored.
-func hideKeysToggle()
-    if elapsedTime == keysToggledAt then
-        return
+global actedAt = {}             ## name -> when it last acted (elapsedTime)
+
+## Whether the key or button `name` has not yet acted in this frame, and from now on it has. A touch on a single finger comes as a touch and as a click both,
+## in the same frame: a key that toggles (SHIFT, CAPS, SYM, the button that puts the keys away) would be undone by the second, so it acts only for the first.
+func firstThisFrame(name)
+    if actedAt[name] == elapsedTime then
+        return false
     end
-    keysToggledAt = elapsedTime
-    keysHidden = not keysHidden
+    actedAt[name] = elapsedTime
+    return true
+end
+
+## Touching the button: the keys go away, or come back.
+func hideKeysToggle()
+    if firstThisFrame("hide keys") then
+        keysHidden = not keysHidden
+    end
 end
 
 func drawHideKeys()

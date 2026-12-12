@@ -383,4 +383,10 @@ quickForget()
 check("forgetting it empties the store", data.get(quickKey()), nil)
 quickOpen("")
 
+## ── The size of RAM the menu offers ──────────────────────────────────────────────────────────────────────────────────────────
+check("the next size after 1 KB is 16", ramSizeAfter(1, 1), 16)
+check("the next after 48 goes round to 1", ramSizeAfter(48, 1), 1)
+check("the one before 16 is 1", ramSizeAfter(16, -1), 1)
+check("the one before 1 goes round to 48 (it was an index of 0)", ramSizeAfter(1, -1), 48)
+
 print("zx81: ALL GREEN")

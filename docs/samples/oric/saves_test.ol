@@ -76,6 +76,24 @@ check("the oldest went first", savedTape("P1"), nil)
 check("and the newest is there", savedTape("P{MAX_SAVED + 3}") <> nil, true)
 check("their keys went with them", data.get(TAPE_KEY + "P3"), nil)
 
+## The snapshot of the machine that ran a saved program goes with the program: when it is forgotten, replaced by a new save of its name, or pushed out by the limit.
+clean()
+saveTape("KEEPS", tapeOf("KEEPS", 2))
+data.set(quickKeyOf(savedLabel("KEEPS")), {any: "state"})
+forgetTape("KEEPS")
+check("forgetting a program forgets its snapshot", data.get(quickKeyOf(savedLabel("KEEPS"))), nil)
+saveTape("AGAIN", tapeOf("AGAIN", 2))
+data.set(quickKeyOf(savedLabel("AGAIN")), {any: "state"})
+saveTape("AGAIN", tapeOf("AGAIN", 3))
+check("a new save of the name does not inherit the snapshot of the old", data.get(quickKeyOf(savedLabel("AGAIN"))), nil)
+clean()
+for i = 1, MAX_SAVED do
+    saveTape("Q{i}", tapeOf("Q{i}", 2))
+end
+data.set(quickKeyOf(savedLabel("Q1")), {any: "state"})
+saveTape("ONE MORE", tapeOf("ONE MORE", 2))
+check("the oldest program pushed out takes its snapshot with it", data.get(quickKeyOf(savedLabel("Q1"))), nil)
+
 clean()
 check("the test leaves no key behind", data.keys().len(), 0)
 

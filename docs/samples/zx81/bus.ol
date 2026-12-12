@@ -21,6 +21,11 @@ global ioOut = nil            ## function(port, byte)
 
 const ROM_SIZE = 0x2000
 const RAM_SIZES = [1, 16, 32, 48]
+## The size of RAM after `kb` in the list, `step` places on (1 or -1), going round.
+func ramSizeAfter(kb, step)
+    return RAM_SIZES[(RAM_SIZES.indexOf(kb) - 1 + step + #RAM_SIZES) % #RAM_SIZES + 1]
+end
+
 const UNPOPULATED = 0xFF           ## what the bus gives where there is nothing (the 32 KB pack stops at BFFF)
 
 ## The ZX81: ROM at 0000 and 2000, `ramKb` KB of RAM from 4000, the half below 8000 seen again above it.

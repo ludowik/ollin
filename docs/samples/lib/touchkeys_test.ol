@@ -23,6 +23,14 @@ W = 800
 H = 400
 assert(keysCollapsed(), "and the choice is remembered when the phone is turned back")
 
+## A key that toggles acts once in a frame: a touch comes as a touch and as a click, and the second would undo the first.
+elapsedTime += 1
+assert(firstThisFrame("shift"), "the first time in a frame a key acts")
+assert(not firstThisFrame("shift"), "the second time, in the same frame, it does not")
+assert(firstThisFrame("caps"), "another key does")
+elapsedTime += 1
+assert(firstThisFrame("shift"), "in the next frame the key acts again")
+
 ## The home bar and the notch are given up: the keys sit above the one and inside the others, and the button keeps clear of the notch.
 assert(not keyboardUp() and visibleH() == H, "with no margins and no system keyboard the keys have the whole height")
 window = {safeLeft: 47, safeRight: 47, safeBottom: 21}

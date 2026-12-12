@@ -204,7 +204,9 @@ func press(id, x, y)
     elseif b[1] == "MENU" then
         backToMenu()
     elseif b[1] == "CAPS" then
-        toggleCaps()
+        if firstThisFrame("caps") then
+            toggleCaps()
+        end
     elseif b[1] == "F8" then
         takeSnapshot()
     elseif b[1] == "F9" then

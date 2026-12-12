@@ -40,7 +40,7 @@ func psgSetClock(hz, cutHz)
     psgHighPass = math.exp(-math.TAU * cutHz / psgRate)
 end
 
-psgSetClock(1500000, 90)          ## the sum of three channels at full level is 3: scaled so that the step it makes when the coupling sees it first is 1
+psgSetClock(1500000, 90)          ## the Vectrex's clock and cut, until a machine tells the chip its own
 
 ## The 16 volume levels: steps of 3 dB, 2^((level - 15) / 2) with level 0 silent, as figure 9 of the data manual draws them (1 V, 0.707, 0.5,
 ## 0.354, 0.25, 0.177, 0.125...). A real chip's converter is not exactly this: it is the nominal curve, not a measurement.

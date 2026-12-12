@@ -76,7 +76,7 @@ end
 const TOUCH_BUTTONS = ["MENU", "F9", "F8"]
 
 func touchButtonRect(n)
-    return W - 78 - (n - 1) * 72, 10, 68, 32
+    return W - safeRight() - 78 - (n - 1) * 72, 10, 68, 32
 end
 
 ## The button of the corner that a point is on, by its name, or nil.
@@ -204,7 +204,7 @@ func draw()
     if running() then
         drawBeam()
         drawPad()
-        drawSpeed(touchSeen and W - 84 - 144 or W - 4)
+        drawSpeed(touchSeen and W - safeRight() - 84 - 144 or W - 4)
         if touchSeen then
             for n = 1, #TOUCH_BUTTONS do
                 var x, y, w, h = touchButtonRect(n)

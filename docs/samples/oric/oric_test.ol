@@ -384,6 +384,26 @@ quickForget()
 check("forgetting it empties the store", data.get(quickKey()), nil)
 quickOpen("")
 
+## ── The page of the chips: the VIA is at 0300-030F and the rest is the open bus ──────────────────────────────────────────────────
+boot(nil)
+runFrames(60)
+viaWrite(REG_IER, 0xC0)
+var ierBefore = viaIer
+ioWrite(0x33E, 0x7F)
+check("a write to the rest of the page does not reach the VIA's registers", viaIer, ierBefore)
+check("a read there gives the open bus", ioRead(0x314), OPEN_BUS)
+
+## ── The ROM's byte routine leaves the flags it leaves: N follows bit 7 of the byte ──────────────────────────────────────────────
+tapeBytes = [0x80, 0x01]
+tapePos = 1
+fN = 0
+regPC = READBYTE
+check("the trap for the byte routine is the machine's own", trapHook(READBYTE) <> nil, true)
+check("a byte with bit 7 sets N", fN, 1)
+trapHook(READBYTE)
+check("and one without clears it", fN, 0)
+tapeBytes = nil
+
 ## The menu lists what was saved, the newest first, after the programs that come with the example.
 for name in savedNames() do
     forgetTape(name)

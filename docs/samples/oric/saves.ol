@@ -3,6 +3,7 @@
 ## list of names, oldest first, under "tapes". A new save of a name replaces the old one, and the oldest are forgotten past MAX_SAVED.
 
 import "tape.ol"
+import "../lib/quicksave.ol"
 
 const INDEX_KEY = "tapes"
 const TAPE_KEY = "tape."
@@ -55,8 +56,20 @@ func savedNames()
     return found
 end
 
-func forgetTape(name)
+## The name of the line of the menu for the saved program `name`, which is also the name its snapshot is kept under.
+func savedLabel(name)
+    return "{name} (saved)"
+end
+
+## Throws away what is kept for the program saved under `name`: the program, and the snapshot of the machine that ran it (a program saved again under the
+## name would otherwise start from the memory of the old one, and the store would fill with snapshots of programs that are gone).
+func dropTape(name)
     data.delete(TAPE_KEY + name)
+    data.delete(quickKeyOf(savedLabel(name)))
+end
+
+func forgetTape(name)
+    dropTape(name)
     var kept = []
     for n in savedNames() do
         if n <> name then
@@ -76,7 +89,7 @@ func saveTape(name, bytes)
     var names = savedNames()
     names.push(name)
     while #names > MAX_SAVED do
-        data.delete(TAPE_KEY + names.dequeue())
+        dropTape(names.dequeue())
     end
     data.set(TAPE_KEY + name, bytesToHex(bytes))
     data.set(INDEX_KEY, names)

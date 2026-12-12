@@ -43,7 +43,14 @@ func portsChanged()
     updateKeyLine()
 end
 
+## The VIA is at 0300-030F and nothing else answers in the page: the rest is for expansions, and a program that probes it (for a disk controller) gets the open bus.
+const VIA_END = 0x0310
+const OPEN_BUS = 0xFF
+
 func ioReadVia(a)
+    if a >= VIA_END then
+        return OPEN_BUS
+    end
     if (a & 0xF) == 0 then
         updateKeyLine()
     end
@@ -53,6 +60,9 @@ func ioReadVia(a)
 end
 
 func ioWriteVia(a, v)
+    if a >= VIA_END then
+        return
+    end
     viaWrite(a & 0xF, v)
     portsChanged()
     irqLine = viaIrq()
