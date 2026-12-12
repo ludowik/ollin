@@ -314,8 +314,8 @@ func fastSession(fast)
 end
 
 var slow = fastSession(false)
-var quick = fastSession(true)
-check("the key-wait skip changes nothing the machine can tell", quick, slow)
+var skipping = fastSession(true)
+check("the key-wait skip changes nothing the machine can tell", skipping, slow)
 check("the session printed the product", onScreen("42"), true)
 
 ## ── A snapshot at any moment ─────────────────────────────────────────────────────────────────────────────────────────────────────
