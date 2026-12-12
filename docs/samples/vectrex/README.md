@@ -34,9 +34,11 @@ keep up flickers on the real console as well: Berzerk with many robots redraws e
 was drawn; now it fades, and the brightness of the whole picture changes from one image to the next by 12 % on average (90 % of the images: under 21 %) instead of 26 % (52 %), measured on Berzerk
 with many robots. The flicker is reduced, not removed, and a moving shape leaves a faint trail for a frame or two. `beam_test.ol` checks the ghosts' bookkeeping (which are kept, which are dropped, their brightness).
 
-A shot, a spark or a star is a vector of a few units (Fortress of Narzod draws its shots as lines of 56 to 74 units, in a screen 33,000 units wide: about one pixel). On the console the beam has a size,
-so such a vector is a visible spot; drawn as a line two pixels wide and one long it was not seen at all. `drawLine` (`vectrex.ol`) therefore draws any line shorter than `SPOT_PX` pixels on the screen as a small
-disc, ghosts included. Checked in the browser: the shots of the ship and of the enemies appear.
+A shot, a spark or a star is a vector of a few units (the shots of Fortress of Narzod are stars of eight lines of 200 to 300 units, in a screen 33,000 units wide: about 4 pixels). On a screen the beam is a spot with
+a glow, so such a thing is a small round light, as in a recording of the real console; drawn as a thin grey line it was nearly invisible. `drawLine` (`vectrex.ol`) therefore puts a soft disc (`GLOW_PX`,
+`GLOW_RADIUS`, `GLOW_SHARE`) under every line shorter than 6 pixels, text included, and the whole picture is drawn additively (`blendMode("add")`), so the glows of the lines of a star add up to one round spot.
+**The glow is an approximation: its size and strength were chosen to look like a recording of the console, not measured.** What the game draws was checked on the beam data: the enemy missiles are
+these stars. A shot of the ship drawn as a line going up the corridor was not found in the beam data (the sound and the score show that the shots exist); that is not explained.
 
 ## What is verified, and what is not
 

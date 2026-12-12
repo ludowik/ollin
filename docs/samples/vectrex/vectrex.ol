@@ -136,25 +136,30 @@ for b = 0, 127 do
     lineColors.push(Color(b / 127))
 end
 
-## A line that is shorter than this on the screen (in pixels) is a spot of light: a game draws a shot or a spark as a few units of beam, and the beam itself has a size, so the
-## spot is drawn as a small disc. A line of two pixels wide and a pixel long was not seen at all.
-const SPOT_PX = 3
-const SPOT_RADIUS = 2
+## The beam is a spot of light with a size and a glow, not a line a pixel wide. A long line hides that; a shot, a spark or a letter is a few units of beam, and
+## drawn as a thin grey line it is nearly invisible (the shots of Fortress of Narzod are stars of 200 to 300 units, about 4 pixels). A line shorter than GLOW_PX on the
+## screen gets a soft disc under it, and everything is drawn additively, as light is: the glows of the lines of a star add up to the dim round spot a screen shows.
+const GLOW_PX = 6
+const GLOW_RADIUS = 3
+const GLOW_SHARE = 0.45         ## the brightness of the glow, as a part of the brightness of the line
+global glowColors = []
+for b = 0, 127 do
+    glowColors.push(Color(b / 127 * GLOW_SHARE))
+end
 
-## One line of the beam, `level` being its brightness (1 to 127): a line, or a disc if it is too short to be seen as one.
+## One line of the beam, `level` being its brightness (1 to 127).
 func drawLine(ln, level, cx, cy, k)
     var x0 = cx + ln[1] * k
     var y0 = cy - ln[2] * k
     var x1 = cx + ln[3] * k
     var y1 = cy - ln[4] * k
-    if math.abs(x1 - x0) + math.abs(y1 - y0) < SPOT_PX then
+    if math.abs(x1 - x0) + math.abs(y1 - y0) < GLOW_PX then
         gfx.noStroke()
-        gfx.fill(lineColors[level + 1])
-        gfx.circle((x0 + x1) / 2, (y0 + y1) / 2, SPOT_RADIUS)
-    else
-        gfx.stroke(lineColors[level + 1])
-        gfx.line(x0, y0, x1, y1)
+        gfx.fill(glowColors[level + 1])
+        gfx.circle((x0 + x1) / 2, (y0 + y1) / 2, GLOW_RADIUS)
     end
+    gfx.stroke(lineColors[level + 1])
+    gfx.line(x0, y0, x1, y1)
 end
 
 func drawBeam()
@@ -162,6 +167,7 @@ func drawBeam()
     var k = w / SCREEN_W
     var cx = left + w / 2
     var cy = top + h / 2
+    gfx.blendMode("add")
     gfx.strokeSize(2)
     for g in beamGhosts do
         var factor = ghostFactor(beamTime - g[1])
