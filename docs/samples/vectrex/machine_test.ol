@@ -88,8 +88,8 @@ func session(fast)
 end
 
 var general = session(false)
-var quick = session(true)
-check("the same session run both ways ends alike", quick, general)
+var skipping = session(true)
+check("the same session run both ways ends alike", skipping, general)
 assert(skippedCycles > 0, "the session skipped waiting loops")
 
 print("vectrex machine: ALL GREEN")
