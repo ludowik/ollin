@@ -89,6 +89,22 @@ a word back until a non-letter or a short pause ends it. Backspace is SHIFT and 
 touch screen the keys of the machine are on the screen, with the keywords written on them (blue) and what SHIFT gives (orange); SHIFT latches for
 one key; KBD raises the system keyboard instead, which gives the picture the room (`keyboard.covered`).
 
+## A snapshot at any moment
+
+F8 keeps the machine as it is (`quickSave`, `session.ol`) and F9 puts it back (`quickLoad`): the program goes on from there, and a message over the picture says which happened. The
+snapshot is the state of the processor, of the RAM that is plugged in, of the video's counters (the line, the NMI generator, the vertical sync) and the two pictures (`machineState`,
+`machine.ol`), with the text the session still has to type and where the tape was; the picture is drawn again whole after F9. The ROM is not in it, and neither are the keys. It is kept under
+the name of the program and of the RAM it runs with (a snapshot made with 16 KB is not offered to a run with 48). A program loaded by name from the saved ones is not looked for again.
+
+The snapshot is also put in the browser's store (the `data` module), one per program, so that a later run of the same program goes back to it with F9. What is read back is only
+trusted when it has the shape of a snapshot (every field there, in its range, the RAM of the right size): the store is written by a program and can be edited by anyone, and a state of the
+wrong shape would stop the machine. The store belongs to this browser on this device (it does not follow the user to another, and clearing the site's data removes it). On a touch screen the
+F8 and F9 buttons do the same. It takes about 65 KB in the store.
+
+`zx81_test.ol` checks that a snapshot taken while a BASIC program runs goes on exactly as the first time (the same registers, memory, clock and picture after the same number of images, and
+again after a second return), and that what the BASIC held (a variable) is back after F9.
+
+
 ## Speed
 
 The machine has to run at 3.25 million T-states a second. Two things used to take most of the time and are now done in one go, in `machine.ol`, which gave

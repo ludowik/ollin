@@ -162,3 +162,32 @@ func machineRun(budget)
     psgRun(totalCycles)
     return totalCycles - start
 end
+
+## ── The state, for a snapshot of the machine ─────────────────────────────────────────────────────────────────────────────────────
+
+## The machine as it is: the processor, the VIA (with the clock), the sound chip and the RAM. The ROM is not part of it, and neither are the keys, which are
+## read again.
+func machineState()
+    var ram = []
+    for i = 1, ROM_BASE do
+        ram.push(mem[i])
+    end
+    return {cpu: cpuState(), via: viaState(), psg: psgState(), ram: ram}
+end
+
+func machineStateValid(s)
+    return typeof(s) == "map" and cpuStateValid(s.cpu) and viaStateValid(s.via) and psgStateValid(s.psg) and isBytes(s.ram, ROM_BASE)
+end
+
+## Puts the machine back as `machineState` gave it (valid: `machineStateValid`), with the ROM it has.
+func machineRestore(s)
+    for i = 1, ROM_BASE do
+        mem[i] = s.ram[i]
+    end
+    cpuRestore(s.cpu)
+    viaRestore(s.via)
+    psgRestore(s.psg)
+    irqLine = viaIrq()
+    clearKeys()
+    findKeyWait()
+end

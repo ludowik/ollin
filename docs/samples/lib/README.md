@@ -58,8 +58,8 @@ events to them by hand.
 ## emushell.ol — the program of an emulator
 
 What the Oric, the ZX81 and the Vectrex share in the file that shows them: the menu and its choice, the screen of an error, the way back to the
-menu, the keys and the taps that act on them (`menuKey`, `menuTap`), a message over the picture, and one image of the machine under the speed
-meter (`runMachine`). The program keeps its picture, its own keys and what starting a line does.
+menu, the keys and the taps that act on them (`menuKey`, `menuTap`), a message over the picture, the keys F8 and F9 of the snapshots (`snapshotKey`), and one image of the machine
+under the speed meter (`runMachine`). The program keeps its picture, its own keys and what starting a line does.
 
 ### Wiring it
 
@@ -69,3 +69,11 @@ menu, and `afterRun` if the machine has something to do in the time of an image 
 `mouse.pressed`, `touch.pressed`, `draw`, `update`) stay in the program, which calls `menuKey(key, backKeys)` and `menuTap(x, y)` first and
 handles what they leave: both return whether they took the key or the tap. A program must not declare a function with the name of one of the
 shell's (`drawMenu`, `backToMenu`…): the later declaration replaces the other, and a `drawMenu` that calls `drawMenu` calls itself.
+
+## quicksave.ol — a snapshot at any moment
+
+What the four emulators (Spectrum, Oric, ZX81, Vectrex) share in the snapshots F8 keeps and F9 goes back to: the snapshot in memory (`quick`) and in the browser's store under the name of the
+program (`quickName`, `quickKey`, `quickKeep`, `quickForget`, `quickOpen`), and the check that a state read back from the store can be trusted (`quickHas(valid)`, which gives back the one in memory or else
+a valid one of the store; `isShaped`, `isBytes`, `isWholes`, on top of `keep.ol`). What a machine is made of is its own: each session writes `quickSave()` (`quickKeep(machineState())`), `quickLoad()` and
+`quickValid`, and sets `snapshotSave` and `snapshotLoad` of the shell. The chips that two machines share write their own state: `viaState`/`viaRestore`/`viaStateValid` (`via6522.ol`), the same three for
+`psgState` (`psg.ol`) and `cpuState` (`z80.ol`; the 6502 and the 6809 have theirs beside the processor). A state is a map of numbers, booleans and arrays of bytes, so that it goes through `data` as it is.

@@ -341,6 +341,35 @@ func cpuReset()
     regPC = read16(0xFFFC)
 end
 
+## ── The state, for a snapshot of the machine ─────────────────────────────────────────────────────────────────────────────────
+
+## The processor as it is: its registers, its flags and the lines it is waiting on.
+func cpuState()
+    return {a: regA, x: regX, y: regY, s: regS, pc: regPC, n: fN, v: fV, d: fD, i: fI, z: fZ, c: fC, irq: irqLine, nmi: nmiPending}
+end
+
+## Whether `s` is what `cpuState` gives, as far as a program can tell.
+func cpuStateValid(s)
+    return isShaped(s, ["irq", "nmi"], {a: [0, 255], x: [0, 255], y: [0, 255], s: [0, 255], pc: [0, 0xFFFF], n: [0, 1], v: [0, 1], d: [0, 1], i: [0, 1], z: [0, 1], c: [0, 1]}, {})
+end
+
+## Puts the processor back as `cpuState` gave it (valid: `cpuStateValid`).
+func cpuRestore(s)
+    regA = s.a
+    regX = s.x
+    regY = s.y
+    regS = s.s
+    regPC = s.pc
+    fN = s.n
+    fV = s.v
+    fD = s.d
+    fI = s.i
+    fZ = s.z
+    fC = s.c
+    irqLine = s.irq
+    nmiPending = s.nmi
+end
+
 ## The flags as the byte the processor pushes: bit 5 always set, bit 4 (B) as the caller says.
 func packFlags(b)
     return (fN << 7) | (fV << 6) | 0x20 | b | (fD << 3) | (fI << 2) | (fZ << 1) | fC

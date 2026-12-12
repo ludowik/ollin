@@ -417,4 +417,34 @@ end
 assert(loudShare(40) > 0.9, "a tone of 2.3 kHz is heard throughout")
 assert(loudShare(4095) < 0.3, "a tone of 23 Hz is only heard for a few milliseconds after each edge: {loudShare(4095)}")
 
+## ── The state, for a snapshot ────────────────────────────────────────────────────────────────────────────────────────────────────
+psgReset()
+psgRegs[1] = 100
+psgRegs[PSG_REG_MIXER + 1] = 0x38
+psgRegs[9] = 15
+psgDerive()
+psgRun(32 * 5000)
+var saved = psgState()
+check("a state of the chip is valid", psgStateValid(saved), true)
+psgRun(32 * 5000 + 32 * 777)
+var wantedLfsr = psgLfsr
+var wantedCount = psgCountA
+psgReset()
+psgRestore(saved)
+check("the registers are put back", psgRegs[1], 100)
+check("and the periods worked out again", psgPeriodA, 100)
+psgRun(32 * 5000 + 32 * 777)
+check("the chip goes on the same way: the counters", psgCountA, wantedCount)
+check("and the noise", psgLfsr, wantedLfsr)
+check("the saved registers are a copy", saved.regs <> psgRegs, true)
+var bad = psgState()
+bad.regs = [1, 2, 3]
+check("registers that are not 16 bytes are not valid", psgStateValid(bad), false)
+bad = psgState()
+bad.toneA = 5
+check("a tone level out of its range is not valid", psgStateValid(bad), false)
+bad = psgState()
+bad.hpIn = "x"
+check("a filter value that is not a number is not valid", psgStateValid(bad), false)
+
 print("psg: ALL GREEN")

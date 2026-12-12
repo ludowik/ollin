@@ -21,6 +21,8 @@ global notice = ""              ## a short message over the picture, for NOTICE_
 global noticeUntil = 0
 global onActivate = nil         ## function(i): what choosing the entry `i` of the menu does
 global afterRun = nil           ## function(): called after the machine has run an image, in the time the speed meter counts
+global snapshotSave = nil       ## function(): keeps the machine as it is (the program's, with lib/quicksave.ol)
+global snapshotLoad = nil       ## function() -> bool: puts the kept one back, false when there is none
 
 ## ── Files ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -68,6 +70,38 @@ end
 func showNotice(text)
     notice = text
     noticeUntil = elapsedTime + NOTICE_SECONDS
+end
+
+## ── Snapshots ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+## Keeps the machine as it is, with a word on the screen.
+func takeSnapshot()
+    snapshotSave()
+    showNotice("snapshot kept - F9 goes back to it")
+end
+
+## Puts the kept snapshot back, or says there is none.
+func goBackToSnapshot()
+    if snapshotLoad() then
+        showNotice("back to the snapshot")
+    else
+        showNotice("no snapshot yet - F8 takes one")
+    end
+end
+
+## F8 keeps a snapshot and F9 goes back to it; whether `key` was one of them.
+func snapshotKey(key)
+    if snapshotSave == nil then
+        return false
+    end
+    if key == "f8" then
+        takeSnapshot()
+        return true
+    elseif key == "f9" then
+        goBackToSnapshot()
+        return true
+    end
+    return false
 end
 
 ## ── Inputs ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────

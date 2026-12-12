@@ -506,4 +506,34 @@ end
 check("the burst loop ran something in the trials", burstRan > 100000, true)
 check("and it agreed with step in all of them", burstTrials, 1500)
 
+## ── The state, for a snapshot ────────────────────────────────────────────────────────────────────────────────────────────────────
+cpuReset()
+rg[1] = 11
+rg[8] = 200
+rg2[3] = 33
+xy[2] = 0xABCD
+regSP = 0x7FF0
+regPC = 0x1234
+regR = 99
+iff1 = 1
+imMode = 2
+haltedFlag = true
+var saved = cpuState()
+check("a state of the processor is valid", cpuStateValid(saved), true)
+cpuReset()
+check("a reset forgets it", regPC <> 0x1234, true)
+cpuRestore(saved)
+check("putting it back restores the registers", "{rg[1]} {rg[8]} {rg2[3]} {xy[2]} {regSP} {regPC} {regR} {iff1} {imMode} {haltedFlag}", "11 200 33 43981 32752 4660 99 1 2 true")
+rg[1] = 0
+check("the state is a copy: changing the registers afterwards leaves it as it was", saved.rg[1], 11)
+var bad = cpuState()
+bad.pc = 0x10000
+check("a counter out of its range is not valid", cpuStateValid(bad), false)
+bad = cpuState()
+bad.rg = [1, 2, 3]
+check("registers that are not 8 bytes are not valid", cpuStateValid(bad), false)
+bad = cpuState()
+bad.halted = 1
+check("a flag that is not a boolean is not valid", cpuStateValid(bad), false)
+
 print("z80: ALL GREEN")

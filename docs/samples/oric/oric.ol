@@ -37,6 +37,7 @@ func startProgram(i)
             tape = file.read(entries[i][2])
         end
         powerOn(romBytes, tape)
+        quickOpen(entries[i][1])
         inMenu = false
     catch e
         problem = e
@@ -60,6 +61,8 @@ func setup()
     gfx.antialias(false)
     requireFile(ROM_FILE, keepRom)
     onActivate = startProgram
+    snapshotSave = quickSave
+    snapshotLoad = quickLoad
     entries = menuEntries()
     tapeLibrary = savedTape
     tapeWritten = programSaved
@@ -85,8 +88,9 @@ func paintLine(x, y, w, h, colour)
     gfx.rect(x, y, w, h)
 end
 
-## The controls for a touch screen, under the picture: two rows of keys the system keyboard has not, and the one that raises it.
-const ROW1 = [["KBD", ""], ["ESC", "escape"], ["CTRL", "ctrl"], ["DEL", "backspace"], ["RET", "return"], ["MENU", ""]]
+## The controls for a touch screen, under the picture: two rows of keys the system keyboard has not, the one that raises it, and F9 and F8, which go back to a snapshot and
+## keep one (the same keys of the keyboard).
+const ROW1 = [["KBD", ""], ["ESC", "escape"], ["CTRL", "ctrl"], ["DEL", "backspace"], ["RET", "return"], ["MENU", ""], ["F9", ""], ["F8", ""]]
 const ROW2 = [["<", "left"], ["^", "up"], ["v", "down"], [">", "right"], ["SPACE", "space"], ["CAPS", ""]]
 const ROWS = [ROW1, ROW2]
 
@@ -94,10 +98,10 @@ func stripHeight()
     return math.clamp(SIZE * 0.1, 40, 56)
 end
 
-## The rectangle of button `n` of row `row` (1 or 2): six cells to a row.
+## The rectangle of button `n` of row `row` (1 or 2): the row shares the width.
 func buttonRect(row, n)
     var left = safeLeft()
-    var cell = (W - left - safeRight()) / 6
+    var cell = (W - left - safeRight()) / #ROWS[row]
     var h = stripHeight()
     return left + (n - 1) * cell + 2, visibleH() - (3 - row) * h - 4, cell - 4, h - 4
 end
@@ -173,7 +177,7 @@ func draw()
             drawStrip()
         end
     elseif elapsedTime < 8 then
-        label("type on the keyboard; F2 is the caps lock, tab the program menu", CX, H - 16, 13, Color(1, 0.5), "center")
+        label("type on the keyboard; F2 is the caps lock, F8 and F9 keep and go back to a snapshot, tab the program menu", CX, H - 16, 13, Color(1, 0.5), "center")
     end
 end
 
@@ -201,6 +205,10 @@ func press(id, x, y)
         backToMenu()
     elseif b[1] == "CAPS" then
         toggleCaps()
+    elseif b[1] == "F8" then
+        takeSnapshot()
+    elseif b[1] == "F9" then
+        goBackToSnapshot()
     else
         holding[id] = b[2]
         pressKey(b[2], true)
@@ -220,8 +228,12 @@ func keyboard.pressed(key)
         forgetTape(entries[choice][4])
         entries = menuEntries()
         choice = math.min(choice, #entries)
-    elseif not menuKey(key, ["tab"]) and key == "f2" then
-        toggleCaps()
+    elseif not menuKey(key, ["tab"]) then
+        if key == "f2" then
+            toggleCaps()
+        else
+            snapshotKey(key)
+        end
     end
 end
 

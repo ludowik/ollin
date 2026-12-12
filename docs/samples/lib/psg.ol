@@ -26,6 +26,8 @@
 ## The chip is clocked by the console's processor clock on both machines, so it counts in console cycles; what a machine tells the chip is
 ## that clock's frequency in hertz, for the rate of the samples and for the cut of the high pass. Until it does, the Vectrex's apply.
 
+import "quicksave.ol"
+
 const PSG_CYCLES_PER_SAMPLE = 32
 const PSG_GAIN = 1 / 3          ## the sum of three channels at full level is 3: scaled so that the step it makes when the coupling sees it first is 1
 
@@ -377,4 +379,47 @@ func psgTake()
     psgHpIn = x1
     psgHpOut = y1
     return samples
+end
+
+## ── The state, for a snapshot of the machine ─────────────────────────────────────────────────────────────────────────────────────
+
+## The chip as it is: the registers and the running state. What was made of the sound so far (`psgOut`) is not part of it.
+func psgState()
+    return {regs: psgRegs.copy(), clock: psgClock, countA: psgCountA, countB: psgCountB, countC: psgCountC, toneA: psgToneA, toneB: psgToneB, toneC: psgToneC,
+            noiseCount: psgNoiseCount, lfsr: psgLfsr, envCount: psgEnvCount, envStep: psgEnvStep, envAttack: psgEnvAttack, envAlt: psgEnvAlt, envHold: psgEnvHold,
+            envHolding: psgEnvHolding, hpIn: psgHpIn, hpOut: psgHpOut, latch: psgLatch, bus: psgBus}
+end
+
+## Whether `s` is what `psgState` gives, as far as a program can tell.
+func psgStateValid(s)
+    return isShaped(s, ["envAlt", "envHold", "envHolding"],
+        {clock: [0, 1 << 60], countA: [0, 0xFFFFFF], countB: [0, 0xFFFFFF], countC: [0, 0xFFFFFF], toneA: [0, 1], toneB: [0, 1], toneC: [0, 1], noiseCount: [0, 0xFFFFFF],
+         lfsr: [0, 0x1FFFF], envCount: [0, 0xFFFFFFF], envStep: [0, 15], envAttack: [0, 15], latch: [0, 255], bus: [0, 255]}, {hpIn: [-1000, 1000], hpOut: [-1000, 1000]})
+        and isBytes(s.regs, 16)
+end
+
+## Puts the chip back as `psgState` gave it (valid: `psgStateValid`): the sound that was not taken yet is forgotten.
+func psgRestore(s)
+    psgRegs = s.regs.copy()
+    psgClock = s.clock
+    psgOut = []
+    psgCountA = s.countA
+    psgCountB = s.countB
+    psgCountC = s.countC
+    psgToneA = s.toneA
+    psgToneB = s.toneB
+    psgToneC = s.toneC
+    psgNoiseCount = s.noiseCount
+    psgLfsr = s.lfsr
+    psgEnvCount = s.envCount
+    psgEnvStep = s.envStep
+    psgEnvAttack = s.envAttack
+    psgEnvAlt = s.envAlt
+    psgEnvHold = s.envHold
+    psgEnvHolding = s.envHolding
+    psgHpIn = s.hpIn
+    psgHpOut = s.hpOut
+    psgLatch = s.latch
+    psgBus = s.bus
+    psgDerive()
 end

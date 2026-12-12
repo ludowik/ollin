@@ -308,4 +308,72 @@ check("1 KB: and runs BASIC", onScreen("5"), true)
 
 ramKb = 16
 
+## ── A snapshot at any moment ─────────────────────────────────────────────────────────────────────────────────────────────────────
+## A program that is running when the snapshot is taken goes on exactly as it did, and what happened after the snapshot is gone: the processor, the RAM, the video's
+## counters and the two pictures are all as they were.
+func fingerprint()
+    var h = 0
+    for i = 0x4001, 0x8000 do
+        h = (h * 31 + mem[i]) & 0xFFFFFFF
+    end
+    var p = 0
+    for i = 1, PIC_W * PIC_H do
+        p = (p * 31 + pix[i] * 7 + shown[i]) & 0xFFFFFFF
+    end
+    return "{totalCycles} {regPC} {regSP} {rg.join(",")} {regR} {iff1} {h} {p} {frameCount} {lineT} {dispLine} {dispCol} {nmiOn}"
+end
+
+ramKb = 16
+powerOn(rom, nil)
+frames(150)
+quickOpen("a program that was never snapshotted")
+check("nothing is kept yet", hasQuick(), false)
+check("so there is nothing to go back to", quickLoad(), false)
+enter("10 LET A=A+1")
+enter("20 GOTO 10")
+typeLine("RUN")
+typeText(NEWLINE)
+frames(30)
+quickOpen("")
+quickSave()
+frames(40)
+var reference = fingerprint()
+check("a snapshot can be gone back to", quickLoad(), true)
+frames(40)
+check("the machine goes on exactly as it did the first time", fingerprint(), reference)
+quickLoad()
+frames(40)
+check("as many times as it is asked", fingerprint(), reference)
+
+powerOn(rom, nil)
+frames(150)
+enter("LET A=57")
+quickOpen("test snapshot")
+quickForget()
+quickSave()
+enter("LET A=9")
+quick = nil
+check("the snapshot of the store is trusted when it is valid", quickLoad(), true)
+enter("PRINT A*2")
+check("it brings back the variable of the BASIC", onScreen("114"), true)
+quickOpen("test snapshot")
+var stored = data.get(quickKey())
+stored.machine.cpu.pc = 0x10000
+data.set(quickKey(), stored)
+quick = nil
+check("a snapshot of the store that is not valid is not trusted", hasQuick(), false)
+stored.machine.cpu.pc = 100
+stored.machine.ram = [1, 2, 3]
+data.set(quickKey(), stored)
+quick = nil
+check("neither is one whose RAM has the wrong size", hasQuick(), false)
+stored.machine.ram = [0].repeat(0x4000)
+stored.machine.ramKb = 48
+data.set(quickKey(), stored)
+quick = nil
+check("nor one made with another RAM", hasQuick(), false)
+quickForget()
+check("forgetting it empties the store", data.get(quickKey()), nil)
+quickOpen("")
+
 print("zx81: ALL GREEN")

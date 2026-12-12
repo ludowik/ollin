@@ -6,7 +6,7 @@ import "video.ol"
 import "keys.ol"
 import "tape.ol"
 import "snapshot.ol"
-import "../lib/keep.ol"
+import "../lib/quicksave.ol"
 
 const LOAD_TEXT = "LOAD " + QUOTE + QUOTE      ## the command that loads the tape in the drive, whatever its name
 
@@ -54,42 +54,19 @@ end
 ## ── A snapshot at any moment ─────────────────────────────────────────────────────────────────────────────────────────────────
 ## `quickSave` keeps the machine as it is, `quickLoad` puts it back and it goes on from there. It is a .SNA snapshot (`makeSna`) with what that format does not
 ## say: whether the processor was in a HALT, both interrupt flip-flops, and where the tape was, so that a game that goes back to the tape finds it where it was.
-## The snapshot is also put in the store (`data`), under the name of the program (`quickName`), so that the next run of the same game can go back to it: `quickLoad`
-## takes the one in memory, or else the one of the store, which is only trusted when it has the shape `quickValid` asks of it (a store is written by a program and
-## can be edited by anyone).
-global quick = nil
-global quickName = ""           ## the program the snapshot belongs to; none, and nothing is stored
-
-func quickKey()
-    return "snapshot " + quickName
-end
-
+## The snapshot is also put in the store (lib/quicksave.ol) under the name of the program, so that the next run of the same game can go back to it: `quickLoad`
+## takes the one in memory, or else the one of the store, which is only trusted when it has the shape `quickValid` asks of it.
 func quickValid(t)
-    return typeof(t) == "map" and isBool(t.halted) and isWhole(t.iff1, 0, 1) and isWhole(t.eiDelay, 0, 1) and isWhole(t.tape, 1, 65535)
-        and isArrayOf(t.sna, SNA_SIZE, SNA_SIZE, func(b) return isWhole(b, 0, 255) end)
+    return typeof(t) == "map" and isBool(t.halted) and isWhole(t.iff1, 0, 1) and isWhole(t.eiDelay, 0, 1) and isWhole(t.tape, 1, 65535) and isBytes(t.sna, SNA_SIZE)
 end
 
 func quickSave()
-    quick = {sna: makeSna(), halted: haltedFlag, iff1: iff1, eiDelay: eiDelay, tape: tapePos}
-    if quickName <> "" then
-        data.set(quickKey(), quick)
-    end
+    quickKeep({sna: makeSna(), halted: haltedFlag, iff1: iff1, eiDelay: eiDelay, tape: tapePos})
 end
 
-## Forgets the snapshot, in memory and in the store.
-func quickForget()
-    quick = nil
-    if quickName <> "" then
-        data.delete(quickKey())
-    end
-end
-
-## Whether a snapshot can be gone back to: one in memory, or a valid one in the store for this program.
+## Whether a snapshot can be gone back to.
 func hasQuick()
-    if quick == nil and quickName <> "" then
-        quick = trusted(data.get(quickKey()), quickValid)
-    end
-    return quick <> nil
+    return quickHas(quickValid)
 end
 
 ## Returns whether there was a snapshot to go back to.
