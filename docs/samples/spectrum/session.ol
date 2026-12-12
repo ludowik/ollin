@@ -58,10 +58,11 @@ end
 ## takes the one in memory, or else the one of the store, which is only trusted when it has the shape `quickValid` asks of it.
 func quickValid(t)
     return typeof(t) == "map" and isBool(t.halted) and isWhole(t.iff1, 0, 1) and isWhole(t.eiDelay, 0, 1) and isWhole(t.tape, 1, 65535) and isBytes(t.sna, SNA_SIZE)
+        and (t.frameT == nil or isWhole(t.frameT, 0, FRAME_T))
 end
 
 func quickSave()
-    quickKeep({sna: makeSna(), halted: haltedFlag, iff1: iff1, eiDelay: eiDelay, tape: tapePos})
+    quickKeep({sna: makeSna(), halted: haltedFlag, iff1: iff1, eiDelay: eiDelay, tape: tapePos, frameT: frameT})
 end
 
 ## Whether a snapshot can be gone back to.
@@ -79,6 +80,9 @@ func quickLoad()
     iff1 = quick.iff1
     eiDelay = quick.eiDelay
     tapePos = quick.tape
+    if quick.frameT <> nil then
+        frameT = quick.frameT
+    end
     keysReset()
     beeperReset(totalCycles)
     booting = false

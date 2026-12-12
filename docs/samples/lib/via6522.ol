@@ -106,7 +106,7 @@ end
 
 ## ── The pins ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-## A byte as a signed number, -128 to 127; shared by every file that imports via.ol.
+## A byte as a signed number, -128 to 127; shared by every file that imports via6522.ol.
 func signed8(v)
     if v >= 0x80 then
         return v - 0x100
@@ -530,12 +530,17 @@ func viaState()
             ifr: viaIfr, ier: viaIer, clock: viaClock, due: viaDue, inA: viaInA, inB: viaInB, total: totalCycles}
 end
 
-## Whether `s` is what `viaState` gives, as far as a program can tell: every field there and in its range.
+## The most cycles the chip can be behind the console's clock in a state that was kept: it is brought up to it at the end of every image, so a state that says more would
+## make the first image after it run the chip for as long as the state asks.
+const VIA_MAX_LAG = 1 << 20
+
+## Whether `s` is what `viaState` gives, as far as a program can tell: every field there and in its range, and the clocks in step with each other.
 func viaStateValid(s)
     return isShaped(s, ["t1Armed", "t1Reload", "t2Armed"],
         {orb: [0, 255], ora: [0, 255], ddrb: [0, 255], ddra: [0, 255], t1Latch: [0, 0xFFFF], t1: [-0x10000, 0xFFFF], pb7: [0, 1], t2Latch: [0, 255],
-         t2: [-0x10000, 0xFFFF], sr: [0, 255], srLeft: [0, 8], srCycles: [0, 1000], cb2Out: [0, 1], acr: [0, 255], pcr: [0, 255], ifr: [0, 255], ier: [0, 127],
+         t2: [-0x10000, 0xFFFF], sr: [0, 255], srLeft: [0, 8], srCycles: [0, SR_CYCLES_PER_BIT], cb2Out: [0, 1], acr: [0, 255], pcr: [0, 255], ifr: [0, 255], ier: [0, 127],
          clock: [0, NEVER], due: [0, NEVER], inA: [0, 255], inB: [0, 255], total: [0, NEVER]}, {})
+        and s.total - s.clock >= 0 and s.total - s.clock <= VIA_MAX_LAG and s.due >= s.clock
 end
 
 ## Puts the chip back as `viaState` gave it (valid: `viaStateValid`).

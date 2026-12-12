@@ -261,6 +261,18 @@ check("a register that is not a number is not valid", viaStateValid(bad), false)
 bad = viaState()
 bad.t1Armed = 1
 check("a flag that is not a boolean is not valid", viaStateValid(bad), false)
+bad = viaState()
+bad.total = bad.clock + VIA_MAX_LAG + 1
+check("a console clock far ahead of the chip's is not valid (the first image would run the chip for all of it)", viaStateValid(bad), false)
+bad = viaState()
+bad.total = bad.clock - 1
+check("nor one behind it", viaStateValid(bad), false)
+bad = viaState()
+bad.due = bad.clock - 1
+check("nor an event due in the past", viaStateValid(bad), false)
+bad = viaState()
+bad.srCycles = 500
+check("nor a shift register that has waited longer than a bit", viaStateValid(bad), false)
 check("something that is not a map is not valid", viaStateValid([1, 2]), false)
 
 print("via6522: ALL GREEN")

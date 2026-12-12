@@ -339,6 +339,13 @@ quickSave()
 frames(40)
 var reference = fingerprint()
 check("a snapshot can be gone back to", quickLoad(), true)
+var stale = 0
+for l = 1, PIC_H do
+    if not changing[l] or not dirtyLines[l] then
+        stale += 1
+    end
+end
+check("every line of the picture is drawn again after it (the lines of the picture in progress included)", stale, 0)
 frames(40)
 check("the machine goes on exactly as it did the first time", fingerprint(), reference)
 quickLoad()

@@ -397,7 +397,7 @@ func machineRestore(s)
     shownLines = s.shownLines
     for l = 1, PIC_H do
         dirtyLines[l] = true
-        changing[l] = false
+        changing[l] = true
         curEnds[l] = 0
         shownEnds[l] = 0
     end

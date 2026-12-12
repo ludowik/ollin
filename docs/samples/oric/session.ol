@@ -81,13 +81,13 @@ end
 ## `quickLoad` puts it back. It is kept under the name of the program (lib/quicksave.ol), and the tape in the drive is the one the program was started with. A snapshot
 ## read from the store is only trusted when `quickValid` accepts it.
 func quickValid(t)
-    return typeof(t) == "map" and machineStateValid(t.machine) and isShaped(t, ["booting", "runAfter"], {frameClock: [0, 1 << 40], runDelay: [0, 1000], frames: [0, 1 << 40],
-        flashPhase: [0, 0x10], tapePos: [1, 1 << 40]}, {}) and (t.autoText == nil or typeof(t.autoText) == "string")
+    return typeof(t) == "map" and machineStateValid(t.machine) and isShaped(t, ["booting", "runAfter"], {frameClock: [0, FRAME_CYCLES], runDelay: [0, 1000], frames: [0, 1 << 40],
+        flashPhase: [0, 0x10], tapePos: [1, 1 << 40], tapeLen: [0, 1 << 40]}, {}) and (t.autoText == nil or typeof(t.autoText) == "string")
 end
 
 func quickSave()
     quickKeep({machine: machineState(), booting: booting, runAfter: runAfter, frameClock: frameClock, runDelay: runDelay, frames: vidFrames, flashPhase: vidFlashPhase,
-               tapePos: tapePos, autoText: autoText})
+               tapePos: tapePos, tapeLen: tapeBytes == nil and 0 or #tapeBytes, autoText: autoText})
 end
 
 func hasQuick()
@@ -102,13 +102,19 @@ func quickLoad()
     machineRestore(quick.machine)
     vidFrames = quick.frames
     vidFlashPhase = quick.flashPhase
-    markAll()
+    ulaRedrawAll()
     keysReset()
     booting = quick.booting
     runAfter = quick.runAfter
     frameClock = quick.frameClock
     runDelay = quick.runDelay
     autoText = quick.autoText
-    tapePos = quick.tapePos
+    if tapeBytes <> nil and #tapeBytes == quick.tapeLen then
+        tapePos = quick.tapePos
+    end
+    recBytes = []
+    recMark = nil
+    recTotal = nil
+    recLast = 0
     return true
 end

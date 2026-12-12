@@ -177,6 +177,7 @@ end
 
 func machineStateValid(s)
     return typeof(s) == "map" and cpuStateValid(s.cpu) and viaStateValid(s.via) and psgStateValid(s.psg) and isBytes(s.ram, ROM_BASE)
+        and s.via.total - s.psg.clock >= 0 and s.via.total - s.psg.clock <= VIA_MAX_LAG
 end
 
 ## Puts the machine back as `machineState` gave it (valid: `machineStateValid`), with the ROM it has.
