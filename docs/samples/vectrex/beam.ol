@@ -33,9 +33,9 @@ global beamLines = []         ## [x0, y0, x1, y1, brightness, the time it ended,
 ## which flickers on the real console too) would show, with lines that vanish a frame after they were drawn, a picture with whole parts missing in turns. So the picture
 ## is kept as it was at a few earlier moments (the ghosts), and drawn under the present one with a brightness that halves every GHOST_HALF_LIFE cycles. A game that redraws at
 ## 50 Hz is not changed (its lines are redrawn on top of their ghosts); a moving shape leaves a trail that fades. THE DECAY IS AN APPROXIMATION: no real screen was measured.
-const GHOST_HALF_LIFE = 20000   ## cycles for the brightness of a ghost to halve (13 ms at 1.5 MHz)
-const GHOST_SPACING = 20000     ## a ghost is kept at most this often: a fast host does not keep hundreds of them, and each is drawn again every image
-const GHOST_SPAN = 60000        ## older, a ghost is under an eighth of its brightness and is dropped
+const GHOST_HALF_LIFE = 8000    ## cycles for the brightness of a ghost to halve (5 ms at 1.5 MHz)
+const GHOST_SPACING = 10000     ## a ghost is kept at most this often: a fast host does not keep hundreds of them, and each is drawn again every image
+const GHOST_SPAN = 30000        ## older, a ghost is under a tenth of its brightness and is dropped
 global beamGhosts = []          ## [[the time, the lines then]], oldest first
 
 ## The brightness of a ghost that is `age` cycles old, as a fraction of the brightness of its lines.

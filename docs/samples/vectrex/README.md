@@ -26,22 +26,20 @@ version 3, whose text is in `LICENSE-vexpawn`; the sources are in that repositor
 ## The picture, and the flicker of some games
 
 The picture is the lines the beam has drawn in the last frame (30,000 cycles, one 50 Hz frame of the console), at the brightness the game gave them, with under them **the ghosts**: the picture as it was
-at up to three earlier moments (at least 20,000 cycles apart, up to 60,000 back), drawn dimmer, the brightness halving every 20,000 cycles (`GHOST_HALF_LIFE` in `beam.ol`). It stands for the phosphor, which does not
+at up to three earlier moments (at least 10,000 cycles apart, up to 30,000 back), drawn dimmer, the brightness halving every 8,000 cycles (`GHOST_HALF_LIFE` in `beam.ol`). It stands for the phosphor, which does not
 go out at once. **The decay is an approximation: no real screen was measured.**
 
 A game that redraws its whole picture at 50 Hz (Vexpawn: 30,015 cycles between two redraws of a line, measured) looks as it always did, since its lines are redrawn on top of their ghosts. A game that cannot
 keep up flickers on the real console as well: Berzerk with many robots redraws every 55,000 cycles or so (about 27 Hz), and some of its objects are drawn only every other time. Before the ghosts a line vanished one frame after it
-was drawn; now it fades, and the brightness of the whole picture changes from one image to the next by 12 % on average (90 % of the images: under 21 %) instead of 26 % (52 %), measured on Berzerk
-with many robots. The flicker is reduced, not removed, and a moving shape leaves a faint trail for a frame or two. `beam_test.ol` checks the ghosts' bookkeeping (which are kept, which are dropped, their brightness).
+was drawn; now it fades, and the brightness of the whole picture changed from one image to the next by 12 % on average (90 % of the images: under 21 %) instead of 26 % (52 %), measured on Berzerk with many robots with a half-life of 20,000 cycles and a span of 60,000 (since shortened, at the request of the user, who found the persistence too long: the smoothing of the flicker is smaller and was not measured again). The flicker is reduced, not removed, and a moving shape leaves a faint trail for a frame or two. `beam_test.ol` checks the ghosts' bookkeeping (which are kept, which are dropped, their brightness).
 
 **The dots.** The shots of the ship in Fortress of Narzod are dots: the system ROM's Dot routines hold the beam on, standing still (the ramp off), for about 34 cycles. The model only drew a beam
 that moved, so these shots were never drawn at all (the sound and the score showed they existed). `beamRun` now draws a zero-length line when the beam is on and stands still for at least `DOT_MIN_TICKS`
 (24) cycles; shorter, it is the lead-in of a line (4 to 15 cycles with the beam on and the ramp not yet started), which a real beam shows as a faint brighter start and the picture must not. Checked on the beam data:
 a column of dots rises from the ship at about 1,000 units an image, their brightness falling from 120 to 80 with the distance, as in a recording of the real game; `beam_test.ol` checks the dot, its minimum and the blanked beam.
 
-**The glow.** The beam is a spot with a glow, not a line a pixel wide. A dot, or a star (the enemy missiles are stars of eight lines of 200 to 300 units, about 4 pixels), drawn as a thin grey line is nearly invisible.
-`drawLine` (`vectrex.ol`) puts a soft disc (`GLOW_PX`, `GLOW_RADIUS`, `GLOW_SHARE`) under every line shorter than 6 pixels, text included, and a bright solid core on a dot (`DOT_RADIUS`); the sizes are for a picture 525 pixels wide and grow with a larger one, and the whole picture is drawn additively
-(`blendMode("add")`), so the glows of the lines of a star add up to one round spot. **The glow is an approximation: its size and strength were chosen to look like a recording of the console, not measured.**
+**What was tried and removed.** A glow under every short line (to make stars and dots visible) turned the letters of the score and the tips of the ship into white smears, and was removed; so was an additive blend. A dot is
+now a small solid disc (`DOT_WIDTH` of the width of the picture, 1.5 pixels at least in radius) and nothing else is added to the lines. The stars of the enemy missiles (eight lines of 200 to 300 units) are drawn as the lines they are.
 
 ## What is verified, and what is not
 
