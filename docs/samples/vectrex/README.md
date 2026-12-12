@@ -40,7 +40,7 @@ that moved, so these shots were never drawn at all (the sound and the score show
 a column of dots rises from the ship at about 1,000 units an image, their brightness falling from 120 to 80 with the distance, as in a recording of the real game; `beam_test.ol` checks the dot, its minimum and the blanked beam.
 
 **The glow.** The beam is a spot with a glow, not a line a pixel wide. A dot, or a star (the enemy missiles are stars of eight lines of 200 to 300 units, about 4 pixels), drawn as a thin grey line is nearly invisible.
-`drawLine` (`vectrex.ol`) puts a soft disc (`GLOW_PX`, `GLOW_RADIUS`, `GLOW_SHARE`) and a brighter core under every line shorter than 6 pixels, text included, and the whole picture is drawn additively
+`drawLine` (`vectrex.ol`) puts a soft disc (`GLOW_PX`, `GLOW_RADIUS`, `GLOW_SHARE`) under every line shorter than 6 pixels, text included, and a bright solid core on a dot (`DOT_RADIUS`); the sizes are for a picture 525 pixels wide and grow with a larger one, and the whole picture is drawn additively
 (`blendMode("add")`), so the glows of the lines of a star add up to one round spot. **The glow is an approximation: its size and strength were chosen to look like a recording of the console, not measured.**
 
 ## What is verified, and what is not
