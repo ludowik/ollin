@@ -63,6 +63,7 @@ func startProgram(i)
             tape = file.read(entries[i][2])
         end
         powerOn(romBytes, tape, entries[i][4])
+        quickOpen("{entries[i][1]} {ramKb}K")
         inMenu = false
         shiftLatched = false
     catch e
@@ -76,6 +77,8 @@ func setup()
     gfx.antialias(false)
     requireFile(ROM_FILE, keepRom)
     onActivate = activate
+    snapshotSave = quickSave
+    snapshotLoad = quickLoad
     var kept = data.get(MEMORY_KEY)
     if RAM_SIZES.has(kept) then
         ramKb = kept
@@ -185,7 +188,8 @@ const KEYS = [
     [["SHIFT", "shift", "", ""], ["Z", "z", ":", "COPY"], ["X", "x", ";", "CLEAR"], ["C", "c", "?", "CONT"], ["V", "v", "/", "CLS"],
      ["B", "b", "*", "SCROLL"], ["N", "n", "<", "NEXT"], ["M", "m", ">", "PAUSE"], [".", ".", ",", ""], ["SPACE", "space", "£", ""]]
 ]
-const BUTTONS = [["KBD", ""], ["BREAK", "escape"], ["MENU", ""]]
+## The buttons of the last row; F9 and F8 go back to a snapshot and keep one (the same keys of the keyboard).
+const BUTTONS = [["KBD", ""], ["BREAK", "escape"], ["MENU", ""], ["F9", ""], ["F8", ""]]
 
 ## The keyboard's height, from the area: its rows and the row of buttons. A key is as large as the width allows, but the keyboard never takes more than
 ## about three fifths of the height (a phone held sideways), so that the picture keeps its place above it.
@@ -199,14 +203,14 @@ func keyboardHeight()
     return 5 * keyH() + 6
 end
 
-## The rectangle of key `n` of row `row` (1 to 4, ten to a row), and of button `n` of row 5 (three).
+## The rectangle of key `n` of row `row` (1 to 4, ten to a row), and of button `n` of row 5 (one of BUTTONS).
 func keyRect(row, n)
     var h = keyH()
     var top = visibleH() - keyboardHeight()
     var left = safeLeft()
     var width = W - left - safeRight()
     if row == 5 then
-        var cell = width / 3
+        var cell = width / #BUTTONS
         return left + (n - 1) * cell + 2, top + 4 * h + 4, cell - 4, h - 4
     end
     var cell = width / 10
@@ -222,7 +226,7 @@ func keyAt(x, y)
             end
         end
     end
-    for n = 1, 3 do
+    for n = 1, #BUTTONS do
         if inRect(x, y, rectOf(keyRect(5, n))) then
             return ["button", BUTTONS[n]]
         end
@@ -255,7 +259,7 @@ func drawKeyboard()
             drawTouchKey(x, y, w, h, k[1], k[3], k[4], k[2] == "shift" and shiftLatched)
         end
     end
-    for n = 1, 3 do
+    for n = 1, #BUTTONS do
         var x, y, w, h = keyRect(5, n)
         drawTouchKey(x, y, w, h, BUTTONS[n][1], "", "", false)
     end
@@ -334,6 +338,10 @@ func press(id, x, y)
             keyboard.show()
         elseif k[1] == "MENU" then
             backToMenu()
+        elseif k[1] == "F8" then
+            takeSnapshot()
+        elseif k[1] == "F9" then
+            goBackToSnapshot()
         else
             holding[id] = [k[2], false]
             pressKey(k[2], true)
@@ -364,8 +372,8 @@ end
 func keyboard.pressed(key)
     if choosing() and isMemoryEntry(choice) and (key == "left" or key == "right") then
         changeMemory(key == "right" and 1 or -1)
-    else
-        menuKey(key, ["tab"])
+    elseif not menuKey(key, ["tab"]) then
+        snapshotKey(key)
     end
 end
 

@@ -41,4 +41,79 @@ if file.exists("game.bin") then
     check("a cartridge of the list is in the slot after power-on", mem[1], file.read("game.bin")[1])
 end
 
+## ── A snapshot at any moment ─────────────────────────────────────────────────────────────────────────────────────────────────────
+## Where the console is, in one line: the processor, the clock, the VIA's timer, the beam, the RAM, the sound chip and the picture.
+func fingerprint()
+    var sum = 0
+    for i = 1, RAM_SIZE do
+        sum = (sum * 31 + mem[RAM_BASE + i]) & 0xFFFFFF
+    end
+    return "{regPC} {regA} {regB} {regCC} {rg.join(",")} {totalCycles} {viaT1} {viaIfr} {beamX} {beamY} {sum} {psgRegs.join(",")} {psgCountA} {psgNoiseCount} {psgLfsr} {psgClock} {#beamLines}"
+end
+
+func runImages(n)
+    for i = 1, n do
+        runSession(25000)
+    end
+end
+
+## A tone on channel A, so that the sound chip has something running in it that a snapshot must bring back.
+func makeTone()
+    psgPut(7, 0x38)
+    psgPut(8, 15)
+    psgPut(0, 100)
+end
+
+powerOn(CARTRIDGES[1])
+makeTone()
+quickOpen("")
+check("nothing is kept yet", hasQuick(), false)
+check("so there is nothing to go back to", quickLoad(), false)
+runImages(60)
+var toneBefore = psgRegs[1]
+quickSave()
+runImages(80)
+var later = fingerprint()
+psgRegs[1] = toneBefore + 1
+var changedSince = "{regPC} {totalCycles}"
+check("a snapshot can be gone back to", quickLoad(), true)
+check("the sound chip is back as it was", psgRegs[1], toneBefore)
+check("the console is where it was", "{regPC} {totalCycles}" <> changedSince, true)
+runImages(80)
+check("and goes on exactly as it did the first time", fingerprint(), later)
+quickLoad()
+runImages(80)
+check("as many times as it is asked", fingerprint(), later)
+
+## It is also kept in the store, under the name of the program, and a run that has nothing in memory takes it from there.
+quickOpen("test snapshot")
+quickForget()
+powerOn(CARTRIDGES[1])
+makeTone()
+runImages(60)
+quickSave()
+runImages(80)
+later = fingerprint()
+quick = nil
+check("the snapshot of the store is trusted when it is valid", hasQuick(), true)
+quickLoad()
+runImages(80)
+check("and brings the console back", fingerprint(), later)
+quickOpen("another game")
+check("a snapshot belongs to its program", hasQuick(), false)
+quickOpen("test snapshot")
+var stored = data.get(quickKey())
+stored.cpu.pc = 0x10000
+data.set(quickKey(), stored)
+quick = nil
+check("a snapshot of the store that is not valid is not trusted", hasQuick(), false)
+stored.cpu.pc = 100
+stored.ram = [1, 2, 3]
+data.set(quickKey(), stored)
+quick = nil
+check("neither is one whose RAM has the wrong size", hasQuick(), false)
+quickForget()
+check("forgetting it empties the store", data.get(quickKey()), nil)
+quickOpen("")
+
 print("vectrex session: ALL GREEN")

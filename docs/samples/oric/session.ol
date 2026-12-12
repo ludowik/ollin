@@ -6,6 +6,7 @@ import "machine.ol"
 import "ula.ol"
 import "keys.ol"
 import "tape.ol"
+import "../lib/quicksave.ol"
 
 const TURBO_CYCLES = 300000         ## while the machine boots, which takes 2.5 million cycles, it runs faster than it would
 const BOOT_LIMIT = 4000000
@@ -73,4 +74,41 @@ func runSession(budget)
         end
     end
     keysTick()
+end
+
+## ── A snapshot at any moment ─────────────────────────────────────────────────────────────────────────────────────────────────────
+## `quickSave` keeps the machine as it is, with what the session does around it (the images, the text that is still to be typed) and where the tape in the drive was;
+## `quickLoad` puts it back. It is kept under the name of the program (lib/quicksave.ol), and the tape in the drive is the one the program was started with. A snapshot
+## read from the store is only trusted when `quickValid` accepts it.
+func quickValid(t)
+    return typeof(t) == "map" and machineStateValid(t.machine) and isShaped(t, ["booting", "runAfter"], {frameClock: [0, 1 << 40], runDelay: [0, 1000], frames: [0, 1 << 40],
+        flashPhase: [0, 0x10], tapePos: [1, 1 << 40]}, {}) and (t.autoText == nil or typeof(t.autoText) == "string")
+end
+
+func quickSave()
+    quickKeep({machine: machineState(), booting: booting, runAfter: runAfter, frameClock: frameClock, runDelay: runDelay, frames: vidFrames, flashPhase: vidFlashPhase,
+               tapePos: tapePos, autoText: autoText})
+end
+
+func hasQuick()
+    return quickHas(quickValid)
+end
+
+## Returns whether there was a snapshot to go back to.
+func quickLoad()
+    if not hasQuick() then
+        return false
+    end
+    machineRestore(quick.machine)
+    vidFrames = quick.frames
+    vidFlashPhase = quick.flashPhase
+    markAll()
+    keysReset()
+    booting = quick.booting
+    runAfter = quick.runAfter
+    frameClock = quick.frameClock
+    runDelay = quick.runDelay
+    autoText = quick.autoText
+    tapePos = quick.tapePos
+    return true
 end

@@ -3,6 +3,7 @@
 
 import "machine.ol"
 import "cartridges.ol"
+import "../lib/quicksave.ol"
 
 const PERSISTENCE = 30000       ## cycles a line stays lit: one frame of the console's 50 Hz
 
@@ -16,4 +17,24 @@ end
 func runSession(budget)
     machineRun(budget)
     beamForget(PERSISTENCE)
+end
+
+## ── A snapshot at any moment ─────────────────────────────────────────────────────────────────────────────────────────────────────
+## `quickSave` keeps the console as it is and `quickLoad` puts it back, in the slot's cartridge (the snapshot is of the console, not of the cartridge, and is kept
+## under the name of the program: lib/quicksave.ol). A snapshot read from the store is only trusted when `machineStateValid` accepts it.
+func quickSave()
+    quickKeep(machineState())
+end
+
+func hasQuick()
+    return quickHas(machineStateValid)
+end
+
+## Returns whether there was a snapshot to go back to.
+func quickLoad()
+    if not hasQuick() then
+        return false
+    end
+    machineRestore(quick)
+    return true
 end

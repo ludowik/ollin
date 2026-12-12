@@ -353,3 +353,53 @@ func machineRun(budget)
     end
     return totalCycles - start
 end
+
+## ── The state, for a snapshot of the machine ─────────────────────────────────────────────────────────────────────────────────────
+
+## The machine as it is: the processor, the RAM that is plugged in, the video's counters and the two pictures (the one being drawn and the last whole one). The ROM is
+## not part of it, and neither are the keys, which are read again.
+func machineState()
+    var ram = []
+    for i = ramLo + 1, ramHi + 1 do
+        ram.push(mem[i])
+    end
+    return {cpu: cpuState(), ramKb: ramKb, ram: ram, pix: pix.copy(), shown: shown.copy(), nmiOn: nmiOn, vsyncOn: vsyncOn, passEnded: passEnded, lineT: lineT,
+            total: totalCycles, lastPresent: lastPresent, frames: frameCount, dispLine: dispLine, dispCol: dispCol, shownLines: shownLines}
+end
+
+## Whether `s` is what `machineState` gives for the RAM that is plugged in now.
+func machineStateValid(s)
+    return typeof(s) == "map" and cpuStateValid(s.cpu) and s.ramKb == ramKb and isBytes(s.ram, ramHi - ramLo + 1) and isBytes(s.pix, PIC_W * PIC_H)
+        and isBytes(s.shown, PIC_W * PIC_H)
+        and isShaped(s, ["nmiOn", "vsyncOn", "passEnded"], {lineT: [0, 100000], total: [0, 1 << 60], lastPresent: [0, 1 << 60], frames: [0, 1 << 40], dispLine: [0, 100000],
+            dispCol: [0, 100000], shownLines: [0, PIC_H]}, {})
+end
+
+## Puts the machine back as `machineState` gave it (valid: `machineStateValid`), with the ROM it has. What the picture last showed is drawn again.
+func machineRestore(s)
+    for i = 1, #s.ram do
+        mem[ramLo + i] = s.ram[i]
+    end
+    cpuRestore(s.cpu)
+    for i = 1, PIC_W * PIC_H do
+        pix[i] = s.pix[i]
+        shown[i] = s.shown[i]
+    end
+    nmiOn = s.nmiOn
+    vsyncOn = s.vsyncOn
+    passEnded = s.passEnded
+    lineT = s.lineT
+    totalCycles = s.total
+    lastPresent = s.lastPresent
+    frameCount = s.frames
+    dispLine = s.dispLine
+    dispCol = s.dispCol
+    shownLines = s.shownLines
+    for l = 1, PIC_H do
+        dirtyLines[l] = true
+        changing[l] = false
+        curEnds[l] = 0
+        shownEnds[l] = 0
+    end
+    clearKeys()
+end

@@ -69,6 +69,22 @@ To add a tape of your own, put its `.tap` file in a folder beside the program (`
 list of `programs.ol`, with the title of the group it goes under. A tape is read through the ROM's routines, so a tape with a machine code program or a header the ROM does not like behaves as it
 would on the machine.
 
+## A snapshot at any moment
+
+F8 keeps the machine as it is (`quickSave`, `session.ol`) and F9 puts it back (`quickLoad`): the program goes on from there, and a message over the picture says which happened. The
+snapshot is the state of the processor, of the VIA with the clock, of the sound chip and of the 48 KB of RAM (`machineState`, `machine.ol`), with the images the session has counted, the
+text it still has to type and where the tape in the drive was. The ROM is not in it, and neither are the keys. The tape in the drive is the one the program was started with: a program
+started from the saved ones keeps its own snapshot, and a CLOAD of another saved program after the snapshot is not looked for again.
+
+The snapshot is also put in the browser's store (the `data` module), one per program, so that a later run of the same program goes back to it with F9. What is read back is only
+trusted when it has the shape of a snapshot (every field there, in its range, the RAM of the right size): the store is written by a program and can be edited by anyone, and a state of the
+wrong shape would stop the machine. The store belongs to this browser on this device (it does not follow the user to another, and clearing the site's data removes it). On a touch screen the
+F8 and F9 buttons do the same. It takes about 150 KB in the store.
+
+`oric_test.ol` checks that a snapshot taken while a BASIC program runs goes on exactly as the first time (the same registers, memory, clock and screen after the same number of images,
+and again after a second return), and that what the BASIC held (a variable) is back after F9.
+
+
 ## Speed
 
 The machine is run by `cpuRun` (`cpu6502.ol`) and `machineRun` (`machine.ol`). What costs time in Ollin is a function call, a global variable and every copy of a

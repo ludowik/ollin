@@ -117,4 +117,19 @@ fail = false
 check("a notice lasts a few seconds", (showNotice("saved") or noticeUntil) - elapsedTime, NOTICE_SECONDS)
 check("and says what", notice, "saved")
 
+## ── Snapshots ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+check("no snapshot functions, no snapshot keys", snapshotKey("f8"), false)
+global kept = 0
+global have = false
+snapshotSave = func() kept += 1 have = true end
+snapshotLoad = func() return have end
+check("another key is not for the snapshots", snapshotKey("a"), false)
+check("F9 with nothing kept is taken", snapshotKey("f9"), true)
+check("and says so", notice, "no snapshot yet - F8 takes one")
+check("F8 is taken", snapshotKey("f8"), true)
+check("it keeps the machine", kept, 1)
+check("and says it", notice, "snapshot kept - F9 goes back to it")
+check("F9 goes back", snapshotKey("f9"), true)
+check("and says it too", notice, "back to the snapshot")
+
 print("emushell: ALL GREEN")

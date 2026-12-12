@@ -11,6 +11,8 @@
 ##
 ## The register numbers are the low four bits of the address.
 
+import "quicksave.ol"
+
 const REG_ORB   = 0x0
 const REG_ORA   = 0x1
 const REG_DDRB  = 0x2
@@ -516,4 +518,52 @@ func viaWrite(reg, v)
     if ((1 << reg) & TIMER_REGS) <> 0 then
         viaDue = viaClock + viaCyclesToEvent()
     end
+end
+
+## ── The state, for a snapshot of the machine ─────────────────────────────────────────────────────────────────────────────────────
+
+## The chip as it is, with the console's clock: the cycles the beam has not been told of are handed over first (viaFlush), so that nothing is left in `viaDebt`.
+func viaState()
+    viaFlush()
+    return {orb: viaOrb, ora: viaOra, ddrb: viaDdrb, ddra: viaDdra, t1Latch: viaT1Latch, t1: viaT1, t1Armed: viaT1Armed, t1Reload: viaT1Reload, pb7: viaPb7,
+            t2Latch: viaT2Latch, t2: viaT2, t2Armed: viaT2Armed, sr: viaSr, srLeft: viaSrLeft, srCycles: viaSrCycles, cb2Out: viaCb2Out, acr: viaAcr, pcr: viaPcr,
+            ifr: viaIfr, ier: viaIer, clock: viaClock, due: viaDue, inA: viaInA, inB: viaInB, total: totalCycles}
+end
+
+## Whether `s` is what `viaState` gives, as far as a program can tell: every field there and in its range.
+func viaStateValid(s)
+    return isShaped(s, ["t1Armed", "t1Reload", "t2Armed"],
+        {orb: [0, 255], ora: [0, 255], ddrb: [0, 255], ddra: [0, 255], t1Latch: [0, 0xFFFF], t1: [-0x10000, 0xFFFF], pb7: [0, 1], t2Latch: [0, 255],
+         t2: [-0x10000, 0xFFFF], sr: [0, 255], srLeft: [0, 8], srCycles: [0, 1000], cb2Out: [0, 1], acr: [0, 255], pcr: [0, 255], ifr: [0, 255], ier: [0, 127],
+         clock: [0, NEVER], due: [0, NEVER], inA: [0, 255], inB: [0, 255], total: [0, NEVER]}, {})
+end
+
+## Puts the chip back as `viaState` gave it (valid: `viaStateValid`).
+func viaRestore(s)
+    viaOrb = s.orb
+    viaOra = s.ora
+    viaDdrb = s.ddrb
+    viaDdra = s.ddra
+    viaT1Latch = s.t1Latch
+    viaT1 = s.t1
+    viaT1Armed = s.t1Armed
+    viaT1Reload = s.t1Reload
+    viaPb7 = s.pb7
+    viaT2Latch = s.t2Latch
+    viaT2 = s.t2
+    viaT2Armed = s.t2Armed
+    viaSr = s.sr
+    viaSrLeft = s.srLeft
+    viaSrCycles = s.srCycles
+    viaCb2Out = s.cb2Out
+    viaAcr = s.acr
+    viaPcr = s.pcr
+    viaIfr = s.ifr
+    viaIer = s.ier
+    viaClock = s.clock
+    viaDue = s.due
+    viaInA = s.inA
+    viaInB = s.inB
+    totalCycles = s.total
+    viaDebt = 0
 end

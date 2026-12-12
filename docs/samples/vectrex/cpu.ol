@@ -56,6 +56,39 @@ func cpuReset()
     regPC = read16(0xFFFE)
 end
 
+## ── The state, for a snapshot of the machine ─────────────────────────────────────────────────────────────────────────────────
+
+## The processor as it is: its registers and the lines it is waiting on. What it has learnt about a loop it is in (the idle loops below) is not part of it.
+func cpuState()
+    return {a: regA, b: regB, dp: regDP, cc: regCC, pc: regPC, rg: rg.copy(), irq: irqLine, firq: firqLine, nmi: nmiPending, sync: syncing, cwai: waitingCwai,
+            attention: attention}
+end
+
+## Whether `s` is what `cpuState` gives, as far as a program can tell.
+func cpuStateValid(s)
+    return isShaped(s, ["irq", "firq", "nmi", "sync", "cwai", "attention"], {a: [0, 255], b: [0, 255], dp: [0, 255], cc: [0, 255], pc: [0, 0xFFFF]}, {})
+        and isWholes(s.rg, 4, 0, 0xFFFF)
+end
+
+## Puts the processor back as `cpuState` gave it (valid: `cpuStateValid`).
+func cpuRestore(s)
+    regA = s.a
+    regB = s.b
+    regDP = s.dp
+    regCC = s.cc
+    regPC = s.pc
+    rg = s.rg.copy()
+    irqLine = s.irq
+    firqLine = s.firq
+    nmiPending = s.nmi
+    syncing = s.sync
+    waitingCwai = s.cwai
+    attention = s.attention
+    extraCycles = 0
+    idleBranch = -1
+    idleRegs1 = -1
+end
+
 ## ── The pieces every instruction is made of ──────────────────────────────────────────────────────────────────────────────────
 
 ## The byte at the PC, and the PC on. A byte of the cartridge or of the system ROM, which is nearly every one, is read from memory

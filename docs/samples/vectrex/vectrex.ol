@@ -24,6 +24,7 @@ end
 func startProgram(i)
     try
         powerOn(entries[i])
+        quickOpen(entries[i][1])
         inMenu = false
     catch e
         problem = e
@@ -36,6 +37,8 @@ const MAX_CYCLES_PER_FRAME = 100000
 func setup()
     setupCanvas("Ollin Vectrex")
     onActivate = startProgram
+    snapshotSave = quickSave
+    snapshotLoad = quickLoad
     biosLoaded = tryLoad(BIOS_FILE, loadBios)
     entries = menuEntries()
     audioOut = sound.stream(psgRate)
@@ -68,20 +71,39 @@ func readControls()
     end
 end
 
-## The menu: one button a cartridge (../lib/choices.ol); while a game runs, a small MENU button in a corner, which is shown once the screen has
-## been touched (the keyboard has M).
-func menuButtonRect()
-    return W - 78, 10, 68, 32
+## The menu: one button a cartridge (../lib/choices.ol); while a game runs, small buttons in a corner, shown once the screen has been touched: MENU (the keyboard has
+## M), and F9 and F8, which go back to a snapshot and keep one (the same keys of the keyboard, lib/quicksave.ol).
+const TOUCH_BUTTONS = ["MENU", "F9", "F8"]
+
+func touchButtonRect(n)
+    return W - 78 - (n - 1) * 72, 10, 68, 32
 end
 
-func onMenuButton(x, y)
-    return touchSeen and inRect(x, y, rectOf(menuButtonRect()))
+## The button of the corner that a point is on, by its name, or nil.
+func touchButtonAt(x, y)
+    if not touchSeen then
+        return nil
+    end
+    for n = 1, #TOUCH_BUTTONS do
+        if inRect(x, y, rectOf(touchButtonRect(n))) then
+            return TOUCH_BUTTONS[n]
+        end
+    end
+    return nil
 end
 
-## A tap or a click: the menu and the errors have it, a game has the button that leaves it.
+## A tap or a click: the menu and the errors have it, a game has the buttons of the corner.
 func tap(x, y)
-    if not menuTap(x, y) and onMenuButton(x, y) then
+    if menuTap(x, y) then
+        return
+    end
+    var name = touchButtonAt(x, y)
+    if name == "MENU" then
         backToMenu()
+    elseif name == "F8" then
+        takeSnapshot()
+    elseif name == "F9" then
+        goBackToSnapshot()
     end
 end
 
@@ -90,12 +112,14 @@ func mouse.pressed(x, y)
 end
 
 func keyboard.pressed(key)
-    menuKey(key, ["m", "escape"])
+    if not menuKey(key, ["m", "escape"]) and running() then
+        snapshotKey(key)
+    end
 end
 
 func touch.pressed(id, x, y)
     touchSeen = true
-    if inMenu or problem <> nil or onMenuButton(x, y) then
+    if inMenu or problem <> nil or touchButtonAt(x, y) <> nil then
         tap(x, y)
     else
         padPressed(id, x, y)
@@ -180,15 +204,17 @@ func draw()
     if running() then
         drawBeam()
         drawPad()
-        drawSpeed(touchSeen and W - 84 or W - 4)
+        drawSpeed(touchSeen and W - 84 - 144 or W - 4)
         if touchSeen then
-            var x, y, w, h = menuButtonRect()
-            gfx.strokeSize(1)
-            gfx.fill(Color(0.08))
-            gfx.stroke(Color(0.5))
-            gfx.rect(x, y, w, h, 8)
-            gfx.noStroke()
-            label("MENU", x + w / 2, y + h / 2, 14, Color(0.75), "center")
+            for n = 1, #TOUCH_BUTTONS do
+                var x, y, w, h = touchButtonRect(n)
+                gfx.strokeSize(1)
+                gfx.fill(Color(0.08))
+                gfx.stroke(Color(0.5))
+                gfx.rect(x, y, w, h, 8)
+                gfx.noStroke()
+                label(TOUCH_BUTTONS[n], x + w / 2, y + h / 2, 14, Color(0.75), "center")
+            end
         elseif elapsedTime < 8 then
             label("arrows and A S D F, or touch the screen; M is the menu", CX, H - 16, 13, Color(1, 0.5), "center")
         end

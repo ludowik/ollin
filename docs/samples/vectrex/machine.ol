@@ -34,3 +34,32 @@ func machineRun(budget)
     psgRun(totalCycles)
     return cycles
 end
+
+## ── The state, for a snapshot of the machine ─────────────────────────────────────────────────────────────────────────────────────
+
+## The console as it is: the processor, the VIA (with the clock), the sound chip, the beam and the RAM. The cartridge and the system ROM are not part of it,
+## and neither is what the player holds: the controls are read again at the next image.
+func machineState()
+    var ram = []
+    for i = 1, RAM_SIZE do
+        ram.push(mem[RAM_BASE + i])
+    end
+    return {cpu: cpuState(), via: viaState(), psg: psgState(), beam: beamState(), ram: ram}
+end
+
+func machineStateValid(s)
+    return typeof(s) == "map" and cpuStateValid(s.cpu) and viaStateValid(s.via) and psgStateValid(s.psg) and beamStateValid(s.beam) and isBytes(s.ram, RAM_SIZE)
+end
+
+## Puts the console back as `machineState` gave it (valid: `machineStateValid`), on the cartridge that is in the slot.
+func machineRestore(s)
+    for i = 1, RAM_SIZE do
+        mem[RAM_BASE + i] = s.ram[i]
+    end
+    cpuRestore(s.cpu)
+    viaRestore(s.via)
+    psgRestore(s.psg)
+    beamRestore(s.beam)
+    viaTickHook = beamRun
+    viaWriteHook = portWritten
+end

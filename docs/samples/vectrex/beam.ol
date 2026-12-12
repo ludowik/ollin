@@ -157,3 +157,26 @@ func beamReset()
     beamTime = 0
     beamLines = []
 end
+
+## ── The state, for a snapshot of the machine ─────────────────────────────────────────────────────────────────────────────────────
+
+## Where the beam is and what the holds say. The picture is not part of it: the lines are drawn again by the program within an image.
+func beamState()
+    return {x: beamX, y: beamY, yHold: beamYHold, zero: beamZero, bright: beamBright, time: beamTime}
+end
+
+func beamStateValid(s)
+    return isShaped(s, [], {x: [-1 << 40, 1 << 40], y: [-1 << 40, 1 << 40], yHold: [-128, 127], zero: [-128, 127], bright: [-128, 127], time: [0, 1 << 60]}, {})
+end
+
+## Puts the beam back as `beamState` gave it (valid: `beamStateValid`), with an empty picture.
+func beamRestore(s)
+    beamX = s.x
+    beamY = s.y
+    beamYHold = s.yHold
+    beamZero = s.zero
+    beamBright = s.bright
+    beamTime = s.time
+    beamLines = []
+    beamGhosts = []
+end

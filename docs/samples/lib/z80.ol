@@ -14,6 +14,8 @@
 ## happens (the machine sees the whole instruction at once), and the interrupt mode 0 with anything but RST 38 on the bus.
 
 
+import "quicksave.ol"
+
 const FS = 0x80
 const FZ = 0x40
 const FY = 0x20
@@ -63,6 +65,44 @@ for v = 0, 255 do
 end
 
 ## ── Registers ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+## ── The state, for a snapshot of the machine ─────────────────────────────────────────────────────────────────────────────────────
+
+## The processor as it is: its registers, its interrupt flip-flops and the lines it is waiting on.
+func cpuState()
+    return {rg: rg.copy(), rg2: rg2.copy(), xy: xy.copy(), sp: regSP, pc: regPC, i: regI, r: regR, wz: regWZ, q: regQ, iff1: iff1, iff2: iff2, im: imMode, halted: haltedFlag,
+            eiDelay: eiDelay, irq: irqLine, nmi: nmiPending, prefix: cpuPfx}
+end
+
+## Whether `s` is what `cpuState` gives, as far as a program can tell.
+func cpuStateValid(s)
+    return isShaped(s, ["halted", "irq", "nmi"], {sp: [0, 0xFFFF], pc: [0, 0xFFFF], i: [0, 255], r: [0, 255], wz: [0, 0xFFFF], q: [0, 255], iff1: [0, 1], iff2: [0, 1],
+        im: [0, 2], eiDelay: [0, 1], prefix: [0, 2]}, {}) and isBytes(s.rg, 8) and isBytes(s.rg2, 8) and isWholes(s.xy, 2, 0, 0xFFFF)
+end
+
+## Puts the processor back as `cpuState` gave it (valid: `cpuStateValid`).
+func cpuRestore(s)
+    for i = 1, 8 do
+        rg[i] = s.rg[i]
+        rg2[i] = s.rg2[i]
+    end
+    xy[1] = s.xy[1]
+    xy[2] = s.xy[2]
+    regSP = s.sp
+    regPC = s.pc
+    regI = s.i
+    regR = s.r
+    regWZ = s.wz
+    regQ = s.q
+    iff1 = s.iff1
+    iff2 = s.iff2
+    imMode = s.im
+    haltedFlag = s.halted
+    eiDelay = s.eiDelay
+    irqLine = s.irq
+    nmiPending = s.nmi
+    cpuPfx = s.prefix
+end
 
 func cpuReset()
     for i = 1, 8 do

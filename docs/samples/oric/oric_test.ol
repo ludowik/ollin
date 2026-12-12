@@ -318,6 +318,60 @@ var quick = fastSession(true)
 check("the key-wait skip changes nothing the machine can tell", quick, slow)
 check("the session printed the product", onScreen("42"), true)
 
+## ── A snapshot at any moment ─────────────────────────────────────────────────────────────────────────────────────────────────────
+## A program that is running when the snapshot is taken goes on exactly as it did, and what happened after the snapshot is gone: the VIA, the sound chip, the processor,
+## the RAM and the video are all as they were.
+func snapshotRun()
+    boot(nil)
+    runFrames(60)
+    enter("10 FOR I=1 TO 1000:A=A+I:NEXT:PRINT A", 3)
+    enter("RUN", 4)
+    quickOpen("")
+    quickSave()
+    runFrames(40)
+    return fingerprint()
+end
+
+quickOpen("a program that was never snapshotted")
+check("nothing is kept yet", hasQuick(), false)
+check("so there is nothing to go back to", quickLoad(), false)
+var reference = snapshotRun()
+runFrames(300)
+check("the program went on and printed its sum", onScreen("500500"), true)
+check("a snapshot can be gone back to", quickLoad(), true)
+check("and the sum is not on the screen yet", onScreen("500500"), false)
+runFrames(40)
+check("the machine goes on exactly as it did the first time", fingerprint(), reference)
+quickLoad()
+runFrames(40)
+check("as many times as it is asked", fingerprint(), reference)
+
+boot(nil)
+runFrames(60)
+enter("A=57", 5)
+quickOpen("test snapshot")
+quickForget()
+quickSave()
+enter("A=9", 5)
+quick = nil
+check("the snapshot of the store is trusted when it is valid", quickLoad(), true)
+enter("PRINT A*2", 5)
+check("it brings back the variable of the BASIC", onScreen("114"), true)
+quickOpen("test snapshot")
+var stored = data.get(quickKey())
+stored.machine.cpu.pc = 0x10000
+data.set(quickKey(), stored)
+quick = nil
+check("a snapshot of the store that is not valid is not trusted", hasQuick(), false)
+stored.machine.cpu.pc = 100
+stored.machine.via.t1 = "x"
+data.set(quickKey(), stored)
+quick = nil
+check("neither is one with a timer that is not a number", hasQuick(), false)
+quickForget()
+check("forgetting it empties the store", data.get(quickKey()), nil)
+quickOpen("")
+
 ## The menu lists what was saved, the newest first, after the programs that come with the example.
 for name in savedNames() do
     forgetTape(name)

@@ -4,6 +4,7 @@
 import "machine.ol"
 import "keys.ol"
 import "tape.ol"
+import "../lib/quicksave.ol"
 
 
 
@@ -130,4 +131,43 @@ func runSession(budget)
         typeText(NEWLINE)
     end
     keysTick()
+end
+
+## ── A snapshot at any moment ─────────────────────────────────────────────────────────────────────────────────────────────────────
+## `quickSave` keeps the machine as it is, with what the session does around it (the text that is still to be typed) and where the tape in the drive was; `quickLoad`
+## puts it back. It is kept under the name of the program and of the RAM it runs with (lib/quicksave.ol); the tape in the drive is the one the program was started with
+## (a program loaded by name from the saved ones is not looked for again). A snapshot read from the store is only trusted when `quickValid` accepts it.
+func quickValid(t)
+    return typeof(t) == "map" and machineStateValid(t.machine) and isShaped(t, ["booting", "reading", "fromDrive"], {tapePos: [1, 1 << 40]}, {})
+        and isArrayOf(t.autoRun, 0, 100, func(l) return typeof(l) == "string" end) and (t.autoText == nil or typeof(t.autoText) == "string")
+end
+
+func quickSave()
+    quickKeep({machine: machineState(), booting: booting, autoText: autoText, autoRun: autoRun.copy(), tapePos: tapePos, reading: tapeCurrent <> nil,
+               fromDrive: tapeCurrent <> nil and tapeCurrent == tapeBytes})
+end
+
+func hasQuick()
+    return quickHas(quickValid)
+end
+
+## Returns whether there was a snapshot to go back to.
+func quickLoad()
+    if not hasQuick() then
+        return false
+    end
+    machineRestore(quick.machine)
+    keysReset()
+    booting = quick.booting
+    autoText = quick.autoText
+    autoRun = quick.autoRun.copy()
+    tapePos = quick.tapePos
+    tapeCurrent = nil
+    if quick.reading and quick.fromDrive then
+        tapeCurrent = tapeBytes
+    end
+    tapeNamed = false
+    recName = nil
+    recBytes = []
+    return true
 end

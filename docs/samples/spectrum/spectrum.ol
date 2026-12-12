@@ -42,8 +42,7 @@ func startProgram(i)
         end
         powerOn(romBytes, tape, snapshot)
         plainArrows = file_name <> ""
-        quick = nil
-        quickName = file_name == "" and "basic" or file_name
+        quickOpen(file_name == "" and "basic" or file_name)
         inMenu = false
         capsLatched = false
         symLatched = false

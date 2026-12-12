@@ -226,4 +226,41 @@ func srPhaseAfter(parts)
 end
 check("the shift register, in one piece or cycle by cycle", srPhaseAfter([1, 1, 1]), srPhaseAfter([3]))
 
+## ── The state, for a snapshot ────────────────────────────────────────────────────────────────────────────────────────────────────
+viaReset()
+viaWrite(REG_DDRB, 0xFF)
+viaWrite(REG_ORB, 0x5A)
+viaWrite(REG_ACR, 0x40)
+viaWrite(REG_T1CL, 0x34)
+viaWrite(REG_T1CH, 0x12)
+viaWrite(REG_IER, 0xC0)
+viaAdvance(1000)
+viaSync()
+var saved = viaState()
+check("a state of the chip is valid", viaStateValid(saved), true)
+var wanted = "{viaOrb} {viaT1} {viaIfr} {viaAcr} {totalCycles}"
+viaReset()
+check("a reset forgets it", "{viaOrb} {viaT1} {viaIfr} {viaAcr} {totalCycles}" <> wanted, true)
+viaRestore(saved)
+check("putting it back restores the chip", "{viaOrb} {viaT1} {viaIfr} {viaAcr} {totalCycles}", wanted)
+viaAdvance(5000)
+viaSync()
+var later = viaState()
+viaReset()
+viaRestore(saved)
+viaAdvance(5000)
+viaSync()
+check("and the chip goes on the same way", viaState().t1, later.t1)
+check("and with the same flags", viaState().ifr, later.ifr)
+var bad = viaState()
+bad.t1 = 0x10000
+check("a timer out of its range is not valid", viaStateValid(bad), false)
+bad = viaState()
+bad.orb = "x"
+check("a register that is not a number is not valid", viaStateValid(bad), false)
+bad = viaState()
+bad.t1Armed = 1
+check("a flag that is not a boolean is not valid", viaStateValid(bad), false)
+check("something that is not a map is not valid", viaStateValid([1, 2]), false)
+
 print("via6522: ALL GREEN")
