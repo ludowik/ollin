@@ -178,8 +178,10 @@ end
 
 func vdpWriteData(v)
     vdpLatch = false
-    vdpRam[vdpAddr + 1] = v
-    vdpTouch(vdpAddr)
+    if vdpRam[vdpAddr + 1] <> v then
+        vdpRam[vdpAddr + 1] = v
+        vdpTouch(vdpAddr)
+    end
     vdpReadBuf = v
     vdpAddr = (vdpAddr + 1) & 0x3FFF
 end

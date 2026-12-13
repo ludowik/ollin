@@ -35,15 +35,30 @@ func choiceScrolls(groups)
     return groups <> nil and #groups > SCROLL_FROM
 end
 
-## The room the whole list takes at its full size.
-func choiceNeed(groups)
-    var need = #groups * 68
+## The room taken by the titles of the groups up to each line, worked out once for a list (the one the caller hands over again and again, a frame after a frame, is
+## the same array until it builds another): a line asks for its place on every frame, and counting the titles before it each time made a list of n lines cost n².
+global choiceRoomFor = nil
+global choiceRooms = []         ## the room of the titles up to line i, at its full size
+
+func choiceMeasure(groups)
+    if choiceRoomFor == groups and #choiceRooms == #groups then
+        return
+    end
+    choiceRoomFor = groups
+    choiceRooms = []
+    var room = 0
     for k = 1, #groups do
         if startsGroup(k, groups) then
-            need += GROUP_ROOM
+            room += GROUP_ROOM
         end
+        choiceRooms.push(room)
     end
-    return need
+end
+
+## The room the whole list takes at its full size.
+func choiceNeed(groups)
+    choiceMeasure(groups)
+    return #groups * 68 + (#groups > 0 and choiceRooms[#groups] or 0)
 end
 
 func choiceFloor()
@@ -79,11 +94,8 @@ func choiceRect(i, groups)
     var w = math.min(W - 40, 420)
     var room = 0
     if groups <> nil then
-        for k = 1, i do
-            if startsGroup(k, groups) then
-                room += GROUP_ROOM
-            end
-        end
+        choiceMeasure(groups)
+        room = choiceRooms[i]
     end
     var scale = scaleOf(groups)
     var y = choiceTop() + ((i - 1) * 68 + room) * scale

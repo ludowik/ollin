@@ -27,16 +27,16 @@ func shade(c)
     return vdpColours[c + 1]
 end
 
-## The line of a cell: its background and its ink as runs of pixels from x, y.
-func paintRow(x, y, bits, ink, paper, width)
+## `height` identical lines of a cell: their background and their ink as runs of pixels from x, y.
+func paintRows(x, y, bits, ink, paper, width, height)
     gfx.fill(shade(paper))
-    gfx.rect(x, y, width, 1)
+    gfx.rect(x, y, width, height)
     if bits <> 0 then
         gfx.fill(shade(ink))
         var runs = width == 8 and RUNS8[bits + 1] or RUNS6[(bits >> 2) + 1]
         var i = 1
         while i <= #runs do
-            gfx.rect(x + runs[i], y, runs[i + 1], 1)
+            gfx.rect(x + runs[i], y, runs[i + 1], height)
             i += 2
         end
     end
@@ -66,9 +66,18 @@ func paintCell(cell)
         x = 8 + (cell % 40) * 6
         y = (cell // 40) * 8
     end
-    for line = 0, 7 do
-        var bits, ink, paper = vdpTileRow(cell, line)
-        paintRow(x, y + line, bits, ink, paper, width)
+    var from = 0
+    var bits, ink, paper = vdpTileRow(cell, 0)
+    for line = 1, 8 do
+        var b2, i2, p2 = 0, 0, 0
+        if line < 8 then
+            b2, i2, p2 = vdpTileRow(cell, line)
+        end
+        if line == 8 or b2 <> bits or i2 <> ink or p2 <> paper then
+            paintRows(x, y + from, bits, ink, paper, width, line - from)
+            from = line
+            bits, ink, paper = b2, i2, p2
+        end
     end
 end
 
