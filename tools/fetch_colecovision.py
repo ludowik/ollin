@@ -27,6 +27,9 @@ import urllib.request
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from sample_paths import sample_path
+
 ITEM = "ef_coleco_no-intro_2024-03-17"
 BASE = "https://archive.org/download/" + ITEM + "/"
 META = "https://archive.org/metadata/" + ITEM
@@ -35,7 +38,6 @@ BIOS_MD5 = "2c66f5911e5b42b8ebe113403548eee7"
 BIOS_CRC = 0x3AA93EF3
 MAX_ROM = 64 * 1024
 
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "samples", "colecovision")
 REGION_TAGS = {"USA", "Europe", "USA, Europe", "Canada", "Brazil", "Taiwan"}
 LANG_TAG = re.compile(r"^(En|Fr|De|Es|It)([,-][A-Za-z-]+)*$")
 TESTS = {"ColecoVision Monitor Test", "Final Test Cartridge", "Super Controller Tester"}
@@ -57,9 +59,7 @@ def split_name(name):
 
 
 def slug(name):
-    s = name.lower().replace("&", " and ")
-    s = re.sub(r"[^a-z0-9]+", "-", s).strip("-")
-    return s
+    return re.sub(r"[^a-z0-9]+", "-", name.lower().replace("&", " and ")).strip("-")
 
 
 def group_of(title, tags):
@@ -102,35 +102,34 @@ def main():
     bios, bios_crc = got.pop(BIOS_ENTRY)
     if hashlib.md5(bios).hexdigest() != BIOS_MD5 or bios_crc != BIOS_CRC:
         raise SystemExit("the BIOS is not the ColecoVision OS 7 ROM")
-    os.makedirs(os.path.join(ROOT, "games"), exist_ok=True)
-    with open(os.path.join(ROOT, "bios.rom"), "wb") as f:
+    os.makedirs(sample_path("games", "colecovision"), exist_ok=True)
+    with open(sample_path("bios.rom", "colecovision"), "wb") as f:
         f.write(bios)
 
     rows = []
-    for zname, (data, crc) in got.items():
+    for zname, (data, _crc) in got.items():
         name = zname[:-4]
         title, tags = split_name(name)
-        rows.append({"name": name, "title": title, "tags": tags, "data": data})
+        rows.append({"name": name, "title": title, "tags": tags, "data": data, "group": group_of(title, tags)})
 
     # The label: the title, then the tags that tell one dump from another. A title that would still be twice keeps its whole name.
     for r in rows:
         r["label"] = r["title"] + "".join(" (" + t + ")" for t in plain(r["tags"]))
     seen = {}
     for r in rows:
-        seen.setdefault((group_of(r["title"], r["tags"]), r["label"]), []).append(r)
+        seen.setdefault((r["group"], r["label"]), []).append(r)
     for rs in seen.values():
         if len(rs) > 1:
             for r in rs:
                 r["label"] = r["name"]
     for r in rows:
-        r["group"] = group_of(r["title"], r["tags"])
         r["file"] = "games/" + slug(r["name"]) + ".col"
     files = [r["file"] for r in rows]
     if len(set(files)) != len(files):
         raise SystemExit("two ROMs would have the same file name")
 
     for r in rows:
-        with open(os.path.join(ROOT, r["file"]), "wb") as f:
+        with open(sample_path(r["file"], "colecovision"), "wb") as f:
             f.write(r["data"])
 
     rows.sort(key=lambda r: (GROUPS.index(r["group"]), r["label"].lower()))
@@ -142,7 +141,7 @@ def main():
         "## Where the files come from, and the rights on them: games/README.md.\n\n"
         "const LIBRARY = [\n" + ",\n".join(lines) + "\n]\n"
     )
-    with open(os.path.join(ROOT, "library.ol"), "w") as f:
+    with open(sample_path("library.ol", "colecovision"), "w") as f:
         f.write(out)
     print("wrote the BIOS,", len(rows), "cartridges and library.ol")
 
