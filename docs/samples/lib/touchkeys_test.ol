@@ -37,3 +37,24 @@ window = {safeLeft: 47, safeRight: 47, safeBottom: 21}
 assert(safeLeft() == 47 and safeRight() == 47 and safeBottom() == 21, "the margins come from the window module")
 assert(visibleH() == H - 21, "the keys end above the home bar")
 assert(hideKeysRect().x == 51, "and the button starts inside the notch")
+
+## The keyboard of four rows and a row of buttons: a point finds the key or the button under it, and nothing outside.
+window = {}
+W = 400
+H = 800
+const TEST_KEYS = [
+    [["1", "1", "", ""], ["2", "2", "", ""], ["3", "3", "", ""], ["4", "4", "", ""], ["5", "5", "", ""], ["6", "6", "", ""], ["7", "7", "", ""], ["8", "8", "", ""], ["9", "9", "", ""], ["0", "0", "", ""]],
+    [["Q", "q", "", ""], ["W", "w", "", ""], ["E", "e", "", ""], ["R", "r", "", ""], ["T", "t", "", ""], ["Y", "y", "", ""], ["U", "u", "", ""], ["I", "i", "", ""], ["O", "o", "", ""], ["P", "p", "", ""]],
+    [["A", "a", "", ""], ["S", "s", "", ""], ["D", "d", "", ""], ["F", "f", "", ""], ["G", "g", "", ""], ["H", "h", "", ""], ["J", "j", "", ""], ["K", "k", "", ""], ["L", "l", "", ""], ["ENTER", "return", "", ""]],
+    [["Z", "z", "", ""], ["X", "x", "", ""], ["C", "c", "", ""], ["V", "v", "", ""], ["B", "b", "", ""], ["N", "n", "", ""], ["M", "m", "", ""], [".", ".", "", ""], [",", ",", "", ""], ["SPACE", "space", "", ""]]
+]
+const TEST_BUTTONS = [["KBD", "", ""], ["BREAK", "escape", ""]]
+var kx, ky, kw, kh = keyRect(TEST_BUTTONS, 2, 3)
+var hit = keyAt(TEST_KEYS, TEST_BUTTONS, kx + kw / 2, ky + kh / 2)
+assert(hit[1] == "key" and hit[2][2] == "e", "the middle of key 3 of row 2 is E")
+kx, ky, kw, kh = keyRect(TEST_BUTTONS, 5, 2)
+hit = keyAt(TEST_KEYS, TEST_BUTTONS, kx + kw / 2, ky + kh / 2)
+assert(hit[1] == "button" and hit[2][2] == "escape", "the middle of the second button is BREAK: two buttons share the row, so each is half the width")
+assert(kw > W / 3, "a button is wider than a key")
+assert(keyAt(TEST_KEYS, TEST_BUTTONS, 5, 5) == nil, "a point above the keys is on none")
+assert(keyboardHeight() == 5 * keyH() + 6, "five rows and a margin")

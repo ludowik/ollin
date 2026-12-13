@@ -3,6 +3,10 @@
 ## its own release; the characters waiting to be typed, each pressed for a few frames; and the host's keys followed by name. What each machine adds
 ## is its table of keys (`keyTable`: name -> [row, column]), the way a character is made of keys, and what the matrix is read for.
 
+## The two characters a string literal cannot hold on its own: a double quote ends it, and a newline is written by its code.
+const QUOTE = string.fromCode(34)
+const NEWLINE = string.fromCode(10)
+
 global keyRows = [0].repeat(8)      ## the pressed keys: bit c of keyRows[r + 1] is the key at row r, column c
 global keyTable = {}                ## name -> [row, column], set by the machine
 global keyCount = [0].repeat(64)    ## how many sources hold each key, row by row

@@ -69,3 +69,82 @@ func drawHideKeys()
     gfx.noStroke()
     label(keysHidden and "KEYS" or "HIDE", r.x + r.w / 2, r.y + r.h / 2, 13, Color(0.85), "center")
 end
+
+## ── A keyboard of four rows of ten keys and a row of buttons ─────────────────────────────────────────────────────────────────
+## `keys` is row by row [what is written on the key, its name, what a shift makes of it, the keyword it gives]; `buttons` is [what is written on it, the key it
+## holds, a small word over it]. The host owns both tables (a module cannot read a `const` of the program that imports it).
+
+## The keyboard's height, from the area: its rows and the row of buttons. A key is as large as the width allows, but the keyboard never takes more than
+## about three fifths of the height (a phone held sideways), so that the picture keeps its place above it.
+func keyH()
+    var byWidth = math.clamp(W * 0.115, 36, 64)
+    var byHeight = (visibleH() * 0.58 - 6) / 5
+    return math.min(byWidth, byHeight)
+end
+
+func keyboardHeight()
+    return 5 * keyH() + 6
+end
+
+## The rectangle of key `n` of row `row` (1 to 4, ten to a row), and of button `n` of row 5 (one of `buttons`).
+func keyRect(buttons, row, n)
+    var h = keyH()
+    var top = visibleH() - keyboardHeight()
+    var left = safeLeft()
+    var width = W - left - safeRight()
+    if row == 5 then
+        var cell = width / #buttons
+        return left + (n - 1) * cell + 2, top + 4 * h + 4, cell - 4, h - 4
+    end
+    var cell = width / 10
+    return left + (n - 1) * cell + 2, top + (row - 1) * h + 2, cell - 4, h - 3
+end
+
+## The key or button that a point is on: ["key" or "button", its entry]; nil for none.
+func keyAt(keys, buttons, x, y)
+    for row = 1, 4 do
+        for n = 1, 10 do
+            if inRect(x, y, rectOf(keyRect(buttons, row, n))) then
+                return ["key", keys[row][n]]
+            end
+        end
+    end
+    for n = 1, #buttons do
+        if inRect(x, y, rectOf(keyRect(buttons, 5, n))) then
+            return ["button", buttons[n]]
+        end
+    end
+    return nil
+end
+
+func drawTouchKey(x, y, w, h, text, legend, keyword, lit, legendColour)
+    gfx.strokeSize(1)
+    gfx.fill(lit and Color(0.35) or Color(0.1))
+    gfx.stroke(Color(0.5))
+    gfx.rect(x, y, w, h, 6)
+    gfx.noStroke()
+    var big = text.len() > 1 and 11 or 17
+    label(text, x + w / 2, y + h * 0.62, big, Color(0.9), "center")
+    var small = keyword.len() + legend.len() > 8 and 6 or 7
+    if keyword <> "" then
+        label(keyword, x + 2, y + h * 0.17, small, Color(0.55, 0.8, 1), "left")
+    end
+    if legend <> "" then
+        label(legend, x + w - 2, y + h * 0.17, small, legendColour, "right")
+    end
+end
+
+## Draws the keys and the buttons; `isLit(key)` says whether a key is latched.
+func drawKeyboard(keys, buttons, isLit, legendColour)
+    for row = 1, 4 do
+        for n = 1, 10 do
+            var k = keys[row][n]
+            var x, y, w, h = keyRect(buttons, row, n)
+            drawTouchKey(x, y, w, h, k[1], k[3], k[4], isLit(k), legendColour)
+        end
+    end
+    for n = 1, #buttons do
+        var x, y, w, h = keyRect(buttons, 5, n)
+        drawTouchKey(x, y, w, h, buttons[n][1], "", buttons[n][3], false, legendColour)
+    end
+end

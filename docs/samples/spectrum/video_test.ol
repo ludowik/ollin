@@ -17,13 +17,7 @@ checkHex("the sixteenth is the last third", cellAddr(512, 0), 0x5000)
 checkHex("the last line of the screen", cellAddr(767, 7), 0x57FF)
 
 ## ── The runs of a byte ───────────────────────────────────────────────────────────────────────────────────────────────────────
-check("a clear byte has no run", #RUNS[1], 0)
-check("a full byte is one run of 8", RUNS[256].join(","), "0,8")
-check("the leftmost bit is bit 7", RUNS[0x80 + 1].join(","), "0,1")
-check("the rightmost is bit 0", RUNS[0x01 + 1].join(","), "7,1")
-check("two runs", RUNS[0xC3 + 1].join(","), "0,2,6,2")
-check("a run in the middle", RUNS[0x3C + 1].join(","), "2,4")
-check("alternate pixels", RUNS[0xAA + 1].join(","), "0,1,2,1,4,1,6,1")
+check("the table of runs is the one of lib/bitruns.ol", RUNS[0xC3 + 1].join(","), "0,2,6,2")
 
 ## ── The colours ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 check("sixteen colours", #COLOURS, 16)

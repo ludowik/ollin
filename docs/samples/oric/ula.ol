@@ -16,6 +16,7 @@
 ## the lines that changed are rendered, which is what writes to the video memory (ulaWrite, which bus.ol calls) and the flashing say.
 
 import "bus.ol"
+import "../lib/bitruns.ol"
 
 const SCREEN_W = 240
 const SCREEN_H = 224
@@ -36,25 +37,7 @@ global vidFlash = [false].repeat(SCREEN_H)      ## line y + 1 has flashing text
 global vidFlashPhase = 0
 
 ## For each value of the 6 pixels of a cell, the runs of ink: x1, w1, x2, w2... (0-based, from the left).
-const RUNS = []
-for v = 0, 63 do
-    var runs = []
-    var x = 0
-    while x < 6 do
-        if ((v >> (5 - x)) & 1) == 1 then
-            var w = 1
-            while x + w < 6 and ((v >> (5 - x - w)) & 1) == 1 do
-                w += 1
-            end
-            runs.push(x)
-            runs.push(w)
-            x += w
-        else
-            x += 1
-        end
-    end
-    RUNS.push(runs)
-end
+const RUNS = bitRuns(6)
 
 func markAll()
     for i = 1, SCREEN_H do

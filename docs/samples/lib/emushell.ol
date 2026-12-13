@@ -89,6 +89,20 @@ func goBackToSnapshot()
     end
 end
 
+## A button of the screen that every emulator has: MENU, F8 (keep a snapshot) and F9 (go back to it); whether `name` was one of them.
+func shellButton(name)
+    if name == "MENU" then
+        backToMenu()
+    elseif name == "F8" then
+        takeSnapshot()
+    elseif name == "F9" then
+        goBackToSnapshot()
+    else
+        return false
+    end
+    return true
+end
+
 ## F8 keeps a snapshot and F9 goes back to it; whether `key` was one of them.
 func snapshotKey(key)
     if snapshotSave == nil then
