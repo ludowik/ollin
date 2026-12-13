@@ -85,8 +85,7 @@ var many = []
 for i = 1, 100 do
     many.push(i <= 50 and "First" or "Second")
 end
-var lt1, ls1 = choiceLayout(many)
-check("a long list is not squeezed", ls1, 1)
+check("a long list is not squeezed", scaleOf(many), 1)
 choiceScroll = 0
 var mx, my, mw, mh = choiceRect(1, many)
 check("it begins at the top of the list, under the title of its first group", my, H * LIST_AT + GROUP_ROOM)

@@ -61,34 +61,25 @@ end
 `
 const DOT_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 const DOT_OBJ = Buffer.from('v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n')
-// The name is built at run time, so the page cannot know it from the code: the engine asks for it when it reads it.
-const lazy = `
+// A program that does its reading in setup() and reports on a click what `setup` put into `report`.
+const probeProgram = (setupBody) => `
 global report = ""
 func setup()
-    var name = "_file_" + "lazy" + ".bin"
+${setupBody}
+end
+func mouse.pressed(x, y)
+    assert(false, report)
+end
+func draw()
+    gfx.clear(palette.BLACK)
+end
+`
+// The name is built at run time, so the page cannot know it from the code: the engine asks for it when it reads it.
+const lazy = probeProgram(`    var name = "_file_" + "lazy" + ".bin"
     var first = file.read(name)
     var second = file.read(name)
-    report = "N=" + #first + " SAME=" + (#second == #first) + " LAST=" + first[#first] + " MISSING=" + file.exists("_file_" + "nothing.bin")
-end
-func mouse.pressed(x, y)
-    assert(false, report)
-end
-func draw()
-    gfx.clear(palette.BLACK)
-end
-`
-const lazyProject = `
-global report = ""
-func setup()
-    report = "EXISTS=" + file.exists("_file_" + "lazy.bin")
-end
-func mouse.pressed(x, y)
-    assert(false, report)
-end
-func draw()
-    gfx.clear(palette.BLACK)
-end
-`
+    report = "N=" + #first + " SAME=" + (#second == #first) + " LAST=" + first[#first] + " MISSING=" + file.exists("_file_" + "nothing.bin")`)
+const lazyProject = probeProgram('    report = "EXISTS=" + file.exists("_file_" + "lazy.bin")')
 const PROBE = '/samples/_file_probe.ol'
 const ABSENT = '/samples/_file_absent.ol'
 const LAZY = '/samples/_file_lazy.ol'

@@ -35,7 +35,7 @@ func choiceScrolls(groups)
     return groups <> nil and #groups > SCROLL_FROM
 end
 
-## The room the whole list takes at its full size, and the room there is for it: the foot of the list is above the hint.
+## The room the whole list takes at its full size.
 func choiceNeed(groups)
     var need = #groups * 68
     for k = 1, #groups do
@@ -50,16 +50,21 @@ func choiceFloor()
     return H - 50
 end
 
-func choiceLayout(groups)
-    var top = H * LIST_AT
-    var scale = 1
-    if groups <> nil and not choiceScrolls(groups) then
-        var need = choiceNeed(groups)
-        if top + need > choiceFloor() then
-            scale = math.max(SQUEEZE_LEAST, (choiceFloor() - top) / need)
-        end
+## Where the list begins: always at the same height, whatever the number of buttons.
+func choiceTop()
+    return H * LIST_AT
+end
+
+## How much the buttons are squeezed to fit between the top and the foot: 1 for a list that fits and for one that scrolls instead.
+func scaleOf(groups)
+    if groups == nil or choiceScrolls(groups) then
+        return 1
     end
-    return top, scale
+    var need = choiceNeed(groups)
+    if choiceTop() + need > choiceFloor() then
+        return math.max(SQUEEZE_LEAST, (choiceFloor() - choiceTop()) / need)
+    end
+    return 1
 end
 
 ## How far a list that scrolls can go up: what does not fit.
@@ -67,8 +72,7 @@ func choiceMaxScroll(groups)
     if not choiceScrolls(groups) then
         return 0
     end
-    var top, scale = choiceLayout(groups)
-    return math.max(0, choiceNeed(groups) - (choiceFloor() - top))
+    return math.max(0, choiceNeed(groups) - (choiceFloor() - choiceTop()))
 end
 
 func choiceRect(i, groups)
@@ -81,8 +85,8 @@ func choiceRect(i, groups)
             end
         end
     end
-    var top, scale = choiceLayout(groups)
-    var y = top + ((i - 1) * 68 + room) * scale
+    var scale = scaleOf(groups)
+    var y = choiceTop() + ((i - 1) * 68 + room) * scale
     if choiceScrolls(groups) then
         y -= choiceScroll
     end
@@ -95,8 +99,7 @@ func choiceVisible(i, groups)
         return true
     end
     var x, y, w, h = choiceRect(i, groups)
-    var top, scale = choiceLayout(groups)
-    return y >= top - GROUP_ROOM and y + h <= choiceFloor()
+    return y >= choiceTop() - GROUP_ROOM and y + h <= choiceFloor()
 end
 
 ## Moves a list that scrolls by `dy` pixels (a positive one goes down the list), within what it can.
@@ -110,7 +113,7 @@ func choiceReveal(i, groups)
         return
     end
     var x, y, w, h = choiceRect(i, groups)
-    var top, scale = choiceLayout(groups)
+    var top = choiceTop()
     if y < top then
         choiceScrollBy(y - top - GROUP_ROOM, groups)
     elseif y + h > choiceFloor() then
@@ -168,12 +171,6 @@ func moveChoice(key, choice, count)
     return nil
 end
 
-## How much the buttons are squeezed, for the size of their text.
-func scaleOf(groups)
-    var top, scale = choiceLayout(groups)
-    return scale
-end
-
 ## `labels` are the texts of the buttons and `chosen` the one that stands out; `hint` is a line at the foot for what is not obvious, or nil for none.
 func drawChoices(title, labels, chosen, hint, groups)
     label(title, CX, H * TITLE_AT, 32, palette.WHITE, "center")
@@ -189,8 +186,7 @@ func drawChoices(title, labels, chosen, hint, groups)
             continue
         end
         if startsGroup(i, groups) then
-            var top, scale = choiceLayout(groups)
-            label(groups[i], x + 4, y - GROUP_ROOM * scale / 2, 14, Color(0.5), "left")
+            label(groups[i], x + 4, y - GROUP_ROOM * scaleOf(groups) / 2, 14, Color(0.5), "left")
         end
         var on = i == chosen
         gfx.strokeSize(2)
@@ -201,12 +197,13 @@ func drawChoices(title, labels, chosen, hint, groups)
         var size = math.clamp(40 * scaleOf(groups), 12, 22)
         label(labels[i], x + w / 2, y + h / 2, size, on and palette.WHITE or Color(0.75), "center")
     end
-    if choiceMaxScroll(groups) > 0 then
-        var top, scale = choiceLayout(groups)
+    var most = choiceMaxScroll(groups)
+    if most > 0 then
+        var top = choiceTop()
         var track = choiceFloor() - top
         var bar = track * track / choiceNeed(groups)
         gfx.fill(Color(0.35))
-        gfx.rect(W - 8, top + (track - bar) * choiceScroll / choiceMaxScroll(groups), 4, bar, 2)
+        gfx.rect(W - 8, top + (track - bar) * choiceScroll / most, 4, bar, 2)
     end
     if hint <> nil then
         label(hint, CX, H - 24, 13, Color(1, 0.5), "center")
