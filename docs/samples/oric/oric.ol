@@ -201,17 +201,11 @@ func press(id, x, y)
     end
     if b[1] == "KBD" then
         keyboard.show()
-    elseif b[1] == "MENU" then
-        backToMenu()
     elseif b[1] == "CAPS" then
         if firstThisFrame("caps") then
             toggleCaps()
         end
-    elseif b[1] == "F8" then
-        takeSnapshot()
-    elseif b[1] == "F9" then
-        goBackToSnapshot()
-    else
+    elseif not shellButton(b[1]) then
         holding[id] = b[2]
         pressKey(b[2], true)
     end

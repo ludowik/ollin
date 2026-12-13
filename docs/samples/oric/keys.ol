@@ -35,10 +35,8 @@ const SHIFTED = {
     "_": "-", "+": "=", ":": ";", "<": ",", ">": ".", "?": "/", "\{": "[", "}": "]", "~": "`"
 }
 
-## The two characters a string literal cannot hold (a backslash is two, a double quote ends it).
+## A backslash is two characters in a string literal.
 const BACKSLASH = string.fromCode(92)
-const QUOTE = string.fromCode(34)
-const NEWLINE = string.fromCode(10)
 KEY_AT[BACKSLASH] = [3, 6]
 SHIFTED["|"] = BACKSLASH
 SHIFTED[QUOTE] = "'"

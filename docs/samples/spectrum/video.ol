@@ -6,6 +6,7 @@
 ## 3 to 5 the paper, 6 the brightness, 7 the flash.
 
 import "bus.ol"
+import "../lib/bitruns.ol"
 
 const CELL_COLS = 32
 const CELL_ROWS = 24
@@ -16,26 +17,8 @@ func cellAddr(cell, line)
     return 0x4000 | ((cell & 0x300) << 3) | (line << 8) | (cell & 0xFF)
 end
 
-## Where each bit of a byte begins its run: RUNS[v + 1] is x1, w1, x2, w2... of the bits that are set, the leftmost (bit 7) at 0.
-global RUNS = []
-for v = 0, 255 do
-    var runs = []
-    var x = 0
-    while x < 8 do
-        if (v & (0x80 >> x)) <> 0 then
-            var w = 1
-            while x + w < 8 and (v & (0x80 >> (x + w))) <> 0 do
-                w += 1
-            end
-            runs.push(x)
-            runs.push(w)
-            x += w
-        else
-            x += 1
-        end
-    end
-    RUNS.push(runs)
-end
+## The runs of set bits of a byte, RUNS[v + 1]: x1, w1, x2, w2... with the leftmost bit (bit 7) at 0.
+global RUNS = bitRuns(8)
 
 const NORMAL = 205 / 255        ## the level of a colour without brightness
 const BRIGHT = 1

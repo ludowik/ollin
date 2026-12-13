@@ -97,14 +97,7 @@ func tap(x, y)
     if menuTap(x, y) then
         return
     end
-    var name = touchButtonAt(x, y)
-    if name == "MENU" then
-        backToMenu()
-    elseif name == "F8" then
-        takeSnapshot()
-    elseif name == "F9" then
-        goBackToSnapshot()
-    end
+    shellButton(touchButtonAt(x, y))
 end
 
 func mouse.pressed(x, y)

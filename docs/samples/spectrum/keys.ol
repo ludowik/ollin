@@ -22,9 +22,6 @@ const KEY_AT = {
     "space": [7, 0], "symbol": [7, 1], "m": [7, 2], "n": [7, 3], "b": [7, 4]
 }
 
-const QUOTE = string.fromCode(34)
-const NEWLINE = string.fromCode(10)
-
 ## The characters that need SYMBOL SHIFT, and the key they are on.
 const SHIFTED = {
     "!": "1", "@": "2", "#": "3", "$": "4", "%": "5", "&": "6", "'": "7", "(": "8", ")": "9", "_": "0",

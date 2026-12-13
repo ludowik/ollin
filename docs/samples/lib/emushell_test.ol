@@ -132,4 +132,15 @@ check("and says it", notice, "snapshot kept - F9 goes back to it")
 check("F9 goes back", snapshotKey("f9"), true)
 check("and says it too", notice, "back to the snapshot")
 
+## ── The buttons of the screen ────────────────────────────────────────────────────────────────────────────────────────────────
+check("a button that is not the shell's is left to the program", shellButton("KBD"), false)
+check("and so is no button at all", shellButton(nil), false)
+check("F8 is the shell's", shellButton("F8"), true)
+check("it keeps the machine", kept, 2)
+check("F9 is the shell's", shellButton("F9"), true)
+check("it goes back", notice, "back to the snapshot")
+inMenu = false
+check("MENU is the shell's", shellButton("MENU"), true)
+check("it brings the menu up", inMenu, true)
+
 print("emushell: ALL GREEN")

@@ -149,78 +149,8 @@ const KEYS = [
 ## The buttons of the last row: [what is written on it, the key it holds, a small word over it]. F8 and F9 are the keys of the host that keep and bring back a snapshot.
 const BUTTONS = [["KBD", "", ""], ["BREAK", "escape", ""], ["MENU", "", ""], ["F8", "", "snapshot"], ["F9", "", "go back"]]
 
-## The keyboard's height, from the area: its rows and the row of buttons. A key is as large as the width allows, but the keyboard never takes more than
-## about three fifths of the height (a phone held sideways), so that the picture keeps its place above it.
-func keyH()
-    var byWidth = math.clamp(W * 0.115, 36, 64)
-    var byHeight = (visibleH() * 0.58 - 6) / 5
-    return math.min(byWidth, byHeight)
-end
-
-func keyboardHeight()
-    return 5 * keyH() + 6
-end
-
-## The rectangle of key `n` of row `row` (1 to 4, ten to a row), and of button `n` of row 5 (one of BUTTONS).
-func keyRect(row, n)
-    var h = keyH()
-    var top = visibleH() - keyboardHeight()
-    var left = safeLeft()
-    var width = W - left - safeRight()
-    if row == 5 then
-        var cell = width / #BUTTONS
-        return left + (n - 1) * cell + 2, top + 4 * h + 4, cell - 4, h - 4
-    end
-    var cell = width / 10
-    return left + (n - 1) * cell + 2, top + (row - 1) * h + 2, cell - 4, h - 3
-end
-
-## The key or button that a point is on: [name, what it does]; nil for none.
-func keyAt(x, y)
-    for row = 1, 4 do
-        for n = 1, 10 do
-            if inRect(x, y, rectOf(keyRect(row, n))) then
-                return ["key", KEYS[row][n]]
-            end
-        end
-    end
-    for n = 1, #BUTTONS do
-        if inRect(x, y, rectOf(keyRect(5, n))) then
-            return ["button", BUTTONS[n]]
-        end
-    end
-    return nil
-end
-
-func drawTouchKey(x, y, w, h, text, legend, keyword, lit)
-    gfx.strokeSize(1)
-    gfx.fill(lit and Color(0.35) or Color(0.1))
-    gfx.stroke(Color(0.5))
-    gfx.rect(x, y, w, h, 6)
-    gfx.noStroke()
-    var big = text.len() > 1 and 11 or 17
-    label(text, x + w / 2, y + h * 0.62, big, Color(0.9), "center")
-    var small = keyword.len() + legend.len() > 8 and 6 or 7
-    if keyword <> "" then
-        label(keyword, x + 2, y + h * 0.17, small, Color(0.55, 0.8, 1), "left")
-    end
-    if legend <> "" then
-        label(legend, x + w - 2, y + h * 0.17, small, Color(1, 0.5, 0.4), "right")
-    end
-end
-
-func drawKeyboard()
-    for row = 1, 4 do
-        for n = 1, 10 do
-            var k = KEYS[row][n]
-            var x, y, w, h = keyRect(row, n)
-            drawTouchKey(x, y, w, h, k[1], k[3], k[4], (k[2] == "shift" and capsLatched) or (k[2] == "symbol" and symLatched))
-        end
-    end
-    for n = 1, #BUTTONS do
-        var x, y, w, h = keyRect(5, n)
-        drawTouchKey(x, y, w, h, BUTTONS[n][1], "", BUTTONS[n][3], false)
-    end
+func keyLit(k)
+    return (k[2] == "shift" and capsLatched) or (k[2] == "symbol" and symLatched)
 end
 
 ## ── The layout ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -275,7 +205,7 @@ func draw()
         drawHideKeys()
     end
     if keysOut() then
-        drawKeyboard()
+        drawKeyboard(KEYS, BUTTONS, keyLit, Color(1, 0.5, 0.4))
     elseif elapsedTime < 8 then
         label("type on the keyboard (P is PRINT); tab is the program menu", CX, H - 16, 13, Color(1, 0.5), "center")
     end
@@ -293,7 +223,7 @@ func press(id, x, y)
         hideKeysToggle()
         return
     end
-    var hit = keysOut() and keyAt(x, y) or nil
+    var hit = keysOut() and keyAt(KEYS, BUTTONS, x, y) or nil
     if hit == nil then
         if keyboard.show then
             keyboard.show()
@@ -304,13 +234,7 @@ func press(id, x, y)
     if hit[1] == "button" then
         if k[1] == "KBD" then
             keyboard.show()
-        elseif k[1] == "MENU" then
-            backToMenu()
-        elseif k[1] == "F8" then
-            takeSnapshot()
-        elseif k[1] == "F9" then
-            goBackToSnapshot()
-        else
+        elseif not shellButton(k[1]) then
             holding[id] = [k[2], false, false]
             pressKey(k[2], true)
         end

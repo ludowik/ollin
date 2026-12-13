@@ -27,8 +27,6 @@ const SHIFTED = {
     "£": "space", ",": ".", ">": "m", "<": "n", "*": "b"
 }
 
-const QUOTE = string.fromCode(34)
-const NEWLINE = string.fromCode(10)
 SHIFTED[QUOTE] = "p"
 
 const LOAD_TEXT = "LOAD " + QUOTE + QUOTE      ## the command that loads the tape in the drive, whatever its name
