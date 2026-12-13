@@ -124,7 +124,7 @@ func snSetTone(n, value)
     if value <= 1 then
         snBit[n] = 1
         snCount[n] = SN_FAR
-    elseif snCount[n] >= SN_FAR then
+    elseif snCount[n] > SN_FAR // 2 then
         snCount[n] = value
     end
 end

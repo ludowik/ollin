@@ -289,6 +289,7 @@ func vdpScanSprites()
     var counts = [0].repeat(192)
     var masks = [0].repeat(192 * 8)
     var fifth = -1
+    var fifthLine = 192         ## the chip scans from the top and names the sprite that is the fifth on the first line where there is one
     var coincide = false
     for p = 0, 31 do
         var a = vdpSprAttr + p * 4
@@ -317,8 +318,9 @@ func vdpScanSprites()
             if line >= 0 and line < 192 then
                 counts[line + 1] += 1
                 if counts[line + 1] > 4 then
-                    if fifth < 0 then
+                    if line < fifthLine then
                         fifth = p
+                        fifthLine = line
                     end
                 else
                     var src = mag and (r >> 1) or r

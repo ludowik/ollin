@@ -311,6 +311,16 @@ vdpFrameEnd()
 check("a fifth sprite on top of the first makes no coincidence", vdpStatus & 0x20, 0)
 check("but is a fifth", vdpStatus & 0x40, 0x40)
 
+## The chip scans the picture from the top: the fifth sprite it names is the one that overflows the highest line, not the lowest plane.
+sprites()
+for p = 0, 3 do
+    place(p, 49, 10 * p, 0, 5)
+end
+place(4, 53, 50, 0, 5)
+place(5, 51, 60, 0, 5)
+vdpFrameEnd()
+check("the fifth sprite is the one met first from the top: plane 5, from line 52, before plane 4, from line 54", vdpStatus & 0x1F, 5)
+
 ## A coincidence is one pixel in common, whatever the colours (even the transparent one) and wherever they are on the line, a word boundary of the check included.
 sprites()
 place(0, 9, 40, 0, 6)

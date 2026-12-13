@@ -84,6 +84,20 @@ for i = 2, #wave do
 end
 check("508 is an octave lower", rises, 220)
 
+## A tone written after the chip has run (a program writes its first note long after power-on) starts all the same: the counter of a held tone has been counting down.
+snReset()
+snRun(64 * 100)
+setTone(0, 254)
+setVolume(0, 0)
+wave = run(snRate)
+rises = 0
+for i = 2, #wave do
+    if wave[i] > 0.5 and wave[i - 1] <= 0.5 then
+        rises += 1
+    end
+end
+check("a tone written late still sounds", rises, 440)
+
 snReset()
 setTone(0, 1)
 setVolume(0, 0)

@@ -40,7 +40,7 @@ func startProgram(i)
     try
         var cart = file.read(entries[i][2])
         powerOn(biosBytes, cart)
-        quickOpen(entries[i][1])
+        quickOpen(snapshotName(entries[i]))
         vdpAllDirty = true
         padReset()
         booting = true
@@ -56,7 +56,7 @@ func goBack()
     if not quickLoad() then
         return false
     end
-    booting = regPC < CART_START
+    booting = not cartEntered
     padReset()
     return true
 end
@@ -127,7 +127,7 @@ func update()
         budget = budget * BOOT_SPEED
     end
     runMachine(budget)
-    if booting and regPC >= CART_START then
+    if booting and cartEntered then
         booting = false
     end
 end
