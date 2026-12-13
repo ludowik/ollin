@@ -2,6 +2,8 @@
 //  - A data file a program names (a literal "…bin" in its code) is downloaded beside the program, like a model or a picture,
 //    and file.read gives its bytes exactly: every value 0..255 and a NUL, nothing converted. The file is served from memory
 //    with a plain Content-Type, so the check is also that no text decoding has touched it.
+//  - A file the program does not write out whole (the name is built when it runs, as a menu of ROMs builds it) is fetched when it is read, from beside the program,
+//    and a second read of it does not ask the server again.
 //  - A file uploaded through the playground's Resources picker (any extension) reaches file.read, and is the project's
 //    own resource.
 //  - The picker refuses a resource named like a source file or the manifest (it would come back from a sync as one).
@@ -59,12 +61,31 @@ end
 `
 const DOT_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 const DOT_OBJ = Buffer.from('v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n')
+// The name is built at run time, so the page cannot know it from the code: the engine asks for it when it reads it.
+const lazy = `
+global report = ""
+func setup()
+    var name = "_file_" + "lazy" + ".bin"
+    var first = file.read(name)
+    var second = file.read(name)
+    report = "N=" + #first + " SAME=" + (#second == #first) + " LAST=" + first[#first] + " MISSING=" + file.exists("_file_" + "nothing.bin")
+end
+func mouse.pressed(x, y)
+    assert(false, report)
+end
+func draw()
+    gfx.clear(palette.BLACK)
+end
+`
 const PROBE = '/samples/_file_probe.ol'
 const ABSENT = '/samples/_file_absent.ol'
+const LAZY = '/samples/_file_lazy.ol'
 
 const server = serveDocs({
   [PROBE]: ['text/plain', program('_file_probe.bin')],
   [ABSENT]: ['text/plain', loads],
+  [LAZY]: ['text/plain', lazy],
+  '/samples/_file_lazy.bin': ['application/octet-stream', DATA],
   '/samples/_file_probe.bin': ['application/octet-stream', DATA],
 })
 
@@ -95,6 +116,16 @@ server.listen(0, '127.0.0.1', async () => {
     await page.waitForTimeout(5000)
     await hook(page)
     check('a data file beside a sample reaches file.read, byte for byte', await message(page), expected)
+
+    // 1b. A name built at run time is not in the code, so it is not preloaded: the engine asks the page for it, once.
+    const lz = await (await browser.newContext({ viewport: { width: 900, height: 600 } })).newPage()
+    let lazyRequests = 0
+    lz.on('request', (r) => { if (r.url().includes('_file_lazy.bin')) lazyRequests++ })
+    await lz.goto(`${base}#/run${LAZY.replace('/samples/', '/sample/')}`)
+    await lz.waitForTimeout(5000)
+    await hook(lz)
+    check('a file whose name is built when the program runs is fetched when it is read', await message(lz), 'N=258 SAME=true LAST=255 MISSING=false')
+    check('and asked of the server once, for two reads', lazyRequests, 1)
 
     // 2. A file uploaded through the playground's picker, whatever its extension, is a resource of the project.
     // A page of its own: the playground's run must start from a fresh engine, as a visitor's does.

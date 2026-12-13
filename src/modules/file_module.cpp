@@ -9,6 +9,9 @@
 #include <iterator>
 #include <stdexcept>
 #include <unordered_map>
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 
 // The `file` module: file.read(name) gives the bytes of a binary file as an array of integers 0..255 (the byte at
 // offset 0 is element 1, like every array), and file.exists(name) says whether read would find it.
@@ -23,6 +26,39 @@ std::unordered_map<std::string, std::vector<uint8_t>>& preloaded() {
     static std::unordered_map<std::string, std::vector<uint8_t>> table;
     return table;
 }
+
+#ifdef __EMSCRIPTEN__
+// A file the host did not hand over: it asks for it by name (window.__ollinFetchFile, which fetches it from beside the program and answers with its bytes, or
+// nothing). The page has no directory to look in, and a program that reads a file it does not write out whole (a menu of hundreds of ROMs) cannot have them all sent
+// at its start. A synchronous call, like file.read itself. The bytes are kept, so that the next read does not ask again.
+bool fetch_from_host(const std::string& name, std::vector<uint8_t>& out) {
+    int len = 0;
+    uint8_t* data = (uint8_t*)EM_ASM_INT(
+        {
+            try {
+                var fetcher = window.__ollinFetchFile;
+                if (!fetcher)
+                    return 0;
+                var bytes = fetcher(UTF8ToString($0));
+                if (!bytes || bytes.length === 0)
+                    return 0;
+                var ptr = _malloc(bytes.length);
+                HEAPU8.set(bytes, ptr);
+                HEAP32[$1 >> 2] = bytes.length;
+                return ptr;
+            } catch (e) {
+                return 0;
+            }
+        },
+        name.c_str(), &len);
+    if (!data) {
+        return false;
+    }
+    out.assign(data, data + len);
+    free(data);
+    return true;
+}
+#endif
 
 // The first place `name` is a regular file, beside the program or as written (asset_candidates), and the places looked at
 // on the way: what `read` finds and what `exists` says are one question, asked here.
@@ -48,6 +84,12 @@ bool find_bytes(const std::string& name, std::vector<uint8_t>& out, std::vector<
     }
     std::string path;
     if (!find_path(name, path, tried)) {
+#ifdef __EMSCRIPTEN__
+        if (fetch_from_host(name, out)) {
+            preloaded()[name] = out;
+            return true;
+        }
+#endif
         return false;
     }
     std::ifstream in(path, std::ios::binary);
@@ -80,7 +122,12 @@ int file_exists(CallCtx& ctx) {
     const std::string& name = str_arg(ctx.args, ctx.argc, 0, "file.exists");
     std::string path;
     std::vector<std::string> tried;
-    return ctx.ret(Value::make_bool(preloaded().count(name) > 0 || find_path(name, path, tried)));
+    bool found = preloaded().count(name) > 0 || find_path(name, path, tried);
+#ifdef __EMSCRIPTEN__
+    std::vector<uint8_t> bytes;
+    found = found || find_bytes(name, bytes, tried);
+#endif
+    return ctx.ret(Value::make_bool(found));
 }
 
 } // namespace
