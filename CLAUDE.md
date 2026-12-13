@@ -186,6 +186,9 @@ ollin/
 │                      d'arcade de 1981, décodées depuis l'analyse publiée par Computer Archeology ; lancé à la MAIN, réclame le
 │                      réseau ; les images sont l'œuvre de Konami, gardées pour l'usage de l'utilisateur, décision de sa part ;
 │                      le script EST la trace de provenance),
+│                      fetch_colecovision.py (récupère le BIOS et les 200 cartouches du jeu No-Intro de archive.org dans
+│                      docs/samples/colecovision/ et écrit library.ol — lancé à la MAIN, réclame le réseau ; les ROMs sont à leurs
+│                      éditeurs, gardées pour l'usage de l'utilisateur, décision de sa part ; le script EST la trace de provenance),
 │                      gltf_util.py (plomberie glTF partagée par les trois convertisseurs),
 │                      test-https-browser.js (essaie le moteur WASM du module https contre un vrai serveur HTTPS local, dans
 │                      Chromium — à la MAIN, cf. « Modules `https` et `json` »),

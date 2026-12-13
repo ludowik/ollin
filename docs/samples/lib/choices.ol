@@ -19,27 +19,56 @@ end
 const TITLE_AT = 0.08
 const LIST_AT = 0.2
 
-## How the buttons of a grouped list are laid out: where the first begins (always at LIST_AT) and how much each pitch, height and title room is scaled. A long
-## list is squeezed so that it ends above the hint instead of running off the area, as much as that needs (down to 0.3, below which a button is too small to be
-## a button), so that every line can be touched even on a phone held sideways. A list with no groups is not squeezed (its length is not known here).
+## How the buttons of a grouped list are laid out: where the first begins (always at LIST_AT) and how much each pitch, height and title room is scaled. A short
+## list that is too long for the area is squeezed so that it ends above the hint instead of running off the area, as much as that needs (down to 0.3, below which a
+## button is too small to be a button), so that every line can be touched even on a phone held sideways. A list of more than SCROLL_FROM lines is not squeezed: it
+## keeps its size and scrolls (`choiceScroll`), and only the buttons that fit entirely between the top of the list and the foot are shown. A list with no groups is neither
+## squeezed nor scrolled (its length is not known here).
 const SQUEEZE_LEAST = 0.3
+const SCROLL_FROM = 12
+
+global choiceScroll = 0         ## how far a list that scrolls has gone up, in pixels
+global choiceRevealed = 0       ## the line that was last brought into view, so that a scroll by hand is not undone by the next frame
+
+## Whether the list scrolls.
+func choiceScrolls(groups)
+    return groups <> nil and #groups > SCROLL_FROM
+end
+
+## The room the whole list takes at its full size, and the room there is for it: the foot of the list is above the hint.
+func choiceNeed(groups)
+    var need = #groups * 68
+    for k = 1, #groups do
+        if startsGroup(k, groups) then
+            need += GROUP_ROOM
+        end
+    end
+    return need
+end
+
+func choiceFloor()
+    return H - 50
+end
 
 func choiceLayout(groups)
     var top = H * LIST_AT
     var scale = 1
-    if groups <> nil then
-        var need = #groups * 68
-        for k = 1, #groups do
-            if startsGroup(k, groups) then
-                need += GROUP_ROOM
-            end
-        end
-        var floor = H - 50
-        if top + need > floor then
-            scale = math.max(SQUEEZE_LEAST, (floor - top) / need)
+    if groups <> nil and not choiceScrolls(groups) then
+        var need = choiceNeed(groups)
+        if top + need > choiceFloor() then
+            scale = math.max(SQUEEZE_LEAST, (choiceFloor() - top) / need)
         end
     end
     return top, scale
+end
+
+## How far a list that scrolls can go up: what does not fit.
+func choiceMaxScroll(groups)
+    if not choiceScrolls(groups) then
+        return 0
+    end
+    var top, scale = choiceLayout(groups)
+    return math.max(0, choiceNeed(groups) - (choiceFloor() - top))
 end
 
 func choiceRect(i, groups)
@@ -53,13 +82,47 @@ func choiceRect(i, groups)
         end
     end
     var top, scale = choiceLayout(groups)
-    return (W - w) / 2, top + ((i - 1) * 68 + room) * scale, w, 54 * scale
+    var y = top + ((i - 1) * 68 + room) * scale
+    if choiceScrolls(groups) then
+        y -= choiceScroll
+    end
+    return (W - w) / 2, y, w, 54 * scale
+end
+
+## Whether button `i` is in view: always, unless the list scrolls and the button is not entirely between the top of the list and the foot.
+func choiceVisible(i, groups)
+    if not choiceScrolls(groups) then
+        return true
+    end
+    var x, y, w, h = choiceRect(i, groups)
+    var top, scale = choiceLayout(groups)
+    return y >= top - GROUP_ROOM and y + h <= choiceFloor()
+end
+
+## Moves a list that scrolls by `dy` pixels (a positive one goes down the list), within what it can.
+func choiceScrollBy(dy, groups)
+    choiceScroll = math.clamp(choiceScroll + dy, 0, choiceMaxScroll(groups))
+end
+
+## Brings button `i` into view, as little as it takes.
+func choiceReveal(i, groups)
+    if not choiceScrolls(groups) then
+        return
+    end
+    var x, y, w, h = choiceRect(i, groups)
+    var top, scale = choiceLayout(groups)
+    if y < top then
+        choiceScrollBy(y - top - GROUP_ROOM, groups)
+    elseif y + h > choiceFloor() then
+        choiceScrollBy(y + h - choiceFloor(), groups)
+    end
+    choiceRevealed = i
 end
 
 ## The button a point is on, among `count`, or nil.
 func choiceAt(x, y, count, groups)
     for i = 1, count do
-        if inRect(x, y, rectOf(choiceRect(i, groups))) then
+        if choiceVisible(i, groups) and inRect(x, y, rectOf(choiceRect(i, groups))) then
             return i
         end
     end
@@ -114,8 +177,17 @@ end
 ## `labels` are the texts of the buttons and `chosen` the one that stands out; `hint` is a line at the foot for what is not obvious, or nil for none.
 func drawChoices(title, labels, chosen, hint, groups)
     label(title, CX, H * TITLE_AT, 32, palette.WHITE, "center")
+    if choiceScrolls(groups) then
+        choiceScrollBy(0, groups)
+        if chosen <> choiceRevealed then
+            choiceReveal(chosen, groups)
+        end
+    end
     for i = 1, #labels do
         var x, y, w, h = choiceRect(i, groups)
+        if not choiceVisible(i, groups) then
+            continue
+        end
         if startsGroup(i, groups) then
             var top, scale = choiceLayout(groups)
             label(groups[i], x + 4, y - GROUP_ROOM * scale / 2, 14, Color(0.5), "left")
@@ -128,6 +200,13 @@ func drawChoices(title, labels, chosen, hint, groups)
         gfx.noStroke()
         var size = math.clamp(40 * scaleOf(groups), 12, 22)
         label(labels[i], x + w / 2, y + h / 2, size, on and palette.WHITE or Color(0.75), "center")
+    end
+    if choiceMaxScroll(groups) > 0 then
+        var top, scale = choiceLayout(groups)
+        var track = choiceFloor() - top
+        var bar = track * track / choiceNeed(groups)
+        gfx.fill(Color(0.35))
+        gfx.rect(W - 8, top + (track - bar) * choiceScroll / choiceMaxScroll(groups), 4, bar, 2)
     end
     if hint <> nil then
         label(hint, CX, H - 24, 13, Color(1, 0.5), "center")
