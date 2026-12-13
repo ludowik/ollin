@@ -43,7 +43,7 @@ var entries = [["A", ""], ["B", "choices_test.ol"], ["C", "no_such_file.bin"]]
 check("the labels of the entries", choiceLabels(entries).join(","), "A,B,C")
 check("an entry is offered when it needs no file or its file is there", choiceLabels(availableEntries(entries)).join(","), "A,B")
 
-## A long list in groups does not run off the area: it is moved up and squeezed so that its last button ends above the hint, and the buttons never overlap.
+## A long list in groups does not run off the area: it is squeezed so that its last button ends above the hint, and the buttons never overlap.
 var longGroups = ["", "P", "P", "P", "G", "G", "O"]
 W = 480
 H = 800
@@ -56,15 +56,20 @@ H = 1400
 var tx, ty, tw, th = choiceRect(1, longGroups)
 check("in a tall area the list is not squeezed", th, 54)
 var ux, uy = choiceRect(9, nil)
-check("an ungrouped list keeps its places, whatever its length", uy, H * 0.32 + 8 * 68)
+check("an ungrouped list keeps its places, whatever its length", uy, H * LIST_AT + 8 * 68)
+var vx, vy = choiceRect(1, ["", "G"])
+check("the first button always begins at the same height, whatever the list", vy == ty and vy == H * LIST_AT, true)
+H = 800
+var wx, wy = choiceRect(1, longGroups)
+check("as a part of the height of the area", wy, 800 * LIST_AT)
 
-## A phone held sideways: nine lines in three groups in 390 pixels. Every button stays on the screen, and the first starts under the subtitle (which stands at H * 0.14 + 40).
+## A phone held sideways: nine lines in three groups in 390 pixels. Every button stays on the screen, and the first starts under the title.
 W = 844
 H = 390
 CX = 422
 var phoneGroups = ["", "Demos", "Demos", "Demos", "Games", "Games", "Games", "Games", "Options"]
 var pfx, pfy, pfw, pfh = choiceRect(1, phoneGroups)
-check("the first button starts under the subtitle", pfy >= H * 0.14 + 40 + 8, true)
+check("the first button starts under the title", pfy >= H * TITLE_AT + 16 + 8, true)
 var plx, ply, plw, plh = choiceRect(9, phoneGroups)
 check("the last button of nine ends on the screen", ply + plh <= H, true)
 check("and above the hint", ply + plh <= H - 50 + 0.001, true)
