@@ -1,0 +1,110 @@
+## The controllers on a touch screen (colecovision/touchpad.ol): where everything is for an upright and a sideways area, what a finger on each part holds, and several fingers
+## at once.
+
+import "touchpad.ol"
+import "../lib/emu_testlib.ol"
+
+func inside(r, w, h)
+    return r.x >= 0 and r.y >= 0 and r.x + r.w <= w + 0.001 and r.y + r.h <= h + 0.001
+end
+
+func discInside(c, w, h)
+    return c.x - c.r >= 0 and c.y - c.r >= 0 and c.x + c.r <= w + 0.001 and c.y + c.r <= h + 0.001
+end
+
+func apart(a, b)
+    var dx = a.x - b.x
+    var dy = a.y - b.y
+    return dx * dx + dy * dy >= (a.r + b.r) * (a.r + b.r)
+end
+
+## ── The layout ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+for shape in [[420, 800], [390, 844], [800, 390], [844, 390], [1024, 768]] do
+    W = shape[1]
+    H = shape[2]
+    var l = padLayout()
+    var name = "{W}x{H}"
+    check("{name}: the picture keeps its shape", math.abs(l.pic.w / l.pic.h - 256 / 192) < 0.001, true)
+    check("{name}: the picture is in the area", inside(rectOf(l.pic.x, l.pic.y, l.pic.w, l.pic.h), W, H), true)
+    check("{name}: the joystick is in the area", discInside(l.stick, W, H), true)
+    check("{name}: so are the fire buttons", discInside(l.fire, W, H) and discInside(l.arm, W, H), true)
+    check("{name}: the buttons do not overlap each other", apart(l.fire, l.arm), true)
+    check("{name}: or the joystick", apart(l.stick, l.fire) and apart(l.stick, l.arm), true)
+    var strip = l.strip[1].rect
+    check("{name}: the row of buttons is in the area, at the foot", inside(strip, W, H) and strip.y > H / 2, true)
+    for k in l.keys do
+        check("{name}: key {k.k} is in the area", inside(k.rect, W, H), true)
+    end
+    check("{name}: the picture does not run into the row of buttons", l.pic.y + l.pic.h <= strip.y + 0.001, true)
+end
+W = 420
+H = 800
+check("upright, the picture is at the top and as wide as the area", padLayout().pic.w, 420)
+check("and the controls are under it", padLayout().stick.y > padLayout().pic.y + padLayout().pic.h, true)
+W = 844
+H = 390
+check("sideways, the picture is in the middle", math.abs(padLayout().pic.x + padLayout().pic.w / 2 - W / 2) < 0.001, true)
+check("the joystick is on the left and the fire buttons on the right", padLayout().stick.x < W / 2 and padLayout().fire.x > W / 2, true)
+window = {safeLeft: 47, safeRight: 47, safeBottom: 21}
+check("the notch is kept clear: the joystick is inside the left margin", padLayout().stick.x - padLayout().stick.r >= 47, true)
+check("and the fire buttons inside the right one", padLayout().fire.x + padLayout().fire.r <= W - 47, true)
+check("the home bar too: the row of buttons ends above it", padLayout().strip[1].rect.y + padLayout().strip[1].rect.h <= H - 21, true)
+window = {}
+
+## ── The joystick ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+check("in the dead zone nothing is held", stickDirs(5, 5, 100), 0)
+check("a thumb to the right holds right", stickDirs(80, 0, 100), 2)
+check("to the left holds left", stickDirs(-80, 0, 100), 8)
+check("up the screen (a smaller y) holds up", stickDirs(0, -80, 100), 1)
+check("down holds down", stickDirs(0, 80, 100), 4)
+check("a diagonal holds both: up and right", stickDirs(60, -60, 100), 3)
+check("down and left", stickDirs(-60, 60, 100), 12)
+check("a thumb a little off the axis holds the axis alone", stickDirs(80, -20, 100), 2)
+
+## ── The fingers ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+W = 420
+H = 800
+padReset()
+touchSeen = false
+check("with no touch screen a press is nothing", padPress("a", 10, 10), nil)
+touchSeen = true
+var l = padLayout()
+padPress(1, l.stick.x, l.stick.y)
+check("a finger on the joystick holds nothing yet", touchDirs, 0)
+padMove(1, l.stick.x + l.stick.r, l.stick.y)
+check("and moved to the right it holds right", touchDirs, 2)
+padMove(1, l.stick.x + l.stick.r * 3, l.stick.y - l.stick.r * 3)
+check("it goes on following the thumb beyond the disc: up and right", touchDirs, 3)
+padPress(2, l.fire.x, l.fire.y)
+check("a second finger on a fire button", touchFire, true)
+check("does not disturb the first", touchDirs, 3)
+padPress(3, l.arm.x, l.arm.y)
+check("a third on the other", touchArm, true)
+padRelease(2)
+check("a finger lifted lets go of its button", touchFire, false)
+check("and of that one only", touchArm, true)
+padRelease(1)
+check("the joystick goes back to the middle", touchDirs, 0)
+padRelease(3)
+check("nothing held", touchArm, false)
+
+check("a press on a button of the row is given back", padPress(4, l.strip[1].rect.x + 3, l.strip[1].rect.y + 3), "MENU")
+check("and holds nothing", touchDirs + (touchFire and 1 or 0), 0)
+check("the keypad is the fourth", padPress(4, l.strip[4].rect.x + 3, l.strip[4].rect.y + 3), "KEYPAD")
+check("a press where nothing is does nothing", padPress(5, 3, l.pic.y + 3), nil)
+
+check("with the keypad shut there is no key to touch", padHit(l.keys[5].rect.x + 3, l.keys[5].rect.y + 3) == nil or padHit(l.keys[5].rect.x + 3, l.keys[5].rect.y + 3)[1] <> "key", true)
+keypadOpen = true
+for k in l.keys do
+    var hit = padHit(k.rect.x + k.rect.w / 2, k.rect.y + k.rect.h / 2)
+    check("key {k.k} is found where it is", hit[2], k.k)
+end
+padPress(6, l.keys[5].rect.x + 3, l.keys[5].rect.y + 3)
+check("a finger on a key holds it", touchKey, "5")
+padRelease(6)
+check("and lets it go", touchKey, nil)
+keypadOpen = false
+padReset()
+check("a reset lets go of everything and shuts the keypad", touchDirs + (touchFire and 1 or 0) + (keypadOpen and 1 or 0), 0)
+
+print("colecovision touchpad: ALL GREEN")

@@ -27,6 +27,7 @@
 ## that clock's frequency in hertz, for the rate of the samples and for the cut of the high pass. Until it does, the Vectrex's apply.
 
 import "keep.ol"
+import "chipout.ol"
 
 const PSG_CYCLES_PER_SAMPLE = 32
 const PSG_GAIN = 1 / 3          ## the sum of three channels at full level is 3: scaled so that the step it makes when the coupling sees it first is 1
@@ -342,20 +343,6 @@ func psgWriteAt(cycle, reg, v)
     psgPut(reg, v)
 end
 
-## How much sound a stream may hold before the machine stops feeding it, in seconds. Before the first gesture of a browser nobody plays the sound,
-## and what piled up would play late for good, the queue staying as long as it was when playing began.
-const PSG_MAX_QUEUED_SECONDS = 0.25
-
-## Once a frame: the samples the chip has made go to `stream` (an engine `sound.stream` at psgRate) if the device plays and the stream is not
-## full; otherwise they are dropped.
-func psgFeed(stream)
-    if audio.isReady() and stream.queued() < psgRate * PSG_MAX_QUEUED_SECONDS then
-        stream.write(psgTake())
-    else
-        psgDiscard()
-    end
-end
-
 ## Forgets the samples produced since the last call, for a host that is not playing them: nothing is filtered or scaled.
 func psgDiscard()
     psgOut = []
@@ -365,20 +352,14 @@ end
 func psgTake()
     var samples = psgOut
     psgOut = []
-    var x1 = psgHpIn
-    var y1 = psgHpOut
-    var pole = psgHighPass
-    var gain = PSG_GAIN
-    for i = 1, #samples do
-        var x = samples[i]
-        var y = x - x1 + pole * y1
-        x1 = x
-        y1 = y
-        samples[i] = y * gain
-    end
-    psgHpIn = x1
-    psgHpOut = y1
+    psgHpIn, psgHpOut = highPassScale(samples, psgHpIn, psgHpOut, psgHighPass, PSG_GAIN)
     return samples
+end
+
+## Once a frame: the samples the chip has made go to `stream` (an engine `sound.stream` at psgRate) if the device plays and the stream is not
+## full; otherwise they are dropped.
+func psgFeed(stream)
+    chipFeed(stream, psgRate, psgTake, psgDiscard)
 end
 
 ## ── The state, for a snapshot of the machine ─────────────────────────────────────────────────────────────────────────────────────

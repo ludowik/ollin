@@ -77,4 +77,43 @@ var pmx, pmy, pmw, pmh = choiceRect(5, phoneGroups)
 check("every button can be touched where it is drawn", choiceAt(pmx + pmw / 2, pmy + pmh / 2, 9, phoneGroups), 5)
 check("a squeezed button is still as high as a line of text", pmh >= 14, true)
 
+## A list of more than SCROLL_FROM lines is not squeezed: it keeps its size and scrolls, and only the buttons that fit in view are shown.
+W = 480
+H = 800
+CX = 240
+var many = []
+for i = 1, 100 do
+    many.push(i <= 50 and "First" or "Second")
+end
+var lt1, ls1 = choiceLayout(many)
+check("a long list is not squeezed", ls1, 1)
+choiceScroll = 0
+var mx, my, mw, mh = choiceRect(1, many)
+check("it begins at the top of the list, under the title of its first group", my, H * LIST_AT + GROUP_ROOM)
+check("with its size", mh, 54)
+check("the first button is in view", choiceVisible(1, many), true)
+check("the hundredth is not", choiceVisible(100, many), false)
+var hx, hy, hw, hh = choiceRect(100, many)
+check("a button out of view is not touched", choiceAt(hx + 5, hy + 5, 100, many), nil)
+var most = choiceMaxScroll(many)
+check("it can go up by what does not fit", most, choiceNeed(many) - (H - 50 - H * LIST_AT))
+choiceScrollBy(100000, many)
+check("a scroll goes no further than that", choiceScroll, most)
+check("the last button is then in view", choiceVisible(100, many), true)
+check("and the first is not", choiceVisible(1, many), false)
+var lx2, ly2, lw2, lh2 = choiceRect(100, many)
+check("the last button ends above the foot", ly2 + lh2 <= H - 50 + 0.001, true)
+choiceScrollBy(-100000, many)
+check("a scroll back goes no further than the top", choiceScroll, 0)
+choiceReveal(60, many)
+check("a button brought into view is in view", choiceVisible(60, many), true)
+check("and the one asked for is the one revealed", choiceRevealed, 60)
+var before = choiceScroll
+choiceReveal(60, many)
+check("revealing what is in view moves nothing", choiceScroll, before)
+choiceReveal(1, many)
+check("going back up brings the first back", choiceVisible(1, many), true)
+check("a list with no groups is not scrolled", choiceMaxScroll(nil), 0)
+choiceScroll = 0
+
 print("choices: ALL GREEN")

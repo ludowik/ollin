@@ -81,6 +81,20 @@ const SPECS = {
       await page.waitForTimeout(6000)
     },
   },
+  //   ColecoVision: the menu stands on Zaxxon; return starts it, the BIOS shows its title (run faster), the game offers its options, and 1 starts it: the picture is
+  //   the isometric fortress a few seconds in. The crop keeps the middle of the 4:3 picture, which fills the width of the square area.
+  'colecovision/colecovision.ol': {
+    viewport: { width: 640, height: 640 },
+    crop: { x: 80, y: 80, side: 480 },
+    async play(page) {
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(9000)
+      await page.keyboard.down('1')
+      await page.waitForTimeout(400)
+      await page.keyboard.up('1')
+      await page.waitForTimeout(18000)
+    },
+  },
   //   Spectrum: the program menu comes first; the second line is Manic Miner, which the ROM loads at the machine's own pace (the waits of `play`), then its first cavern is asked for.
   'spectrum/spectrum.ol': {
     async play(page) {
