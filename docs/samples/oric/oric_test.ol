@@ -393,6 +393,16 @@ ioWrite(0x33E, 0x7F)
 check("a write to the rest of the page does not reach the VIA's registers", viaIer, ierBefore)
 check("a read there gives the open bus", ioRead(0x314), OPEN_BUS)
 
+## ── A write to the video RAM that changes nothing does not tell the video ───────────────────────────────────────────────────────
+var told = 0
+videoWrite = func(a) told += 1 end
+write8(0xA010, 7)
+write8(0xA010, 7)
+check("the first write of a byte tells the video, the second (the same byte) does not", told, 1)
+write8(0xA010, 8)
+check("a different byte does", told, 2)
+videoWrite = ulaWrite
+
 ## ── The ROM's byte routine leaves the flags it leaves: N follows bit 7 of the byte ──────────────────────────────────────────────
 tapeBytes = [0x80, 0x01]
 tapePos = 1

@@ -186,11 +186,14 @@ func drawBeam()
     var dotRadius = math.max(1.5, w * DOT_WIDTH)
     var cx = left + w / 2
     var cy = top + h / 2
+    var alive = beamTime - PERSISTENCE      ## a line that ended after this is still in the picture, and is drawn at full brightness below: its ghost would only be drawn under it
     gfx.strokeSize(2)
     for g in beamGhosts do
         var factor = ghostFactor(beamTime - g[1])
         for ln in g[2] do
-            drawLine(ln, math.floor(ln[5] * factor), cx, cy, k, dotRadius)
+            if ln[6] < alive then
+                drawLine(ln, math.floor(ln[5] * factor), cx, cy, k, dotRadius)
+            end
         end
     end
     for ln in beamLines do

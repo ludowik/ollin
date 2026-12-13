@@ -15,7 +15,7 @@ global mem = [0].repeat(0x10000 + 1)
 global pageKind = [PAGE_RAM].repeat(0x100 + 1)
 global ioRead = nil           ## function(address) -> byte, for the pages of kind PAGE_IO
 global ioWrite = nil          ## function(address, byte)
-global videoWrite = nil       ## function(address), called after a write to a page of kind PAGE_VIDEO
+global videoWrite = nil       ## function(address), called after a write to a page of kind PAGE_VIDEO that changes the byte (a program that draws what is there already costs the picture nothing)
 
 ## The Atmos: RAM, the ROM at C000 (read-only), the I/O page at 0300.
 func busMapAtmos()
@@ -67,7 +67,7 @@ func write8(a, v)
         mem[a + 1] = v
     elseif kind == PAGE_IO then
         ioWrite(a, v)
-    elseif kind == PAGE_VIDEO then
+    elseif kind == PAGE_VIDEO and mem[a + 1] <> v then
         mem[a + 1] = v
         if videoWrite <> nil then
             videoWrite(a)
