@@ -179,6 +179,7 @@ export function runProgram(m, code, canvasEl, hooks) {
 // among its resources), and so are the files the entry imports, and THEIR assets. Best-effort: a file that
 // does not come is reported by the engine when the program asks for it, so a caller never has to guard.
 export async function preloadProgramAssets(m, code, v, entryName) {
+  installFileFetcher(v, entryName)
   try {
     // The entry's own assets do not depend on its imports: their downloads start now, while the imports are
     // walked, and the pass below finds them in the cache of downloads instead of starting them.
@@ -260,6 +261,30 @@ function fetchAsset(name, v, entry) {
   _assetCache.set(name, found)
   found.then((bytes) => { if (!bytes) _assetCache.delete(name) })
   return found
+}
+
+// What file.read asks for, by name, when the page did not hand it over (the engine calls it synchronously, through window.__ollinFetchFile): the same two places as
+// fetchAsset, one fetch each. It is how a program reads a file it does not write out whole: a menu of two hundred ROMs, whose names are built or listed in a data
+// file, could not have them all downloaded at its start. Answers the bytes, or null.
+function installFileFetcher(v, entry) {
+  const dir = dirOf(entry || '')
+  window.__ollinFetchFile = (name) => {
+    for (const url of dir ? [dir + name, name] : [name]) {
+      try {
+        const xhr = new XMLHttpRequest()
+        xhr.open('GET', sampleUrl(url, v), false)
+        xhr.overrideMimeType('text/plain; charset=x-user-defined')    // a synchronous request may not ask for an arraybuffer
+        xhr.send(null)
+        if (xhr.status === 200) {
+          const text = xhr.responseText
+          const bytes = new Uint8Array(text.length)
+          for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i) & 0xff
+          return bytes
+        }
+      } catch (_) { /* try the next place */ }
+    }
+    return null
+  }
 }
 
 // SAMPLE mode: preloads the 3D models referenced by gfx.model("x.obj") and the pictures referenced
