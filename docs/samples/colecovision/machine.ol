@@ -30,6 +30,7 @@ global frameT = 0               ## T-states into the current frame
 global frameCount = 0
 global vblanked = false         ## the end of the picture of this frame has been reached
 global nmiLine = false          ## the video chip's interrupt line was low the last time it was looked at
+global cartEntered = false      ## the processor has been seen in the cartridge since power-on: the BIOS's title is over (a game calls the BIOS too, so the address alone does not say)
 global fastPaths = true         ## a HALT is run in one go up to the next end of picture or frame, and plain instructions in bursts; false runs one at a time, as the tests compare
 global vblankHook = nil         ## function(): called at the end of the picture, before the interrupt
 
@@ -102,6 +103,7 @@ func machineReset()
     frameCount = 0
     vblanked = false
     nmiLine = false
+    cartEntered = false
 end
 
 ## The end of the picture: the chip looks at its sprites and raises its flag, the program draws, and the interrupt is taken if it is allowed.
@@ -151,6 +153,10 @@ func machineRun(budget)
             frameCount += 1
         end
     end
+    snRun(totalCycles)
+    if regPC >= CART_START then
+        cartEntered = true
+    end
     return totalCycles - start
 end
 
@@ -163,12 +169,12 @@ func machineState()
     for i = 1, 0x400 do
         ram.push(mem[0x7000 + i])
     end
-    return {cpu: cpuState(), vdp: vdpState(), sn: snState(), ram: ram, frameT: frameT, vblanked: vblanked, nmiLine: nmiLine, total: totalCycles, frames: frameCount}
+    return {cpu: cpuState(), vdp: vdpState(), sn: snState(), ram: ram, frameT: frameT, vblanked: vblanked, nmiLine: nmiLine, total: totalCycles, frames: frameCount, entered: cartEntered}
 end
 
 func machineStateValid(s)
-    return isShaped(s, ["vblanked", "nmiLine"], {frameT: [0, FRAME_T], total: [0, 1 << 60], frames: [0, 1 << 40]}, {}) and cpuStateValid(s.cpu) and vdpStateValid(s.vdp)
-        and snStateValid(s.sn) and isBytes(s.ram, 0x400)
+    return isShaped(s, ["vblanked", "nmiLine", "entered"], {frameT: [0, FRAME_T], total: [0, 1 << 60], frames: [0, 1 << 40]}, {}) and cpuStateValid(s.cpu) and vdpStateValid(s.vdp)
+        and snStateValid(s.sn) and isBytes(s.ram, 0x400) and s.total - s.sn.clock >= 0 and s.total - s.sn.clock < SN_CYCLES_PER_SAMPLE
 end
 
 ## Puts the console back as `machineState` gave it (valid: `machineStateValid`).
@@ -184,4 +190,5 @@ func machineRestore(s)
     nmiLine = s.nmiLine
     totalCycles = s.total
     frameCount = s.frames
+    cartEntered = s.entered
 end

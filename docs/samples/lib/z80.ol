@@ -1724,6 +1724,9 @@ func z80Burst(bound, base)
                         clocked = true
                     end
                     ioOut((av << 8) | n, av)
+                    if nmiPending then
+                        bound = 0
+                    end
                 end
                 wz = ((n + 1) & m8) | (av << 8)
                 q = 0

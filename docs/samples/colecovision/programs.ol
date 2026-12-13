@@ -8,3 +8,9 @@ import "../lib/choices.ol"
 func menuEntries()
     return LIBRARY
 end
+
+## What a cartridge's snapshot is kept under: its file. Two lines can carry the same label (the licensed and the unlicensed Zaxxon), never the same file, and one's
+## snapshot must not be put on the other.
+func snapshotName(entry)
+    return entry[2]
+end

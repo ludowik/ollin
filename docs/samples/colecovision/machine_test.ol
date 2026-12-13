@@ -3,6 +3,7 @@
 ## cartridge's first bytes, sets the video chip up, waits for the picture to end and takes the interrupt, and a game starts from the keypad.
 
 import "session.ol"
+import "programs.ol"
 import "../lib/emu_testlib.ol"
 
 const BIOS = file.read("bios.rom")
@@ -124,6 +125,83 @@ fastPaths = true
 check("25 frames, bursts or one instruction at a time: the same registers of the chip", fast.split(":")[4], slow.split(":")[4])
 check("and the same video RAM", fast.split(":")[5], slow.split(":")[5])
 check("and the same number of frames", fast.split(":")[3], slow.split(":")[3])
+
+## ── An interrupt a write allows is taken at once, on the fast path as on the slow ────────────────────────────────────────────────
+## The flag is up and the interrupt not allowed; the program allows it with two writes to the video chip's control port (register 1, bit 5), then goes on with NOPs.
+## The handler (at 0x66, in the ROM: put there directly) leaves a mark. The burst must stop after the write that raises the line, not at the end of its budget.
+func interruptTest(fast)
+    fastPaths = fast
+    powerOn(BIOS, nil)
+    var code = [0x3E, 0x60, 0xD3, 0xBF, 0x3E, 0x81, 0xD3, 0xBF]
+    for i = 1, 60 do
+        code.push(0x00)
+    end
+    for i = 1, #code do
+        write8(0x7200 + i - 1, code[i])
+    end
+    var handler = [0x3E, 0x55, 0x32, 0x00, 0x71, 0xED, 0x45]
+    for i = 1, #handler do
+        mem[0x66 + i] = handler[i]
+    end
+    vdpReset()
+    vdpSetReg(1, 0x40)
+    vdpStatus = 0x80
+    nmiLine = false
+    nmiPending = false
+    regPC = 0x7200
+    regSP = 0x73B9
+    machineRun(160)
+    return mem[0x7100 + 1]
+end
+check("the handler has run within 160 T-states of the write, slow path", interruptTest(false), 0x55)
+check("and the fast path", interruptTest(true), 0x55)
+fastPaths = true
+
+## ── The sound chip is caught up with the console at the end of each run ──────────────────────────────────────────────────────────
+## A note held with no new write still makes its samples: 30 frames of a tone make about 30 frames of samples.
+powerOn(BIOS, nil)
+snPut(0x8E)
+snPut(0x0F)
+snPut(0x90)
+snOut = []
+for f = 1, 30 do
+    machineRun(FRAME_T)
+end
+check("the chip made the samples of the frames run", math.abs(#snOut - totalCycles // 64) <= 1, true)
+check("and is within a sample of the console", totalCycles - snClock < 64, true)
+var held = machineState()
+check("a snapshot of it is valid", machineStateValid(held), true)
+held.total = held.sn.clock + (1 << 40)
+check("one whose chip is far behind the console is not", machineStateValid(held), false)
+
+## Two lines of the menu with the same label are two cartridges, and each has its own snapshot.
+var snapshotNames = {}
+var labels = {}
+var sameLabel = 0
+for e in menuEntries() do
+    snapshotNames[snapshotName(e)] = true
+    if labels[e[1]] then
+        sameLabel += 1
+    end
+    labels[e[1]] = true
+end
+check("the library has lines that share a label", sameLabel > 0, true)
+check("and no two share the name their snapshot is kept under", snapshotNames.len(), #menuEntries())
+
+## Whether the BIOS's title is over is what a snapshot remembers: a game calls the BIOS too, so the address the processor is at says nothing.
+powerOn(BIOS, ZAXXON)
+check("at power-on the cartridge has not started", cartEntered, false)
+regPC = 0x8100
+machineRun(8)
+check("seen in the cartridge, it has", cartEntered, true)
+var inGame = machineState()
+regPC = 0x0100
+machineRun(8)
+check("and a call into the BIOS does not undo it", cartEntered, true)
+powerOn(BIOS, ZAXXON)
+check("the snapshot taken in the game is valid", machineStateValid(inGame), true)
+machineRestore(inGame)
+check("and puts it back", cartEntered, true)
 
 ## ── A snapshot at any moment ─────────────────────────────────────────────────────────────────────────────────────────────────────
 ## The game is going (the title, then the options): the console is kept, run on, put back, and run on again: the second time must be the first.
