@@ -217,7 +217,7 @@ func draw()
         return
     end
     if biosLoaded and problem == nil then
-        drawMenu("OLLIN VECTREX", "choose a cartridge", "up and down, then return - or touch a line")
+        drawMenu("OLLIN VECTREX")
         return
     end
     label("OLLIN VECTREX", CX, 90, 32, palette.WHITE, "center")

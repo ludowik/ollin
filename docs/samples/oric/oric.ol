@@ -154,11 +154,11 @@ func draw()
         return
     end
     if inMenu then
-        var hint = "up and down, then return - or touch a line"
+        var hint = nil
         if entries[choice][4] <> nil then
             hint = "delete forgets the saved program"
         end
-        drawMenu("OLLIN ORIC", "choose a program", hint)
+        drawMenu("OLLIN ORIC", hint)
         return
     end
     if ulaDirty() then

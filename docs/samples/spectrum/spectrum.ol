@@ -189,7 +189,7 @@ func draw()
         return
     end
     if inMenu then
-        drawMenu("OLLIN SPECTRUM", "choose a program", "up and down, then return - or touch a line")
+        drawMenu("OLLIN SPECTRUM")
         return
     end
     renderPicture()

@@ -1,4 +1,4 @@
-## A column of buttons to choose one from: a title, a line under it, one button a choice, a hint at the foot. What an emulator shows to pick its
+## A column of buttons to choose one from: a title, one button a choice, and a hint at the foot when there is one to give. What an emulator shows to pick its
 ## cartridge or its program. The buttons stand in the upper part of the area, as wide as it allows up to 420, and are laid out again whatever
 ## the size of the area is. The program keeps the choice and the list; this file draws them and says which button a point falls on.
 
@@ -15,7 +15,7 @@ func startsGroup(i, groups)
 end
 
 ## How the buttons of a grouped list are laid out: where the first begins and how much each pitch, height and title room is scaled. A long list is moved up
-## and squeezed so that it ends above the hint instead of running off the area: it goes no higher than under the subtitle, and it is squeezed as much as that needs
+## and squeezed so that it ends above the hint instead of running off the area: it goes no higher than under the title, and it is squeezed as much as that needs
 ## (down to 0.3, below which a button is too small to be a button), so that every line can be touched even on a phone held sideways. A list with no groups is not
 ## squeezed (its length is not known here).
 const SQUEEZE_LEAST = 0.3
@@ -31,7 +31,7 @@ func choiceLayout(groups)
             end
         end
         var floor = H - 50
-        var highest = math.max(H * 0.24, H * 0.14 + 52)        ## under the subtitle, which stands at H * 0.14 + 40
+        var highest = math.max(H * 0.24, H * 0.14 + 52)        ## under the title, which stands at H * 0.14
         if top + need > floor then
             top = math.max(highest, floor - need)
         end
@@ -111,10 +111,9 @@ func scaleOf(groups)
     return scale
 end
 
-## `labels` are the texts of the buttons and `chosen` the one that stands out.
-func drawChoices(title, subtitle, labels, chosen, hint, groups)
+## `labels` are the texts of the buttons and `chosen` the one that stands out; `hint` is a line at the foot for what is not obvious, or nil for none.
+func drawChoices(title, labels, chosen, hint, groups)
     label(title, CX, H * 0.14, 32, palette.WHITE, "center")
-    label(subtitle, CX, H * 0.14 + 40, 16, palette.GRAY, "center")
     for i = 1, #labels do
         var x, y, w, h = choiceRect(i, groups)
         if startsGroup(i, groups) then
@@ -130,5 +129,7 @@ func drawChoices(title, subtitle, labels, chosen, hint, groups)
         var size = math.clamp(40 * scaleOf(groups), 12, 22)
         label(labels[i], x + w / 2, y + h / 2, size, on and palette.WHITE or Color(0.75), "center")
     end
-    label(hint, CX, H - 24, 13, Color(1, 0.5), "center")
+    if hint <> nil then
+        label(hint, CX, H - 24, 13, Color(1, 0.5), "center")
+    end
 end

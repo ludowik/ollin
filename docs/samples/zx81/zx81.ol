@@ -204,11 +204,11 @@ func draw()
         return
     end
     if inMenu then
-        var hint = "up and down, then return - or touch a line"
+        var hint = nil
         if isMemoryEntry(choice) then
             hint = "return or a touch: the next size; left and right: either way"
         end
-        drawMenu("OLLIN ZX81", "choose a program", hint)
+        drawMenu("OLLIN ZX81", hint)
         return
     end
     renderPicture()
