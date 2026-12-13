@@ -11,7 +11,7 @@
 ##
 ## The register numbers are the low four bits of the address.
 
-import "quicksave.ol"
+import "keep.ol"
 
 const REG_ORB   = 0x0
 const REG_ORA   = 0x1
@@ -533,6 +533,12 @@ end
 ## The most cycles the chip can be behind the console's clock in a state that was kept: it is brought up to it at the end of every image, so a state that says more would
 ## make the first image after it run the chip for as long as the state asks.
 const VIA_MAX_LAG = 1 << 20
+
+## Whether the chip's state `via` and the sound chip's state `psg` (given with it by a machine that has both) are in step: the sound chip is run up to the console's clock at the
+## end of every image, so it is never further behind than one image.
+func viaPsgInStep(via, psg)
+    return via.total - psg.clock >= 0 and via.total - psg.clock <= VIA_MAX_LAG
+end
 
 ## Whether `s` is what `viaState` gives, as far as a program can tell: every field there and in its range, and the clocks in step with each other.
 func viaStateValid(s)

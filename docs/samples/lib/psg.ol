@@ -26,7 +26,7 @@
 ## The chip is clocked by the console's processor clock on both machines, so it counts in console cycles; what a machine tells the chip is
 ## that clock's frequency in hertz, for the rate of the samples and for the cut of the high pass. Until it does, the Vectrex's apply.
 
-import "quicksave.ol"
+import "keep.ol"
 
 const PSG_CYCLES_PER_SAMPLE = 32
 const PSG_GAIN = 1 / 3          ## the sum of three channels at full level is 3: scaled so that the step it makes when the coupling sees it first is 1

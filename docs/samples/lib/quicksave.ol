@@ -46,33 +46,3 @@ func quickOpen(name)
     quick = nil
     quickName = name
 end
-
-## ── What a valid state looks like ────────────────────────────────────────────────────────────────────────────────────────────────
-
-## A list of `size` bytes.
-func isBytes(list, size)
-    return isArrayOf(list, size, size, func(b) return isWhole(b, 0, 255) end)
-end
-
-## A list of `size` whole numbers in `low` to `high`.
-func isWholes(list, size, low, high)
-    return isArrayOf(list, size, size, func(v) return isWhole(v, low, high) end)
-end
-
-## A list of `size` booleans.
-func isBools(list, size)
-    return isArrayOf(list, size, size, isBool)
-end
-
-## Whether `t` is a map whose fields named by `bools` are booleans, `wholes` (name to [low, high]) whole numbers in their range and `numbers` numbers in theirs.
-func isShaped(t, bools, wholes, numbers)
-    if typeof(t) <> "map" then
-        return false
-    end
-    for name in bools do
-        if not isBool(t[name]) then
-            return false
-        end
-    end
-    return inRanges(t, wholes, numbers)
-end

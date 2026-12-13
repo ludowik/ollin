@@ -26,7 +26,6 @@ const WRITE_GAP = 500000        ## cycles of silence after which a byte starts a
 const TYPE_BASIC = 0x00
 const AUTO_NONE = 0x00
 const CLOAD_TEXT = "CLOAD" + QUOTE + QUOTE + NEWLINE      ## what is typed to load the tape in the drive
-const AUTO_BASIC = 0x80         ## a BASIC program that the ROM runs as soon as it is loaded
 
 global tapeBytes = nil          ## the tape in the drive, or nil
 global tapePos = 1              ## the next byte (1-based)
@@ -62,13 +61,6 @@ func plantTrap(address)
     if trapped[address] == nil then
         trapped[address] = mem[address + 1]
         mem[address + 1] = HALT
-    end
-end
-
-func removeTrap(address)
-    if trapped[address] <> nil then
-        mem[address + 1] = trapped[address]
-        trapped[address] = nil
     end
 end
 

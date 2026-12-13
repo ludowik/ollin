@@ -57,44 +57,7 @@ func screenRows()
             rows.push(row)
             row = ""
         else
-            var v = c & 0x7F
-            var ch = "?"
-            if v == 0 then
-                ch = " "
-            elseif v >= 0x26 and v <= 0x3F then
-                ch = string.fromCode(65 + v - 0x26)
-            elseif v >= 0x1C and v <= 0x25 then
-                ch = string.fromCode(48 + v - 0x1C)
-            elseif v == 0x0D then
-                ch = "$"
-            elseif v == 0x0B then
-                ch = string.fromCode(34)
-            elseif v == 0x1B then
-                ch = "."
-            elseif v == 0x19 then
-                ch = ";"
-            elseif v == 0x1A then
-                ch = ","
-            elseif v == 0x0E then
-                ch = ":"
-            elseif v == 0x0F then
-                ch = "?"
-            elseif v == 0x10 then
-                ch = "("
-            elseif v == 0x11 then
-                ch = ")"
-            elseif v == 0x14 then
-                ch = "="
-            elseif v == 0x15 then
-                ch = "+"
-            elseif v == 0x16 then
-                ch = "-"
-            elseif v == 0x17 then
-                ch = "*"
-            elseif v == 0x18 then
-                ch = "/"
-            end
-            row += ch
+            row += zxChar(c)
         end
     end
     return rows

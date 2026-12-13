@@ -160,10 +160,6 @@ func beeperTake(upTo)
     return out
 end
 
-func beeperDiscard(upTo)
-    beeperTake(upTo)
-end
-
 ## The samples to a stream, if the host plays sound.
 func beeperFeed(stream, upTo)
     var samples = beeperTake(upTo)

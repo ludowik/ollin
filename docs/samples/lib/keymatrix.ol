@@ -1,4 +1,4 @@
-## What the keyboards of the emulators (Oric, ZX81) have in common: a matrix of 8 rows by 8 columns, the key at row r and column c being bit c of
+## What the keyboards of the emulators (Spectrum, Oric, ZX81) have in common: a matrix of 8 rows by 8 columns, the key at row r and column c being bit c of
 ## keyRows[r + 1]; the keys held by several sources at once (the host's key, a typed character, a button of a touch screen), each press matched by
 ## its own release; the characters waiting to be typed, each pressed for a few frames; and the host's keys followed by name. What each machine adds
 ## is its table of keys (`keyTable`: name -> [row, column]), the way a character is made of keys, and what the matrix is read for.

@@ -31,20 +31,11 @@ global recNameCodes = []
 global recBytes = []
 global recTotal = 0
 
-## The name a program was given on the ZX81 keyboard, as text: its character codes are not ASCII (the letters are 26 to 3F, the digits 1C to 25).
+## The name a program was given on the ZX81 keyboard, as text.
 func zxName(codes)
     var s = ""
     for c in codes do
-        var v = c & 0x7F
-        if v >= 0x26 and v <= 0x3F then
-            s += string.fromCode(65 + v - 0x26)
-        elseif v >= 0x1C and v <= 0x25 then
-            s += string.fromCode(48 + v - 0x1C)
-        elseif v == 0 then
-            s += " "
-        else
-            s += "?"
-        end
+        s += zxChar(c)
     end
     return s
 end

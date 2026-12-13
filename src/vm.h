@@ -275,6 +275,9 @@ class VM {
     // ⚠ NO default argument on `return_dest`, on purpose: a removed parameter once let a stale
     // `false` slide into it in SILENCE, a bool converting to int. Spelled out at every site, the
     // next signature change is a compile error wherever it lands instead of a wrong register.
+    uint32_t push_frame(int new_base, FuncIdx fi, int argc, ClosureRef fuv,
+                        uint32_t return_ip, int return_dest);
+
     // The ordinary call, in line: a function that is not variadic, given exactly its fixed parameters, so
     // there are no defaults to fill and no vararg area. Returns where the callee's code starts. The
     // closure, if the callee has one, is the caller's to put in the frame. Measured (see CLAUDE.md,
@@ -297,8 +300,6 @@ class VM {
         fr.return_dest = -1;
         return fp.addr;
     }
-    uint32_t push_frame(int new_base, FuncIdx fi, int argc, ClosureRef fuv,
-                        uint32_t return_ip, int return_dest);
 
     // THE CALLING CONVENTION, in one place. Every call ends at push_frame, but getting the
     // arguments to where it expects them used to be written out at each site, nine times over —

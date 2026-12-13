@@ -18,8 +18,8 @@ global autoText = nil               ## what is typed once the machine is at its 
 global runAfter = false             ## a BASIC program that does not start by itself: RUN when the tape is loaded
 global runDelay = 0
 
-## The machine as it is at power-on, with `tapeBytes` in the drive (nil for none). The ROM is the 16 KB of `rom`.
-func powerOn(rom, tapeBytes)
+## The machine as it is at power-on, with `tape` in the drive (nil for none). The ROM is the 16 KB of `rom`.
+func powerOn(rom, tape)
     tapeEject()
     loadRom(rom)
     tapeTraps()
@@ -32,9 +32,9 @@ func powerOn(rom, tapeBytes)
     runAfter = false
     runDelay = 0
     booting = true
-    if tapeBytes <> nil then
-        var info = tapeInfo(tapeBytes)
-        tapeInsert(tapeBytes)
+    if tape <> nil then
+        var info = tapeInfo(tape)
+        tapeInsert(tape)
         autoText = CLOAD_TEXT
         runAfter = info <> nil and info[1] == TYPE_BASIC and info[2] == AUTO_NONE
     end

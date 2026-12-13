@@ -383,6 +383,16 @@ quickForget()
 check("forgetting it empties the store", data.get(quickKey()), nil)
 quickOpen("")
 
+## ── The text of a character code, for the screen and for the name of a program ────────────────────────────────────────────────────
+check("a letter", zxChar(0x26), "A")
+check("the last letter", zxChar(0x3F), "Z")
+check("a digit", zxChar(0x1C), "0")
+check("a space", zxChar(0), " ")
+check("a sign", zxChar(0x1B), ".")
+check("inverse video does not change the text", zxChar(0x80 + 0x26), "A")
+check("a code with no text is a question mark", zxChar(0x40), "?")
+check("a name keeps its signs (it was read back with a question mark for each)", zxName([0x26, 0x1B, 0x16, 0x1D]), "A.-1")
+
 ## ── The size of RAM the menu offers ──────────────────────────────────────────────────────────────────────────────────────────
 check("the next size after 1 KB is 16", ramSizeAfter(1, 1), 16)
 check("the next after 48 goes round to 1", ramSizeAfter(48, 1), 1)
