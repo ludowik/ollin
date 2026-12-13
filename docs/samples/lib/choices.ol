@@ -14,14 +14,18 @@ func startsGroup(i, groups)
     return groups <> nil and groups[i] <> "" and (i == 1 or groups[i] <> groups[i - 1])
 end
 
-## How the buttons of a grouped list are laid out: where the first begins and how much each pitch, height and title room is scaled. A long list is moved up
-## and squeezed so that it ends above the hint instead of running off the area: it goes no higher than under the title, and it is squeezed as much as that needs
-## (down to 0.3, below which a button is too small to be a button), so that every line can be touched even on a phone held sideways. A list with no groups is not
-## squeezed (its length is not known here).
+## Where the title stands and where the first button begins, as parts of the height of the area: the same for every list, so that the buttons of one program
+## begin where those of another do and a menu does not move when a line is added.
+const TITLE_AT = 0.08
+const LIST_AT = 0.2
+
+## How the buttons of a grouped list are laid out: where the first begins (always at LIST_AT) and how much each pitch, height and title room is scaled. A long
+## list is squeezed so that it ends above the hint instead of running off the area, as much as that needs (down to 0.3, below which a button is too small to be
+## a button), so that every line can be touched even on a phone held sideways. A list with no groups is not squeezed (its length is not known here).
 const SQUEEZE_LEAST = 0.3
 
 func choiceLayout(groups)
-    var top = H * 0.32
+    var top = H * LIST_AT
     var scale = 1
     if groups <> nil then
         var need = #groups * 68
@@ -31,10 +35,6 @@ func choiceLayout(groups)
             end
         end
         var floor = H - 50
-        var highest = math.max(H * 0.24, H * 0.14 + 52)        ## under the title, which stands at H * 0.14
-        if top + need > floor then
-            top = math.max(highest, floor - need)
-        end
         if top + need > floor then
             scale = math.max(SQUEEZE_LEAST, (floor - top) / need)
         end
@@ -113,7 +113,7 @@ end
 
 ## `labels` are the texts of the buttons and `chosen` the one that stands out; `hint` is a line at the foot for what is not obvious, or nil for none.
 func drawChoices(title, labels, chosen, hint, groups)
-    label(title, CX, H * 0.14, 32, palette.WHITE, "center")
+    label(title, CX, H * TITLE_AT, 32, palette.WHITE, "center")
     for i = 1, #labels do
         var x, y, w, h = choiceRect(i, groups)
         if startsGroup(i, groups) then
