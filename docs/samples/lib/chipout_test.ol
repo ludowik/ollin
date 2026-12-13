@@ -3,10 +3,6 @@
 import "chipout.ol"
 import "emu_testlib.ol"
 
-func near(a, b)
-    return math.abs(a - b) < 0.000001
-end
-
 ## A level held for long is taken out by the coupling, and the step at its start is heard: a first-order high pass.
 var held = [1.0].repeat(2000)
 var x1, y1 = highPassScale(held, 0.0, 0.0, 0.99, 0.5)

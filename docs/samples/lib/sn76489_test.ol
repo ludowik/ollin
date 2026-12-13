@@ -7,14 +7,6 @@ import "emu_testlib.ol"
 const CLOCK = 3579545
 snSetClock(CLOCK, 90)
 
-func near(a, b)
-    return math.abs(a - b) < 0.000001
-end
-
-func checkNear(name, got, want)
-    assert(near(got, want), "{name}: got {got}, expected {want}")
-end
-
 ## Writes a tone register the way a program does: latch with the low 4 bits, then the high 6.
 func setTone(channel, value)
     snPut(0x80 | (channel << 5) | (value & 15))

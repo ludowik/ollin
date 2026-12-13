@@ -335,8 +335,7 @@ func machineRun(budget)
                     t = toInt
                 end
             end
-            t = ((t + 3) >> 2) << 2
-            regR = (regR & 0x80) | ((regR + (t >> 2)) & 0x7F)
+            t = z80HaltAdvance(t)
         else
             var taken = nil
             if regPC < 0x400 and trapTab[regPC + 1] and trapHook <> nil then

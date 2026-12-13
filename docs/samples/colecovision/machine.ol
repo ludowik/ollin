@@ -129,8 +129,7 @@ func machineRun(budget)
             if limit - totalCycles < t then
                 t = limit - totalCycles
             end
-            t = ((t + 3) >> 2) << 2
-            regR = (regR & 0x80) | ((regR + (t >> 2)) & 0x7F)
+            t = z80HaltAdvance(t)
         else
             if fastPaths and not nmiPending and eiDelay == 0 and not haltedFlag then
                 if limit - totalCycles < bound then
@@ -167,7 +166,7 @@ end
 func machineState()
     var ram = []
     for i = 1, 0x400 do
-        ram.push(mem[0x7000 + i])
+        ram.push(mem[RAM_END - 0x400 + i])
     end
     return {cpu: cpuState(), vdp: vdpState(), sn: snState(), ram: ram, frameT: frameT, vblanked: vblanked, nmiLine: nmiLine, total: totalCycles, frames: frameCount, entered: cartEntered}
 end
@@ -180,7 +179,7 @@ end
 ## Puts the console back as `machineState` gave it (valid: `machineStateValid`).
 func machineRestore(s)
     for i = 1, 0x400 do
-        write8(0x6000 + i - 1, s.ram[i])
+        write8(RAM_START + i - 1, s.ram[i])
     end
     cpuRestore(s.cpu)
     vdpRestore(s.vdp)

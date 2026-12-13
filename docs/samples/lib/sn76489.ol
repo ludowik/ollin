@@ -24,7 +24,7 @@ import "chipout.ol"
 
 const SN_CYCLES_PER_TICK = 16
 const SN_TICKS_PER_SAMPLE = 4
-const SN_CYCLES_PER_SAMPLE = 64
+const SN_CYCLES_PER_SAMPLE = SN_CYCLES_PER_TICK * SN_TICKS_PER_SAMPLE
 const SN_GAIN = 1 / 4           ## four channels at full level sum to 4
 const SN_FAR = 1 << 40           ## a counter that never reaches zero: a tone held at 1
 

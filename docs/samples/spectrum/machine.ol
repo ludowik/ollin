@@ -117,8 +117,7 @@ func machineRun(budget)
             if limit - totalCycles < t then
                 t = limit - totalCycles
             end
-            t = ((t + 3) >> 2) << 2
-            regR = (regR & 0x80) | ((regR + (t >> 2)) & 0x7F)
+            t = z80HaltAdvance(t)
         else
             if fastPaths and not irqLine and eiDelay == 0 and not nmiPending and not haltedFlag then
                 ## Nothing can interrupt the processor before the frame ends: the plain instructions run in one loop (`z80Burst`).
