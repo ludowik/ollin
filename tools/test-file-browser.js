@@ -77,6 +77,18 @@ func draw()
     gfx.clear(palette.BLACK)
 end
 `
+const lazyProject = `
+global report = ""
+func setup()
+    report = "EXISTS=" + file.exists("_file_" + "lazy.bin")
+end
+func mouse.pressed(x, y)
+    assert(false, report)
+end
+func draw()
+    gfx.clear(palette.BLACK)
+end
+`
 const PROBE = '/samples/_file_probe.ol'
 const ABSENT = '/samples/_file_absent.ol'
 const LAZY = '/samples/_file_lazy.ol'
@@ -126,6 +138,20 @@ server.listen(0, '127.0.0.1', async () => {
     await hook(lz)
     check('a file whose name is built when the program runs is fetched when it is read', await message(lz), 'N=258 SAME=true LAST=255 MISSING=false')
     check('and asked of the server once, for two reads', lazyRequests, 1)
+
+    // 1c. The reader belongs to the example: a project run afterwards on the same page must not find the example's file.
+    await lz.goto(`${base}#/playground`)
+    await lz.waitForFunction(() => window.__ollinView, null, { timeout: 20000 })
+    await lz.waitForSelector('#run-btn:not([disabled])', { timeout: 30000 })
+    await lz.waitForTimeout(1500)   // the editor takes its project after the button enables
+    await lz.evaluate((code) => {
+      const v = window.__ollinView
+      v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: code } })
+    }, lazyProject)
+    await lz.click('#run-btn')
+    await lz.waitForTimeout(5000)
+    await hook(lz)
+    check('a project run after an example does not read the example\'s files', await message(lz), 'EXISTS=false')
 
     // 2. A file uploaded through the playground's picker, whatever its extension, is a resource of the project.
     // A page of its own: the playground's run must start from a fresh engine, as a visitor's does.
