@@ -47,6 +47,24 @@ global fastPaths = true         ## the display and the wait loop are run in one 
 global waitLoopPc = -1          ## where the ROM waits for a flag with BIT 0,(HL) and JR Z,-4 (see `waitLoopRun`), or -1 when this ROM has no such loop
 global trapHook = nil           ## function(address) -> T-states, or nil when it is not its own: called at one of the addresses of trapTab
 
+## ── The characters ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+## The text of a character code of the ZX81, which is not ASCII: the letters are 26 to 3F, the digits 1C to 25, 0 is a space and the signs are in `ZX_SIGNS`; the inverse-video
+## bit (7) is ignored, and a character with no text of its own (a graphic, a keyword) is "?".
+const ZX_SIGNS = {[0x0B]: string.fromCode(34), [0x0D]: "$", [0x0E]: ":", [0x0F]: "?", [0x10]: "(", [0x11]: ")", [0x14]: "=", [0x15]: "+", [0x16]: "-", [0x17]: "*", [0x18]: "/", [0x19]: ";", [0x1A]: ",", [0x1B]: "."}
+
+func zxChar(code)
+    var v = code & 0x7F
+    if v >= 0x26 and v <= 0x3F then
+        return string.fromCode(65 + v - 0x26)
+    elseif v >= 0x1C and v <= 0x25 then
+        return string.fromCode(48 + v - 0x1C)
+    elseif v == 0 then
+        return " "
+    end
+    return ZX_SIGNS[v] or "?"
+end
+
 ## ── The video ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 ## Called for every opcode fetched from the upper half of the address space. A character code (bit 6 clear) is drawn, and the processor is given a

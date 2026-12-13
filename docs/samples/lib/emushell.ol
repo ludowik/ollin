@@ -1,4 +1,4 @@
-## What the program of an emulator (Oric, ZX81, Vectrex) has in common with the others: the list of what can be started and the choice in it, the screen of
+## What the program of an emulator (Spectrum, Oric, ZX81, Vectrex) has in common with the others: the list of what can be started and the choice in it, the screen of
 ## an error, the way back to the menu, the key and the touch that act on them, a short message over the picture, and one image of the machine run under
 ## the speed meter. What a machine adds is its picture, its keys, and what starting an entry does.
 ##

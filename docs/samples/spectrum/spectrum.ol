@@ -24,18 +24,13 @@ func keepRom(bytes)
     loadRom(bytes)
 end
 
-## Whether the name of a file ends with the extension (in lower case).
-func hasExtension(name, extension)
-    return name.len() >= extension.len() and name.lower().substr(name.len() - extension.len() + 1, extension.len()) == extension
-end
-
 ## Starts the entry `i` of the menu from power-on: a .sna file is a snapshot, any other a tape.
 func startProgram(i)
     try
         var file_name = entries[i][2]
         var tape = nil
         var snapshot = nil
-        if file_name <> "" and hasExtension(file_name, ".sna") then
+        if file_name.lower().endsWith(".sna") then
             snapshot = file.read(file_name)
         elseif file_name <> "" then
             tape = file.read(file_name)

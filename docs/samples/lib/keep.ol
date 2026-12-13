@@ -63,6 +63,31 @@ func clampToRanges(t, wholes, numbers)
     end
 end
 
+## ── The checks of a state that a machine keeps of itself (lib/quicksave.ol) ─────────────────────────────────────────────────────
+
+## A list of `size` whole numbers in `low` to `high`.
+func isWholes(list, size, low, high)
+    return isArrayOf(list, size, size, func(v) return isWhole(v, low, high) end)
+end
+
+## A list of `size` bytes.
+func isBytes(list, size)
+    return isWholes(list, size, 0, 255)
+end
+
+## Whether `t` is a map whose fields named by `bools` are booleans, `wholes` (name to [low, high]) whole numbers in their range and `numbers` numbers in theirs.
+func isShaped(t, bools, wholes, numbers)
+    if typeof(t) <> "map" then
+        return false
+    end
+    for name in bools do
+        if not isBool(t[name]) then
+            return false
+        end
+    end
+    return inRanges(t, wholes, numbers)
+end
+
 ## The value when `valid` accepts it, nil otherwise: what a read of the store gives back.
 func trusted(value, valid)
     if valid(value) then

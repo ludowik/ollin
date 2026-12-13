@@ -14,7 +14,7 @@
 ## happens (the machine sees the whole instruction at once), and the interrupt mode 0 with anything but RST 38 on the bus.
 
 
-import "quicksave.ol"
+import "keep.ol"
 
 const FS = 0x80
 const FZ = 0x40
@@ -141,10 +141,6 @@ func getHL()
     return (rg[5] << 8) | rg[6]
 end
 
-func getAF()
-    return (rg[8] << 8) | rg[7]
-end
-
 func setBC(v)
     rg[1] = v >> 8
     rg[2] = v & 0xFF
@@ -158,11 +154,6 @@ end
 func setHL(v)
     rg[5] = v >> 8
     rg[6] = v & 0xFF
-end
-
-func setAF(v)
-    rg[8] = v >> 8
-    rg[7] = v & 0xFF
 end
 
 ## HL, or IX or IY under a prefix: what the instructions that name HL mean.
