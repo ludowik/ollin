@@ -142,13 +142,13 @@ func menuTap(x, y)
     return false
 end
 
-## A key on the menu, on an error, or the key that leaves the machine for the menu (one of `backKeys`). Returns whether it was taken: a key for the machine is not.
-## Return and escape leave an error; up and down move in the menu, and return or space start the line.
 ## Scrolls the menu by `dy` pixels (a positive one goes down the list); a list that does not scroll does not move.
 func menuScroll(dy)
     choiceScrollBy(dy, choiceGroups(entries))
 end
 
+## A key on the menu, on an error, or the key that leaves the machine for the menu (one of `backKeys`). Returns whether it was taken: a key for the machine is not.
+## Return and escape leave an error; up and down move in the menu, and return or space start the line.
 func menuKey(key, backKeys)
     if problem <> nil then
         if key == "return" or key == "escape" or backKeys.has(key) then

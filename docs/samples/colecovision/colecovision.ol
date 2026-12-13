@@ -18,11 +18,9 @@ global audioOut = nil
 global typedKey = nil           ## a keypad key typed on the host's keyboard (* and #, which no key of it holds), pressed for a moment
 global typedUntil = 0
 
-global booting = false          ## the BIOS is still showing its title (twelve seconds of a real console), which is run faster: the cartridge has not started
+const BOOT_SPEED = 16           ## the BIOS shows its title for twelve seconds of a real console: until the cartridge has started (cartEntered) it is run this many times faster
 
-const BOOT_SPEED = 16
-
-global menuDrag = nil           ## a finger or the mouse down on the menu: [who, where it went down, how far the list had gone, whether it has moved]
+global menuDrag = nil           ## a finger or the mouse down on the menu: {id, x, y (where it went down), scroll (how far the list had gone), moved}
 
 const DRAG_MIN = 8              ## a press that moves by less than this many pixels is a tap
 const WHEEL_STEP = 60
@@ -41,9 +39,7 @@ func startProgram(i)
         var cart = file.read(entries[i][2])
         powerOn(biosBytes, cart)
         quickOpen(snapshotName(entries[i]))
-        vdpAllDirty = true
         padReset()
-        booting = true
         inMenu = false
     catch e
         problem = e
@@ -56,7 +52,6 @@ func goBack()
     if not quickLoad() then
         return false
     end
-    booting = not cartEntered
     padReset()
     return true
 end
@@ -81,7 +76,7 @@ func setup()
     audioOut = sound.stream(snRate)
     audioOut.start()
     afterRun = func()
-        if booting then
+        if not cartEntered then
             snDiscard()
         else
             snFeed(audioOut)
@@ -123,13 +118,10 @@ func update()
     end
     controllersTick()
     var budget = frameBudget(MAX_CYCLES_PER_FRAME)
-    if booting then
+    if not cartEntered then
         budget = budget * BOOT_SPEED
     end
     runMachine(budget)
-    if booting and cartEntered then
-        booting = false
-    end
 end
 
 ## The picture's place: with the controls of a touch screen, where they leave it; otherwise as large as the area allows, in the middle.
@@ -175,7 +167,7 @@ end
 func press(id, x, y)
     if inMenu and problem == nil then
         if elapsedTime <> changedAt then
-            menuDrag = [id, y, choiceScroll, false, x]
+            menuDrag = {id: id, x: x, y: y, scroll: choiceScroll, moved: false}
         end
         return
     end
@@ -193,13 +185,13 @@ func press(id, x, y)
 end
 
 func dragMenu(id, y)
-    if menuDrag <> nil and menuDrag[1] == id then
-        var dy = y - menuDrag[2]
+    if menuDrag <> nil and menuDrag.id == id then
+        var dy = y - menuDrag.y
         if math.abs(dy) > DRAG_MIN then
-            menuDrag[4] = true
+            menuDrag.moved = true
         end
-        if menuDrag[4] then
-            choiceScroll = menuDrag[3]
+        if menuDrag.moved then
+            choiceScroll = menuDrag.scroll
             menuScroll(-dy)
         end
     end
@@ -207,13 +199,11 @@ end
 
 func release(id)
     padRelease(id)
-    if menuDrag <> nil and menuDrag[1] == id then
-        var tap = not menuDrag[4]
-        var x = menuDrag[5]
-        var y = menuDrag[2]
+    if menuDrag <> nil and menuDrag.id == id then
+        var drag = menuDrag
         menuDrag = nil
-        if tap then
-            menuTap(x, y)
+        if not drag.moved then
+            menuTap(drag.x, drag.y)
         end
     end
 end

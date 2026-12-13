@@ -16,8 +16,8 @@ func runSession(budget)
     machineRun(budget)
 end
 
-## The text on the screen, a row to a string, read from the video chip's name table as the BIOS writes it (an ASCII code to a cell): the tests read it, and so does the
-## program to know that the machine has got somewhere.
+## The text on the screen, a row to a string, read from the video chip's name table as the BIOS writes it (an ASCII code to a cell): the tests read it to know that the
+## machine has got somewhere.
 func screenRows()
     var rows = []
     for r = 0, 23 do

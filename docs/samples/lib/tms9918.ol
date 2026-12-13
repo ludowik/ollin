@@ -137,6 +137,17 @@ end
 
 ## ── The ports ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
+## A byte `d` into a table of Graphics II (pattern or colour): its pattern is dirty, or, with the tables folded, everything.
+func vdpTouchThirds(d)
+    if d >= 0 and d < 0x1800 then
+        if vdpTableMask then
+            vdpPatDirty[(d >> 3) + 1] = true
+        else
+            vdpAllDirty = true
+        end
+    end
+end
+
 ## A byte written to video RAM at `a` marks what shows it: the cell if it is a name, every cell that uses the pattern if it is a pattern or a colour. Tables that
 ## overlap are both marked. When the registers fold the tables of Graphics II (three thirds sharing patterns) the cells that share are not worked out: all are drawn.
 func vdpTouch(a)
@@ -146,22 +157,8 @@ func vdpTouch(a)
         vdpCellDirty[d + 1] = true
     end
     if vdpMode == VDP_MODE_G2 then
-        d = a - vdpPatBase
-        if d >= 0 and d < 0x1800 then
-            if vdpTableMask then
-                vdpPatDirty[(d >> 3) + 1] = true
-            else
-                vdpAllDirty = true
-            end
-        end
-        d = a - vdpColBase
-        if d >= 0 and d < 0x1800 then
-            if vdpTableMask then
-                vdpPatDirty[(d >> 3) + 1] = true
-            else
-                vdpAllDirty = true
-            end
-        end
+        vdpTouchThirds(a - vdpPatBase)
+        vdpTouchThirds(a - vdpColBase)
     else
         d = a - vdpPatBase
         if d >= 0 and d < 0x800 then
@@ -249,16 +246,15 @@ end
 ## pixels that are set and of those that are clear (0, transparent, shows the backdrop).
 func vdpTileRow(cell, line)
     var idx = vdpPatIndex(cell)
+    var bits = vdpRam[vdpPatBase + idx * 8 + line + 1]
     if vdpMode == VDP_MODE_G2 then
         var colIdx = idx
         if not vdpTableMask then
             colIdx = (((cell >> 8) << 8) | vdpRam[vdpNameBase + cell + 1]) & (((vdpReg[4] & 0x7F) << 3) | 7)
         end
-        var bits = vdpRam[vdpPatBase + idx * 8 + line + 1]
         var c = vdpRam[vdpColBase + colIdx * 8 + line + 1]
         return bits, c >> 4, c & 15
     end
-    var bits = vdpRam[vdpPatBase + idx * 8 + line + 1]
     if vdpMode == VDP_MODE_TEXT then
         return bits, vdpReg[8] >> 4, vdpReg[8] & 15
     end

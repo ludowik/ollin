@@ -9,14 +9,6 @@ const CLOCK = 1500000          ## the Vectrex's: the chip is checked at that clo
 const CUT_HZ = 90
 psgSetClock(CLOCK, CUT_HZ)
 
-func near(a, b)
-    return math.abs(a - b) < 0.000001
-end
-
-func checkNear(name, got, want)
-    assert(near(got, want), "{name}: got {got}, expected {want}")
-end
-
 ## A chip with the channel A tone alone audible at full level, at `period`.
 func toneOnly(period)
     psgReset()

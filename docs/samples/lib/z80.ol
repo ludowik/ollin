@@ -1353,6 +1353,7 @@ end
 ## and `burstStop` (an array indexed by address + 1, for the addresses below `burstStopBelow`) lists the addresses where it must return before the instruction runs, because the
 ## machine does something there (the Spectrum's tape routines). `burstPlainFrom` is the address from which `write8` does nothing but store, so LDIR need not call it;
 ## `burstClock(t)`, if the machine has one, is told the T-state of an instruction that does port access, for the machine whose ports look at the clock.
+## An output instruction that leaves `nmiPending` raised ends the run after it, so that the interrupt a port write causes is taken at once, as `step` would take it.
 global plainReads = false
 global burstStop = []
 global burstStopBelow = 0
@@ -1360,6 +1361,13 @@ global burstPlainFrom = 0x10000
 global burstClock = nil
 global CCM = [FZ, FZ, FC, FC, FP, FP, FS, FS]   ## the flag of a condition (NZ Z NC C PO PE P M) and its value when the condition holds
 global CCV = [0, FZ, 0, FC, 0, FP, 0, FS]
+
+## A HALT skipped over in one go: `t` T-states, rounded up to the 4 of one NOP-like cycle, each of which refreshes once. Returns the T-states that passed.
+func z80HaltAdvance(t)
+    t = ((t + 3) >> 2) << 2
+    regR = (regR & 0x80) | ((regR + (t >> 2)) & 0x7F)
+    return t
+end
 
 func z80Burst(bound, base)
     if not plainReads or fetchHook <> nil then
