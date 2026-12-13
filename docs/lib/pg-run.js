@@ -257,7 +257,6 @@ function fetchAsset(name, v, entry) {
         if (r.ok) return new Uint8Array(await r.arrayBuffer())
       } catch (_) { /* try the next place */ }
     }
-    missing.add(name)
     return null
   })()
   // The promise is what is kept, so that two requests for one file share a download; a miss is forgotten.

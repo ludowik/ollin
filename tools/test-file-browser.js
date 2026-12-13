@@ -94,7 +94,7 @@ const ABSENT = '/samples/_file_absent.ol'
 const LAZY = '/samples/_file_lazy.ol'
 
 const server = serveDocs({
-  [PROBE]: ['text/plain', program('_file_probe.bin')],
+  [PROBE]: ['text/plain', 'var gone = "_file_gone.bin"    ## a name that comes from nowhere must not stop the preloading of the others\n' + program('_file_probe.bin')],
   [ABSENT]: ['text/plain', loads],
   [LAZY]: ['text/plain', lazy],
   '/samples/_file_lazy.bin': ['application/octet-stream', DATA],
@@ -124,10 +124,13 @@ server.listen(0, '127.0.0.1', async () => {
     const page = await (await browser.newContext({ viewport: { width: 900, height: 600 } })).newPage()
 
     // 1. A sample: the data file is found beside the program and handed over before the run.
+    const pageErrors = []
+    page.on('pageerror', (e) => pageErrors.push(e.message))
     await page.goto(`${base}#/run${PROBE.replace('/samples/', '/sample/')}`)
     await page.waitForTimeout(5000)
     await hook(page)
     check('a data file beside a sample reaches file.read, byte for byte', await message(page), expected)
+    check('and a file the code names that is not there is no error of the page', pageErrors.join('; '), '')
 
     // 1b. A name built at run time is not in the code, so it is not preloaded: the engine asks the page for it, once.
     const lz = await (await browser.newContext({ viewport: { width: 900, height: 600 } })).newPage()
