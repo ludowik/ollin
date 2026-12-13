@@ -68,6 +68,8 @@ export function loadProjectIntoRuntime(m, project) {
     if (m.resetSources) m.resetSources()
     // The pictures, models and data files too: a program never loads what the previous one was given.
     if (m.resetResources) m.resetResources()
+    // The page's reader of files by name belongs to the example it was installed for (preloadProgramAssets puts it back).
+    window.__ollinFetchFile = null
     if (!project) return
     for (const path in (project.files || {})) {
       if (path === MANIFEST) continue
@@ -255,6 +257,7 @@ function fetchAsset(name, v, entry) {
         if (r.ok) return new Uint8Array(await r.arrayBuffer())
       } catch (_) { /* try the next place */ }
     }
+    missing.add(name)
     return null
   })()
   // The promise is what is kept, so that two requests for one file share a download; a miss is forgotten.
@@ -268,7 +271,9 @@ function fetchAsset(name, v, entry) {
 // file, could not have them all downloaded at its start. Answers the bytes, or null.
 function installFileFetcher(v, entry) {
   const dir = dirOf(entry || '')
+  const missing = new Set()    // a file.exists polled every frame must not send a request every frame
   window.__ollinFetchFile = (name) => {
+    if (missing.has(name)) return null
     for (const url of dir ? [dir + name, name] : [name]) {
       try {
         const xhr = new XMLHttpRequest()
@@ -283,6 +288,7 @@ function installFileFetcher(v, entry) {
         }
       } catch (_) { /* try the next place */ }
     }
+    missing.add(name)
     return null
   }
 }
