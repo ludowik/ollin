@@ -1,17 +1,16 @@
-Syntaxe
+Langage
+- quelles fonctionnalités pourraient on rajouter au langage
 
-Optimisations :
-Joystick
-- en faire un objet du langage ?
+Optimisations
+- optimiser les appels de fonctions : options ?
+- autres points de contention pour sur lesquels se concentrer ?
 
-Module graphics:
-- 
+Module graphics
+- revue
 
 Modules :
-- UI : button, check box pour commencer, l'UI doit utiliser les fonctionnalités 
-- Audio
-- Video capture
-- Image capture
+- Video capture ?
 
-Produire une version iPhone
-Produire une version web client lourd
+Version
+- Produire une version iPhone
+- Produire une version Web client lourd ?
