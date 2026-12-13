@@ -196,8 +196,9 @@ func setupCanvas(name)
     gfx.fitArea()
 end
 
-func drawMenu(title, subtitle, hint)
-    drawChoices(title, subtitle, choiceLabels(entries), choice, hint, choiceGroups(entries))
+## The menu: the title over the buttons, and a hint at the foot only when `hint` is not nil (what is not obvious about the chosen line).
+func drawMenu(title, hint = nil)
+    drawChoices(title, choiceLabels(entries), choice, hint, choiceGroups(entries))
 end
 
 func drawProblem(title)
