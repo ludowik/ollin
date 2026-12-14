@@ -36,6 +36,7 @@ const MAX_CYCLES_PER_FRAME = 100000
 
 func setup()
     setupCanvas("Ollin Vectrex")
+    loadBackdrop("menu.jpg")
     onActivate = startProgram
     snapshotSave = quickSave
     snapshotLoad = quickLoad
