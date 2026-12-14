@@ -238,8 +238,8 @@ function bytesToB64(bytes) {
   return btoa(bin)
 }
 
-// Session cache of the binary assets already fetched (or being fetched), keyed by the name AS WRITTEN in the code —
-// the same key the engine looks up. A relaunch would otherwise re-download them: the six models of
+// Session cache of the binary assets already fetched (or being fetched), keyed by the folder of the entry AND the name as written in the code:
+// two programs in two folders may each name their own `menu.jpg`, and a key of the name alone gave the second the first's file. A relaunch would otherwise re-download them: the six models of
 // the 3D example weigh 5.7 MB, and `cache: no-cache` forbids even the HTTP cache from serving them.
 const _assetCache = new Map()
 
@@ -248,9 +248,10 @@ const _assetCache = new Map()
 // in its own directory carries its data beside it while a shared asset stays reachable. Returns the
 // bytes, or null: the preloading is best-effort, and the engine reports a genuinely missing one.
 function fetchAsset(name, v, entry) {
-  if (_assetCache.has(name)) return _assetCache.get(name)
+  const dir = dirOf(entry || '')
+  const key = dir + '\0' + name
+  if (_assetCache.has(key)) return _assetCache.get(key)
   const found = (async () => {
-    const dir = dirOf(entry || '')
     for (const url of dir ? [dir + name, name] : [name]) {
       try {
         const r = await fetch(sampleUrl(url, v), { cache: 'no-cache' })
@@ -260,8 +261,8 @@ function fetchAsset(name, v, entry) {
     return null
   })()
   // The promise is what is kept, so that two requests for one file share a download; a miss is forgotten.
-  _assetCache.set(name, found)
-  found.then((bytes) => { if (!bytes) _assetCache.delete(name) })
+  _assetCache.set(key, found)
+  found.then((bytes) => { if (!bytes) _assetCache.delete(key) })
   return found
 }
 
