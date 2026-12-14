@@ -59,7 +59,7 @@ events to them by hand.
 
 What the Oric, the ZX81 and the Vectrex share in the file that shows them: the menu and its choice, the screen of an error, the way back to the
 menu, the keys and the taps that act on them (`menuKey`, `menuTap`), a message over the picture, the keys F8 and F9 of the snapshots (`snapshotKey`), and one image of the machine
-under the speed meter (`runMachine`). The program keeps its picture, its own keys and what starting a line does.
+under the speed meter (`runMachine`), and the photograph of the console behind the menu (`loadBackdrop("menu.jpg")` in `setup()`: the file lies beside the program, and its name is written in the program so that the web app fetches it). The program keeps its picture, its own keys and what starting a line does.
 
 ### Wiring it
 

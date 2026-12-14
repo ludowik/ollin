@@ -6,7 +6,7 @@
 Run BY HAND, not by the build: its results are committed, and it needs the network (with `--from DIR` it reads the photographs already downloaded there, under the
 names this script gives them, and asks Commons only for who made them and under which licence). It is the record of where the pictures came from.
 
-For each console it writes, `docs/samples/<emulator>/menu.jpg` (the photograph on black, cut to the machine, 1000 px on its longer
+For each console it writes `docs/samples/<emulator>/menu.jpg` (the photograph on black, cut to the machine, 1000 px on its longer
 side: the menu shows it behind the buttons) and `docs/samples/icons/<emulator>.png` (the same on a 256 px black square: the tile of the home screen), and it writes
 `docs/samples/console-photos.md`, which says who took each photograph, under which licence, and where it is.
 
@@ -14,8 +14,8 @@ The photographs are the work of their authors and are used under the licences be
 the two that are CC BY-SA stay CC BY-SA. A photograph on white is cut out by taking the white that is connected to the border for the background: the machine is
 never white at its edge, and the keys and the screen inside it are not connected to the border.
 
-What is checked: the file is an image of the expected kind and size, and a photograph whose background is declared black must have black corners. The files are only
-read as pictures and never run. Commons asks automated clients to name themselves and to go slowly: the requests carry a generic name and wait between them.
+What is checked: a photograph whose background is declared black must have black corners (the script stops otherwise); the downloaded files are only read as
+pictures with PIL and never run, and what they look like is for a person to see after a run. Commons asks automated clients to name themselves and to go slowly: the requests carry a generic name and wait between them.
 """
 import io
 import json
@@ -154,15 +154,14 @@ def main():
         print(folder, framed.size)
         d = details[title]
         credits.append((NAMES[folder], folder, title, d["artist"], d["license"], d["page"]))
-    if credits:
-        lines = ["# The photographs behind the emulators' menus and on their tiles", "",
-                 "Fetched from Wikimedia Commons, cut out on black and scaled by `tools/fetch_console_art.py`; the pictures are `<emulator>/menu.jpg` and `icons/<emulator>.png`.",
-                 "A picture made from a CC BY-SA photograph is CC BY-SA too.", "", "| Console | Photograph | Author | Licence |", "|---|---|---|---|"]
-        for name, folder, title, artist, licence, page in credits:
-            lines.append("| %s | [%s](%s) | %s | %s |" % (name, title, page, artist, licence))
-        with open(sample_path("console-photos.md", ""), "w") as f:
-            f.write("\n".join(lines) + "\n")
-        print("wrote console-photos.md")
+    lines = ["# The photographs behind the emulators' menus and on their tiles", "",
+             "Fetched from Wikimedia Commons, cut out on black and scaled by `tools/fetch_console_art.py`; the pictures are `<emulator>/menu.jpg` and `icons/<emulator>.png`.",
+             "A picture made from a CC BY-SA photograph is CC BY-SA too.", "", "| Console | Photograph | Author | Licence |", "|---|---|---|---|"]
+    for name, folder, title, artist, licence, page in credits:
+        lines.append("| %s | [%s](%s) | %s | %s |" % (name, title, page, artist, licence))
+    with open(sample_path("console-photos.md", ""), "w") as f:
+        f.write("\n".join(lines) + "\n")
+    print("wrote console-photos.md")
 
 
 if __name__ == "__main__":

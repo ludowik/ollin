@@ -143,4 +143,8 @@ inMenu = false
 check("MENU is the shell's", shellButton("MENU"), true)
 check("it brings the menu up", inMenu, true)
 
+## ── The photograph behind the menu ───────────────────────────────────────────────────────────────────────────────────────────
+check("no photograph is loaded until the program asks", menuBackdrop, nil)
+check("and then there is nothing to draw", drawBackdrop(), nil)
+
 print("emushell: ALL GREEN")
