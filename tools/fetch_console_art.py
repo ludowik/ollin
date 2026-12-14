@@ -40,11 +40,15 @@ MARGIN = 0.06               # of the longer side, left black around the machine
 # emulator folder: (Commons file, what the background is, the brightness above which a pixel of a white background counts as background)
 CONSOLES = {
     "vectrex": ("GCE-Vectrex-Bare-FL.jpg", "white", 215),
-    "oric": ("Oric Atmos-CnAM 43734-IMG 5382-black.jpg", "black", 0),
+    "oric": (None, "black", 0),            # no Commons photograph in three-quarter view on a clean ground: SUPPLIED
+
     "zx81": ("Sinclair ZX81.jpg", "white", 150),
     "spectrum": ("ZXSpectrum48k.jpg", "white", 150),
     "colecovision": ("ColecoVision-wController-L.png", "transparent", 0),
 }
+# What a person supplied instead: the picture, kept here so that the script can redo everything, and the corner (left, top, right, bottom) painted black because it holds
+# a watermark of the picture's author, a few pixels of lettering that would pull the machine off the centre of its tile.
+SUPPLIED = {"oric": ("console_art/oric-atmos.jpg", (0, 590, 200, 635))}
 NAMES = {"vectrex": "Vectrex", "oric": "Oric Atmos", "zx81": "Sinclair ZX81", "spectrum": "Sinclair ZX Spectrum 48K", "colecovision": "ColecoVision"}
 
 
@@ -136,11 +140,20 @@ def main():
     local = None
     if "--from" in sys.argv:
         local = sys.argv[sys.argv.index("--from") + 1]
-    titles = [c[0] for c in CONSOLES.values()]
+    titles = [c[0] for c in CONSOLES.values() if c[0]]
     details = info(titles)
     credits = []
     for folder, (title, background, threshold) in CONSOLES.items():
-        if local is None:
+        if title is None:
+            path, corner = SUPPLIED[folder]
+            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), path), "rb") as f:
+                data = f.read()
+            supplied = Image.open(io.BytesIO(data)).convert("RGB")
+            ImageDraw.Draw(supplied).rectangle(corner, fill=(0, 0, 0))
+            blank = io.BytesIO()
+            supplied.save(blank, "PNG")
+            data = blank.getvalue()
+        elif local is None:
             time.sleep(8)
             data = get(details[title]["thumb"])
         else:
@@ -152,13 +165,17 @@ def main():
         fit(framed, MENU_SIDE).save(sample_path("menu.jpg", folder), quality=84, optimize=True)
         square(framed, ICON_SIDE).save(sample_path(folder + ".png", "icons"), optimize=True)
         print(folder, framed.size)
-        d = details[title]
-        credits.append((NAMES[folder], folder, title, d["artist"], d["license"], d["page"]))
+        if title is None:
+            credits.append((NAMES[folder], folder, "tools/" + SUPPLIED[folder][0], "supplied by the user; the author is not known (a watermark in a corner of the original is painted out)", "not known", None))
+        else:
+            d = details[title]
+            credits.append((NAMES[folder], folder, title, d["artist"], d["license"], d["page"]))
     lines = ["# The photographs behind the emulators' menus and on their tiles", "",
              "Fetched from Wikimedia Commons, cut out on black and scaled by `tools/fetch_console_art.py`; the pictures are `<emulator>/menu.jpg` and `icons/<emulator>.png`.",
-             "A picture made from a CC BY-SA photograph is CC BY-SA too.", "", "| Console | Photograph | Author | Licence |", "|---|---|---|---|"]
+             "A picture made from a CC BY-SA photograph is CC BY-SA too. The Oric's is the exception: its picture was supplied by the user, and where it comes from is not known.", "", "| Console | Photograph | Author | Licence |", "|---|---|---|---|"]
     for name, folder, title, artist, licence, page in credits:
-        lines.append("| %s | [%s](%s) | %s | %s |" % (name, title, page, artist, licence))
+        photo = "[%s](%s)" % (title, page) if page else "`%s`" % title
+        lines.append("| %s | %s | %s | %s |" % (name, photo, artist, licence))
     with open(sample_path("console-photos.md", ""), "w") as f:
         f.write("\n".join(lines) + "\n")
     print("wrote console-photos.md")
