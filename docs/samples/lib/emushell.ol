@@ -201,8 +201,31 @@ func setupCanvas(name)
     gfx.fitArea()
 end
 
+## A photo of the console, on black, behind the menu (the user's choice): its image, or nil for none. `loadBackdrop` reads it; the buttons and the title are drawn over it.
+global menuBackdrop = nil
+const BACKDROP_LEVEL = 0.4      ## how much of the photo's light is left: the lettering must read over the brightest part of the console
+
+func loadBackdrop(file)
+    menuBackdrop = image.load(file)
+    image.filter(menuBackdrop, "linear")
+end
+
+## The photo, whole and in the middle of the area.
+func drawBackdrop()
+    if menuBackdrop == nil then
+        return
+    end
+    var scale = math.min(W / menuBackdrop.width, H / menuBackdrop.height)
+    var w = menuBackdrop.width * scale
+    var h = menuBackdrop.height * scale
+    gfx.blendMode("add")        ## the photo's black adds nothing, so it shows no edge on a background that is not black (the ZX81's)
+    image.draw(menuBackdrop, (W - w) / 2, (H - h) / 2, w, h, Color(BACKDROP_LEVEL))
+    gfx.blendMode("alpha")
+end
+
 ## The menu: the title over the buttons, and a hint at the foot only when `hint` is not nil (what is not obvious about the chosen line).
 func drawMenu(title, hint = nil)
+    drawBackdrop()
     drawChoices(title, choiceLabels(entries), choice, hint, choiceGroups(entries))
 end
 

@@ -189,6 +189,9 @@ ollin/
 │                      fetch_colecovision.py (récupère le BIOS et les 200 cartouches du jeu No-Intro de archive.org dans
 │                      docs/samples/colecovision/ et écrit library.ol — lancé à la MAIN, réclame le réseau ; les ROMs sont à leurs
 │                      éditeurs, gardées pour l'usage de l'utilisateur, décision de sa part ; le script EST la trace de provenance),
+│                      fetch_console_art.py (récupère sur Wikimedia Commons une photo de chaque console émulée et en fait l'image de fond du menu
+│                      `<émulateur>/menu.jpg` et la tuile de l'écran principal ; lancé à la MAIN, réclame le réseau ; les photos sont à leurs auteurs
+│                      (domaine public, CC0, CC BY-SA), crédits dans docs/samples/console-photos.md ; gen_sample_icons.js ne les touche pas),
 │                      gltf_util.py (plomberie glTF partagée par les trois convertisseurs),
 │                      test-https-browser.js (essaie le moteur WASM du module https contre un vrai serveur HTTPS local, dans
 │                      Chromium — à la MAIN, cf. « Modules `https` et `json` »),

@@ -58,6 +58,7 @@ end
 
 func setup()
     setupCanvas("Ollin ColecoVision")
+    loadBackdrop("menu.jpg")
     gfx.antialias(false)
     requireFile(ROM_FILE, keepBios)
     onActivate = startProgram

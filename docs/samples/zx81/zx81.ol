@@ -75,6 +75,7 @@ end
 
 func setup()
     setupCanvas("Ollin ZX81")
+    loadBackdrop("menu.jpg")
     gfx.antialias(false)
     requireFile(ROM_FILE, keepRom)
     onActivate = activate

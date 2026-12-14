@@ -37,6 +37,8 @@ const NO_ICON = {
   'webcam.ol': 'needs a webcam; its picture is a waiting message',
   'data_demo.ol': 'only small text on a flat background',
 }
+// Examples whose icon is a photograph of the machine, made by tools/fetch_console_art.py: this tool leaves both the picture and the catalogue entry alone.
+const PHOTO_ICON = new Set(['vectrex/vectrex.ol', 'oric/oric.ol', 'zx81/zx81.ol', 'spectrum/spectrum.ol', 'colecovision/colecovision.ol'])
 const FLAT = 3                         // a picture whose brightness varies less than this is blank
 
 // Examples whose icon is not the plain square picture of a fresh run. `viewport` is the area the example
@@ -66,53 +68,6 @@ const SPECS = {
         await page.waitForTimeout(900)
         await tap(i < 4 ? 'ArrowRight' : 'ArrowLeft', 220)
       }
-    },
-  },
-  //   Vectrex: the picture is the console's own start screen, VECTREX and GCE's slogan. The frame around it fills the height of the
-  //   area and would bring in the hint the program prints at the foot during its first seconds, so the crop keeps the text only.
-  'vectrex/vectrex.ol': {
-    viewport: { width: 640, height: 640 },
-    crop: { x: 181, y: 215, side: 280 },
-  },
-  //   Oric: the program menu comes first; return starts the BASIC, and the picture is the machine's own boot screen once it has reached its prompt.
-  'oric/oric.ol': {
-    async play(page) {
-      await page.keyboard.press('Enter')
-      await page.waitForTimeout(6000)
-    },
-  },
-  //   ColecoVision: the menu stands on Zaxxon; return starts it, the BIOS shows its title (run faster), the game offers its options, and 1 starts it: the picture is
-  //   the isometric fortress a few seconds in. The crop keeps the middle of the 4:3 picture, which fills the width of the square area.
-  'colecovision/colecovision.ol': {
-    viewport: { width: 640, height: 640 },
-    crop: { x: 80, y: 80, side: 480 },
-    async play(page) {
-      await page.keyboard.press('Enter')
-      await page.waitForTimeout(9000)
-      await page.keyboard.down('1')
-      await page.waitForTimeout(400)
-      await page.keyboard.up('1')
-      await page.waitForTimeout(18000)
-    },
-  },
-  //   Spectrum: the program menu comes first; the second line is Manic Miner, which the ROM loads at the machine's own pace (the waits of `play`), then its first cavern is asked for.
-  'spectrum/spectrum.ol': {
-    async play(page) {
-      await page.keyboard.press('ArrowDown')
-      await page.keyboard.press('Enter')
-      await page.waitForTimeout(22000)
-      await page.keyboard.down('Enter')       // the title looks at the keyboard between its notes: the key is held
-      await page.waitForTimeout(2500)
-      await page.keyboard.up('Enter')
-      await page.waitForTimeout(8000)
-    },
-  },
-  //   ZX81: the program menu comes first; the second line is the Hello program, which the ROM loads and runs by itself, and its text is the picture.
-  'zx81/zx81.ol': {
-    async play(page) {
-      await page.keyboard.press('ArrowDown')
-      await page.keyboard.press('Enter')
-      await page.waitForTimeout(40000)
     },
   },
   'blockudoku/blockudoku.ol': {
@@ -234,6 +189,10 @@ async function main() {
   for (const e of entries) {
     const name = path.basename(e.file, '.ol')
     process.stdout.write(e.file.padEnd(36))
+    if (PHOTO_ICON.has(e.file)) {
+      console.log('a photograph (tools/fetch_console_art.py): kept')
+      continue
+    }
     const r = NO_ICON[e.file] ? { skip: NO_ICON[e.file] } : await capture(browser, base, tool, e.file)
     if (r.skip) {
       console.log('no icon — ' + r.skip)
