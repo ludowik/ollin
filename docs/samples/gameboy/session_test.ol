@@ -1,0 +1,66 @@
+## A session of the Game Boy without a screen (gameboy/session.ol): power-on, a frame at a time, the cartridge's RAM kept in the store and put back, and a snapshot.
+
+import "session.ol"
+import "programs.ol"
+import "../lib/emu_testlib.ol"
+
+## A cartridge of 32 KB with 8 KB of battery RAM (MBC1) whose program writes 0x5A to the first byte of the RAM and then waits.
+func ramCart()
+    var r = [0].repeat(0x8000)
+    var code = [0x3E, 0x0A, 0xEA, 0x00, 0x00, 0x3E, 0x5A, 0xEA, 0x00, 0xA0, 0x18, 0xFE]       ## LD A,0A; LD (0000),A; LD A,5A; LD (A000),A; JR $
+    for i = 1, #code do
+        r[0x150 + i] = code[i]
+    end
+    r[0x101] = 0xC3
+    r[0x102] = 0x50
+    r[0x103] = 0x01
+    r[0x148] = 0x03                 ## the type, at 0147: MBC1 with RAM and a battery
+    r[0x14A] = 0x02                 ## the RAM size, at 0149: 8 KB
+    return r
+end
+
+data.delete("save ram test")
+powerOn(ramCart(), "ram test")
+check("a power-on puts the clock back to the start", totalCycles, 0)
+runSession(FRAME_T)
+check("a frame is run for at least what was asked", totalCycles >= FRAME_T, true)
+check("and the program wrote to the cartridge's RAM", cartRam[1], 0x5A)
+check("nothing is kept before the keeping is asked for", data.get("save ram test"), nil)
+keepRam(0.1)
+check("the RAM is kept when it has been written", data.get("save ram test") <> nil, true)
+check("and the dirty mark is cleared", cartRamDirty, false)
+
+powerOn(ramCart(), "ram test")
+check("the next power-on of the same cartridge has the RAM back", cartRam[1], 0x5A)
+data.delete("save ram test")
+powerOn(ramCart(), "ram test")
+check("a cartridge that was never kept starts with empty RAM", cartRam[1], 0)
+
+## ── A snapshot ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+data.delete("snapshot ram test")
+runSession(FRAME_T)
+check("there is no snapshot yet", hasQuick(), false)
+check("so going back to one says so", quickLoad(), false)
+quickSave()
+var at = clockT
+runSession(FRAME_T)
+check("the snapshot is a moment of the machine", clockT > at, true)
+check("it is there to go back to", hasQuick(), true)
+check("and going back to it works", quickLoad(), true)
+check("the clock is back at the snapshot's", clockT, at)
+check("and the speed meter's count with it", totalCycles, at)
+data.delete("snapshot ram test")
+
+## ── The setting ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+data.delete(BOOT_SETTING_KEY)
+check("the boot picture is on unless it was turned off", bootWanted(), true)
+check("the setting is the last line of the menu", menuEntries()[#menuEntries()][3], SETTINGS_GROUP)
+check("and says so", menuEntries()[#menuEntries()][1], "Boot picture: on")
+check("a line of the library is a cartridge", isSetting(LIBRARY[1]), false)
+check("turning the setting over says what it is now", toggleBootSetting(), "Boot picture: off")
+check("and it is kept", bootWanted(), false)
+check("turned over again, it is back", toggleBootSetting(), "Boot picture: on")
+data.delete(BOOT_SETTING_KEY)
+check("a snapshot is kept under the file of the cartridge", snapshotName(LIBRARY[1]), LIBRARY[1][2])
+
+print("gameboy session: ALL GREEN")

@@ -41,7 +41,6 @@ global sc = 0
 global serialEnd = 0            ## the time at which the byte being sent is out, 0 when none is
 global serialText = ""          ## what the game sent: the test ROMs print their result there
 
-global dmaReg = 0
 
 const TIMER_BITS = [9, 3, 5, 7]
 

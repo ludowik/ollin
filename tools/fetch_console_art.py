@@ -45,11 +45,12 @@ CONSOLES = {
     "zx81": ("Sinclair ZX81.jpg", "white", 150),
     "spectrum": ("ZXSpectrum48k.jpg", "white", 150),
     "colecovision": ("ColecoVision-wController-L.png", "transparent", 0),
+    "gameboy": ("Game-Boy-FL.jpg", "white", 245),
 }
 # What a person supplied instead: the picture, kept here so that the script can redo everything, and the corner (left, top, right, bottom) painted black because it holds
 # a watermark of the picture's author, a few pixels of lettering that would pull the machine off the centre of its tile.
 SUPPLIED = {"oric": ("console_art/oric-atmos.jpg", (0, 590, 200, 635))}
-NAMES = {"vectrex": "Vectrex", "oric": "Oric Atmos", "zx81": "Sinclair ZX81", "spectrum": "Sinclair ZX Spectrum 48K", "colecovision": "ColecoVision"}
+NAMES = {"vectrex": "Vectrex", "oric": "Oric Atmos", "zx81": "Sinclair ZX81", "spectrum": "Sinclair ZX Spectrum 48K", "colecovision": "ColecoVision", "gameboy": "Nintendo Game Boy"}
 
 
 def get(url):
