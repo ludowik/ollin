@@ -12,8 +12,10 @@ import "../lib/touchkeys.ol"
 const MAX_CYCLES_PER_FRAME = 140000     ## what one frame of the host may run (two frames of the console): a slower machine plays in slow motion
 
 global audioOut = nil
+global heldOver = {}            ## key -> whether it was down when the game began and has not been let go since
 global menuDrag = nil           ## a finger or the mouse down on the menu: {id, x, y (where it went down), scroll (how far the list had gone), moved}
 
+const BOOT_MAX_DT = 0.05        ## the boot picture's clock does not jump by more than this in an image (a slow load must not end it, or pour its chime into the stream at once)
 const DRAG_MIN = 8              ## a press that moves by less than this many pixels is a tap
 const WHEEL_STEP = 60
 
@@ -30,6 +32,7 @@ func startProgram(i)
         powerOn(file.read(entries[i][2]), snapshotName(entries[i]))
         padReset()
         machineButtons(0)
+        ignoreHeldKeys()
         bootSkip()
         if bootWanted() then
             bootStart()
@@ -47,6 +50,7 @@ func goBack()
         return false
     end
     padReset()
+    bootSkip()
     return true
 end
 
@@ -78,24 +82,43 @@ func hostDown(name)
     return keyboard and keyboard.isDown and keyboard.isDown(name)
 end
 
-## Once a frame: the buttons are what the host's keys and the fingers hold together.
+## The keys that are down now are not the game's until they have been let go: the one that started the cartridge or ended the boot picture is still down when the game begins.
+func ignoreHeldKeys()
+    for k in HOST_KEYS do
+        heldOver[k[1]] = hostDown(k[1])
+    end
+end
+
+## Once a frame: the buttons are what the host's keys and the fingers hold together. Opposite directions cannot be held on the console, and the game does not get them.
 func buttonsTick()
     var mask = touchMask
     for k in HOST_KEYS do
-        if hostDown(k[1]) then
+        if not hostDown(k[1]) then
+            heldOver[k[1]] = false
+        elseif not heldOver[k[1]] then
             mask = mask | k[2]
         end
+    end
+    if (mask & (PAD_LEFT | PAD_RIGHT)) == (PAD_LEFT | PAD_RIGHT) then
+        mask = mask & ~(PAD_LEFT | PAD_RIGHT)
+    end
+    if (mask & (PAD_UP | PAD_DOWN)) == (PAD_UP | PAD_DOWN) then
+        mask = mask & ~(PAD_UP | PAD_DOWN)
     end
     machineButtons(mask)
 end
 
 func update()
     if not playing() then
+        flushRam()
         speedReset()
         return
     end
     if bootShowing() then
-        bootTick(deltaTime, audioOut)
+        bootTick(math.min(deltaTime, BOOT_MAX_DT), audioOut)
+        if not bootShowing() then
+            ignoreHeldKeys()
+        end
         return
     end
     buttonsTick()
@@ -153,7 +176,16 @@ func press(id, x, y)
         return
     end
     if bootShowing() then
-        bootSkip()
+        var hit = nil
+        if touchSeen then
+            hit = padHit(x, y)
+        end
+        if hit <> nil and hit[1] == "strip" and STRIP_MASK[hit[2]] == nil then
+            shellButton(hit[2])
+        else
+            bootSkip()
+            ignoreHeldKeys()
+        end
         return
     end
     var button = padPress(id, x, y)
@@ -187,8 +219,9 @@ func release(id)
 end
 
 func keyboard.pressed(key)
-    if bootShowing() and playing() and key <> "tab" then
+    if bootShowing() and playing() and key <> "tab" and key <> "f8" and key <> "f9" then
         bootSkip()
+        ignoreHeldKeys()
         return
     end
     if not menuKey(key, ["tab"]) then

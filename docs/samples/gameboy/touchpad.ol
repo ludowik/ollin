@@ -13,6 +13,8 @@ import "../lib/thumbpad.ol"
 const STRIP = ["MENU", "F9", "F8", "SELECT", "START"]
 const STRIP_MASK = {SELECT: PAD_SELECT, START: PAD_START}      ## the buttons of the row that the console has: the others are the program's
 
+const ZONE_LEAST = 190         ## upright, the room under the picture for the pad and the buttons is at least this (less on a short area), even if the picture must be smaller than the width allows
+
 global touchSeen = false
 global fingers = {}             ## finger -> what it holds: ["stick", dx, dy] or ["button", mask] (A, B, Select or Start)
 global touchMask = 0
@@ -23,10 +25,13 @@ func padLayout()
     var room = visibleH()
     var sh = math.clamp(math.min(W, room) * 0.09, 32, 46)
     var stripTop = room - sh
+    var landscape = W >= stripTop * 1.25
     var s = math.min(W / PIC_W, stripTop / PIC_H)
+    if not landscape then
+        s = math.min(s, (stripTop - math.min(stripTop * 0.3, ZONE_LEAST)) / PIC_H)
+    end
     var pw = PIC_W * s
     var ph = PIC_H * s
-    var landscape = W >= stripTop * 1.25
     var py = 0
     if landscape then
         py = (stripTop - ph) / 2
