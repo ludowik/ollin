@@ -19,6 +19,7 @@ global cartRam = []
 global cartRamSize = 0
 global cartMbc = 0                  ## 0 none, 1, 2, 3 or 5
 global cartRtc = false
+global cartBattery = false          ## a battery keeps the RAM (and the clock) while the console is off
 global cartRamEnabled = false
 global bankLow = 1                  ## MBC1: 5 bits; MBC3: 7; MBC5: 8; MBC2: 4
 global bankHigh = 0                 ## MBC1: the 2 bits above; MBC5: the 9th bit
@@ -93,6 +94,7 @@ func cartLoad(bytes)
     end
     cartMbc = kind[1]
     cartRtc = kind[4]
+    cartBattery = kind[3]
     cartRamSize = 0
     if cartMbc == 2 then
         cartRamSize = 512

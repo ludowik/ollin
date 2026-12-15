@@ -22,12 +22,14 @@ check("a short file is padded", #rom, 0x8000)
 checkHex("the padding is 0xFF", romRead(0x7FFF), 0xFF)
 
 cartLoad(makeRom(2, 0x08, 0, 2))
+check("RAM without a battery is not kept", cartBattery, false)
 cartWriteRam(0xA123, 0x5A)
 checkHex("ROM and RAM: the RAM is always on", cartReadRam(0xA123), 0x5A)
 
 ## ── MBC1 ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 cartLoad(makeRom(8, 0x03, 2, 3))
+check("RAM with a battery is kept", cartBattery, true)
 check("MBC1: bank 1 at start", bankAt4000(), 1)
 cartWrite(0x2000, 3)
 check("MBC1: bank 3", bankAt4000(), 3)
@@ -193,6 +195,7 @@ check("the day wrapped", cartReadRam(0xA000), 1)
 
 ## A timer without RAM.
 cartLoad(makeRom(4, 0x0F, 1, 0))
+check("a clock with a battery is kept", cartBattery, true)
 cartWrite(0x0000, 0x0A)
 cartWrite(0x4000, 0)
 checkHex("MBC3 timer only: no RAM", cartReadRam(0xA000), 0xFF)

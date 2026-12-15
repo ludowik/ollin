@@ -36,8 +36,36 @@ data.delete("save ram test")
 powerOn(ramCart(), "ram test")
 check("a cartridge that was never kept starts with empty RAM", cartRam[1], 0)
 
+## A game that writes its RAM over several frames, and the player leaves: what was written after the last keeping is kept too.
+data.delete("save ram test")
+powerOn(ramCart(), "ram test")
+runSession(FRAME_T)
+keepRam(0.016)
+cartWriteRam(0xA001, 0x77)
+keepRam(0.016)
+check("a write inside the waiting time is not kept yet", data.get("save ram test").ram[2], 0)
+powerOn(ramCart(), "other")
+powerOn(ramCart(), "ram test")
+check("but it is when another cartridge is started", cartRam[2], 0x77)
+
+## RAM without a battery is not kept.
+func plainRamCart()
+    var r = ramCart()
+    r[0x148] = 0x02
+    return r
+end
+data.delete("save plain test")
+powerOn(plainRamCart(), "plain test")
+runSession(FRAME_T)
+check("the program wrote to RAM without a battery", cartRam[1], 0x5A)
+keepRam(3)
+check("and it is not kept", data.get("save plain test"), nil)
+data.delete("save ram test")
+data.delete("save other")
+
 ## ── A snapshot ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 data.delete("snapshot ram test")
+powerOn(ramCart(), "ram test")
 runSession(FRAME_T)
 check("there is no snapshot yet", hasQuick(), false)
 check("so going back to one says so", quickLoad(), false)

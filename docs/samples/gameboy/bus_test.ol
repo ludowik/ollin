@@ -157,6 +157,12 @@ write8(0x8000, 0x67)
 checkHex("and a write to it is lost", vram[1], 0x66)
 checkHex("the work RAM stays open", read8(0xC000), 0x21)
 checkHex("so does the cartridge", read8(0x0000), rom[1])
+oam[1] = 0x42
+check("the sprite memory is closed to a transfer from the video RAM too", read8(0xFE00), 0xFF)
+write8(0xFE00, 0x77)
+dmaUntil = 0
+checkHex("and a write to it is lost", read8(0xFE00), 0x42)
+dmaUntil = 1000
 dmaReg = 0xC0
 check("a transfer from the work RAM holds the work RAM", read8(0xC000), 0xFF)
 checkHex("and leaves the video RAM open", read8(0x8000), 0x66)

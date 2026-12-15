@@ -18,7 +18,7 @@ func apart(a, b)
 end
 
 ## ── The layout ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-for shape in [[420, 800], [390, 844], [800, 390], [844, 390], [1024, 768]] do
+for shape in [[420, 800], [390, 844], [800, 390], [844, 390], [1024, 768], [900, 800], [1000, 850], [884, 832], [700, 700]] do
     W = shape[1]
     H = shape[2]
     var l = padLayout()
@@ -33,6 +33,9 @@ for shape in [[420, 800], [390, 844], [800, 390], [844, 390], [1024, 768]] do
     var last = l.strip[#l.strip].rect
     check("{name}: the row of buttons is in the area, at the foot", inside(strip, W, H) and inside(last, W, H) and strip.y > H / 2, true)
     check("{name}: the picture does not run into the row of buttons", l.pic.y + l.pic.h <= strip.y + 0.001, true)
+    check("{name}: the pad is clear of the row of buttons", l.stick.y + l.stick.r <= strip.y + 0.001, true)
+    check("{name}: and the buttons too", l.a.y + l.a.r <= strip.y + 0.001 and l.b.y + l.b.r <= strip.y + 0.001, true)
+    check("{name}: the pad is big enough to use", l.stick.r >= 40 or l.landscape, true)
 end
 W = 420
 H = 800

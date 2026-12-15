@@ -56,7 +56,7 @@ func busReset()
 end
 
 ## While a transfer into sprite memory runs, the processor cannot reach the memory on the bus that carries it (it reads 0xFF, where the real one reads the byte being transferred, and its
-## writes are lost): the ROM, the RAM of the cartridge and the work RAM for a transfer from any of those, the video RAM for a transfer from it. The registers, the high RAM and IE stay open.
+## writes are lost): the ROM, the RAM of the cartridge and the work RAM for a transfer from any of those, the video RAM for a transfer from it; the sprite memory itself is closed to every transfer. The registers, the high RAM and IE stay open.
 func read8(a)
     a = a & 0xFFFF
     if a < 0x8000 then
@@ -107,7 +107,7 @@ func read8(a)
     if busSync <> nil then
         busSync()
     end
-    if oamLocked then
+    if oamLocked or (dmaUntil <> 0 and dmaHolds()) then
         return 0xFF
     end
     if a < 0xFEA0 then
@@ -163,7 +163,7 @@ func write8(a, v)
     if busSync <> nil then
         busSync()
     end
-    if a < 0xFEA0 and not oamLocked then
+    if a < 0xFEA0 and not oamLocked and not (dmaUntil <> 0 and dmaHolds()) then
         oam[a - 0xFE00 + 1] = v
     end
 end

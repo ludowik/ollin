@@ -83,7 +83,7 @@ def rank(tags):
     region = next((REGION_ORDER.index(t) for t in tags if t in REGION_ORDER), None)
     if region is None:
         return None
-    rev = max((int(t[4:]) for t in tags if re.fullmatch(r"Rev \d+", t)), default=0)
+    rev = max((int(t[4:]) if t[4:].isdigit() else ord(t[4:]) - 64 for t in tags if re.fullmatch(r"Rev (\d+|[A-Z])", t)), default=0)
     return (region, -rev)
 
 
@@ -114,9 +114,9 @@ def main():
     meta = json.loads(fetch(META))
     zips = {f["name"]: f for f in meta["files"] if f["name"].endswith(".zip")}
     best = {}
-    for zname in zips:
+    for zname in sorted(zips):
         title, tags = split_name(zname[:-4])
-        if title not in WANTED or any(t.startswith(SKIPPED_TAGS) for t in tags):
+        if title not in WANTED or any(word in t for t in tags for word in SKIPPED_TAGS):
             continue
         r = rank(tags)
         if r is not None and (title not in best or r < best[title][0]):

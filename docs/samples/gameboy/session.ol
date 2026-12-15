@@ -20,6 +20,7 @@ end
 
 ## The console is switched on with the cartridge `cart` (the bytes of its file) called `name`: what its RAM kept last time is put back.
 func powerOn(cart, name)
+    flushRam()
     machineReset(cart)
     totalCycles = clockT
     saveName = name
@@ -27,7 +28,7 @@ func powerOn(cart, name)
     shownLit = false
     renderBlank()
     quickOpen(name)
-    if cartRamSize > 0 then
+    if cartBattery then
         var saved = trusted(data.get(saveKey()), cartSavedValid)
         if saved <> nil then
             cartRestoreSaved(saved)
@@ -50,13 +51,20 @@ func runSession(budget)
     totalCycles = clockT
 end
 
-## Once an image of the host, `dt` seconds long: the cartridge's RAM is kept when it has been written to, at most once in SAVE_EVERY seconds.
-func keepRam(dt)
-    saveWait = math.max(0, saveWait - dt)
-    if cartRamDirty and saveWait <= 0 and saveName <> "" then
+## The cartridge's RAM is kept if it has been written to since it was last kept: a game's save routine writes it over several frames, so it is also kept when the player leaves the game.
+func flushRam()
+    if cartBattery and cartRamDirty and saveName <> "" then
         data.set(saveKey(), cartSaved())
         cartRamDirty = false
         saveWait = SAVE_EVERY
+    end
+end
+
+## Once an image of the host, `dt` seconds long: the cartridge's RAM is kept when it has been written to, at most once in SAVE_EVERY seconds.
+func keepRam(dt)
+    saveWait = math.max(0, saveWait - dt)
+    if saveWait <= 0 then
+        flushRam()
     end
 end
 
