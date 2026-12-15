@@ -143,3 +143,27 @@ check("an access in its last cycle is still blocked", read8(0xC000), 0xFF)
 cpuT = 8
 checkHex("an access after it is not", read8(0xC000), 0x21)
 cpuT = 0
+
+## A transfer from the video RAM has a bus of its own: it holds the video RAM off the processor and leaves the rest open (a game may run its code from the cartridge meanwhile).
+fresh()
+write8(0xC000, 0x21)
+write8(0x8000, 0x66)
+dmaReg = 0x80
+dmaUntil = 1000
+clockT = 900
+cpuT = 4
+check("a transfer from the video RAM holds the video RAM", read8(0x8000), 0xFF)
+write8(0x8000, 0x67)
+checkHex("and a write to it is lost", vram[1], 0x66)
+checkHex("the work RAM stays open", read8(0xC000), 0x21)
+checkHex("so does the cartridge", read8(0x0000), rom[1])
+dmaReg = 0xC0
+check("a transfer from the work RAM holds the work RAM", read8(0xC000), 0xFF)
+checkHex("and leaves the video RAM open", read8(0x8000), 0x66)
+dmaReg = 0x9F
+check("the last page of the video RAM is the video bus", dmaFromVideo(), true)
+dmaReg = 0xA0
+check("the cartridge RAM is not", dmaFromVideo(), false)
+dmaUntil = 0
+dmaReg = 0
+cpuT = 0

@@ -18,12 +18,28 @@ global ioRead = nil             ## function(address) -> byte, for FF00-FF7F
 global ioWrite = nil            ## function(address, byte)
 global dmaFrom = 0              ## the time (in T-states of the machine) at which the transfer into sprite memory begins to hold the processor off the memory it uses
 global dmaUntil = 0             ## and the time at which it ends, 0 when none runs
+global dmaReg = 0               ## the last value written to the transfer register: its source address is this times 256
 global clockT = 0               ## the time at which the instruction being run began: with `cpuT` it is the moment of an access
 
 ## Whether the transfer into sprite memory holds the processor off at the moment of the access being made.
 func dmaHolds()
     var t = clockT + cpuT
     return t >= dmaFrom and t < dmaUntil
+end
+
+## Whether the transfer's source is the video RAM, which has a bus of its own: a transfer from there holds the video RAM off the processor and leaves the cartridge and the work RAM
+## open (a game may run its code from the cartridge while it copies sprites out of the video RAM), and a transfer from anywhere else does the opposite.
+func dmaFromVideo()
+    return dmaReg >= 0x80 and dmaReg < 0xA0
+end
+
+## Whether the transfer holds the processor off the cartridge, the RAM of the cartridge and the work RAM at the moment of the access.
+func dmaBlocksExternal()
+    return dmaHolds() and not dmaFromVideo()
+end
+
+func dmaBlocksVideo()
+    return dmaHolds() and dmaFromVideo()
 end
 
 func busReset()
@@ -39,12 +55,12 @@ func busReset()
     regIE = 0
 end
 
-## While a transfer into sprite memory runs, the processor cannot reach the memory that carries it or the sprite memory itself (it reads 0xFF and its writes are lost): that is the
-## ROM, the RAM of the cartridge, the work RAM and the sprite memory. The video RAM, the registers, the high RAM and IE have buses of their own and stay open.
+## While a transfer into sprite memory runs, the processor cannot reach the memory on the bus that carries it (it reads 0xFF, where the real one reads the byte being transferred, and its
+## writes are lost): the ROM, the RAM of the cartridge and the work RAM for a transfer from any of those, the video RAM for a transfer from it. The registers, the high RAM and IE stay open.
 func read8(a)
     a = a & 0xFFFF
     if a < 0x8000 then
-        if dmaUntil <> 0 and dmaHolds() then
+        if dmaUntil <> 0 and dmaBlocksExternal() then
             return 0xFF
         end
         if a < 0x4000 then
@@ -59,7 +75,7 @@ func read8(a)
         return hram[a - 0xFF80 + 1]
     end
     if a >= 0xC000 and a < 0xFE00 then
-        if dmaUntil <> 0 and dmaHolds() then
+        if dmaUntil <> 0 and dmaBlocksExternal() then
             return 0xFF
         end
         return wram[(a & 0x1FFF) + 1]
@@ -77,12 +93,12 @@ func read8(a)
         if busSync <> nil then
             busSync()
         end
-        if vramLocked then
+        if vramLocked or (dmaUntil <> 0 and dmaBlocksVideo()) then
             return 0xFF
         end
         return vram[a - 0x8000 + 1]
     end
-    if dmaUntil <> 0 and dmaHolds() then
+    if dmaUntil <> 0 and dmaBlocksExternal() then
         return 0xFF
     end
     if a < 0xC000 then
@@ -124,12 +140,12 @@ func write8(a, v)
         if busSync <> nil then
             busSync()
         end
-        if not vramLocked then
+        if not vramLocked and not (dmaUntil <> 0 and dmaBlocksVideo()) then
             vram[a - 0x8000 + 1] = v
         end
         return
     end
-    if dmaUntil <> 0 and dmaHolds() then
+    if dmaUntil <> 0 and dmaBlocksExternal() then
         return
     end
     if a < 0x8000 then
