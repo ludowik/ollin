@@ -14,6 +14,8 @@
 ## What is approximated: the length of mode 3 (a sprite costs 6 dots plus what its position in the tile makes it wait, the window 6), the first line after the screen is turned on, the
 ## moment inside a line at which the chip locks the memory (taken at the dots 0, 80 and the end of mode 3), and the SCX written during a line (its low bits are read at the start).
 
+import "keep.ol"
+
 const LINE_DOTS = 456
 const FRAME_LINES = 154
 const FETCH_LEAD = 6            ## a tile is fetched this many pixels before it is shown
@@ -77,6 +79,7 @@ global sprList = []             ## [x, oam index] of the sprites of the line, in
 global penX = []                ## where the stalls are: pixel x, dots
 global penDots = []
 
+global NO_STALLS = []           ## the stalls of a line that has none: shared, never written
 global SPREAD = [0].repeat(256) ## a byte with its bits spread to every other one
 
 func ppuInit()
@@ -357,6 +360,11 @@ end
 
 ## Stalls of the line: a sprite costs 6 dots, and up to 5 more by where it stands in its tile; the window costs 6.
 func planStalls()
+    if #sprList == 0 and not winPending then
+        penX = NO_STALLS
+        penDots = NO_STALLS
+        return
+    end
     penX = []
     penDots = []
     var seen = {}
@@ -475,7 +483,7 @@ end
 ## Runs the chip up to the absolute time `t`: every event that falls on or before it, then the pixels of mode 3 up to it.
 func ppuAdvance(t)
     if not ppuOn then
-            return
+        return
     end
     while true do
         var evT = lineT + phaseDot()
@@ -483,7 +491,7 @@ func ppuAdvance(t)
             if mode == 3 and phase == 3 then
                 renderTo(t)
             end
-                    return
+            return
         end
         if mode == 3 and phase == 3 then
             renderTo(evT)
@@ -584,6 +592,7 @@ end
 func emit(limit)
     var base = ppuLine * 160 + 1
     var bgOn = (lcdc & 1) <> 0
+    var noSprites = #sprList == 0
     var x = rX
     while x < limit do
         if winPending and x >= winX then
@@ -602,7 +611,10 @@ func emit(limit)
             nxtReady = false
             nextFetchX = curEnd - FETCH_LEAD
         end
-        var stop = math.min(limit, curEnd)
+        var stop = limit
+        if curEnd < stop then
+            stop = curEnd
+        end
         if winPending and winX > x and winX < stop then
             stop = winX
         end
@@ -611,21 +623,39 @@ func emit(limit)
         end
         var row = curRow
         var x0 = curX0
-        for px = x, stop - 1 do
-            var id = (row >> (14 - ((px - x0) << 1))) & 3
-            if not bgOn then
-                id = 0
-            end
-            var c = bgPal[id + 1]
-            var sp = sprLine[px + 1]
-            if sp <> 0 and ((sp & 8) == 0 or id == 0) then
-                if (sp & 4) == 0 then
-                    c = obPal0[(sp & 3) + 1]
-                else
-                    c = obPal1[(sp & 3) + 1]
+        if not bgOn then
+            row = 0
+        end
+        if noSprites then
+            if stop - x == 8 and x == x0 then
+                var at = base + x
+                lcd[at] = bgPal[((row >> 14) & 3) + 1]
+                lcd[at + 1] = bgPal[((row >> 12) & 3) + 1]
+                lcd[at + 2] = bgPal[((row >> 10) & 3) + 1]
+                lcd[at + 3] = bgPal[((row >> 8) & 3) + 1]
+                lcd[at + 4] = bgPal[((row >> 6) & 3) + 1]
+                lcd[at + 5] = bgPal[((row >> 4) & 3) + 1]
+                lcd[at + 6] = bgPal[((row >> 2) & 3) + 1]
+                lcd[at + 7] = bgPal[(row & 3) + 1]
+            else
+                for px = x, stop - 1 do
+                    lcd[base + px] = bgPal[((row >> (14 - ((px - x0) << 1))) & 3) + 1]
                 end
             end
-            lcd[base + px] = c
+        else
+            for px = x, stop - 1 do
+                var id = (row >> (14 - ((px - x0) << 1))) & 3
+                var c = bgPal[id + 1]
+                var sp = sprLine[px + 1]
+                if sp <> 0 and ((sp & 8) == 0 or id == 0) then
+                    if (sp & 4) == 0 then
+                        c = obPal0[(sp & 3) + 1]
+                    else
+                        c = obPal1[(sp & 3) + 1]
+                    end
+                end
+                lcd[base + px] = c
+            end
         end
         x = stop
     end
@@ -723,4 +753,93 @@ func ppuWrite(a, v, t)
     case 0xFF4B
         wx = v
     end
+end
+
+## ── The state, for a snapshot ────────────────────────────────────────────────────────────────────────────────────────────────
+
+## Whether the chip is between two lines' drawing: in mode 3 it holds a half-drawn line that a snapshot does not keep.
+func ppuSteady()
+    return not ppuOn or mode <> 3
+end
+
+## The chip as it is, when it is steady: the registers, both memories and where it is in the frame. The picture drawn so far is not part of it.
+func ppuState()
+    return {lcdc: lcdc, stat: statEn, scy: scy, scx: scx, lyc: lyc, wy: wy, wx: wx, bgp: bgpRaw, obp0: obp0Raw, obp1: obp1Raw, vram: vram.copy(), oam: oam.copy(),
+        on: ppuOn, lineT: lineT, line: ppuLine, ly: lyReg, phase: phase, mode: mode, first: firstLine, lycFlag: lycFlag, statLine: statLine, winLine: winLine, wyHit: wyHit,
+        frames: frames}
+end
+
+## Whether the line, the next event and the mode agree, as the chip leaves them between two events: the sprite scan and the drawing of a line exist only on the visible
+## lines, the vertical blank is mode 1 from the start of its first line on, and an event of mode 3 is not pending (the chip is steady).
+func ppuPhaseValid(s)
+    if not s.on then
+        return true
+    end
+    var line = s.line
+    var phase = s.phase
+    var mode = s.mode
+    if line >= 144 then
+        if phase == 2 then
+            return false
+        end
+        return phase == 0 and (mode == 0 or mode == 1) or (phase >= 1 and mode == 1)
+    end
+    if phase == 0 then
+        return mode == 0 or mode == 1
+    end
+    if phase == 1 then
+        return mode == 2 or (mode == 0 and s.first)
+    end
+    if phase == 2 then
+        return mode == 2 or (mode == 0 and s.first)
+    end
+    return phase == 4 and mode == 0
+end
+
+func ppuStateValid(s)
+    return isShaped(s, ["on", "first", "lycFlag", "statLine", "wyHit"], {lcdc: [0, 255], stat: [0, 0x78], scy: [0, 255], scx: [0, 255], lyc: [0, 255], wy: [0, 255], wx: [0, 255], bgp: [0, 255],
+        obp0: [0, 255], obp1: [0, 255], line: [0, FRAME_LINES - 1], ly: [0, FRAME_LINES - 1], phase: [0, 4], mode: [0, 2], winLine: [0, 144], frames: [0, 1 << 40], lineT: [0, 1 << 60]}, {})
+        and isBytes(s.vram, 0x2000) and isBytes(s.oam, 0xA0) and ppuPhaseValid(s)
+end
+
+## Puts the chip back as `ppuState` gave it (valid: `ppuStateValid`). The sprites of the line, the window of it and the locks are those of a chip that is not in mode 3.
+func ppuRestore(s)
+    for i = 1, 0x2000 do
+        vram[i] = s.vram[i]
+    end
+    for i = 1, 0xA0 do
+        oam[i] = s.oam[i]
+    end
+    lcdc = s.lcdc
+    statEn = s.stat
+    scy = s.scy
+    scx = s.scx
+    lyc = s.lyc
+    wy = s.wy
+    wx = s.wx
+    bgpRaw = s.bgp
+    obp0Raw = s.obp0
+    obp1Raw = s.obp1
+    setPalette(bgPal, bgpRaw)
+    setPalette(obPal0, obp0Raw)
+    setPalette(obPal1, obp1Raw)
+    ppuOn = s.on
+    lineT = s.lineT
+    ppuLine = s.line
+    lyReg = s.ly
+    phase = s.phase
+    mode = s.mode
+    firstLine = s.first
+    lycFlag = s.lycFlag
+    statLine = s.statLine
+    winLine = s.winLine
+    wyHit = s.wyHit
+    frames = s.frames
+    winShown = false
+    vramLocked = false
+    oamLocked = ppuOn and mode == 2
+    for i = 1, 160 do
+        sprLine[i] = 0
+    end
+    sprList = []
 end

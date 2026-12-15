@@ -18,7 +18,6 @@ global romOffset1 = 0
 global cartRam = []
 global cartRamSize = 0
 global cartMbc = 0                  ## 0 none, 1, 2, 3 or 5
-global cartBattery = false
 global cartRtc = false
 global cartRamEnabled = false
 global bankLow = 1                  ## MBC1: 5 bits; MBC3: 7; MBC5: 8; MBC2: 4
@@ -93,7 +92,6 @@ func cartLoad(bytes)
         rom.push(0xFF)
     end
     cartMbc = kind[1]
-    cartBattery = kind[3]
     cartRtc = kind[4]
     cartRamSize = 0
     if cartMbc == 2 then
@@ -359,4 +357,39 @@ func cartRestoreSaved(s)
     end
     rtcStart = rtcNow()
     cartRamDirty = false
+end
+
+## ── The state of the circuit, for a snapshot ─────────────────────────────────────────────────────────────────────────────────────
+
+## The registers of the circuit, the RAM and the clock as they are now. The ROM is not part of it (the same cartridge is loaded again).
+func cartState()
+    return {ram: cartRam.copy(), low: bankLow, high: bankHigh, mode: bankMode, rambank: ramBank, enabled: cartRamEnabled, clock: rtcSeconds(), halted: rtcHalted, carry: rtcCarry,
+        latched: rtcLatched.copy(), latchPrev: rtcLatchPrev}
+end
+
+func cartStateValid(s)
+    return isShaped(s, ["enabled", "halted", "carry"], {low: [0, 0xFF], high: [0, 3], mode: [0, 1], rambank: [0, 255], latchPrev: [0, 255]}, {clock: [0, 1e12]})
+        and isBytes(s.ram, cartRamSize) and isBytes(s.latched, 5)
+end
+
+## Puts the circuit back as `cartState` gave it (valid: `cartStateValid`, for the cartridge that is loaded).
+func cartRestore(s)
+    for i = 1, cartRamSize do
+        cartRam[i] = s.ram[i]
+    end
+    bankLow = s.low
+    bankHigh = s.high
+    bankMode = s.mode
+    ramBank = s.rambank
+    cartRamEnabled = s.enabled
+    rtcBase = math.floor(s.clock)
+    rtcStart = rtcNow()
+    rtcHalted = s.halted
+    rtcCarry = s.carry
+    for i = 1, 5 do
+        rtcLatched[i] = s.latched[i]
+    end
+    rtcLatchPrev = s.latchPrev
+    cartRamDirty = true
+    cartMap()
 end
