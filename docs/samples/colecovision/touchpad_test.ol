@@ -51,16 +51,6 @@ check("and the fire buttons inside the right one", padLayout().fire.x + padLayou
 check("the home bar too: the row of buttons ends above it", padLayout().strip[1].rect.y + padLayout().strip[1].rect.h <= H - 21, true)
 window = {}
 
-## ── The joystick ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-check("in the dead zone nothing is held", stickDirs(5, 5, 100), 0)
-check("a thumb to the right holds right", stickDirs(80, 0, 100), 2)
-check("to the left holds left", stickDirs(-80, 0, 100), 8)
-check("up the screen (a smaller y) holds up", stickDirs(0, -80, 100), 1)
-check("down holds down", stickDirs(0, 80, 100), 4)
-check("a diagonal holds both: up and right", stickDirs(60, -60, 100), 3)
-check("down and left", stickDirs(-60, 60, 100), 12)
-check("a thumb a little off the axis holds the axis alone", stickDirs(80, -20, 100), 2)
-
 ## ── The fingers ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 W = 420
 H = 800

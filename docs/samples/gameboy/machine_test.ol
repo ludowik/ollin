@@ -450,3 +450,20 @@ machineReset(mbc3)
 write8(0x4000, 0x20)
 write8(0x6000, 0x05)
 check("the circuit's registers, whatever was written to them, are a valid state", machineStateValid(machineState()), true)
+
+## ── A run that shows each frame ──────────────────────────────────────────────────────────────────────────────────────────────────
+machineReset(counterRom())
+var shownAt = []
+func noteFrame()
+    shownAt.push(frames)
+end
+var shownRan = machineRunShowing(3 * FRAME_T + 1000, noteFrame)
+check("it runs at least what it was given", shownRan >= 3 * FRAME_T + 1000, true)
+check("and shows each frame once, as it ends", shownAt.join(","), "1,2,3")
+check("with the screen off nothing is shown, and the time still goes by", (func()
+    machineReset(blankRom())
+    write8(0xFF40, 0x00)
+    shownAt = []
+    var r = machineRunShowing(2 * FRAME_T, noteFrame)
+    return #shownAt == 0 and r >= 2 * FRAME_T
+end)(), true)
