@@ -63,7 +63,12 @@ tests = {f for f in every if f.endswith("_test.ol")}
 testlibs = {f for f in every if f.endswith("_testlib.ol")}
 on_disk = every - tests - testlibs
 # A shared library is also what a test of docs/samples/lib/ imports: a chip is written and tested before a machine uses it.
-LIBS = imported_by(on_disk) | (imported_by({t for t in tests if t.startswith("lib/")}) - testlibs)
+# A directory that holds a file named UNFINISHED is a sample under construction: what its tests import counts as a library until an entry of index.json names the
+# sample (the check below then asks for the marker to be removed), so that the pieces can be committed one by one.
+unfinished = {os.path.relpath(os.path.dirname(p), "docs/samples").replace(os.sep, "/")
+              for p in glob.glob("docs/samples/**/UNFINISHED", recursive=True)}
+building = {t for t in tests if t.startswith("lib/") or os.path.dirname(t) in unfinished}
+LIBS = imported_by(on_disk) | (imported_by(building) - testlibs)
 try:
     entries = json.load(open("docs/samples/index.json", encoding="utf-8"))
 except Exception as e:
@@ -82,6 +87,10 @@ for i, e in enumerate(entries):
             errs.append(f"{f}: listed but the file does not exist")
         if f in LIBS:
             errs.append(f"{f}: a library must not be offered as a sample")
+
+for d in sorted(unfinished):
+    if any(os.path.dirname(f) == d for f in listed):
+        errs.append(f"{d}/UNFINISHED: the sample is listed now, so the marker must go")
 
 # The ICONS the home screen shows. An entry may name one (tools/gen_sample_icons.js writes them); a
 # name with no file would show a generated tile in its place, so it fails nowhere and nobody sees it,
