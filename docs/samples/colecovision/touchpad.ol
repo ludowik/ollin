@@ -7,11 +7,10 @@
 
 import "../lib/area.ol"
 import "../lib/touchkeys.ol"
+import "../lib/thumbpad.ol"
 
 const PAD_KEYS = [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], ["*", "0", "#"]]
 const STRIP = ["MENU", "F9", "F8", "KEYPAD"]
-const STICK_DEAD = 0.3          ## the joystick reads nothing inside this part of its radius
-const STICK_SIDE = 0.38         ## a direction is held from this part of the way across (the sine of 22.5 degrees: eight sectors)
 
 global touchSeen = false
 global keypadOpen = false
@@ -67,12 +66,6 @@ func padLayout()
     return {landscape: landscape, pic: {x: (W - pw) / 2, y: py, w: pw, h: ph, s: s}, stick: stick, fire: fire, arm: arm, keys: keys, strip: strip}
 end
 
-func inCircle(x, y, c)
-    var dx = x - c.x
-    var dy = y - c.y
-    return dx * dx + dy * dy <= c.r * c.r
-end
-
 ## What is at the point: ["stick"], ["fire"], ["arm"], ["key", "5"], ["button", "MENU"] or nil.
 func padHit(x, y)
     var l = padLayout()
@@ -101,30 +94,6 @@ func padHit(x, y)
         end
     end
     return nil
-end
-
-## The directions held (bits 0-3: up, right, down, left) when the thumb is `dx`, `dy` from the centre of a joystick of radius `radius`.
-func stickDirs(dx, dy, radius)
-    var m = math.sqrt(dx * dx + dy * dy)
-    if m < radius * STICK_DEAD then
-        return 0
-    end
-    var ux = dx / m
-    var uy = -dy / m
-    var dirs = 0
-    if uy > STICK_SIDE then
-        dirs = dirs | 1
-    end
-    if ux > STICK_SIDE then
-        dirs = dirs | 2
-    end
-    if uy < -STICK_SIDE then
-        dirs = dirs | 4
-    end
-    if ux < -STICK_SIDE then
-        dirs = dirs | 8
-    end
-    return dirs
 end
 
 ## What the fingers hold, worked out again.
@@ -195,14 +164,6 @@ end
 
 ## ── The drawing ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-func drawDisc(c, fill, stroke)
-    gfx.strokeSize(2)
-    gfx.fill(fill)
-    gfx.stroke(stroke)
-    gfx.circle(c.x, c.y, c.r)
-    gfx.noStroke()
-end
-
 func drawPad()
     if not touchSeen then
         return
@@ -216,22 +177,13 @@ func drawPad()
             drawTouchKey(k.rect.x, k.rect.y, k.rect.w, k.rect.h, k.k, "", "", held, edge)
         end
     else
-        drawDisc(l.stick, base, edge)
         var h = nil
         for id, f in fingers do
             if f[1] == "stick" then
-                h = f
+                h = [f[2], f[3]]
             end
         end
-        var m = h and math.min(math.sqrt(h[2] * h[2] + h[3] * h[3]), l.stick.r) or 0
-        var kx = l.stick.x
-        var ky = l.stick.y
-        if h <> nil and m > 0 then
-            var d = math.sqrt(h[2] * h[2] + h[3] * h[3])
-            kx += h[2] / d * m
-            ky += h[3] / d * m
-        end
-        drawDisc({x: kx, y: ky, r: l.stick.r * 0.38}, Color(1, 1, 1, 0.45), edge)
+        drawStick(l.stick, h, base, edge)
     end
     drawDisc(l.fire, touchFire and Color(1, 0.3, 0.2, 0.7) or Color(1, 0.3, 0.2, 0.35), edge)
     drawDisc(l.arm, touchArm and Color(0.3, 0.5, 1, 0.7) or Color(0.3, 0.5, 1, 0.35), edge)

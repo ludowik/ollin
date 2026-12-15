@@ -378,6 +378,21 @@ func machineRun(budget)
     return clockT - start
 end
 
+## Runs `budget` T-states like `machineRun`, calling `shown()` each time a frame of the video chip is complete, while its picture (`lcd`) is whole: the host draws it then,
+## whatever the end of its own image falls on.
+func machineRunShowing(budget, shown)
+    var start = clockT
+    var stop = start + budget
+    while clockT < stop do
+        var f = frames
+        runLoop(stop, true)
+        if frames <> f then
+            shown()
+        end
+    end
+    return clockT - start
+end
+
 ## Runs up to the end of a frame of the video chip (or the time of one with the screen off); returns what it ran.
 func machineFrame()
     var start = clockT

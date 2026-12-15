@@ -233,7 +233,10 @@ func levelOf(ch)
             return 0
         end
         var b = waveRam[(chPos[3] >> 1) + 1]
-        var s = (chPos[3] & 1) == 0 and (b >> 4) or (b & 15)
+        var s = b & 15
+        if (chPos[3] & 1) == 0 then
+            s = b >> 4
+        end
         return s >> (code - 1)
     end
     return (lfsr & 1) == 0 and chVol[4] or 0
@@ -249,10 +252,6 @@ func advanceVoice(ch, n)
         chTimer[ch] = timer - n
         return levelOf(ch)
     end
-    if ch == 4 and (apuReg(0xFF22) >> 4) >= 14 then
-        chTimer[4] = APU_FAR
-        return levelOf(4)
-    end
     var acc = 0.0
     var left = n
     var period = chPeriod(ch)
@@ -264,10 +263,12 @@ func advanceVoice(ch, n)
         if timer <= 0 then
             timer = period
             if ch == 4 then
-                var x = (lfsr & 1) ~ ((lfsr >> 1) & 1)
-                lfsr = (lfsr >> 1) | (x << 14)
-                if (apuReg(0xFF22) & 8) <> 0 then
-                    lfsr = (lfsr & 0x7FBF) | (x << 6)
+                if (apuReg(0xFF22) >> 4) < 14 then
+                    var x = (lfsr & 1) ~ ((lfsr >> 1) & 1)
+                    lfsr = (lfsr >> 1) | (x << 14)
+                    if (apuReg(0xFF22) & 8) <> 0 then
+                        lfsr = (lfsr & 0x7FBF) | (x << 6)
+                    end
                 end
             elseif ch == 3 then
                 chPos[3] = (chPos[3] + 1) & 31
@@ -307,6 +308,9 @@ func apuRun(t)
     if n <= 0 then
         return
     end
+    if #apuOut > APU_RATE then
+        apuOut = []
+    end
     var seq = apuStepSample
     var out = apuOut
     for s = 1, n do
@@ -335,7 +339,6 @@ func apuPower(on)
         for ch = 1, 4 do
             chOn[ch] = false
             chDac[ch] = false
-            chLen[ch] = 0
             chLenEn[ch] = false
             chVol[ch] = 0
             chFreq[ch] = 0
@@ -350,10 +353,10 @@ func apuPower(on)
 end
 
 func apuRead(a)
-    if a >= 0xFF30 then
+    if a >= 0xFF30 and a <= 0xFF3F then
         return waveRam[a - 0xFF30 + 1]
     end
-    if a > 0xFF26 then
+    if a > 0xFF26 or a < 0xFF10 then
         return 0xFF
     end
     if a == 0xFF26 then
@@ -408,6 +411,7 @@ end
 
 ## The chip has been run up to the time of the write by the caller (`apuRun`).
 func apuWrite(a, v)
+    v = v & 0xFF
     if a >= 0xFF30 then
         if a <= 0xFF3F then
             waveRam[a - 0xFF30 + 1] = v
@@ -507,7 +511,6 @@ func apuBoot()
         apuRegs[a - 0xFF10 + 1] = v
     end
     chDac[1] = true
-    chDac[3] = true
 end
 
 apuReset()
@@ -522,10 +525,11 @@ func apuState()
 end
 
 func apuStateValid(s)
-    return isShaped(s, ["on", "swEnabled", "swNegUsed"], {step: [0, 7], stepSample: [0, APU_STEP_SAMPLES - 1], clock: [0, 1 << 60], swShadow: [0, 4095], swTimer: [0, 8], lfsr: [0, 0x7FFF]},
+    return isShaped(s, ["on", "swEnabled", "swNegUsed"], {step: [0, 7], stepSample: [0, APU_STEP_SAMPLES - 1], clock: [0, 1 << 60], swShadow: [0, 4095], swTimer: [0, 8], lfsr: [1, 0x7FFF]},
         {hpIn: [-1000, 1000], hpOut: [-1000, 1000]}) and isBytes(s.regs, 0x17) and isBytes(s.wave, 16) and isArrayOf(s.voices, 4, 4, isBool) and isArrayOf(s.dac, 4, 4, isBool)
         and isArrayOf(s.lenEn, 4, 4, isBool) and isWholes(s.len, 4, 0, 256) and isWholes(s.vol, 4, 0, 15) and isWholes(s.env, 4, 0, 8) and isWholes(s.freq, 4, 0, 2047)
         and isWholes(s.timer, 4, 0, APU_FAR) and isWholes(s.pos, 4, 0, 31)
+        and s.pos[1] <= 7 and s.pos[2] <= 7
 end
 
 func apuRestore(s)

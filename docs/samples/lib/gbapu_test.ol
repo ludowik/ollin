@@ -424,6 +424,45 @@ for i = 1, math.min(#apuOut, #want) do
     end
 end
 check("the chip, put back, makes the same sound", same, true)
+## What the review of the chip found.
+power()
+for i = 0, 15 do
+    apuWrite(0xFF30 + i, 0x0F)
+end
+apuWrite(0xFF1A, 0x80)
+apuWrite(0xFF1C, 0x20)
+apuWrite(0xFF1E, 0x80)
+check("the wave voice plays a high nibble of 0 as 0, not as the low nibble", levelOf(3), 0)
+
+apuReset()
+apuBoot()
+apuWrite(0xFF1C, 0x20)
+apuWrite(0xFF1E, 0x80)
+check("after the boot the wave voice's DAC is off: a trigger starts nothing", status() & 4, 0)
+
+power()
+apuWrite(0xFF21, 0xF0)
+apuWrite(0xFF22, 0xE0)
+apuWrite(0xFF23, 0x80)
+runSamples(2000)
+var frozen = lfsr
+apuWrite(0xFF22, 0x00)
+runSamples(100)
+check("a noise voice slowed to a standstill goes on when the clock is set again", lfsr <> frozen, true)
+
+power()
+apuWrite(0xFF21, 0xF0)
+apuWrite(0xFF23, 0x80)
+apuWrite(0xFF22, 0xE0)
+for i = 1, 10 do
+    runSamples(20000)
+end
+check("the sound made and not taken is not kept for ever", #apuOut <= APU_RATE + 20000, true)
+apuOut = []
+check("a read outside the chip is open", apuRead(0xFF40) == 0xFF and apuRead(0xFF05) == 0xFF, true)
+apuWrite(0xFF18, 0x900)
+check("a write is a byte", apuRead(0xFF18) == 0xFF and chFreq[2] <= 255, true)
+
 var bad = apuState()
 bad.freq = [0, 5000, 0, 0]
 check("a frequency out of range is refused", apuStateValid(bad), false)
@@ -434,3 +473,6 @@ bad = apuState()
 bad.step = 9
 check("a step out of range is refused", apuStateValid(bad), false)
 check("a number is not a state", apuStateValid(3), false)
+bad = apuState()
+bad.pos = [0, 20, 0, 0]
+check("a duty position out of range is refused", apuStateValid(bad), false)
