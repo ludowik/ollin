@@ -62,7 +62,8 @@ every = {os.path.relpath(p, "docs/samples").replace(os.sep, "/")
 tests = {f for f in every if f.endswith("_test.ol")}
 testlibs = {f for f in every if f.endswith("_testlib.ol")}
 on_disk = every - tests - testlibs
-LIBS = imported_by(on_disk)
+# A shared library is also what a test of docs/samples/lib/ imports: a chip is written and tested before a machine uses it.
+LIBS = imported_by(on_disk) | (imported_by({t for t in tests if t.startswith("lib/")}) - testlibs)
 try:
     entries = json.load(open("docs/samples/index.json", encoding="utf-8"))
 except Exception as e:
