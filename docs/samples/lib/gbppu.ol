@@ -38,9 +38,6 @@ global wx = 0
 global bgPal = [0, 1, 2, 3]     ## the shade of each colour of the background, from BGP
 global obPal0 = [0, 1, 2, 3]
 global obPal1 = [0, 1, 2, 3]
-global bgpRaw = 0
-global obp0Raw = 0
-global obp1Raw = 0
 
 global ppuOn = false
 global lineT = 0                ## the time of dot 0 of the current line
@@ -102,22 +99,37 @@ end
 ## ── Power on and the registers ───────────────────────────────────────────────────────────────────────────────────────────────
 
 func clearLcd()
-    for i = 1, 160 * 144 do
-        lcd[i] = 0
-    end
+    lcd = [0].repeat(160 * 144)
+end
+
+## The registers of the palettes as a program reads them back.
+func paletteRaw(table)
+    return table[1] | (table[2] << 2) | (table[3] << 4) | (table[4] << 6)
+end
+
+func loadPalettes(bgp, obp0, obp1)
+    setPalette(bgPal, bgp)
+    setPalette(obPal0, obp0)
+    setPalette(obPal1, obp1)
+end
+
+## The start of a frame: the first line, nothing yet decided on it.
+func lineReset(t)
+    lineT = t
+    ppuLine = 0
+    lyReg = 0
+    phase = 0
+    winLine = 0
+    wyHit = false
+    statLine = false
+    lycFlag = false
 end
 
 ## The chip as it is with the screen off, as at power-on.
 func ppuPowerOn()
-    for i = 1, 0x2000 do
-        vram[i] = 0
-    end
-    for i = 1, 0xA0 do
-        oam[i] = 0
-    end
-    for i = 1, 160 do
-        sprLine[i] = 0
-    end
+    vram = [0].repeat(0x2000)
+    oam = [0].repeat(0xA0)
+    sprLine = [0].repeat(160)
     lcdc = 0
     statEn = 0
     scy = 0
@@ -125,23 +137,11 @@ func ppuPowerOn()
     lyc = 0
     wy = 0
     wx = 0
-    bgpRaw = 0
-    obp0Raw = 0
-    obp1Raw = 0
-    setPalette(bgPal, 0)
-    setPalette(obPal0, 0)
-    setPalette(obPal1, 0)
+    loadPalettes(0, 0, 0)
+    lineReset(0)
     ppuOn = false
-    lineT = 0
-    ppuLine = 0
-    lyReg = 0
-    phase = 0
     mode = 0
     firstLine = false
-    lycFlag = false
-    statLine = false
-    winLine = 0
-    wyHit = false
     winShown = false
     vramLocked = false
     oamLocked = false
@@ -153,27 +153,15 @@ end
 func ppuReset(t)
     ppuPowerOn()
     lcdc = 0x91
-    bgpRaw = 0xFC
-    obp0Raw = 0xFF
-    obp1Raw = 0xFF
-    setPalette(bgPal, bgpRaw)
-    setPalette(obPal0, obp0Raw)
-    setPalette(obPal1, obp1Raw)
+    loadPalettes(0xFC, 0xFF, 0xFF)
     turnOn(t)
     firstLine = false
 end
 
 func turnOn(t)
     ppuOn = true
-    lineT = t
-    ppuLine = 0
-    lyReg = 0
-    phase = 0
+    lineReset(t)
     firstLine = true
-    winLine = 0
-    wyHit = false
-    statLine = false
-    lycFlag = false
 end
 
 func turnOff()
@@ -280,12 +268,16 @@ func lycCheck()
     updateStat()
 end
 
+func spriteHeight()
+    if (lcdc & 4) <> 0 then
+        return 16
+    end
+    return 8
+end
+
 ## The sprites that lie on this line: the first ten of the sprite memory, in the order the chip draws them (the leftmost wins, then the first in memory).
 func scanSprites()
-    var height = 8
-    if (lcdc & 4) <> 0 then
-        height = 16
-    end
+    var height = spriteHeight()
     sprList = []
     var found = 0
     var i = 0
@@ -309,10 +301,7 @@ end
 
 ## Fills `sprLine` from the sprites of the line, the lowest priority first so that the others overwrite it.
 func drawSprites()
-    var height = 8
-    if (lcdc & 4) <> 0 then
-        height = 16
-    end
+    var height = spriteHeight()
     for k = #sprList, 1, -1 do
         var sx = sprList[k][1]
         var base = sprList[k][2] * 4
@@ -542,14 +531,19 @@ func fetchBlock()
     nxtReady = true
 end
 
-## The first tile of the line goes straight to the screen; the next is fetched when the drawing gets near it.
-func fetchFirst()
-    fetchBlock()
+## The tile fetched ahead becomes the one being drawn.
+func takeNextTile()
     curRow = nxtRow
     curX0 = nxtX0
     curEnd = nxtEnd
     nxtReady = false
     nextFetchX = curEnd - FETCH_LEAD
+end
+
+## The first tile of the line goes straight to the screen; the next is fetched when the drawing gets near it.
+func fetchFirst()
+    fetchBlock()
+    takeNextTile()
 end
 
 ## The window starts at pixel `winX`: its first tile replaces whatever was being drawn.
@@ -558,12 +552,7 @@ func startWindow()
     winPending = false
     winShown = true
     winBlock = 0
-    fetchBlock()
-    curRow = nxtRow
-    curX0 = nxtX0
-    curEnd = nxtEnd
-    nxtReady = false
-    nextFetchX = curEnd - FETCH_LEAD
+    fetchFirst()
 end
 
 ## The pixels drawn by the time `t`, counting the stalls.
@@ -691,11 +680,11 @@ func ppuRead(a)
     case 0xFF45
         return lyc
     case 0xFF47
-        return bgpRaw
+        return paletteRaw(bgPal)
     case 0xFF48
-        return obp0Raw
+        return paletteRaw(obPal0)
     case 0xFF49
-        return obp1Raw
+        return paletteRaw(obPal1)
     case 0xFF4A
         return wy
     case 0xFF4B
@@ -737,13 +726,10 @@ func ppuWrite(a, v, t)
             updateStat()
         end
     case 0xFF47
-        bgpRaw = v
         setPalette(bgPal, v)
     case 0xFF48
-        obp0Raw = v
         setPalette(obPal0, v)
     case 0xFF49
-        obp1Raw = v
         setPalette(obPal1, v)
     case 0xFF4A
         wy = v
@@ -764,7 +750,7 @@ end
 
 ## The chip as it is, when it is steady: the registers, both memories and where it is in the frame. The picture drawn so far is not part of it.
 func ppuState()
-    return {lcdc: lcdc, stat: statEn, scy: scy, scx: scx, lyc: lyc, wy: wy, wx: wx, bgp: bgpRaw, obp0: obp0Raw, obp1: obp1Raw, vram: vram.copy(), oam: oam.copy(),
+    return {lcdc: lcdc, stat: statEn, scy: scy, scx: scx, lyc: lyc, wy: wy, wx: wx, bgp: paletteRaw(bgPal), obp0: paletteRaw(obPal0), obp1: paletteRaw(obPal1), vram: vram.copy(), oam: oam.copy(),
         on: ppuOn, lineT: lineT, line: ppuLine, ly: lyReg, phase: phase, mode: mode, first: firstLine, lycFlag: lycFlag, statLine: statLine, winLine: winLine, wyHit: wyHit,
         frames: frames}
 end
@@ -779,18 +765,12 @@ func ppuPhaseValid(s)
     var phase = s.phase
     var mode = s.mode
     if line >= 144 then
-        if phase == 2 then
-            return false
-        end
-        return phase == 0 and (mode == 0 or mode == 1) or (phase >= 1 and mode == 1)
+        return (phase == 0 and mode <= 1) or ((phase == 1 or phase == 4) and mode == 1)
     end
     if phase == 0 then
-        return mode == 0 or mode == 1
+        return mode <= 1
     end
-    if phase == 1 then
-        return mode == 2 or (mode == 0 and s.first)
-    end
-    if phase == 2 then
+    if phase == 1 or phase == 2 then
         return mode == 2 or (mode == 0 and s.first)
     end
     return phase == 4 and mode == 0
@@ -804,12 +784,8 @@ end
 
 ## Puts the chip back as `ppuState` gave it (valid: `ppuStateValid`). The sprites of the line, the window of it and the locks are those of a chip that is not in mode 3.
 func ppuRestore(s)
-    for i = 1, 0x2000 do
-        vram[i] = s.vram[i]
-    end
-    for i = 1, 0xA0 do
-        oam[i] = s.oam[i]
-    end
+    vram = s.vram.copy()
+    oam = s.oam.copy()
     lcdc = s.lcdc
     statEn = s.stat
     scy = s.scy
@@ -817,12 +793,7 @@ func ppuRestore(s)
     lyc = s.lyc
     wy = s.wy
     wx = s.wx
-    bgpRaw = s.bgp
-    obp0Raw = s.obp0
-    obp1Raw = s.obp1
-    setPalette(bgPal, bgpRaw)
-    setPalette(obPal0, obp0Raw)
-    setPalette(obPal1, obp1Raw)
+    loadPalettes(s.bgp, s.obp0, s.obp1)
     ppuOn = s.on
     lineT = s.lineT
     ppuLine = s.line
@@ -838,8 +809,6 @@ func ppuRestore(s)
     winShown = false
     vramLocked = false
     oamLocked = ppuOn and mode == 2
-    for i = 1, 160 do
-        sprLine[i] = 0
-    end
+    sprLine = [0].repeat(160)
     sprList = []
 end

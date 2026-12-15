@@ -1,8 +1,8 @@
-## What the program of an emulator (Spectrum, Oric, ZX81, Vectrex) has in common with the others: the list of what can be started and the choice in it, the screen of
+## What the program of an emulator (the Spectrum, the Oric, the ZX81, the Vectrex, the ColecoVision, the Game Boy) has in common with the others: the list of what can be started and the choice in it, the screen of
 ## an error, the way back to the menu, the key and the touch that act on them, a short message over the picture, and one image of the machine run under
 ## the speed meter. What a machine adds is its picture, its keys, and what starting an entry does.
 ##
-## The machine's files give three names, which are the same for the three: `runSession(budget)` runs one image, `CPU_HZ` is its clock and `totalCycles`
+## The machine's files give three names, which are the same for all of them: `runSession(budget)` runs one image, `CPU_HZ` is its clock and `totalCycles`
 ## counts it. The program gives `onActivate`, the function that starts an entry of the menu, and `afterRun` if it has something to do in the time of an
 ## image (the sound). Imported with a path relative to the importing file, "../lib/emushell.ol".
 
@@ -172,6 +172,90 @@ func menuKey(key, backKeys)
     return false
 end
 
+## A press on the menu may be the start of a scroll, which a release without movement turns into a tap; a wheel scrolls it too. A program that has a menu of this kind
+## calls `menuPressDown` first in its `press`, `menuDragTo` from its moves, `menuLift` in its `release` and `menuWheel` from `mouse.scrolled`.
+const DRAG_MIN = 8              ## a press that moves by less than this many pixels is a tap
+const WHEEL_STEP = 60
+global menuDrag = nil           ## a finger or the mouse down on the menu: {id, x, y (where it went down), scroll (how far the list had gone), moved}
+
+## Whether the menu has the press (it is up and nothing is wrong): then it is a scroll that may turn into a tap.
+func menuPressDown(id, x, y)
+    if not choosing() then
+        return false
+    end
+    if elapsedTime <> changedAt then
+        menuDrag = {id: id, x: x, y: y, scroll: choiceScroll, moved: false}
+    end
+    return true
+end
+
+func menuDragTo(id, y)
+    if menuDrag <> nil and menuDrag.id == id then
+        var dy = y - menuDrag.y
+        if math.abs(dy) > DRAG_MIN then
+            menuDrag.moved = true
+        end
+        if menuDrag.moved then
+            choiceScroll = menuDrag.scroll
+            menuScroll(-dy)
+        end
+    end
+end
+
+func menuLift(id)
+    if menuDrag <> nil and menuDrag.id == id then
+        var drag = menuDrag
+        menuDrag = nil
+        if not drag.moved then
+            menuTap(drag.x, drag.y)
+        end
+    end
+end
+
+func menuWheel(dy)
+    if inMenu then
+        menuScroll(-dy * WHEEL_STEP)
+    end
+end
+
+## On the menu a letter or a digit goes to the first title that begins with it; whether there was one.
+func typeAhead(text)
+    var wanted = text.lower()
+    for i = 1, #entries do
+        if entries[i][1].lower().startsWith(wanted) then
+            choice = i
+            return true
+        end
+    end
+    return false
+end
+
+## The line the menu stands on at first: the title `title`, if there is one.
+func chooseTitle(title)
+    for i = 1, #entries do
+        if entries[i][1] == title then
+            choice = i
+            return
+        end
+    end
+end
+
+## Starts a program: `begin` powers the machine on, and the menu gives way to it unless that fails (`problem`).
+func startGuarded(begin)
+    try
+        begin()
+        inMenu = false
+    catch e
+        problem = e
+    end
+    changedAt = elapsedTime
+end
+
+## Whether the host's keyboard holds the key `name` (nil in a build without one).
+func hostKeyDown(name)
+    return keyboard and keyboard.isDown and keyboard.isDown(name)
+end
+
 ## ── The machine ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 ## The cycles to run in this image of the host: the time that went by, but no more than `most`, so that a slower machine plays in slow motion instead of freezing.
@@ -199,6 +283,12 @@ end
 func setupCanvas(name)
     gfx.canvas(480, 640, name)
     gfx.fitArea()
+end
+
+## A picture of `picW` by `picH` as large as the room `room` high (and the area wide) allows, in the middle: x, y, width, height and the scale.
+func fitPicture(picW, picH, room)
+    var s = math.min(W / picW, room / picH)
+    return (W - picW * s) / 2, (room - picH * s) / 2, picW * s, picH * s, s
 end
 
 ## A photo of the console, on black, behind the menu (the user's choice): its image, or nil for none. `loadBackdrop` reads it; the buttons and the title are drawn over it.

@@ -9,7 +9,7 @@ import "../lib/sm83.ol"
 import "../lib/gbapu.ol"
 import "bus.ol"
 
-const FRAME_T = 70224           ## 154 lines of 456 dots
+const FRAME_T = FRAME_LINES * LINE_DOTS
 const NEVER = 1 << 60
 const SERIAL_KEEP = 4096         ## what the game sent is kept to this many characters (the test ROMs write a few lines)
 
@@ -316,7 +316,6 @@ end
 func machineReset(bytes)
     cartLoad(bytes)
     busReset()
-    ppuPowerOn()
     cpuReset()
     ppuReset(0)
     regIF = 0x01

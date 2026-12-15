@@ -20,10 +20,6 @@ global typedUntil = 0
 
 const BOOT_SPEED = 16           ## the BIOS shows its title for twelve seconds of a real console: until the cartridge has started (cartEntered) it is run this many times faster
 
-global menuDrag = nil           ## a finger or the mouse down on the menu: {id, x, y (where it went down), scroll (how far the list had gone), moved}
-
-const DRAG_MIN = 8              ## a press that moves by less than this many pixels is a tap
-const WHEEL_STEP = 60
 
 const HOST_DIRS = [["up", 1], ["right", 2], ["down", 4], ["left", 8]]
 const HOST_DIGITS = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
@@ -35,16 +31,11 @@ end
 
 ## Starts the entry `i` of the menu from power-on.
 func startProgram(i)
-    try
-        var cart = file.read(entries[i][2])
-        powerOn(biosBytes, cart)
+    startGuarded(func()
+        powerOn(biosBytes, file.read(entries[i][2]))
         quickOpen(snapshotName(entries[i]))
         padReset()
-        inMenu = false
-    catch e
-        problem = e
-    end
-    changedAt = elapsedTime
+    end)
 end
 
 ## F9: the snapshot is put back, and with it whether the BIOS is still on its title.
@@ -65,12 +56,7 @@ func setup()
     snapshotSave = quickSave
     snapshotLoad = goBack
     entries = menuEntries()
-    for i = 1, #entries do
-        if entries[i][1] == "Zaxxon" then
-            choice = i
-            break
-        end
-    end
+    chooseTitle("Zaxxon")
     machineReset()
     vidImage = image.create(PIC_W, PIC_H)
     vblankHook = renderTiles
@@ -85,24 +71,20 @@ func setup()
     end
 end
 
-func hostDown(name)
-    return keyboard and keyboard.isDown and keyboard.isDown(name)
-end
-
 ## Once a frame: the controllers are what the host's keys and the fingers hold together.
 func controllersTick()
     var dirs = touchDirs
     for d in HOST_DIRS do
-        if hostDown(d[1]) then
+        if hostKeyDown(d[1]) then
             dirs = dirs | d[2]
         end
     end
     padDirs[1] = dirs
-    padFire[1] = touchFire or hostDown("space") or hostDown("z")
-    padArm[1] = touchArm or hostDown("x")
+    padFire[1] = touchFire or hostKeyDown("space") or hostKeyDown("z")
+    padArm[1] = touchArm or hostKeyDown("x")
     var key = touchKey
     for digit in HOST_DIGITS do
-        if hostDown(digit) then
+        if hostKeyDown(digit) then
             key = digit
         end
     end
@@ -131,9 +113,7 @@ func pictureRect()
         var p = padLayout().pic
         return p.x, p.y, p.w, p.h, p.s
     end
-    var room = visibleH()
-    var s = math.min(W / PIC_W, room / PIC_H)
-    return (W - PIC_W * s) / 2, (room - PIC_H * s) / 2, PIC_W * s, PIC_H * s, s
+    return fitPicture(PIC_W, PIC_H, visibleH())
 end
 
 func draw()
@@ -166,10 +146,7 @@ end
 
 ## A press: on the menu it may be the start of a scroll, which a release without movement turns into a tap; the program's own buttons act, and the rest is what the fingers hold.
 func press(id, x, y)
-    if inMenu and problem == nil then
-        if elapsedTime <> changedAt then
-            menuDrag = {id: id, x: x, y: y, scroll: choiceScroll, moved: false}
-        end
+    if menuPressDown(id, x, y) then
         return
     end
     if menuTap(x, y) then
@@ -185,28 +162,9 @@ func press(id, x, y)
     end
 end
 
-func dragMenu(id, y)
-    if menuDrag <> nil and menuDrag.id == id then
-        var dy = y - menuDrag.y
-        if math.abs(dy) > DRAG_MIN then
-            menuDrag.moved = true
-        end
-        if menuDrag.moved then
-            choiceScroll = menuDrag.scroll
-            menuScroll(-dy)
-        end
-    end
-end
-
 func release(id)
     padRelease(id)
-    if menuDrag <> nil and menuDrag.id == id then
-        var drag = menuDrag
-        menuDrag = nil
-        if not drag.moved then
-            menuTap(drag.x, drag.y)
-        end
-    end
+    menuLift(id)
 end
 
 func keyboard.pressed(key)
@@ -218,13 +176,7 @@ end
 ## On the menu a letter or a digit goes to the first title that begins with it; in a game a * or a # is the key of the keypad that no key of the keyboard holds.
 func keyboard.typed(text)
     if choosing() then
-        var wanted = text.lower()
-        for i = 1, #entries do
-            if entries[i][1].lower().startsWith(wanted) then
-                choice = i
-                break
-            end
-        end
+        typeAhead(text)
     elseif playing() and (text == "*" or text == "#") then
         typedKey = text
         typedUntil = elapsedTime + 0.12
@@ -232,9 +184,7 @@ func keyboard.typed(text)
 end
 
 func mouse.scrolled(x, y, dx, dy)
-    if inMenu then
-        menuScroll(-dy * WHEEL_STEP)
-    end
+    menuWheel(dy)
 end
 
 func mouse.pressed(x, y)
@@ -243,7 +193,7 @@ end
 
 func mouse.moved(x, y)
     padMove("mouse", x, y)
-    dragMenu("mouse", y)
+    menuDragTo("mouse", y)
 end
 
 func mouse.released(x, y)
@@ -257,7 +207,7 @@ end
 
 func touch.moved(id, x, y)
     padMove(id, x, y)
-    dragMenu(id, y)
+    menuDragTo(id, y)
 end
 
 func touch.released(id, x, y)

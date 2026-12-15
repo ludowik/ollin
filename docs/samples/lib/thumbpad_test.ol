@@ -18,4 +18,31 @@ check("its edge is", inCircle(60, 50, disc), true)
 check("beyond it is not", inCircle(61, 50, disc), false)
 check("a corner of its square is not", inCircle(58, 58, disc), false)
 
+check("a thumb may go down a little outside the disc for the joystick", inStickZone(60 + 5, 50, disc) and inStickZone(50 + 14, 50, disc), true)
+check("but not far from it", inStickZone(50 + 16, 50, disc), false)
+
+check("nothing is held at first", heldKnob(), nil)
+holdStick("a", 70, 40, disc)
+check("a finger on the joystick is held from its centre", heldKnob().join(","), "20,-10")
+check("another finger's lift holds nothing", liftFinger("b"), false)
+check("the finger's lift does", liftFinger("a"), true)
+check("and the joystick is free", heldKnob(), nil)
+
+W = 420
+H = 800
+var up = thumbLayout(160, 144, 5, nil)
+check("upright, the picture is as wide as the area", up.pic.w, 420)
+check("and at the top", up.pic.y, 0)
+check("the joystick is under it", up.stick.y > up.pic.y + up.pic.h, true)
+check("the row has a cell for each button", #up.cells, 5)
+H = 500
+var squat = thumbLayout(160, 144, 5, nil)
+var least = thumbLayout(160, 144, 5, 190)
+check("a zone that must be taller makes the picture smaller", least.pic.w < squat.pic.w, true)
+W = 844
+H = 390
+var side = thumbLayout(160, 144, 5, 400)
+check("sideways, the picture keeps its place in the middle whatever the zone asked", math.abs(side.pic.x + side.pic.w / 2 - W / 2) < 0.001, true)
+check("and the joystick is on the left, the buttons' margin on the right", side.stick.x < W / 2 and side.right > W / 2, true)
+
 print("thumbpad: ALL GREEN")

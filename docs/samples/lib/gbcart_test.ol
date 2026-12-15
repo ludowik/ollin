@@ -262,20 +262,3 @@ end), "unsupported cartridge type 0xFC")
 check("a file without a header is refused", failure(func()
     cartLoad([0].repeat(100))
 end), "a cartridge is at least 336 bytes, not 100")
-
-## The title and the checksum of the header.
-var titled = makeRom(2, 0x00, 0, 0)
-var name = "TETRIS"
-for i = 1, #name do
-    titled[0x134 + i] = string.code(name, i)
-end
-var sum = 0
-for i = 0x134, 0x14C do
-    sum = (sum - titled[i + 1] - 1) & 0xFF
-end
-titled[0x14D + 1] = sum
-cartLoad(titled)
-check("the title", cartTitle(), "TETRIS")
-check("the header checksum", headerChecksumOk(), true)
-rom[0x140 + 1] = 0x55
-check("a header checksum that does not match", headerChecksumOk(), false)

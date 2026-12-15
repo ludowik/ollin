@@ -19,9 +19,9 @@ import "chipout.ol"
 const APU_CYCLES_PER_SAMPLE = 128
 const APU_STEP_SAMPLES = 64     ## the sequencer steps every 8192 T-states
 const APU_RATE = 4194304 // APU_CYCLES_PER_SAMPLE
-const APU_FAR = 1 << 40
 const APU_GAIN = 0.5
 const APU_CUT_HZ = 20
+const APU_POLE = math.exp(-math.TAU * APU_CUT_HZ / APU_RATE)
 
 const DUTY = [[0, 0, 0, 0, 0, 0, 0, 1], [1, 0, 0, 0, 0, 0, 0, 1], [1, 0, 0, 0, 0, 1, 1, 1], [0, 1, 1, 1, 1, 1, 1, 0]]
 ## What a read of a register gives besides its value: the bits that cannot be read, FF10-FF26.
@@ -36,9 +36,9 @@ global apuClock = 0             ## the time the chip has been run to, a multiple
 global apuOut = []              ## the output so far, a value for each sample
 global apuHpIn = 0.0
 global apuHpOut = 0.0
-global apuPole = 0.0
 
-## The voices are 1 (square with sweep), 2 (square), 3 (wave) and 4 (noise); a list holds a value for each.
+## The voices are 1 (square with sweep), 2 (square), 3 (wave) and 4 (noise); a list holds a value for each, indexed by the voice, so the few slots that mean nothing to a voice (the
+## envelope of the wave voice, the frequency register and the position of the noise voice) stay zero.
 global chOn = [false, false, false, false]
 global chDac = [false, false, false, false]
 global chLen = [0, 0, 0, 0]
@@ -53,12 +53,6 @@ global swTimer = 0
 global swEnabled = false
 global swNegUsed = false        ## a calculation of the sweep has gone down since the voice was triggered: leaving that mode then stops the voice
 global lfsr = 0x7FFF
-
-func apuSetClock()
-    apuPole = math.exp(-math.TAU * APU_CUT_HZ / APU_RATE)
-end
-
-apuSetClock()
 
 func apuReg(a)
     return apuRegs[a - 0xFF10 + 1]
@@ -94,9 +88,13 @@ func lenMax(ch)
     return ch == 3 and 256 or 64
 end
 
-func envPeriodOf(ch)
-    var p = envReg(ch) & 7
+## A period of 0 counts as 8, for the envelope and the sweep.
+func periodOr8(p)
     return p == 0 and 8 or p
+end
+
+func envPeriodOf(ch)
+    return periodOr8(envReg(ch) & 7)
 end
 
 ## The frequency the sweep would move to.
@@ -110,12 +108,11 @@ func sweepTarget()
     return swShadow + d
 end
 
-func setSquareFreq(ch, f)
-    chFreq[ch] = f
-    if ch == 1 then
-        apuRegs[0xFF13 - 0xFF10 + 1] = f & 0xFF
-        apuRegs[0xFF14 - 0xFF10 + 1] = (apuReg(0xFF14) & 0xF8) | (f >> 8)
-    end
+## The sweep moves the frequency of the first voice, and the registers that hold it follow.
+func setSweepFreq(f)
+    chFreq[1] = f
+    apuRegs[0xFF13 - 0xFF10 + 1] = f & 0xFF
+    apuRegs[0xFF14 - 0xFF10 + 1] = (apuReg(0xFF14) & 0xF8) | (f >> 8)
 end
 
 func trigger(ch)
@@ -142,7 +139,7 @@ func trigger(ch)
         swShadow = chFreq[1]
         swNegUsed = false
         var period = (nr10 >> 4) & 7
-        swTimer = period == 0 and 8 or period
+        swTimer = periodOr8(period)
         swEnabled = period <> 0 or (nr10 & 7) <> 0
         if (nr10 & 7) <> 0 and sweepTarget() > 2047 then
             chOn[1] = false
@@ -169,14 +166,14 @@ func clockSweep()
         return
     end
     var period = (apuReg(0xFF10) >> 4) & 7
-    swTimer = period == 0 and 8 or period
+    swTimer = periodOr8(period)
     if swEnabled and period <> 0 then
         var f = sweepTarget()
         if f > 2047 then
             chOn[1] = false
         elseif (apuReg(0xFF10) & 7) <> 0 then
             swShadow = f
-            setSquareFreq(1, f)
+            setSweepFreq(f)
             if sweepTarget() > 2047 then
                 chOn[1] = false
             end
@@ -186,13 +183,14 @@ end
 
 func clockEnvelopes()
     for ch = 1, 4 do
-        if ch <> 3 then
-            var period = envReg(ch) & 7
-            if chOn[ch] and period <> 0 then
+        if ch <> 3 and chOn[ch] then
+            var nr = envReg(ch)
+            var period = nr & 7
+            if period <> 0 then
                 chEnvTimer[ch] -= 1
                 if chEnvTimer[ch] <= 0 then
-                    chEnvTimer[ch] = envPeriodOf(ch)
-                    if (envReg(ch) & 8) <> 0 then
+                    chEnvTimer[ch] = periodOr8(period)
+                    if (nr & 8) <> 0 then
                         if chVol[ch] < 15 then
                             chVol[ch] += 1
                         end
@@ -263,10 +261,11 @@ func advanceVoice(ch, n)
         if timer <= 0 then
             timer = period
             if ch == 4 then
-                if (apuReg(0xFF22) >> 4) < 14 then
+                var nr43 = apuReg(0xFF22)
+                if (nr43 >> 4) < 14 then
                     var x = (lfsr & 1) ~ ((lfsr >> 1) & 1)
                     lfsr = (lfsr >> 1) | (x << 14)
-                    if (apuReg(0xFF22) & 8) <> 0 then
+                    if (nr43 & 8) <> 0 then
                         lfsr = (lfsr & 0x7FBF) | (x << 6)
                     end
                 end
@@ -333,9 +332,7 @@ end
 
 func apuPower(on)
     if not on then
-        for i = 1, 0x17 do
-            apuRegs[i] = 0
-        end
+        apuRegs = [0].repeat(0x17)
         for ch = 1, 4 do
             chOn[ch] = false
             chDac[ch] = false
@@ -374,13 +371,18 @@ func apuRead(a)
     return apuReg(a) | READ_OR[a - 0xFF10 + 1]
 end
 
+## What a write to the length register of a voice loads, which the chip accepts even while it is off.
+func loadLength(ch, v)
+    chLen[ch] = lenMax(ch) - (ch == 3 and v or (v & 0x3F))
+end
+
 ## A write to a register of the voice `ch` (NRx0-NRx4 at `a`).
 func voiceWrite(ch, k, v)
     if k == 0 and ch == 1 and (v & 8) == 0 and swNegUsed then
         chOn[1] = false
     end
     if k == 1 then
-        chLen[ch] = lenMax(ch) - (ch == 3 and v or (v & 0x3F))
+        loadLength(ch, v)
     elseif k == 2 and ch <> 3 then
         chDac[ch] = (v & 0xF8) <> 0
         if not chDac[ch] then
@@ -429,15 +431,14 @@ func apuWrite(a, v)
         return
     end
     if not apuOn then
-        var isLength = (a == 0xFF11 or a == 0xFF16 or a == 0xFF1B or a == 0xFF20)
-        if not isLength then
-            return
-        end
-        if a == 0xFF1B then
-            chLen[3] = 256 - v
-        else
-            v = v & 0x3F
-            chLen[a == 0xFF11 and 1 or (a == 0xFF16 and 2 or 4)] = 64 - v
+        if a == 0xFF11 then
+            loadLength(1, v)
+        elseif a == 0xFF16 then
+            loadLength(2, v)
+        elseif a == 0xFF1B then
+            loadLength(3, v)
+        elseif a == 0xFF20 then
+            loadLength(4, v)
         end
         return
     end
@@ -462,7 +463,7 @@ end
 func apuTake()
     var samples = apuOut
     apuOut = []
-    apuHpIn, apuHpOut = highPassScale(samples, apuHpIn, apuHpOut, apuPole, APU_GAIN)
+    apuHpIn, apuHpOut = highPassScale(samples, apuHpIn, apuHpOut, APU_POLE, APU_GAIN)
     return samples
 end
 
@@ -471,34 +472,20 @@ func apuFeed(stream)
 end
 
 func apuReset()
-    for i = 1, 0x17 do
-        apuRegs[i] = 0
-    end
-    for i = 1, 16 do
-        waveRam[i] = 0
-    end
-    apuOn = false
+    apuPower(false)
     apuStep = 0
     apuStepSample = 0
+    waveRam = [0].repeat(16)
     apuClock = 0
     apuOut = []
     apuHpIn = 0.0
     apuHpOut = 0.0
-    for ch = 1, 4 do
-        chOn[ch] = false
-        chDac[ch] = false
-        chLen[ch] = 0
-        chLenEn[ch] = false
-        chVol[ch] = 0
-        chEnvTimer[ch] = 0
-        chFreq[ch] = 0
-        chTimer[ch] = 0
-        chPos[ch] = 0
-    end
+    chLen = [0, 0, 0, 0]
+    chEnvTimer = [0, 0, 0, 0]
+    chTimer = [0, 0, 0, 0]
+    chPos = [0, 0, 0, 0]
     swShadow = 0
     swTimer = 0
-    swEnabled = false
-    swNegUsed = false
     lfsr = 0x7FFF
 end
 
@@ -513,8 +500,6 @@ func apuBoot()
     chDac[1] = true
 end
 
-apuReset()
-
 ## ── The state, for a snapshot of the machine ───────────────────────────────────────────────────────────────────────────────────
 
 ## The chip as it is. What was made of the sound so far (`apuOut`) is not part of it.
@@ -528,7 +513,7 @@ func apuStateValid(s)
     return isShaped(s, ["on", "swEnabled", "swNegUsed"], {step: [0, 7], stepSample: [0, APU_STEP_SAMPLES - 1], clock: [0, 1 << 60], swShadow: [0, 4095], swTimer: [0, 8], lfsr: [1, 0x7FFF]},
         {hpIn: [-1000, 1000], hpOut: [-1000, 1000]}) and isBytes(s.regs, 0x17) and isBytes(s.wave, 16) and isArrayOf(s.voices, 4, 4, isBool) and isArrayOf(s.dac, 4, 4, isBool)
         and isArrayOf(s.lenEn, 4, 4, isBool) and isWholes(s.len, 4, 0, 256) and isWholes(s.vol, 4, 0, 15) and isWholes(s.env, 4, 0, 8) and isWholes(s.freq, 4, 0, 2047)
-        and isWholes(s.timer, 4, 0, APU_FAR) and isWholes(s.pos, 4, 0, 31)
+        and isWholes(s.timer, 4, 0, 1 << 22) and isWholes(s.pos, 4, 0, 31)
         and s.pos[1] <= 7 and s.pos[2] <= 7
 end
 
