@@ -10,22 +10,22 @@ check("and stays there", bootSlide(BOOT_SLIDE + 1), 1)
 check("it slows down as it arrives", bootSlide(BOOT_SLIDE * 0.9) - bootSlide(BOOT_SLIDE * 0.8) < bootSlide(BOOT_SLIDE * 0.2) - bootSlide(BOOT_SLIDE * 0.1), true)
 
 check("there is no sound while the name slides", bootSample(100), 0)
-var first = BOOT_SLIDE * BOOT_RATE
+var first = BOOT_SLIDE * APU_RATE
 var sound = 0.0
-for n = first, first + 0.2 * BOOT_RATE do
+for n = first, first + 0.2 * APU_RATE do
     sound = math.max(sound, math.abs(bootSample(n)))
 end
 check("the chime sounds as the name stops", sound > 0.1, true)
 check("and not louder than its level", sound <= CHIME_LEVEL + 0.0001, true)
 var chime = CHIME_NOTES[1][2] + CHIME_NOTES[2][2]
 check("it is over before the picture is", BOOT_SLIDE + chime < BOOT_SECONDS, true)
-check("and silent after it", bootSample((BOOT_SLIDE + chime + 0.01) * BOOT_RATE), 0)
-check("a note fades out at its end, so that it does not click", math.abs(bootSample(first + (CHIME_NOTES[1][2] - 0.001) * BOOT_RATE)) < 0.02, true)
+check("and silent after it", bootSample((BOOT_SLIDE + chime + 0.01) * APU_RATE), 0)
+check("a note fades out at its end, so that it does not click", math.abs(bootSample(first + (CHIME_NOTES[1][2] - 0.001) * APU_RATE)) < 0.02, true)
 
 bootStart()
 check("the boot picture shows from the start", bootShowing(), true)
 bootT = 0.5
-check("the samples owed are those of the time that went by", #bootTake(), 0.5 * BOOT_RATE)
+check("the samples owed are those of the time that went by", #bootTake(), 0.5 * APU_RATE)
 check("and are given once", #bootTake(), 0)
 bootSkip()
 check("a skip ends it", bootShowing(), false)

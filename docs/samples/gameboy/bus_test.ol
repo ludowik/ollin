@@ -10,9 +10,9 @@ import "../lib/emu_testlib.ol"
 func fresh()
     busReset()
     ppuPowerOn()
-    busSync = nil
-    ioRead = nil
-    ioWrite = nil
+    busSync = noSync
+    ioRead = noRead
+    ioWrite = noWrite
     var bytes = makeRom(4, 0x03, 1, 2)
     cartLoad(bytes)
     cartWrite(0x0000, 0x0A)

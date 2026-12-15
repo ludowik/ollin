@@ -4,11 +4,11 @@
 
 import "video.ol"
 import "../lib/chipout.ol"
+import "../lib/gbapu.ol"
 import "../lib/gamekit.ol"
 
 const BOOT_SECONDS = 2.4
 const BOOT_SLIDE = 1.1          ## the name has come to rest at this time
-const BOOT_RATE = 32768         ## the rate of the chime's samples: the sound chip's (lib/gbapu.ol)
 const CHIME_NOTES = [[1046.5, 0.09], [2093, 0.5]]       ## [pitch in hertz, seconds]: the chime is the first and then the second, one after the other
 const CHIME_LEVEL = 0.25
 
@@ -37,7 +37,7 @@ end
 ## The level of the chime at the sample `n` (counted from the beginning of the boot picture): a square wave in the notes, in silence before and after, the end of each
 ## note fading out so that it does not click.
 func bootSample(n)
-    var t = n / BOOT_RATE - BOOT_SLIDE
+    var t = n / APU_RATE - BOOT_SLIDE
     if t < 0 then
         return 0
     end
@@ -53,7 +53,7 @@ end
 
 ## The samples from the next one that is owed up to the time `bootT`, for the stream.
 func bootTake()
-    var upTo = math.floor(bootT * BOOT_RATE)
+    var upTo = math.floor(bootT * APU_RATE)
     var samples = []
     while bootSent < upTo do
         bootSent += 1
@@ -63,13 +63,13 @@ func bootTake()
 end
 
 func bootDiscard()
-    bootSent = math.floor(bootT * BOOT_RATE)
+    bootSent = math.floor(bootT * APU_RATE)
 end
 
 ## Once an image of the host: the time goes on, the chime goes to the stream and the boot picture ends when its time is up.
 func bootTick(dt, stream)
     bootT += dt
-    chipFeed(stream, BOOT_RATE, bootTake, bootDiscard)
+    chipFeed(stream, APU_RATE, bootTake, bootDiscard)
     if bootT >= BOOT_SECONDS then
         bootT = nil
     end

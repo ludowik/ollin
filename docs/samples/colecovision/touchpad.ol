@@ -5,6 +5,7 @@
 ## The layout follows the shape of the area: upright, the picture is at the top at the full width and the controls fill what is under it; held sideways, the picture is
 ## as large as the height allows, in the middle, and the controls sit over its lower corners. Either way the row of buttons is at the foot, above the home bar.
 
+import "video.ol"
 import "../lib/area.ol"
 import "../lib/touchkeys.ol"
 import "../lib/thumbpad.ol"
@@ -14,7 +15,6 @@ const STRIP = ["MENU", "F9", "F8", "KEYPAD"]
 
 global touchSeen = false
 global keypadOpen = false
-global fingers = {}             ## finger -> what it holds: ["stick", dx, dy], ["fire"], ["arm"] or ["key", k]
 global touchDirs = 0
 global touchFire = false
 global touchArm = false
@@ -23,47 +23,22 @@ global touchKey = nil
 ## Where everything is, for the area as it is: the picture (x, y, w, h and the scale of a pixel), the joystick (centre and radius), the fire buttons (centre and
 ## radius), the keys of the keypad, and the row of buttons.
 func padLayout()
-    var room = visibleH()
-    var sh = math.clamp(math.min(W, room) * 0.09, 32, 46)
-    var stripTop = room - sh
-    var s = math.min(W / 256, stripTop / 192)
-    var pw = 256 * s
-    var ph = 192 * s
-    var landscape = W >= stripTop * 1.25
-    var py = 0
-    if landscape then
-        py = (stripTop - ph) / 2
-    end
-    var left = safeLeft() + 8
-    var right = W - safeRight() - 8
-    var zoneTop = py + ph
-    var zoneH = stripTop - zoneTop
-    var R = 0
-    var cy = 0
-    if landscape then
-        R = math.clamp(stripTop * 0.2, 30, 90)
-        cy = stripTop - R * 1.2 - 6
-    else
-        R = math.clamp(math.min(zoneH * 0.42, W * 0.2), 24, 110)
-        cy = zoneTop + zoneH / 2
-    end
-    var r = R * 0.62
-    var fire = {x: right - r * 1.1, y: cy + r * 0.45, r: r}
-    var arm = {x: right - r * 3.3, y: cy - r * 0.45, r: r}
-    var stick = {x: left + R * 1.1, y: cy, r: R}
+    var g = thumbLayout(PIC_W, PIC_H, #STRIP, nil)
+    var r = g.r
+    var R = g.stick.r
     var kw = math.min(R * 0.72, W * 0.1)
     var keys = []
     for row = 1, 4 do
         for col = 1, 3 do
-            keys.push({k: PAD_KEYS[row][col], rect: rectOf(left + (col - 1) * (kw + 4), cy - R * 1.1 + (row - 1) * (kw * 0.85 + 4), kw, kw * 0.85)})
+            keys.push({k: PAD_KEYS[row][col], rect: rectOf(g.left + (col - 1) * (kw + 4), g.cy - R * 1.1 + (row - 1) * (kw * 0.85 + 4), kw, kw * 0.85)})
         end
     end
     var strip = []
-    var cells = rowOf(safeLeft() + 4, stripTop + 2, W - safeLeft() - safeRight() - 8, sh - 4, #STRIP, 6)
     for i = 1, #STRIP do
-        strip.push({name: STRIP[i], rect: cells[i]})
+        strip.push({name: STRIP[i], rect: g.cells[i]})
     end
-    return {landscape: landscape, pic: {x: (W - pw) / 2, y: py, w: pw, h: ph, s: s}, stick: stick, fire: fire, arm: arm, keys: keys, strip: strip}
+    return {landscape: g.landscape, pic: g.pic, stick: g.stick, fire: {x: g.right - r * 1.1, y: g.cy + r * 0.45, r: r}, arm: {x: g.right - r * 3.3, y: g.cy - r * 0.45, r: r}, keys: keys,
+        strip: strip}
 end
 
 ## What is at the point: ["stick"], ["fire"], ["arm"], ["key", "5"], ["button", "MENU"] or nil.
@@ -87,9 +62,7 @@ func padHit(x, y)
             end
         end
     else
-        var dx = x - l.stick.x
-        var dy = y - l.stick.y
-        if dx * dx + dy * dy <= l.stick.r * l.stick.r * 2.25 then
+        if inStickZone(x, y, l.stick) then
             return ["stick"]
         end
     end
@@ -135,8 +108,7 @@ func padPress(id, x, y)
         return hit[2]
     end
     if hit[1] == "stick" then
-        var c = padLayout().stick
-        fingers[id] = ["stick", x - c.x, y - c.y]
+        holdStick(id, x, y, padLayout().stick)
     elseif hit[1] == "key" then
         fingers[id] = ["key", hit[2]]
     else
@@ -149,15 +121,13 @@ end
 func padMove(id, x, y)
     var h = fingers[id]
     if h <> nil and h[1] == "stick" then
-        var c = padLayout().stick
-        fingers[id] = ["stick", x - c.x, y - c.y]
+        holdStick(id, x, y, padLayout().stick)
         padSync()
     end
 end
 
 func padRelease(id)
-    if fingers[id] <> nil then
-        fingers[id] = nil
+    if liftFinger(id) then
         padSync()
     end
 end
@@ -177,18 +147,10 @@ func drawPad()
             drawTouchKey(k.rect.x, k.rect.y, k.rect.w, k.rect.h, k.k, "", "", held, edge)
         end
     else
-        var h = nil
-        for id, f in fingers do
-            if f[1] == "stick" then
-                h = [f[2], f[3]]
-            end
-        end
-        drawStick(l.stick, h, base, edge)
+        drawStick(l.stick, heldKnob(), base, edge)
     end
-    drawDisc(l.fire, touchFire and Color(1, 0.3, 0.2, 0.7) or Color(1, 0.3, 0.2, 0.35), edge)
-    drawDisc(l.arm, touchArm and Color(0.3, 0.5, 1, 0.7) or Color(0.3, 0.5, 1, 0.35), edge)
-    label("L", l.fire.x, l.fire.y, 16, Color(1), "center")
-    label("R", l.arm.x, l.arm.y, 16, Color(1), "center")
+    drawRoundButton(l.fire, touchFire, [1, 0.3, 0.2], "L", edge)
+    drawRoundButton(l.arm, touchArm, [0.3, 0.5, 1], "R", edge)
     for b in l.strip do
         var lit = b.name == "KEYPAD" and keypadOpen
         drawTouchKey(b.rect.x, b.rect.y, b.rect.w, b.rect.h, b.name, "", "", lit, edge)

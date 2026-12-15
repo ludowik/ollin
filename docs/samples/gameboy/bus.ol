@@ -13,9 +13,20 @@ import "../lib/gbppu.ol"
 
 global wram = [0].repeat(0x2000)
 global hram = [0].repeat(0x7F)
-global busSync = nil            ## function(): brings the chips up to the moment of the access being made
-global ioRead = nil             ## function(address) -> byte, for FF00-FF7F
-global ioWrite = nil            ## function(address, byte)
+## What the chips plug in (the machine does); until then they are not there: nothing to bring up to date, and the registers read 0xFF and take no write.
+func noSync()
+end
+
+func noRead(a)
+    return 0xFF
+end
+
+func noWrite(a, v)
+end
+
+global busSync = noSync         ## function(): brings the chips up to the moment of the access being made
+global ioRead = noRead          ## function(address) -> byte, for FF00-FF7F
+global ioWrite = noWrite        ## function(address, byte)
 global dmaFrom = 0              ## the time (in T-states of the machine) at which the transfer into sprite memory begins to hold the processor off the memory it uses
 global dmaUntil = 0             ## and the time at which it ends, 0 when none runs
 global dmaReg = 0               ## the last value written to the transfer register: its source address is this times 256
@@ -81,18 +92,11 @@ func read8(a)
         return wram[(a & 0x1FFF) + 1]
     end
     if a >= 0xFF00 then
-        if ioRead == nil then
-            return 0xFF
-        end
-        if busSync <> nil then
-            busSync()
-        end
+        busSync()
         return ioRead(a)
     end
     if a < 0xA000 then
-        if busSync <> nil then
-            busSync()
-        end
+        busSync()
         if vramLocked or (dmaUntil <> 0 and dmaBlocksVideo()) then
             return 0xFF
         end
@@ -104,9 +108,7 @@ func read8(a)
     if a < 0xC000 then
         return cartReadRam(a)
     end
-    if busSync <> nil then
-        busSync()
-    end
+    busSync()
     if oamLocked or (dmaUntil <> 0 and dmaHolds()) then
         return 0xFF
     end
@@ -127,19 +129,12 @@ func write8(a, v)
         return
     end
     if a >= 0xFF00 then
-        if ioWrite == nil then
-            return
-        end
-        if busSync <> nil then
-            busSync()
-        end
+        busSync()
         ioWrite(a, v)
         return
     end
     if a >= 0x8000 and a < 0xA000 then
-        if busSync <> nil then
-            busSync()
-        end
+        busSync()
         if not vramLocked and not (dmaUntil <> 0 and dmaBlocksVideo()) then
             vram[a - 0x8000 + 1] = v
         end
@@ -160,9 +155,7 @@ func write8(a, v)
         cartWriteRam(a, v)
         return
     end
-    if busSync <> nil then
-        busSync()
-    end
+    busSync()
     if a < 0xFEA0 and not oamLocked and not (dmaUntil <> 0 and dmaHolds()) then
         oam[a - 0xFE00 + 1] = v
     end

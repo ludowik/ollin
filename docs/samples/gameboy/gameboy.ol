@@ -13,11 +13,7 @@ const MAX_CYCLES_PER_FRAME = 140000     ## what one frame of the host may run (t
 
 global audioOut = nil
 global heldOver = {}            ## key -> whether it was down when the game began and has not been let go since
-global menuDrag = nil           ## a finger or the mouse down on the menu: {id, x, y (where it went down), scroll (how far the list had gone), moved}
-
 const BOOT_MAX_DT = 0.05        ## the boot picture's clock does not jump by more than this in an image (a slow load must not end it, or pour its chime into the stream at once)
-const DRAG_MIN = 8              ## a press that moves by less than this many pixels is a tap
-const WHEEL_STEP = 60
 
 ## What the host's keys hold: [key, button].
 const HOST_KEYS = [["right", PAD_RIGHT], ["left", PAD_LEFT], ["up", PAD_UP], ["down", PAD_DOWN], ["x", PAD_A], ["z", PAD_B], ["backspace", PAD_SELECT], ["return", PAD_START]]
@@ -28,20 +24,15 @@ func startProgram(i)
         entries[i][1] = toggleBootSetting()
         return
     end
-    try
+    startGuarded(func()
         powerOn(file.read(entries[i][2]), snapshotName(entries[i]))
         padReset()
         machineButtons(0)
-        ignoreHeldKeys()
-        bootSkip()
+        skipBoot()
         if bootWanted() then
             bootStart()
         end
-        inMenu = false
-    catch e
-        problem = e
-    end
-    changedAt = elapsedTime
+    end)
 end
 
 ## F9: the snapshot is put back.
@@ -63,12 +54,7 @@ func setup()
     snapshotLoad = goBack
     entries = menuEntries()
     choice = 1
-    for i = 1, #entries do
-        if entries[i][1] == "Tetris" then
-            choice = i
-            break
-        end
-    end
+    chooseTitle("Tetris")
     vidImage = image.create(PIC_W, PIC_H)
     renderBlank()
     audioOut = sound.stream(APU_RATE)
@@ -78,22 +64,24 @@ func setup()
     end
 end
 
-func hostDown(name)
-    return keyboard and keyboard.isDown and keyboard.isDown(name)
-end
-
 ## The keys that are down now are not the game's until they have been let go: the one that started the cartridge or ended the boot picture is still down when the game begins.
 func ignoreHeldKeys()
     for k in HOST_KEYS do
-        heldOver[k[1]] = hostDown(k[1])
+        heldOver[k[1]] = hostKeyDown(k[1])
     end
+end
+
+## The boot picture ends (or never began) and the game begins, with the keys that are down not yet its own.
+func skipBoot()
+    bootSkip()
+    ignoreHeldKeys()
 end
 
 ## Once a frame: the buttons are what the host's keys and the fingers hold together. Opposite directions cannot be held on the console, and the game does not get them.
 func buttonsTick()
     var mask = touchMask
     for k in HOST_KEYS do
-        if not hostDown(k[1]) then
+        if not hostKeyDown(k[1]) then
             heldOver[k[1]] = false
         elseif not heldOver[k[1]] then
             mask = mask | k[2]
@@ -132,9 +120,7 @@ func pictureRect()
         var p = padLayout().pic
         return p.x, p.y, p.w, p.h, p.s
     end
-    var room = visibleH()
-    var s = math.min(W / PIC_W, room / PIC_H)
-    return (W - PIC_W * s) / 2, (room - PIC_H * s) / 2, PIC_W * s, PIC_H * s, s
+    return fitPicture(PIC_W, PIC_H, visibleH())
 end
 
 func draw()
@@ -166,10 +152,7 @@ end
 ## A press: on the menu it may be the start of a scroll, which a release without movement turns into a tap; the boot picture is skipped; the program's own buttons act, and
 ## the rest is what the fingers hold.
 func press(id, x, y)
-    if inMenu and problem == nil then
-        if elapsedTime <> changedAt then
-            menuDrag = {id: id, x: x, y: y, scroll: choiceScroll, moved: false}
-        end
+    if menuPressDown(id, x, y) then
         return
     end
     if menuTap(x, y) then
@@ -183,8 +166,7 @@ func press(id, x, y)
         if hit <> nil and hit[1] == "strip" and STRIP_MASK[hit[2]] == nil then
             shellButton(hit[2])
         else
-            bootSkip()
-            ignoreHeldKeys()
+            skipBoot()
         end
         return
     end
@@ -194,34 +176,14 @@ func press(id, x, y)
     end
 end
 
-func dragMenu(id, y)
-    if menuDrag <> nil and menuDrag.id == id then
-        var dy = y - menuDrag.y
-        if math.abs(dy) > DRAG_MIN then
-            menuDrag.moved = true
-        end
-        if menuDrag.moved then
-            choiceScroll = menuDrag.scroll
-            menuScroll(-dy)
-        end
-    end
-end
-
 func release(id)
     padRelease(id)
-    if menuDrag <> nil and menuDrag.id == id then
-        var drag = menuDrag
-        menuDrag = nil
-        if not drag.moved then
-            menuTap(drag.x, drag.y)
-        end
-    end
+    menuLift(id)
 end
 
 func keyboard.pressed(key)
     if bootShowing() and playing() and key <> "tab" and key <> "f8" and key <> "f9" then
-        bootSkip()
-        ignoreHeldKeys()
+        skipBoot()
         return
     end
     if not menuKey(key, ["tab"]) then
@@ -232,20 +194,12 @@ end
 ## On the menu a letter or a digit goes to the first title that begins with it.
 func keyboard.typed(text)
     if choosing() then
-        var wanted = text.lower()
-        for i = 1, #entries do
-            if entries[i][1].lower().startsWith(wanted) then
-                choice = i
-                break
-            end
-        end
+        typeAhead(text)
     end
 end
 
 func mouse.scrolled(x, y, dx, dy)
-    if inMenu then
-        menuScroll(-dy * WHEEL_STEP)
-    end
+    menuWheel(dy)
 end
 
 func mouse.pressed(x, y)
@@ -254,7 +208,7 @@ end
 
 func mouse.moved(x, y)
     padMove("mouse", x, y)
-    dragMenu("mouse", y)
+    menuDragTo("mouse", y)
 end
 
 func mouse.released(x, y)
@@ -268,7 +222,7 @@ end
 
 func touch.moved(id, x, y)
     padMove(id, x, y)
-    dragMenu(id, y)
+    menuDragTo(id, y)
 end
 
 func touch.released(id, x, y)

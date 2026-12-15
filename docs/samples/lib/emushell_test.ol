@@ -81,6 +81,64 @@ check("a tap on an error is taken", menuTap(1, 1), true)
 check("and goes back to the menu", choosing(), true)
 check("a tap beside the buttons starts nothing", menuTap(1, 1) and #started, 1)
 
+## ── The gestures of the menu ─────────────────────────────────────────────────────────────────────────────────────────────────
+backToMenu()
+started = []
+changedAt = -5
+check("the menu has a press on it", menuPressDown("a", 10, 100), true)
+menuDragTo("a", 100 + DRAG_MIN)
+menuLift("a")
+check("a press that did not move is a tap on the line (nothing at that place here)", menuDrag, nil)
+inMenu = false
+check("a press while a program runs is not the menu's", menuPressDown("a", 10, 100), false)
+inMenu = true
+problem = "oops"
+check("nor is one on an error", menuPressDown("a", 10, 100), false)
+problem = nil
+changedAt = elapsedTime
+menuPressDown("a", 10, 100)
+check("a press right after the screen changed is only taken", menuDrag, nil)
+changedAt = -5
+menuPressDown("a", 10, 100)
+menuDragTo("b", 400)
+check("another finger does not move it", menuDrag.moved, false)
+menuDragTo("a", 100 + DRAG_MIN + 1)
+check("a move past the tap distance is a scroll", menuDrag.moved, true)
+menuLift("a")
+check("the lift ends it", menuDrag, nil)
+entries = [["Alpha", "", ""], ["Beta", "", ""], ["Bravo", "", ""]]
+check("a typed letter finds the first title that begins with it", typeAhead("B"), true)
+check("which is chosen", choice, 2)
+check("a letter that no title begins with finds none", typeAhead("z"), false)
+check("and leaves the choice", choice, 2)
+chooseTitle("Bravo")
+check("a title is chosen by its name", choice, 3)
+chooseTitle("Nothing")
+check("a title that is not there leaves the choice", choice, 3)
+var fx, fy, fw, fh, fs = fitPicture(100, 50, 400)
+check("a picture is as wide as the area, when the room is high", fw, W)
+check("with its height in proportion", fh, W / 2)
+check("at the scale", fs, W / 100)
+check("and in the middle", fy, (400 - fh) / 2)
+var gx, gy, gw, gh, gs = fitPicture(100, 50, 100)
+check("a picture is as high as the room, when that is smaller", gh, 100)
+check("and then in the middle of the width", gx, (W - gw) / 2)
+started = []
+inMenu = true
+startGuarded(func()
+    started.push("on")
+end)
+check("a program that starts leaves the menu", inMenu, false)
+check("and was powered on", started.join(","), "on")
+inMenu = true
+startGuarded(func()
+    throw "no power"
+end)
+check("one that fails stays on the menu", inMenu, true)
+check("with the reason", problem, "no power")
+problem = nil
+inMenu = true
+
 ## ── Files ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 global got = nil
 func keep(bytes)

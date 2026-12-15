@@ -55,29 +55,6 @@ func nextPowerOfTwo(n)
     return p
 end
 
-## The title in the header, as text.
-func cartTitle()
-    var s = ""
-    for i = 0x134, 0x143 do
-        var c = rom[i + 1]
-        if c >= 32 and c < 127 then
-            s += string.fromCode(c)
-        elseif c == 0 then
-            break
-        end
-    end
-    return s
-end
-
-## Whether the header checksum (0134-014C) matches the byte at 014D: the boot ROM of the console refuses a cartridge for which it does not.
-func headerChecksumOk()
-    var sum = 0
-    for i = 0x134, 0x14C do
-        sum = (sum - rom[i + 1] - 1) & 0xFF
-    end
-    return sum == rom[0x14D + 1]
-end
-
 ## Plugs in a cartridge: `bytes` is the file, which the cartridge takes over (it is padded to a whole number of banks). Refuses what is too short for a header and a circuit that is not supported.
 func cartLoad(bytes)
     if #bytes < 0x150 then
@@ -124,21 +101,19 @@ end
 ## The bank of 4000-7FFF, and the one of 0000-3FFF, from what the circuit was told.
 func cartMap()
     var low = bankLow
+    if low == 0 and cartMbc <> 5 then
+        low = 1
+    end
     var high = 0
     var first = 0
     switch cartMbc
     case 1
-        if low == 0 then
-            low = 1
-        end
         high = (bankHigh << 5) | low
         if bankMode == 1 then
             first = bankHigh << 5
         end
-    case 2
-        high = bankLow == 0 and 1 or bankLow
-    case 3
-        high = low == 0 and 1 or low
+    case 2, 3
+        high = low
     case 5
         high = low | (bankHigh << 8)
     else
@@ -204,11 +179,8 @@ func rtcWrite(r, v)
         days = (days & 0x100) | v
     else
         days = (days & 0xFF) | ((v & 1) << 8)
-        var halt = (v & 0x40) <> 0
+        rtcHalted = (v & 0x40) <> 0
         rtcCarry = (v & 0x80) <> 0
-        rtcSet(days * 86400 + hour * 3600 + min * 60 + sec)
-        rtcHalted = halt
-        return
     end
     rtcSet(days * 86400 + hour * 3600 + min * 60 + sec)
 end
@@ -267,6 +239,9 @@ end
 
 ## The index in `cartRam` (from 1) of the byte at A000-BFFF, or 0 when none is addressed.
 func ramIndex(a)
+    if cartRamSize == 0 then
+        return 0
+    end
     var offset = a - 0xA000
     switch cartMbc
     case 2
@@ -296,9 +271,6 @@ func cartReadRam(a)
         end
         return 0xFF
     end
-    if cartRamSize == 0 then
-        return 0xFF
-    end
     var i = ramIndex(a)
     if i == 0 then
         return 0xFF
@@ -317,9 +289,6 @@ func cartWriteRam(a, v)
         if cartRtc then
             rtcWrite(ramBank, v)
         end
-        return
-    end
-    if cartRamSize == 0 then
         return
     end
     var i = ramIndex(a)
@@ -345,15 +314,19 @@ func cartSavedValid(s)
     return isShaped(s, ["halted", "carry"], {}, {clock: [0, 1e12], at: [0, 1e12]}) and isBytes(s.ram, cartRamSize)
 end
 
+## The RAM and the clock's counters from a record of `cartSaved` or `cartState`, the clock starting from now.
+func restoreClock(s)
+    cartRam = s.ram.copy()
+    rtcBase = math.floor(s.clock)
+    rtcStart = rtcNow()
+    rtcHalted = s.halted
+    rtcCarry = s.carry
+end
+
 ## Puts the RAM back as `cartSaved` gave it (valid: `cartSavedValid`); the clock goes on from where it was left, so the time that passed while the console was off
 ## counts.
 func cartRestoreSaved(s)
-    for i = 1, cartRamSize do
-        cartRam[i] = s.ram[i]
-    end
-    rtcBase = math.floor(s.clock)
-    rtcHalted = s.halted
-    rtcCarry = s.carry
+    restoreClock(s)
     if not rtcHalted then
         rtcBase += math.max(0, math.floor(rtcNow() - s.at))
     end
@@ -376,21 +349,13 @@ end
 
 ## Puts the circuit back as `cartState` gave it (valid: `cartStateValid`, for the cartridge that is loaded).
 func cartRestore(s)
-    for i = 1, cartRamSize do
-        cartRam[i] = s.ram[i]
-    end
+    restoreClock(s)
     bankLow = s.low
     bankHigh = s.high
     bankMode = s.mode
     ramBank = s.rambank
     cartRamEnabled = s.enabled
-    rtcBase = math.floor(s.clock)
-    rtcStart = rtcNow()
-    rtcHalted = s.halted
-    rtcCarry = s.carry
-    for i = 1, 5 do
-        rtcLatched[i] = s.latched[i]
-    end
+    rtcLatched = s.latched.copy()
     rtcLatchPrev = s.latchPrev
     cartRamDirty = true
     cartMap()

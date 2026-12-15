@@ -35,8 +35,6 @@ global cpuT = 0                 ## the T-states run so far in the instruction be
 global ZT = [0].repeat(256)     ## the Z flag of a byte, indexed by byte + 1
 ZT[1] = FZ
 
-const VECTORS = [0x40, 0x48, 0x50, 0x58, 0x60]
-
 ## The state of the processor after the boot ROM of the DMG has run.
 func cpuReset()
     rg[1] = 0x00
@@ -389,15 +387,12 @@ func execMain(op)
         switch z
         case 0
             switch y
-            case 0
+            case 0, 2
                 return
             case 1
-                var lo = fetch8()
-                var a = lo | (fetch8() << 8)
+                var a = fetch16()
                 wrm(a, regSP & 0xFF)
                 wrm((a + 1) & 0xFFFF, regSP >> 8)
-            case 2
-                return
             case 3
                 jumpRelative()
             else
@@ -464,28 +459,21 @@ func execMain(op)
                 rg[y + 1] = v
             end
         else
-            switch y
-            case 0
-                rg[8] = rotateShift(0, rg[8])
+            if y < 4 then
+                rg[8] = rotateShift(y, rg[8])
                 rg[7] = rg[7] & FC
-            case 1
-                rg[8] = rotateShift(1, rg[8])
-                rg[7] = rg[7] & FC
-            case 2
-                rg[8] = rotateShift(2, rg[8])
-                rg[7] = rg[7] & FC
-            case 3
-                rg[8] = rotateShift(3, rg[8])
-                rg[7] = rg[7] & FC
-            case 4
-                daa()
-            case 5
-                rg[8] = rg[8] ~ 0xFF
-                rg[7] = rg[7] | FN | FH
-            case 6
-                rg[7] = (rg[7] & FZ) | FC
             else
-                rg[7] = (rg[7] & FZ) | ((rg[7] & FC) ~ FC)
+                switch y
+                case 4
+                    daa()
+                case 5
+                    rg[8] = rg[8] ~ 0xFF
+                    rg[7] = rg[7] | FN | FH
+                case 6
+                    rg[7] = (rg[7] & FZ) | FC
+                else
+                    rg[7] = (rg[7] & FZ) | ((rg[7] & FC) ~ FC)
+                end
             end
         end
         return
@@ -636,7 +624,7 @@ func takeInterrupt()
     for bit = 0, 4 do
         if (pending & (1 << bit)) <> 0 then
             regIF = regIF & (0xFF ~ (1 << bit))
-            regPC = VECTORS[bit + 1]
+            regPC = 0x40 + (bit << 3)
             break
         end
     end

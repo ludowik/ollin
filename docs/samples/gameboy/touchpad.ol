@@ -13,52 +13,22 @@ import "../lib/thumbpad.ol"
 const STRIP = ["MENU", "F9", "F8", "SELECT", "START"]
 const STRIP_MASK = {SELECT: PAD_SELECT, START: PAD_START}      ## the buttons of the row that the console has: the others are the program's
 
+const BUTTON_RGB = [0.8, 0.2, 0.3]
 const ZONE_LEAST = 190         ## upright, the room under the picture for the pad and the buttons is at least this (less on a short area), even if the picture must be smaller than the width allows
 
 global touchSeen = false
-global fingers = {}             ## finger -> what it holds: ["stick", dx, dy] or ["button", mask] (A, B, Select or Start)
 global touchMask = 0
 
 ## Where everything is, for the area as it is: the picture (x, y, w, h and the scale of a pixel), the direction pad (centre and radius), the A and B buttons (centre and
 ## radius) and the row of buttons.
 func padLayout()
-    var room = visibleH()
-    var sh = math.clamp(math.min(W, room) * 0.09, 32, 46)
-    var stripTop = room - sh
-    var landscape = W >= stripTop * 1.25
-    var s = math.min(W / PIC_W, stripTop / PIC_H)
-    if not landscape then
-        s = math.min(s, (stripTop - math.min(stripTop * 0.3, ZONE_LEAST)) / PIC_H)
-    end
-    var pw = PIC_W * s
-    var ph = PIC_H * s
-    var py = 0
-    if landscape then
-        py = (stripTop - ph) / 2
-    end
-    var left = safeLeft() + 8
-    var right = W - safeRight() - 8
-    var zoneTop = py + ph
-    var zoneH = stripTop - zoneTop
-    var R = 0
-    var cy = 0
-    if landscape then
-        R = math.clamp(stripTop * 0.2, 30, 90)
-        cy = stripTop - R * 1.2 - 6
-    else
-        R = math.clamp(math.min(zoneH * 0.42, W * 0.2), 24, 110)
-        cy = zoneTop + zoneH / 2
-    end
-    var r = R * 0.62
-    var a = {x: right - r * 1.1, y: cy - r * 0.45, r: r}
-    var b = {x: right - r * 3.3, y: cy + r * 0.45, r: r}
-    var stick = {x: left + R * 1.1, y: cy, r: R}
+    var g = thumbLayout(PIC_W, PIC_H, #STRIP, ZONE_LEAST)
+    var r = g.r
     var strip = []
-    var cells = rowOf(safeLeft() + 4, stripTop + 2, W - safeLeft() - safeRight() - 8, sh - 4, #STRIP, 6)
     for i = 1, #STRIP do
-        strip.push({name: STRIP[i], rect: cells[i]})
+        strip.push({name: STRIP[i], rect: g.cells[i]})
     end
-    return {landscape: landscape, pic: {x: (W - pw) / 2, y: py, w: pw, h: ph, s: s}, stick: stick, a: a, b: b, strip: strip}
+    return {landscape: g.landscape, pic: g.pic, stick: g.stick, a: {x: g.right - r * 1.1, y: g.cy - r * 0.45, r: r}, b: {x: g.right - r * 3.3, y: g.cy + r * 0.45, r: r}, strip: strip}
 end
 
 ## What is at the point: ["stick"], ["button", mask] for A or B, ["strip", name] or nil.
@@ -75,9 +45,7 @@ func padHit(x, y)
     if inCircle(x, y, l.b) then
         return ["button", PAD_B]
     end
-    var dx = x - l.stick.x
-    var dy = y - l.stick.y
-    if dx * dx + dy * dy <= l.stick.r * l.stick.r * 2.25 then
+    if inStickZone(x, y, l.stick) then
         return ["stick"]
     end
     return nil
@@ -135,8 +103,7 @@ func padPress(id, x, y)
         end
         fingers[id] = ["button", mask]
     elseif hit[1] == "stick" then
-        var c = padLayout().stick
-        fingers[id] = ["stick", x - c.x, y - c.y]
+        holdStick(id, x, y, padLayout().stick)
     else
         fingers[id] = hit
     end
@@ -150,8 +117,7 @@ func padMove(id, x, y)
         return
     end
     if h[1] == "stick" then
-        var c = padLayout().stick
-        fingers[id] = ["stick", x - c.x, y - c.y]
+        holdStick(id, x, y, padLayout().stick)
         padSync()
     else
         var hit = padHit(x, y)
@@ -163,8 +129,7 @@ func padMove(id, x, y)
 end
 
 func padRelease(id)
-    if fingers[id] <> nil then
-        fingers[id] = nil
+    if liftFinger(id) then
         padSync()
     end
 end
@@ -178,17 +143,9 @@ func drawPad()
     var l = padLayout()
     var edge = Color(1, 1, 1, 0.55)
     var base = Color(0, 0, 0, 0.35)
-    var held = nil
-    for id, f in fingers do
-        if f[1] == "stick" then
-            held = [f[2], f[3]]
-        end
-    end
-    drawStick(l.stick, held, base, edge)
-    drawDisc(l.a, (touchMask & PAD_A) <> 0 and Color(0.8, 0.2, 0.3, 0.7) or Color(0.8, 0.2, 0.3, 0.35), edge)
-    drawDisc(l.b, (touchMask & PAD_B) <> 0 and Color(0.8, 0.2, 0.3, 0.7) or Color(0.8, 0.2, 0.3, 0.35), edge)
-    label("A", l.a.x, l.a.y, 16, Color(1), "center")
-    label("B", l.b.x, l.b.y, 16, Color(1), "center")
+    drawStick(l.stick, heldKnob(), base, edge)
+    drawRoundButton(l.a, (touchMask & PAD_A) <> 0, BUTTON_RGB, "A", edge)
+    drawRoundButton(l.b, (touchMask & PAD_B) <> 0, BUTTON_RGB, "B", edge)
     for b in l.strip do
         var mask = STRIP_MASK[b.name]
         var lit = mask <> nil and (touchMask & mask) <> 0
