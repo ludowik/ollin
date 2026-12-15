@@ -16,8 +16,15 @@ global hram = [0].repeat(0x7F)
 global busSync = nil            ## function(): brings the chips up to the moment of the access being made
 global ioRead = nil             ## function(address) -> byte, for FF00-FF7F
 global ioWrite = nil            ## function(address, byte)
-global dmaUntil = 0             ## the time (in T-states of the machine) at which the transfer into sprite memory ends, 0 when none runs: until then the processor cannot reach the memory the transfer uses
+global dmaFrom = 0              ## the time (in T-states of the machine) at which the transfer into sprite memory begins to hold the processor off the memory it uses
+global dmaUntil = 0             ## and the time at which it ends, 0 when none runs
 global clockT = 0               ## the time at which the instruction being run began: with `cpuT` it is the moment of an access
+
+## Whether the transfer into sprite memory holds the processor off at the moment of the access being made.
+func dmaHolds()
+    var t = clockT + cpuT
+    return t >= dmaFrom and t < dmaUntil
+end
 
 func busReset()
     for i = 1, 0x2000 do
@@ -26,6 +33,7 @@ func busReset()
     for i = 1, 0x7F do
         hram[i] = 0
     end
+    dmaFrom = 0
     dmaUntil = 0
     clockT = 0
     regIE = 0
@@ -35,11 +43,26 @@ end
 ## ROM, the RAM of the cartridge, the work RAM and the sprite memory. The video RAM, the registers, the high RAM and IE have buses of their own and stay open.
 func read8(a)
     a = a & 0xFFFF
+    if a < 0x8000 then
+        if dmaUntil <> 0 and dmaHolds() then
+            return 0xFF
+        end
+        if a < 0x4000 then
+            return rom[a + romOffset0 + 1]
+        end
+        return rom[a + romOffset1 + 1]
+    end
     if a >= 0xFF80 then
         if a == 0xFFFF then
             return regIE
         end
         return hram[a - 0xFF80 + 1]
+    end
+    if a >= 0xC000 and a < 0xFE00 then
+        if dmaUntil <> 0 and dmaHolds() then
+            return 0xFF
+        end
+        return wram[(a & 0x1FFF) + 1]
     end
     if a >= 0xFF00 then
         if ioRead == nil then
@@ -50,7 +73,7 @@ func read8(a)
         end
         return ioRead(a)
     end
-    if a >= 0x8000 and a < 0xA000 then
+    if a < 0xA000 then
         if busSync <> nil then
             busSync()
         end
@@ -59,17 +82,8 @@ func read8(a)
         end
         return vram[a - 0x8000 + 1]
     end
-    if dmaUntil <> 0 and clockT + cpuT < dmaUntil then
+    if dmaUntil <> 0 and dmaHolds() then
         return 0xFF
-    end
-    if a < 0x4000 then
-        return rom[a + romOffset0 + 1]
-    end
-    if a < 0x8000 then
-        return rom[a + romOffset1 + 1]
-    end
-    if a >= 0xC000 and a < 0xFE00 then
-        return wram[(a & 0x1FFF) + 1]
     end
     if a < 0xC000 then
         return cartReadRam(a)
@@ -115,7 +129,7 @@ func write8(a, v)
         end
         return
     end
-    if dmaUntil <> 0 and clockT + cpuT < dmaUntil then
+    if dmaUntil <> 0 and dmaHolds() then
         return
     end
     if a < 0x8000 then
