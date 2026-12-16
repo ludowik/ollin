@@ -1277,6 +1277,19 @@ else
 end
 assert(sw_hit == "only else")
 
+## a switch is transparent to break and continue: both reach the enclosing loop
+var sw_loop = ""
+for i = 1, 6 do
+    switch i
+        case 2
+            continue
+        case 4
+            break
+    end
+    sw_loop = sw_loop + i
+end
+assert(sw_loop == "13")
+
 ## ── 23. The graphics module (raylib) ─────────────────────────────────────────
 ##
 ## Available in the native build as in WASM, which the playground uses. The DEFAULT native build

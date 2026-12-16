@@ -812,8 +812,8 @@ void Compiler::visit(const WhileStmt& s) {
     size_t exit_patch = chunk.emit_jump(Op::JUMP_IF_FALSE, cond_r);
     reg_top_ = saved;
 
-    fn().break_patches.push_back({{}, try_depth_, false});
-    fn().continue_patches.push_back({{}, try_depth_, false});
+    fn().break_patches.push_back({{}, try_depth_});
+    fn().continue_patches.push_back({{}, try_depth_});
     int body_base = reg_top_;
     compile_block(s.body);
     // A continue LEAVES the body without running its end, so the CLOSE_UPVALS that compile_block
@@ -938,8 +938,6 @@ void Compiler::visit(const SwitchStmt& s) {
         reserve_regs_to(subj_r + 1);
     int above_subj = reg_top_; // subj_r stays live through every arm
 
-    fn().break_patches.push_back({{}, try_depth_, true}); // marks the switch; a break inside it is refused
-
     std::vector<std::vector<int64_t>> table_values;
     int64_t lo = 0;
     int64_t hi = 0;
@@ -993,7 +991,6 @@ void Compiler::visit(const SwitchStmt& s) {
     CodeAddr end_addr = chunk.current_pos();
     for (size_t p : end_patches)
         chunk.patch_jump(p, end_addr);
-    fn().break_patches.pop_back(); // no jump to patch: a break inside a switch is refused
     reg_top_ = saved;
 
     if (!use_table)
@@ -1029,20 +1026,14 @@ void Compiler::pop_crossed_tries(const JumpTargets& frame) {
 }
 
 void Compiler::visit(const BreakStmt& s) {
+    // A switch is neither a break's target nor a continue's: a case does not fall through, so the
+    // statement can only mean the enclosing loop, which it reaches through the switch.
     check_jump_scope(s, fn().break_patches, "break");
-    // A case does not fall through, so a break at the end of an arm has nothing to leave, and one
-    // meant for the loop would be caught by the switch instead — silently, the loop carrying on.
-    // Refusing it is the only reading that cannot mislead.
-    if (fn().break_patches.back().is_switch)
-        throw std::runtime_error(s.sloc().str(chunk.source_files) +
-                                 ": break inside a switch (a case does not fall through; to leave the "
-                                 "enclosing loop, use a flag or return)");
     pop_crossed_tries(fn().break_patches.back());
     fn().break_patches.back().patches.push_back(chunk.emit_jump(Op::JUMP));
 }
 
 void Compiler::visit(const ContinueStmt& s) {
-    // A continue is NOT caught by a switch: it legitimately reaches the enclosing loop.
     check_jump_scope(s, fn().continue_patches, "continue");
     pop_crossed_tries(fn().continue_patches.back());
     fn().continue_patches.back().patches.push_back(chunk.emit_jump(Op::JUMP));
@@ -1946,8 +1937,8 @@ void Compiler::compile_iterator_loop(const Expr& src, const std::string& var1, c
     Op iter_op = two_vars ? Op::FOR_ITER_NEXT : Op::FOR_ITER_NEXT1;
     size_t exit_patch = chunk.emit_jump(iter_op, block);
 
-    fn().break_patches.push_back({{}, try_depth_, false});
-    fn().continue_patches.push_back({{}, try_depth_, false});
+    fn().break_patches.push_back({{}, try_depth_});
+    fn().continue_patches.push_back({{}, try_depth_});
     compile_block(body);
     // End of an iteration: the loop variables and the body's locals go out of scope, so their
     // upvalues are closed and the next turn creates fresh ones — one variable per iteration.
@@ -2175,8 +2166,8 @@ void Compiler::compile_numeric_for(const RangeExpr& r, const std::string& var1,
     if (!can_alias)
         chunk.emit(make_abc(Op::MOVE, var_reg, ctl, 0));
 
-    fn().break_patches.push_back({{}, try_depth_, false});
-    fn().continue_patches.push_back({{}, try_depth_, false});
+    fn().break_patches.push_back({{}, try_depth_});
+    fn().continue_patches.push_back({{}, try_depth_});
     compile_block(body);
 
     // End of an iteration: close the upvalues of the body's scope, as in the iterator loop.

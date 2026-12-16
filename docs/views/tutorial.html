@@ -844,12 +844,10 @@ the primary value (the element, the character, or a map's key), two give the ind
 <h2>Switch</h2>
 <p><code>switch</code> compares an expression against several values. Each branch starts with <code>case</code> followed by one or more comma-separated values. The <code>else</code> block runs when no <code>case</code> matches.</p>
 
-<p>A branch does <strong>not</strong> fall through to the next one: there is nothing to break out of, and
-<code>break</code> is <strong>refused</strong> inside a <code>switch</code>. Written inside a loop it would read
-as leaving that loop, whereas it could only ever leave the <code>switch</code> — so it is a compile error rather
-than a silent misunderstanding. To leave the loop from a branch, use a flag or <code>return</code>.
-<code>continue</code>, on the other hand, goes through and reaches the loop, and a loop written inside a branch
-keeps its own <code>break</code>.</p>
+<p>A branch does <strong>not</strong> fall through to the next one, so a <code>switch</code> has no
+<code>break</code> of its own: inside a loop, <code>break</code> leaves the <strong>loop</strong> and
+<code>continue</code> starts its next iteration, whichever branch they are written in. Outside any loop both are
+errors, and a loop written inside a branch keeps its own <code>break</code>.</p>
 
 <p>The <code>case</code> values are <strong>expressions</strong>, not constants: <code>case n + 2</code> and
 <code>case f()</code> are valid. They are evaluated in order and only until one matches, so a <code>case</code>

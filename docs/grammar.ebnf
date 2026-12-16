@@ -165,10 +165,9 @@ switchStmt     = "switch" expr NL { "case" expr { "," expr } NL { stmt } } [ "el
                  (* the subject is evaluated ONCE; a case value is an EXPRESSION, and the values
                     are evaluated in order, only until one is equal to the subject (the equality of
                     "==", so 1 matches 1.0 but not "1"). A branch does NOT fall through.
-                    "break" is REFUSED inside a switch: with no fall-through it has nothing to
-                    leave, and inside a loop it would read as leaving that loop while it could only
-                    leave the switch. "continue" passes through and reaches the loop, and a loop
-                    written inside a branch keeps its own "break". *)
+                    A switch is transparent to "break" and "continue": with no fall-through they
+                    have nothing to leave in it, so they mean the enclosing loop. Outside any loop
+                    both are errors, and a loop written inside a branch keeps its own. *)
 throwStmt      = "throw" expr NL ;
 funcDecl       = "func" IDENT [ "." IDENT ] "(" [ params ] ")" NL { stmt } "end" NL ;
                (* "func obj.field(...) ... end" is sugar for "obj.field = func(...) ... end":
