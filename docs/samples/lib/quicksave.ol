@@ -1,5 +1,5 @@
 ## A snapshot of a machine at any moment, kept in memory and in the store (`data`) under the name of the program, so that the next run of the same program can go
-## back to it: what the emulators (Spectrum, Oric, ZX81, Vectrex) have in common. A machine writes what it is made of (the state) and puts it back; this file keeps it and
+## back to it: what the emulators have in common. A machine writes what it is made of (the state) and puts it back; this file keeps it and
 ## decides whether what a read of the store gives back can be trusted (a store is written by a program and can be edited by anyone). Imported with a path relative
 ## to the importing file, "../lib/quicksave.ol".
 

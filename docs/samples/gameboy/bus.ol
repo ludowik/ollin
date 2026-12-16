@@ -53,6 +53,39 @@ func dmaBlocksVideo()
     return dmaHolds() and dmaFromVideo()
 end
 
+## ── The transfer itself ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+## What the transfer reads, whatever the processor can reach at that moment: the bus' own arrays.
+func dmaRead(a)
+    if a < 0x4000 then
+        return rom[a + romOffset0 + 1]
+    end
+    if a < 0x8000 then
+        return rom[a + romOffset1 + 1]
+    end
+    if a < 0xA000 then
+        return vram[a - 0x8000 + 1]
+    end
+    if a < 0xC000 then
+        return cartReadRam(a)
+    end
+    return wram[(a & 0x1FFF) + 1]
+end
+
+## The 160 bytes are copied at once, and the processor is held off the memory they use for as long as the real transfer takes: 160 machine cycles, from the second after the write.
+func dmaStart(v, t)
+    dmaReg = v
+    var src = v << 8
+    if src >= 0xE000 then
+        src -= 0x2000
+    end
+    for i = 0, 159 do
+        oam[i + 1] = dmaRead(src + i)
+    end
+    dmaFrom = t + 8
+    dmaUntil = t + 4 + 4 + 640
+end
+
 func busReset()
     for i = 1, 0x2000 do
         wram[i] = 0

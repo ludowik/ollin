@@ -51,5 +51,5 @@ request of mode 2 at line 144, a change of LCDC bit 5 in the middle of a line, t
 
 ## Speed
 
-The machine takes about ten milliseconds of the host's time for a frame of a busy game (Tetris, Zelda) on a desktop, and about four for a quiet one: the host's frame is sixteen. A slower host plays in slow motion
+The machine takes five to seven milliseconds of the host's time for a frame of a busy game (Tetris, Zelda) on a desktop, and a little more than one for drawing the picture: the host's frame is sixteen. (A browser runs this several times slower.) A slower host plays in slow motion
 (the meter at the corner says so) rather than freezing: a frame of the host runs at most two frames of the console.

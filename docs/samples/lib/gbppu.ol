@@ -17,6 +17,8 @@
 import "keep.ol"
 
 const LINE_DOTS = 456
+const LCD_W = 160
+const LCD_H = 144                ## the picture; the lines after it are the vertical blank
 const FRAME_LINES = 154
 const FETCH_LEAD = 6            ## a tile is fetched this many pixels before it is shown
 const FIRST_PIXEL = 12          ## dots between the start of mode 3 and the first pixel (the fetcher fills its first tile)
@@ -25,7 +27,7 @@ global vram = [0].repeat(0x2000)
 global oam = [0].repeat(0xA0)
 global vramLocked = false
 global oamLocked = false
-global lcd = [0].repeat(160 * 144)
+global lcd = [0].repeat(LCD_W * LCD_H)
 global frames = 0               ## the frames completed since the chip was reset: the machine looks at it to know when to show one
 
 global lcdc = 0
@@ -71,7 +73,7 @@ global nxtX0 = 0
 global nxtEnd = 0
 global nxtReady = false
 global nextFetchX = 0
-global sprLine = [0].repeat(160)    ## the sprites of the line, a pixel each: colour 1-3 | palette 4 | behind the background 8
+global sprLine = [0].repeat(LCD_W)    ## the sprites of the line, a pixel each: colour 1-3 | palette 4 | behind the background 8
 global sprList = []             ## [x, oam index] of the sprites of the line, in priority order
 global penX = []                ## where the stalls are: pixel x, dots
 global penDots = []
@@ -99,7 +101,7 @@ end
 ## ── Power on and the registers ───────────────────────────────────────────────────────────────────────────────────────────────
 
 func clearLcd()
-    lcd = [0].repeat(160 * 144)
+    lcd = [0].repeat(LCD_W * LCD_H)
 end
 
 ## The registers of the palettes as a program reads them back.
@@ -129,7 +131,7 @@ end
 func ppuPowerOn()
     vram = [0].repeat(0x2000)
     oam = [0].repeat(0xA0)
-    sprLine = [0].repeat(160)
+    sprLine = [0].repeat(LCD_W)
     lcdc = 0
     statEn = 0
     scy = 0
@@ -233,11 +235,11 @@ func lineStart()
     if ppuLine == wy then
         wyHit = true
     end
-    if ppuLine >= 144 then
+    if ppuLine >= LCD_H then
         mode = 1
         oamLocked = false
         vramLocked = false
-        if ppuLine == 144 then
+        if ppuLine == LCD_H then
             regIF = regIF | 1
             frames += 1
         end
@@ -328,7 +330,7 @@ func drawSprites()
             end
             var id = ((lo >> bit) & 1) | (((hi >> bit) & 1) << 1)
             var x = sx - 8 + p
-            if id <> 0 and x >= 0 and x < 160 then
+            if id <> 0 and x >= 0 and x < LCD_W then
                 sprLine[x + 1] = id | mark
             end
         end
@@ -340,7 +342,7 @@ func clearSprites()
         var x0 = sprList[k][1] - 8
         for p = 0, 7 do
             var x = x0 + p
-            if x >= 0 and x < 160 then
+            if x >= 0 and x < LCD_W then
                 sprLine[x + 1] = 0
             end
         end
@@ -416,7 +418,7 @@ func mode3Begin()
         total += penDots[k]
     end
     emitBase = lineT + 80 + FIRST_PIXEL + rFine
-    m3End = 80 + FIRST_PIXEL + rFine + 160 + total
+    m3End = 80 + FIRST_PIXEL + rFine + LCD_W + total
     nxtReady = false
     fetchFirst()
     updateStat()
@@ -453,7 +455,7 @@ func runEvent()
         phase = 1
     case 1
         lycCheck()
-        if ppuLine < 144 then
+        if ppuLine < LCD_H then
             phase = 2
         else
             phase = 4
@@ -564,8 +566,8 @@ func pixelsBy(t)
             n -= math.min(penDots[k], over)
         end
     end
-    if n > 160 then
-        n = 160
+    if n > LCD_W then
+        n = LCD_W
     end
     return n
 end
@@ -577,18 +579,83 @@ func renderTo(t)
     end
 end
 
-## Draws the pixels from `rX` up to `limit`, stopping where the window starts, where the next tile is fetched and where a tile ends.
+## Draws the whole background (or window) tiles that follow the one just drawn, starting at pixel `x` with the tile already fetched (`nxt*`), for as long as a whole tile fits before
+## `limit` (or the start of the window); returns the pixel it stopped at. The tiles are fetched here exactly as `emit` would fetch them, one ahead, only without going through the
+## state of `cur*` and `nxt*` at every tile.
+func emitTiles(x, base, limit)
+    var wlim = limit
+    if winPending and winX < wlim then
+        wlim = winX
+    end
+    if x + 8 > wlim then
+        return x
+    end
+    var mapBase = 0
+    var y = 0
+    var colBase = 0
+    var blk = 0
+    if winOn then
+        mapBase = (lcdc & 0x40) <> 0 and 0x1C00 or 0x1800
+        y = winLine
+        blk = winBlock
+    else
+        mapBase = (lcdc & 8) <> 0 and 0x1C00 or 0x1800
+        y = (ppuLine + scy) & 255
+        colBase = scx >> 3
+        blk = bgBlock
+    end
+    var mapRow = mapBase + (y >> 3) * 32 + 1
+    var pixel = (y & 7) * 2 + 1
+    var unsigned = (lcdc & 0x10) <> 0
+    var pal = bgPal
+    var row = nxtRow
+    var drawn = row
+    while x + 8 <= wlim do
+        var at = base + x
+        lcd[at] = pal[((row >> 14) & 3) + 1]
+        lcd[at + 1] = pal[((row >> 12) & 3) + 1]
+        lcd[at + 2] = pal[((row >> 10) & 3) + 1]
+        lcd[at + 3] = pal[((row >> 8) & 3) + 1]
+        lcd[at + 4] = pal[((row >> 6) & 3) + 1]
+        lcd[at + 5] = pal[((row >> 4) & 3) + 1]
+        lcd[at + 6] = pal[((row >> 2) & 3) + 1]
+        lcd[at + 7] = pal[(row & 3) + 1]
+        drawn = row
+        var addr = vram[mapRow + ((colBase + blk) & 31)] * 16
+        if not unsigned and addr < 0x800 then
+            addr += 0x1000
+        end
+        addr += pixel
+        row = SPREAD[vram[addr] + 1] | (SPREAD[vram[addr + 1] + 1] << 1)
+        blk += 1
+        x += 8
+    end
+    curRow = drawn
+    curX0 = x - 8
+    curEnd = x
+    nextFetchX = x - FETCH_LEAD
+    nxtRow = row
+    nxtX0 = x
+    nxtEnd = x + 8
+    nxtReady = true
+    if winOn then
+        winBlock = blk
+    else
+        bgBlock = blk
+    end
+    return x
+end
+
+## Draws the pixels from `rX` up to `limit`, stopping where the window starts and where a tile ends.
 func emit(limit)
-    var base = ppuLine * 160 + 1
+    var base = ppuLine * LCD_W + 1
     var bgOn = (lcdc & 1) <> 0
     var noSprites = #sprList == 0
+    var pal = bgPal
     var x = rX
     while x < limit do
         if winPending and x >= winX then
             startWindow()
-        end
-        if x >= nextFetchX and not nxtReady then
-            fetchBlock()
         end
         if x >= curEnd then
             if not nxtReady then
@@ -600,15 +667,15 @@ func emit(limit)
             nxtReady = false
             nextFetchX = curEnd - FETCH_LEAD
         end
+        if not nxtReady and nextFetchX < limit then
+            fetchBlock()
+        end
         var stop = limit
         if curEnd < stop then
             stop = curEnd
         end
         if winPending and winX > x and winX < stop then
             stop = winX
-        end
-        if not nxtReady and nextFetchX > x and nextFetchX < stop then
-            stop = nextFetchX
         end
         var row = curRow
         var x0 = curX0
@@ -618,23 +685,26 @@ func emit(limit)
         if noSprites then
             if stop - x == 8 and x == x0 then
                 var at = base + x
-                lcd[at] = bgPal[((row >> 14) & 3) + 1]
-                lcd[at + 1] = bgPal[((row >> 12) & 3) + 1]
-                lcd[at + 2] = bgPal[((row >> 10) & 3) + 1]
-                lcd[at + 3] = bgPal[((row >> 8) & 3) + 1]
-                lcd[at + 4] = bgPal[((row >> 6) & 3) + 1]
-                lcd[at + 5] = bgPal[((row >> 4) & 3) + 1]
-                lcd[at + 6] = bgPal[((row >> 2) & 3) + 1]
-                lcd[at + 7] = bgPal[(row & 3) + 1]
+                lcd[at] = pal[((row >> 14) & 3) + 1]
+                lcd[at + 1] = pal[((row >> 12) & 3) + 1]
+                lcd[at + 2] = pal[((row >> 10) & 3) + 1]
+                lcd[at + 3] = pal[((row >> 8) & 3) + 1]
+                lcd[at + 4] = pal[((row >> 6) & 3) + 1]
+                lcd[at + 5] = pal[((row >> 4) & 3) + 1]
+                lcd[at + 6] = pal[((row >> 2) & 3) + 1]
+                lcd[at + 7] = pal[(row & 3) + 1]
+                if bgOn and nxtReady and nxtX0 == stop then
+                    stop = emitTiles(stop, base, limit)
+                end
             else
                 for px = x, stop - 1 do
-                    lcd[base + px] = bgPal[((row >> (14 - ((px - x0) << 1))) & 3) + 1]
+                    lcd[base + px] = pal[((row >> (14 - ((px - x0) << 1))) & 3) + 1]
                 end
             end
         else
             for px = x, stop - 1 do
                 var id = (row >> (14 - ((px - x0) << 1))) & 3
-                var c = bgPal[id + 1]
+                var c = pal[id + 1]
                 var sp = sprLine[px + 1]
                 if sp <> 0 and ((sp & 8) == 0 or id == 0) then
                     if (sp & 4) == 0 then
@@ -764,7 +834,7 @@ func ppuPhaseValid(s)
     var line = s.line
     var phase = s.phase
     var mode = s.mode
-    if line >= 144 then
+    if line >= LCD_H then
         return (phase == 0 and mode <= 1) or ((phase == 1 or phase == 4) and mode == 1)
     end
     if phase == 0 then
@@ -778,7 +848,7 @@ end
 
 func ppuStateValid(s)
     return isShaped(s, ["on", "first", "lycFlag", "statLine", "wyHit"], {lcdc: [0, 255], stat: [0, 0x78], scy: [0, 255], scx: [0, 255], lyc: [0, 255], wy: [0, 255], wx: [0, 255], bgp: [0, 255],
-        obp0: [0, 255], obp1: [0, 255], line: [0, FRAME_LINES - 1], ly: [0, FRAME_LINES - 1], phase: [0, 4], mode: [0, 2], winLine: [0, 144], frames: [0, 1 << 40], lineT: [0, 1 << 60]}, {})
+        obp0: [0, 255], obp1: [0, 255], line: [0, FRAME_LINES - 1], ly: [0, FRAME_LINES - 1], phase: [0, 4], mode: [0, 2], winLine: [0, LCD_H], frames: [0, 1 << 40], lineT: [0, 1 << 60]}, {})
         and isBytes(s.vram, 0x2000) and isBytes(s.oam, 0xA0) and ppuPhaseValid(s)
 end
 
@@ -809,6 +879,6 @@ func ppuRestore(s)
     winShown = false
     vramLocked = false
     oamLocked = ppuOn and mode == 2
-    sprLine = [0].repeat(160)
+    sprLine = [0].repeat(LCD_W)
     sprList = []
 end
