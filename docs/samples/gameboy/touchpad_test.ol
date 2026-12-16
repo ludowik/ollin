@@ -29,12 +29,28 @@ for shape in [[420, 800], [390, 844], [800, 390], [844, 390], [1024, 768], [900,
     check("{name}: so are the two buttons", discInside(l.a, W, H) and discInside(l.b, W, H), true)
     check("{name}: the buttons do not overlap each other", apart(l.a, l.b), true)
     check("{name}: or the pad", apart(l.stick, l.a) and apart(l.stick, l.b), true)
+    check("{name}: there is a button for each of the eight names", #l.strip, #STRIP + #UPPER)
+    var top = H
+    var inAll = true
+    for b in l.strip do
+        inAll = inAll and inside(b.rect, W, H)
+        top = math.min(top, b.rect.y)
+    end
     var strip = l.strip[1].rect
-    var last = l.strip[#l.strip].rect
-    check("{name}: the row of buttons is in the area, at the foot", inside(strip, W, H) and inside(last, W, H) and strip.y > H / 2, true)
-    check("{name}: the picture does not run into the row of buttons", l.pic.y + l.pic.h <= strip.y + 0.001, true)
-    check("{name}: the pad is clear of the row of buttons", l.stick.y + l.stick.r <= strip.y + 0.001, true)
-    check("{name}: and the buttons too", l.a.y + l.a.r <= strip.y + 0.001 and l.b.y + l.b.r <= strip.y + 0.001, true)
+    check("{name}: the buttons are in the area, the first row at the foot", inAll and strip.y > H / 2, true)
+    check("{name}: the second row is right above the first", l.strip[#STRIP + 1].rect.y + l.strip[#STRIP + 1].rect.h <= strip.y + 0.001, true)
+    var overlap = false
+    for i = 1, #l.strip do
+        for j = i + 1, #l.strip do
+            var p = l.strip[i].rect
+            var q = l.strip[j].rect
+            overlap = overlap or (p.x < q.x + q.w and q.x < p.x + p.w and p.y < q.y + q.h and q.y < p.y + p.h)
+        end
+    end
+    check("{name}: no two buttons overlap", overlap, false)
+    check("{name}: the picture does not run into the buttons", l.pic.y + l.pic.h <= top + 0.001, true)
+    check("{name}: the pad is clear of the buttons", l.stick.y + l.stick.r <= top + 0.001, true)
+    check("{name}: and the round buttons too", l.a.y + l.a.r <= top + 0.001 and l.b.y + l.b.r <= top + 0.001, true)
     check("{name}: the pad is big enough to use", l.stick.r >= 40 or l.landscape, true)
 end
 W = 420
@@ -80,15 +96,35 @@ padRelease(1)
 padRelease(3)
 check("nothing held", touchMask, 0)
 
-var select = l.strip[4].rect
-var start = l.strip[5].rect
+func buttonRect(name)
+    for b in padLayout().strip do
+        if b.name == name then
+            return b.rect
+        end
+    end
+    return nil
+end
+
+var select = buttonRect("SELECT")
+var start = buttonRect("START")
 check("a press on Select holds it", padPress(4, select.x + 3, select.y + 3) == nil and touchMask == PAD_SELECT, true)
 padPress(5, start.x + 3, start.y + 3)
 check("and on Start, together", touchMask, PAD_SELECT | PAD_START)
 padRelease(4)
 padRelease(5)
-check("a press on a button of the program is given back", padPress(6, l.strip[1].rect.x + 3, l.strip[1].rect.y + 3), "MENU")
-check("and holds nothing", touchMask, 0)
+for name in ["MENU", LOAD_BUTTON, SAVE_BUTTON, "PAUSE", "RESET"] do
+    var r = buttonRect(name)
+    check("a press on {name} is given back", padPress(6, r.x + 3, r.y + 3), name)
+    check("and holds nothing", touchMask == 0 and not touchFast, true)
+end
+var fastKey = buttonRect("FAST")
+check("a press on fast forward is not given back: it is held", padPress(9, fastKey.x + 3, fastKey.y + 3), nil)
+check("while the finger is on it fast forward is on", touchFast, true)
+padMove(9, l.a.x, l.a.y)
+check("a finger that slides from it onto A does not press A", touchMask & PAD_A, 0)
+check("and goes on holding fast forward", touchFast, true)
+padRelease(9)
+check("lifted, it ends", touchFast, false)
 check("a press where nothing is does nothing", padPress(7, 3, l.pic.y + 3), nil)
 padPress(8, l.a.x, l.a.y)
 padReset()

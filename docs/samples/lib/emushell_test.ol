@@ -228,6 +228,11 @@ problem = nil
 ## ── One image ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 check("the budget is the time that went by", frameBudget(100000) <= 1000, true)
 check("and at most what is allowed", frameBudget(0), 0)
+deltaTime = 0.001
+check("a faster rate multiplies the time that went by", frameBudget(100000, 4), 4 * frameBudget(100000))
+deltaTime = 1
+check("and the most allowed, times the rate too", frameBudget(10, 4), 40)
+deltaTime = 0
 global after = 0
 afterRun = func() after += 1 end
 runMachine(40)
@@ -256,12 +261,28 @@ check("it keeps the machine", kept, 1)
 check("and says it", notice, "snapshot kept - F9 goes back to it")
 check("F9 goes back", snapshotKey("f9"), true)
 check("and says it too", notice, "back to the snapshot")
+saveLabel = "SAVE"
+loadLabel = "LOAD"
+touchSeen = false
+snapshotKey("f8")
+check("on a keyboard the notice names the keys", notice, "snapshot kept - F9 goes back to it")
+touchSeen = true
+snapshotKey("f8")
+check("on a touch screen it names the buttons", notice, "snapshot kept - LOAD goes back to it")
+have = false
+snapshotKey("f9")
+check("and so does the refusal", notice, "no snapshot yet - SAVE takes one")
+check("the SAVE button keeps a snapshot", shellButton("SAVE"), true)
+check("and F8 is no longer a button", shellButton("F8"), false)
+saveLabel = "F8"
+loadLabel = "F9"
+touchSeen = false
 
 ## ── The buttons of the screen ────────────────────────────────────────────────────────────────────────────────────────────────
 check("a button that is not the shell's is left to the program", shellButton("KBD"), false)
 check("and so is no button at all", shellButton(nil), false)
 check("F8 is the shell's", shellButton("F8"), true)
-check("it keeps the machine", kept, 2)
+check("it keeps the machine", kept, 5)
 check("F9 is the shell's", shellButton("F9"), true)
 check("it goes back", notice, "back to the snapshot")
 inMenu = false

@@ -75,10 +75,22 @@ end
 
 ## ── Snapshots ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
+global saveLabel = "F8"         ## what the screen's button that keeps a snapshot says (and answers to): a program whose buttons are words sets "SAVE"
+global loadLabel = "F9"         ## and the one that goes back to it, "LOAD"
+
+## What the notices call the two actions: the keys, unless the program is played with its buttons, which say what they are called.
+func saveWord()
+    return touchSeen and saveLabel or "F8"
+end
+
+func loadWord()
+    return touchSeen and loadLabel or "F9"
+end
+
 ## Keeps the machine as it is, with a word on the screen.
 func takeSnapshot()
     snapshotSave()
-    showNotice("snapshot kept - F9 goes back to it")
+    showNotice("snapshot kept - " + loadWord() + " goes back to it")
 end
 
 ## Puts the kept snapshot back, or says there is none.
@@ -86,17 +98,17 @@ func goBackToSnapshot()
     if snapshotLoad() then
         showNotice("back to the snapshot")
     else
-        showNotice("no snapshot yet - F8 takes one")
+        showNotice("no snapshot yet - " + saveWord() + " takes one")
     end
 end
 
-## A button of the screen that every emulator has: MENU, F8 (keep a snapshot) and F9 (go back to it); whether `name` was one of them.
+## A button of the screen that every emulator has: MENU, the one that keeps a snapshot and the one that goes back to it; whether `name` was one of them.
 func shellButton(name)
     if name == "MENU" then
         backToMenu()
-    elseif name == "F8" then
+    elseif name == saveLabel then
         takeSnapshot()
-    elseif name == "F9" then
+    elseif name == loadLabel then
         goBackToSnapshot()
     else
         return false
@@ -318,9 +330,10 @@ end
 
 ## ── The machine ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-## The cycles to run in this image of the host: the time that went by, but no more than `most`, so that a slower machine plays in slow motion instead of freezing.
-func frameBudget(most)
-    return math.min(math.floor(CPU_HZ * deltaTime), most)
+## The cycles to run in this image of the host: the time that went by, but no more than `most`, so that a slower machine plays in slow motion instead of freezing. A machine
+## made to go `rate` times as fast has `rate` times as many of both.
+func frameBudget(most, rate = 1)
+    return math.min(math.floor(CPU_HZ * deltaTime * rate), most * rate)
 end
 
 ## One image of the machine, under the speed meter. An error stops it and is shown.

@@ -28,7 +28,7 @@ games' tricks need it: a register written in the middle of a line takes effect a
 the maker's boot program (which is not ours to ship): the machine starts as that program leaves it (the processor at 0100 with its registers, the chips with theirs), after a picture of the name "Ollin" sliding down the screen and a two-note chime,
 which any key or touch skips and the last line of the menu turns off for good.
 
-**A cartridge's battery RAM is kept** in the store under the file name (`session.ol`: at most once in two seconds while a game writes it) and put back at the next power-on. A snapshot (F8, and F9 to go back to it) is the whole
+**A cartridge's battery RAM is kept** in the store under the file name (`session.ol`: at most once in two seconds while a game writes it) and put back at the next power-on. A snapshot (F8, and F9 to go back to it; the buttons SAVE and LOAD on a touch screen) is the whole
 console at the moment, taken where the picture chip is steady (a snapshot asked for in the middle of a line is taken a few dots later), kept under the cartridge's file name, and trusted only when `machineStateValid` accepts it.
 
 ## What is checked

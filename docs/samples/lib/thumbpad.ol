@@ -13,12 +13,17 @@ global fingers = {}             ## finger -> what it holds: ["stick", dx, dy] fo
 
 ## Where the shared parts go, for the area as it is: upright, the picture is at the top at the full width (less, when the controls need `zoneLeast` pixels under it) and the
 ## controls fill what is under it; held sideways, the picture is as large as the height allows, in the middle, and the controls sit over its lower corners. Either way the row of
-## `stripCount` buttons is at the foot, above the home bar. Gives the picture (x, y, w, h and the scale of a pixel), the joystick (centre and radius), the cells of the row,
-## the radius `r` of a round button and the margins `left` and `right`, `cy` being the height the controls are centred on.
-func thumbLayout(picW, picH, stripCount, zoneLeast)
+## `stripCount` buttons is at the foot, above the home bar, and a program that has more buttons than one row holds asks for a second row, `upperCount` buttons, right above it.
+## Gives the picture (x, y, w, h and the scale of a pixel), the joystick (centre and radius), the cells of the foot row (`cells`) and of the upper one (`upper`, nil when none was
+## asked for), the radius `r` of a round button and the margins `left` and `right`, `cy` being the height the controls are centred on.
+func thumbLayout(picW, picH, stripCount, zoneLeast, upperCount = nil)
     var room = visibleH()
     var sh = math.clamp(math.min(W, room) * 0.09, 32, 46)
-    var stripTop = room - sh
+    var rows = 1
+    if upperCount <> nil then
+        rows = 2
+    end
+    var stripTop = room - sh * rows
     var landscape = W >= stripTop * 1.25
     var s = math.min(W / picW, stripTop / picH)
     if not landscape and zoneLeast <> nil then
@@ -43,8 +48,13 @@ func thumbLayout(picW, picH, stripCount, zoneLeast)
         R = math.clamp(math.min(zoneH * 0.42, W * 0.2), 24, 110)
         cy = zoneTop + zoneH / 2
     end
+    var rowW = W - safeLeft() - safeRight() - 8
+    var upper = nil
+    if upperCount <> nil then
+        upper = rowOf(safeLeft() + 4, stripTop + 2, rowW, sh - 4, upperCount, 6)
+    end
     return {landscape: landscape, pic: {x: (W - pw) / 2, y: py, w: pw, h: ph, s: s}, stick: {x: left + R * 1.1, y: cy, r: R}, r: R * 0.62, left: left, right: right, cy: cy,
-        cells: rowOf(safeLeft() + 4, stripTop + 2, W - safeLeft() - safeRight() - 8, sh - 4, stripCount, 6)}
+        cells: rowOf(safeLeft() + 4, stripTop + sh * (rows - 1) + 2, rowW, sh - 4, stripCount, 6), upper: upper}
 end
 
 func inCircle(x, y, c)

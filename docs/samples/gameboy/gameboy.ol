@@ -10,6 +10,7 @@ import "../lib/area.ol"
 import "../lib/touchkeys.ol"
 
 const MAX_CYCLES_PER_FRAME = 140000     ## what one frame of the host may run (two frames of the console): a slower machine plays in slow motion
+const FAST_RATE = 4             ## fast forward: the machine runs this many times as fast as the real one, and without sound
 
 global audioOut = nil
 const BOOT_MAX_DT = 0.05        ## the boot picture's clock does not jump by more than this in an image (a slow load must not end it, or pour its chime into the stream at once)
@@ -17,7 +18,10 @@ const BOOT_MAX_DT = 0.05        ## the boot picture's clock does not jump by mor
 ## What the host's keys hold: [key, button].
 const HOST_KEYS = [["right", PAD_RIGHT], ["left", PAD_LEFT], ["up", PAD_UP], ["down", PAD_DOWN], ["x", PAD_A], ["z", PAD_B], ["backspace", PAD_SELECT], ["return", PAD_START]]
 
-const HOST_KEY_NAMES = ["right", "left", "up", "down", "x", "z", "backspace", "return"]
+## The keys the player holds: those of the buttons, and the one of fast forward.
+const HOST_KEY_NAMES = ["right", "left", "up", "down", "x", "z", "backspace", "return", "f"]
+
+global fast = false             ## fast forward is on: a finger on its button or its key held
 
 ## Starts the entry `i` of the menu from power-on, or turns the setting over when it is the setting.
 func startProgram(i)
@@ -29,6 +33,7 @@ func startProgram(i)
         powerOn(file.read(entries[i][2]), snapshotName(entries[i]))
         padReset()
         machineButtons(0)
+        paused = false
         skipBoot()
         if bootWanted() then
             bootStart()
@@ -36,11 +41,46 @@ func startProgram(i)
     end)
 end
 
+## The cartridge that is in goes through power-on again, as when it was chosen: what it kept in its RAM is kept, the rest begins anew.
+func restart()
+    startProgram(choice)
+    showNotice("started over")
+end
+
+func togglePause()
+    paused = not paused
+end
+
+## The keys of the program that are not a button of the console, once the machine runs: whether `key` was one of them.
+func gameKey(key)
+    if key == "p" then
+        togglePause()
+    elseif key == "r" then
+        restart()
+    else
+        return false
+    end
+    return true
+end
+
+## The buttons of the screen that are not the console's: the shell's (menu, snapshots) and the program's own.
+func programButton(name)
+    if shellButton(name) then
+        return
+    end
+    if name == "PAUSE" then
+        togglePause()
+    elseif name == "RESET" then
+        restart()
+    end
+end
+
 ## F9: the snapshot is put back.
 func goBack()
     if not quickLoad() then
         return false
     end
+    paused = false
     padReset()
     bootSkip()
     return true
@@ -53,6 +93,8 @@ func setup()
     onActivate = startProgram
     snapshotSave = quickSave
     snapshotLoad = goBack
+    saveLabel = SAVE_BUTTON
+    loadLabel = LOAD_BUTTON
     entries = menuEntries()
     choice = 1
     chooseTitle("Tetris")
@@ -61,7 +103,11 @@ func setup()
     audioOut = sound.stream(APU_RATE)
     audioOut.start()
     afterRun = func()
-        machineAudio(audioOut)
+        if fast then
+            machineSilence()
+        else
+            machineAudio(audioOut)
+        end
     end
 end
 
@@ -76,8 +122,10 @@ func skipBoot()
     ignoreHeldKeys()
 end
 
-## Once a frame: the buttons are what the host's keys and the fingers hold together. Opposite directions cannot be held on the console, and the game does not get them.
+## Once a frame: the buttons are what the host's keys and the fingers hold together, and fast forward is on while its button or its key is down. Opposite directions cannot be held
+## on the console, and the game does not get them.
 func buttonsTick()
+    fast = touchFast or hostKeyHeld("f")
     var mask = touchMask
     for k in HOST_KEYS do
         if hostKeyHeld(k[1]) then
@@ -106,8 +154,14 @@ func update()
         end
         return
     end
+    if paused then
+        return
+    end
     buttonsTick()
-    runMachine(frameBudget(MAX_CYCLES_PER_FRAME))
+    runMachine(frameBudget(MAX_CYCLES_PER_FRAME, fast and FAST_RATE or 1))
+    if fast then
+        speedReset()
+    end
     keepRam(deltaTime)
 end
 
@@ -136,11 +190,15 @@ func draw()
     else
         image.draw(vidImage, x, y, w, h)
     end
+    if paused then
+        label("PAUSED", x + w / 2, y + h / 2, 22, Color(1, 1, 1, 0.85), "center")
+    end
     drawPad()
     drawSpeed(W - 4)
     drawNotice(y, Color(1, 0.8, 0.2))
     if not touchSeen and elapsedTime < 8 then
-        label("arrows move, x is A, z is B, return is start, backspace is select; tab is the menu", CX, H - 16, 13, Color(1, 0.5), "center")
+        label("arrows move, x is A, z is B, return is start, backspace is select; tab is the menu", CX, H - 32, 13, Color(1, 0.5), "center")
+        label("p pauses, r starts over, f held goes fast, F8 keeps a snapshot, F9 goes back to it", CX, H - 14, 13, Color(1, 0.5), "center")
     end
 end
 
@@ -157,7 +215,7 @@ func press(id, x, y)
             hit = padHit(x, y)
         end
         if hit <> nil and hit[1] == "strip" and STRIP_MASK[hit[2]] == nil then
-            shellButton(hit[2])
+            programButton(hit[2])
         else
             skipBoot()
         end
@@ -165,7 +223,7 @@ func press(id, x, y)
     end
     var button = padPress(id, x, y)
     if button <> nil then
-        shellButton(button)
+        programButton(button)
     end
 end
 
@@ -176,6 +234,9 @@ end
 func keyboard.pressed(key)
     if bootShowing() and playing() and key <> "tab" and key <> "f8" and key <> "f9" then
         skipBoot()
+        return
+    end
+    if playing() and gameKey(key) then
         return
     end
     if not menuKey(key, ["tab"]) then
