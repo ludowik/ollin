@@ -17,7 +17,6 @@ const INK = Color(0.05)
 
 global romBytes = nil
 global vidImage = nil
-global touchSeen = false
 global vidLines = 0                 ## the lines of the picture that `vidImage` holds: the 192 of the ROM's 24 rows, or more when the program draws more
 global shiftLatched = false         ## SHIFT of the touch keyboard was touched: the next key goes with it
 global holding = {}                 ## finger -> [key name, whether SHIFT goes with it]
@@ -293,19 +292,5 @@ func keyboard.typed(text)
     end
 end
 
-func mouse.pressed(x, y)
-    press("mouse", x, y)
-end
-
-func mouse.released(x, y)
-    release("mouse")
-end
-
-func touch.pressed(id, x, y)
-    touchSeen = true
-    press(id, x, y)
-end
-
-func touch.released(id, x, y)
-    release(id)
-end
+## The mouse and the fingers (lib/emushell.ol): installed once the functions above exist.
+followScreenPointers(press, release, nil)

@@ -139,6 +139,73 @@ check("with the reason", problem, "no power")
 problem = nil
 inMenu = true
 
+## ── The mouse and the fingers ───────────────────────────────────────────────────────────────────────────────────────────────
+mouse = {}
+touch = {}
+global pressed = []
+global moved = []
+global released = []
+func onPress(id, x, y)
+    pressed.push("{id}@{x},{y}")
+end
+func onRelease(id)
+    released.push("{id}")
+end
+func onMove(id, x, y)
+    moved.push("{id}@{x},{y}")
+end
+followScreenPointers(onPress, onRelease, onMove)
+check("the callbacks are installed", mouse.pressed <> nil and touch.pressed <> nil and mouse.scrolled <> nil, true)
+
+backToMenu()
+changedAt = -5
+touchSeen = false
+choice = 1
+touch.pressed(0, 10, 20)
+check("a touch is noted, and 0 is a finger", touchSeen, true)
+check("on the menu the press is the menu's, not the program's", #pressed, 0)
+check("it may be the start of a scroll", menuDrag.id, 0)
+touch.released(0, 10, 20)
+check("the program is told of the lift", released.join(","), "0")
+check("and the lift ends the scroll", menuDrag, nil)
+
+started = []
+inMenu = false
+touch.pressed("t", 30, 40)
+mouse.pressed(30, 40)
+check("a press while a program runs is the program's", pressed.join(" "), "t@30,40 mouse@30,40")
+touch.moved("t", 31, 41)
+mouse.moved(32, 42)
+check("a move is the program's too", moved.join(" "), "t@31,41 mouse@32,42")
+mouse.released(32, 42)
+check("the mouse's lift is told with its name", released.join(","), "0,mouse")
+
+followScreenPointers(onPress, onRelease, nil)
+mouse.moved(1, 1)
+touch.moved("t", 2, 2)
+check("a program that does not follow a finger is not called for a move", #moved, 2)
+
+backToMenu()
+changedAt = -5
+entries = [["A", "", ""], ["B", "", ""], ["C", "", ""]]
+mouse.scrolled(0, 0, 0, 1)
+check("the wheel on a list that fits does not move it", choiceScroll, 0)
+
+## ── The keys the host holds as a machine starts ──────────────────────────────────────────────────────────────────────────────
+global down = {space: true, z: false}
+keyboard = {isDown: func(name) return down[name] == true end}
+holdOffKeys(["space", "z"])
+check("a key that was down at the start is not the machine's", hostKeyHeld("space"), false)
+check("one that was not is, once it goes down", (func()
+    down.z = true
+    return hostKeyHeld("z")
+end)(), true)
+down.space = false
+check("a key let go stops being held over", hostKeyHeld("space"), false)
+down.space = true
+check("and is the machine's when it goes down again", hostKeyHeld("space"), true)
+keyboard = nil
+
 ## ── Files ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 global got = nil
 func keep(bytes)

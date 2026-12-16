@@ -16,7 +16,6 @@ const COLORS = [Color(0, 0, 0), Color(1, 0, 0), Color(0, 1, 0), Color(1, 1, 0), 
 global romBytes = nil
 global audioOut = nil
 global vidImage = nil
-global touchSeen = false
 global holding = {}                 ## finger -> the button it holds
 
 func keepRom(bytes)
@@ -240,19 +239,5 @@ func keyboard.typed(text)
     end
 end
 
-func mouse.pressed(x, y)
-    press("mouse", x, y)
-end
-
-func mouse.released(x, y)
-    release("mouse")
-end
-
-func touch.pressed(id, x, y)
-    touchSeen = true
-    press(id, x, y)
-end
-
-func touch.released(id, x, y)
-    release(id)
-end
+## The mouse and the fingers (lib/emushell.ol): installed once the functions above exist.
+followScreenPointers(press, release, nil)

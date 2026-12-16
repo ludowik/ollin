@@ -9,12 +9,12 @@
 
 import "../lib/gamekit.ol"
 import "../lib/joystick.ol"
+import "../lib/touchscreen.ol"
 
 global pad = Joystick()
 pad.floating = true             ## armed wherever a finger lands on the left half
 global padId = nil              ## the finger that holds the stick
 global holding = {}             ## finger -> the button it holds
-global touchSeen = false
 
 const BUTTON_COUNT = 4
 

@@ -9,6 +9,7 @@ import "video.ol"
 import "../lib/area.ol"
 import "../lib/touchkeys.ol"
 import "../lib/thumbpad.ol"
+import "../lib/touchscreen.ol"
 
 const STRIP = ["MENU", "F9", "F8", "SELECT", "START"]
 const STRIP_MASK = {SELECT: PAD_SELECT, START: PAD_START}      ## the buttons of the row that the console has: the others are the program's
@@ -16,7 +17,6 @@ const STRIP_MASK = {SELECT: PAD_SELECT, START: PAD_START}      ## the buttons of
 const BUTTON_RGB = [0.8, 0.2, 0.3]
 const ZONE_LEAST = 190         ## upright, the room under the picture for the pad and the buttons is at least this (less on a short area), even if the picture must be smaller than the width allows
 
-global touchSeen = false
 global touchMask = 0
 
 ## Where everything is, for the area as it is: the picture (x, y, w, h and the scale of a pixel), the direction pad (centre and radius), the A and B buttons (centre and
