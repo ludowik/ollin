@@ -158,39 +158,6 @@ func machineButtons(mask)
     padChanged(before)
 end
 
-## ── The transfer into sprite memory ────────────────────────────────────────────────────────────────────────────────────────────
-
-## What the transfer reads, whatever the processor can reach at that moment: the bus' own arrays.
-func dmaRead(a)
-    if a < 0x4000 then
-        return rom[a + romOffset0 + 1]
-    end
-    if a < 0x8000 then
-        return rom[a + romOffset1 + 1]
-    end
-    if a < 0xA000 then
-        return vram[a - 0x8000 + 1]
-    end
-    if a < 0xC000 then
-        return cartReadRam(a)
-    end
-    return wram[(a & 0x1FFF) + 1]
-end
-
-## The 160 bytes are copied at once, and the processor is held off the memory they use for as long as the real transfer takes: 160 machine cycles, from the second after the write.
-func dmaStart(v, t)
-    dmaReg = v
-    var src = v << 8
-    if src >= 0xE000 then
-        src -= 0x2000
-    end
-    for i = 0, 159 do
-        oam[i + 1] = dmaRead(src + i)
-    end
-    dmaFrom = t + 8
-    dmaUntil = t + 4 + 4 + 640
-end
-
 ## ── The registers FF00-FF7F ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
 func machineIoRead(a)
@@ -376,15 +343,15 @@ func machineRun(budget)
     return clockT - start
 end
 
-## Runs `budget` T-states like `machineRun`, calling `shown()` each time a frame of the video chip is complete, while its picture (`lcd`) is whole: the host draws it then,
-## whatever the end of its own image falls on.
+## Runs `budget` T-states like `machineRun`, calling `shown()` when a frame of the video chip is complete, while its picture (`lcd`) is whole: the host draws it then, whatever
+## the end of its own image falls on. A frame that another completes within the same budget is not shown, since it would be drawn over before anyone saw it.
 func machineRunShowing(budget, shown)
     var start = clockT
     var stop = start + budget
     while clockT < stop do
         var f = frames
         runLoop(stop, true)
-        if frames <> f then
+        if frames <> f and stop - clockT < FRAME_T then
             shown()
         end
     end

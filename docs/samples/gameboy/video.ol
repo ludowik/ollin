@@ -3,8 +3,8 @@
 
 import "../lib/gbppu.ol"
 
-const PIC_W = 160
-const PIC_H = 144
+const PIC_W = LCD_W
+const PIC_H = LCD_H
 
 const SHADE_COLOURS = [Color(224 / 255, 248 / 255, 208 / 255), Color(136 / 255, 192 / 255, 112 / 255), Color(52 / 255, 104 / 255, 86 / 255), Color(8 / 255, 24 / 255, 32 / 255)]
 
@@ -20,29 +20,33 @@ func paintBlank()
     gfx.rect(0, 0, PIC_W, PIC_H)
 end
 
-## The picture of `lcd` is drawn into the image: a rectangle for each run of equal shades of a row, in the order of the shades so that one colour is set once per run.
+## The picture of `lcd` is drawn into the image: a rectangle for each run of equal shades of a row (the lightest is the ground, already there), the fill set only when the shade changes.
 func renderLcd()
     if vidImage == nil then
         return
     end
     image.beginDraw(vidImage)
     paintBlank()
-    var at = 0
+    var shade = 0
+    var p = 1
     for y = 0, PIC_H - 1 do
-        var x = 0
-        while x < PIC_W do
-            var v = lcd[at + x + 1]
-            var e = x + 1
-            while e < PIC_W and lcd[at + e + 1] == v do
-                e += 1
+        var rowStart = p
+        var rowEnd = p + PIC_W
+        while p < rowEnd do
+            var v = lcd[p]
+            var first = p
+            p += 1
+            while p < rowEnd and lcd[p] == v do
+                p += 1
             end
             if v <> 0 then
-                gfx.fill(SHADE_COLOURS[v + 1])
-                gfx.rect(x, y, e - x, 1)
+                if v <> shade then
+                    gfx.fill(SHADE_COLOURS[v + 1])
+                    shade = v
+                end
+                gfx.rect(first - rowStart, y, p - first, 1)
             end
-            x = e
         end
-        at += PIC_W
     end
     image.endDraw()
 end

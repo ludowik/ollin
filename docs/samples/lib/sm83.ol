@@ -8,7 +8,7 @@
 ## indexes the array), so an opcode is decoded to a register by `rg[code + 1]`. The flags are the high nibble of F: Z 0x80, N 0x40, H 0x20, C 0x10.
 ##
 ## The bus is the machine's, and its file comes first: the core calls `read8(address)` and `write8(address, value)`, which are the machine's own. The interrupt
-## flags are `regIF` and `regIE`, the machine maps them to FF0F and FFFF.
+## flags are `regIF` and `regIE`; the bus maps IE to FFFF and the machine maps IF to FF0F.
 ##
 ## What is not modelled: the wake-up delay after a HALT, and the low-power state of STOP (it is a one-byte no-op).
 

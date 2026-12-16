@@ -240,7 +240,7 @@ func levelOf(ch)
     return (lfsr & 1) == 0 and chVol[4] or 0
 end
 
-## Moves a voice on by `n` T-states and gives the mean of its level over them.
+## Moves a square or the wave voice on by `n` T-states and gives the mean of its level over them (the noise voice has `advanceNoise`).
 func advanceVoice(ch, n)
     if not chOn[ch] then
         return 0.0
@@ -260,16 +260,7 @@ func advanceVoice(ch, n)
         timer -= dt
         if timer <= 0 then
             timer = period
-            if ch == 4 then
-                var nr43 = apuReg(0xFF22)
-                if (nr43 >> 4) < 14 then
-                    var x = (lfsr & 1) ~ ((lfsr >> 1) & 1)
-                    lfsr = (lfsr >> 1) | (x << 14)
-                    if (nr43 & 8) <> 0 then
-                        lfsr = (lfsr & 0x7FBF) | (x << 6)
-                    end
-                end
-            elseif ch == 3 then
+            if ch == 3 then
                 chPos[3] = (chPos[3] + 1) & 31
             else
                 chPos[ch] = (chPos[ch] + 1) & 7
@@ -280,19 +271,64 @@ func advanceVoice(ch, n)
     return acc / n
 end
 
+## The noise voice moved on by `n` T-states: the mean of its level over them. The same walk as `advanceVoice`, with what does not change over `n` read once and the level
+## worked out inline (the shifting register steps thousands of times a frame at the shortest periods, which makes this the dearest of the voices).
+func advanceNoise(n)
+    var r = apuRegs[0x13]
+    var divisor = (r & 7) * 16
+    if divisor == 0 then
+        divisor = 8
+    end
+    var period = divisor << (r >> 4)
+    var stepping = (r >> 4) < 14
+    var narrow = (r & 8) <> 0
+    var timer = chTimer[4]
+    var state = lfsr
+    var zero = 0
+    var left = n
+    while left > 0 do
+        var dt = math.min(left, timer)
+        if (state & 1) == 0 then
+            zero += dt
+        end
+        left -= dt
+        timer -= dt
+        if timer <= 0 then
+            timer = period
+            if stepping then
+                var x = (state & 1) ~ ((state >> 1) & 1)
+                state = (state >> 1) | (x << 14)
+                if narrow then
+                    state = (state & 0x7FBF) | (x << 6)
+                end
+            end
+        end
+    end
+    lfsr = state
+    chTimer[4] = timer
+    return chVol[4] * zero / n
+end
+
 func mixSample()
-    var nr50 = apuReg(0xFF24)
-    var nr51 = apuReg(0xFF25)
+    var nr50 = apuRegs[0x15]
+    var nr51 = apuRegs[0x16]
     var left = 0.0
     var right = 0.0
     for ch = 1, 4 do
-        var v = advanceVoice(ch, APU_CYCLES_PER_SAMPLE)
-        if v <> 0.0 then
-            if (nr51 & (0x10 << (ch - 1))) <> 0 then
-                left += v
+        if chOn[ch] then
+            var v = 0.0
+            if ch == 4 then
+                v = advanceNoise(APU_CYCLES_PER_SAMPLE)
+            else
+                v = advanceVoice(ch, APU_CYCLES_PER_SAMPLE)
             end
-            if (nr51 & (1 << (ch - 1))) <> 0 then
-                right += v
+            if v <> 0.0 then
+                if (nr51 & (0x10 << (ch - 1))) <> 0 then
+                    left += v
+                end
+                if (nr51 & (1 << (ch - 1))) <> 0 then
+                    right += v
+                end
             end
         end
     end
