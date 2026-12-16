@@ -9,11 +9,11 @@ import "video.ol"
 import "../lib/area.ol"
 import "../lib/touchkeys.ol"
 import "../lib/thumbpad.ol"
+import "../lib/touchscreen.ol"
 
 const PAD_KEYS = [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], ["*", "0", "#"]]
 const STRIP = ["MENU", "F9", "F8", "KEYPAD"]
 
-global touchSeen = false
 global keypadOpen = false
 global touchDirs = 0
 global touchFire = false

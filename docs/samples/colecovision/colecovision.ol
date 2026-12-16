@@ -23,6 +23,7 @@ const BOOT_SPEED = 16           ## the BIOS shows its title for twelve seconds o
 
 const HOST_DIRS = [["up", 1], ["right", 2], ["down", 4], ["left", 8]]
 const HOST_DIGITS = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
+const HOST_KEY_NAMES = ["up", "right", "down", "left", "space", "z", "x", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
 
 func keepBios(bytes)
     biosBytes = bytes
@@ -35,6 +36,7 @@ func startProgram(i)
         powerOn(biosBytes, file.read(entries[i][2]))
         quickOpen(snapshotName(entries[i]))
         padReset()
+        holdOffKeys(HOST_KEY_NAMES)
     end)
 end
 
@@ -75,16 +77,16 @@ end
 func controllersTick()
     var dirs = touchDirs
     for d in HOST_DIRS do
-        if hostKeyDown(d[1]) then
+        if hostKeyHeld(d[1]) then
             dirs = dirs | d[2]
         end
     end
     padDirs[1] = dirs
-    padFire[1] = touchFire or hostKeyDown("space") or hostKeyDown("z")
-    padArm[1] = touchArm or hostKeyDown("x")
+    padFire[1] = touchFire or hostKeyHeld("space") or hostKeyHeld("z")
+    padArm[1] = touchArm or hostKeyHeld("x")
     var key = touchKey
     for digit in HOST_DIGITS do
-        if hostKeyDown(digit) then
+        if hostKeyHeld(digit) then
             key = digit
         end
     end
@@ -144,11 +146,8 @@ end
 
 ## ── The inputs ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-## A press: on the menu it may be the start of a scroll, which a release without movement turns into a tap; the program's own buttons act, and the rest is what the fingers hold.
+## A press the menu did not take: the program's own buttons act, and the rest is what the fingers hold.
 func press(id, x, y)
-    if menuPressDown(id, x, y) then
-        return
-    end
     if menuTap(x, y) then
         return
     end
@@ -164,7 +163,6 @@ end
 
 func release(id)
     padRelease(id)
-    menuLift(id)
 end
 
 func keyboard.pressed(key)
@@ -183,33 +181,5 @@ func keyboard.typed(text)
     end
 end
 
-func mouse.scrolled(x, y, dx, dy)
-    menuWheel(dy)
-end
-
-func mouse.pressed(x, y)
-    press("mouse", x, y)
-end
-
-func mouse.moved(x, y)
-    padMove("mouse", x, y)
-    menuDragTo("mouse", y)
-end
-
-func mouse.released(x, y)
-    release("mouse")
-end
-
-func touch.pressed(id, x, y)
-    touchSeen = true
-    press(id, x, y)
-end
-
-func touch.moved(id, x, y)
-    padMove(id, x, y)
-    menuDragTo(id, y)
-end
-
-func touch.released(id, x, y)
-    release(id)
-end
+## The mouse and the fingers (lib/emushell.ol): installed once the functions above exist.
+followScreenPointers(press, release, padMove)

@@ -1,6 +1,6 @@
 ## What the program of an emulator (the Spectrum, the Oric, the ZX81, the Vectrex, the ColecoVision, the Game Boy) has in common with the others: the list of what can be started and the choice in it, the screen of
-## an error, the way back to the menu, the key and the touch that act on them, a short message over the picture, and one image of the machine run under
-## the speed meter. What a machine adds is its picture, its keys, and what starting an entry does.
+## an error, the way back to the menu, the key and the touch that act on them (the mouse and the fingers, `followScreenPointers`, and the keys the host held as the machine
+## began, `holdOffKeys`), a short message over the picture, and one image of the machine run under the speed meter. What a machine adds is its picture, its keys, and what starting an entry does.
 ##
 ## The machine's files give three names, which are the same for all of them: `runSession(budget)` runs one image, `CPU_HZ` is its clock and `totalCycles`
 ## counts it. The program gives `onActivate`, the function that starts an entry of the menu, and `afterRun` if it has something to do in the time of an
@@ -9,6 +9,7 @@
 import "choices.ol"
 import "gamekit.ol"
 import "speedmeter.ol"
+import "touchscreen.ol"
 
 const NOTICE_SECONDS = 3
 
@@ -251,9 +252,68 @@ func startGuarded(begin)
     changedAt = elapsedTime
 end
 
+## The mouse and the fingers. A program gives `press(id, x, y)`, `release(id)` and, if it follows a finger, `move(id, x, y)` (nil if not), and calls this once in `setup()`: the menu
+## takes its share of each gesture first (the press that starts a scroll, the drag, the lift that is a tap, the wheel), the rest goes to the program, and a touch is noted in
+## `touchSeen`. The callbacks are installed by a function and not declared here, since `mouse` is nil where there is no screen and a test must be able to import this file. A
+## finger on a single point also comes as the mouse, in the same frame: the program's gestures must not mind getting both.
+func followScreenPointers(press, release, move)
+    mouse.pressed = func(x, y)
+        if not menuPressDown("mouse", x, y) then
+            press("mouse", x, y)
+        end
+    end
+    mouse.moved = func(x, y)
+        if move <> nil then
+            move("mouse", x, y)
+        end
+        menuDragTo("mouse", y)
+    end
+    mouse.released = func(x, y)
+        release("mouse")
+        menuLift("mouse")
+    end
+    mouse.scrolled = func(x, y, dx, dy)
+        menuWheel(dy)
+    end
+    touch.pressed = func(id, x, y)
+        touchSeen = true
+        if not menuPressDown(id, x, y) then
+            press(id, x, y)
+        end
+    end
+    touch.moved = func(id, x, y)
+        if move <> nil then
+            move(id, x, y)
+        end
+        menuDragTo(id, y)
+    end
+    touch.released = func(id, x, y)
+        release(id)
+        menuLift(id)
+    end
+end
+
 ## Whether the host's keyboard holds the key `name` (nil in a build without one).
 func hostKeyDown(name)
     return keyboard and keyboard.isDown and keyboard.isDown(name)
+end
+
+## The keys the host holds as a program starts (the one that chose the entry in the menu) are not the machine's until they have been let go: `holdOffKeys` notes them and
+## `hostKeyHeld` answers for a key of the machine, `names` being the keys it reads.
+global heldOver = {}            ## key -> whether it was down when the machine began and has not been let go since
+
+func holdOffKeys(names)
+    for name in names do
+        heldOver[name] = hostKeyDown(name)
+    end
+end
+
+func hostKeyHeld(name)
+    if not hostKeyDown(name) then
+        heldOver[name] = false
+        return false
+    end
+    return not heldOver[name]
 end
 
 ## ── The machine ──────────────────────────────────────────────────────────────────────────────────────────────────────────────

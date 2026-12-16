@@ -14,7 +14,6 @@ const BOOT_CYCLES = 500000              ## while the machine boots, which takes 
 global romBytes = nil
 global audioOut = nil
 global vidImage = nil
-global touchSeen = false
 global capsLatched = false          ## CAPS SHIFT of the touch keyboard was touched: the next key goes with it
 global symLatched = false           ## and SYMBOL SHIFT
 global holding = {}                 ## finger -> [key name, whether CAPS SHIFT goes with it, whether SYMBOL SHIFT does]
@@ -288,19 +287,5 @@ func keyboard.typed(text)
     end
 end
 
-func mouse.pressed(x, y)
-    press("mouse", x, y)
-end
-
-func mouse.released(x, y)
-    release("mouse")
-end
-
-func touch.pressed(id, x, y)
-    touchSeen = true
-    press(id, x, y)
-end
-
-func touch.released(id, x, y)
-    release(id)
-end
+## The mouse and the fingers (lib/emushell.ol): installed once the functions above exist.
+followScreenPointers(press, release, nil)

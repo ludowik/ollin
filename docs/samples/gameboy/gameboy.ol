@@ -12,11 +12,12 @@ import "../lib/touchkeys.ol"
 const MAX_CYCLES_PER_FRAME = 140000     ## what one frame of the host may run (two frames of the console): a slower machine plays in slow motion
 
 global audioOut = nil
-global heldOver = {}            ## key -> whether it was down when the game began and has not been let go since
 const BOOT_MAX_DT = 0.05        ## the boot picture's clock does not jump by more than this in an image (a slow load must not end it, or pour its chime into the stream at once)
 
 ## What the host's keys hold: [key, button].
 const HOST_KEYS = [["right", PAD_RIGHT], ["left", PAD_LEFT], ["up", PAD_UP], ["down", PAD_DOWN], ["x", PAD_A], ["z", PAD_B], ["backspace", PAD_SELECT], ["return", PAD_START]]
+
+const HOST_KEY_NAMES = ["right", "left", "up", "down", "x", "z", "backspace", "return"]
 
 ## Starts the entry `i` of the menu from power-on, or turns the setting over when it is the setting.
 func startProgram(i)
@@ -66,9 +67,7 @@ end
 
 ## The keys that are down now are not the game's until they have been let go: the one that started the cartridge or ended the boot picture is still down when the game begins.
 func ignoreHeldKeys()
-    for k in HOST_KEYS do
-        heldOver[k[1]] = hostKeyDown(k[1])
-    end
+    holdOffKeys(HOST_KEY_NAMES)
 end
 
 ## The boot picture ends (or never began) and the game begins, with the keys that are down not yet its own.
@@ -81,9 +80,7 @@ end
 func buttonsTick()
     var mask = touchMask
     for k in HOST_KEYS do
-        if not hostKeyDown(k[1]) then
-            heldOver[k[1]] = false
-        elseif not heldOver[k[1]] then
+        if hostKeyHeld(k[1]) then
             mask = mask | k[2]
         end
     end
@@ -149,12 +146,8 @@ end
 
 ## ── The inputs ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-## A press: on the menu it may be the start of a scroll, which a release without movement turns into a tap; the boot picture is skipped; the program's own buttons act, and
-## the rest is what the fingers hold.
+## A press the menu did not take: the boot picture is skipped; the program's own buttons act, and the rest is what the fingers hold.
 func press(id, x, y)
-    if menuPressDown(id, x, y) then
-        return
-    end
     if menuTap(x, y) then
         return
     end
@@ -178,7 +171,6 @@ end
 
 func release(id)
     padRelease(id)
-    menuLift(id)
 end
 
 func keyboard.pressed(key)
@@ -198,33 +190,5 @@ func keyboard.typed(text)
     end
 end
 
-func mouse.scrolled(x, y, dx, dy)
-    menuWheel(dy)
-end
-
-func mouse.pressed(x, y)
-    press("mouse", x, y)
-end
-
-func mouse.moved(x, y)
-    padMove("mouse", x, y)
-    menuDragTo("mouse", y)
-end
-
-func mouse.released(x, y)
-    release("mouse")
-end
-
-func touch.pressed(id, x, y)
-    touchSeen = true
-    press(id, x, y)
-end
-
-func touch.moved(id, x, y)
-    padMove(id, x, y)
-    menuDragTo(id, y)
-end
-
-func touch.released(id, x, y)
-    release(id)
-end
+## The mouse and the fingers (lib/emushell.ol): installed once the functions above exist.
+followScreenPointers(press, release, padMove)
