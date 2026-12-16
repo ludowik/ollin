@@ -45,4 +45,13 @@ var side = thumbLayout(160, 144, 5, 400)
 check("sideways, the picture keeps its place in the middle whatever the zone asked", math.abs(side.pic.x + side.pic.w / 2 - W / 2) < 0.001, true)
 check("and the joystick is on the left, the buttons' margin on the right", side.stick.x < W / 2 and side.right > W / 2, true)
 
+W = 420
+H = 800
+var two = thumbLayout(160, 144, 2, nil, 6)
+check("a second row has a cell for each of its buttons", #two.upper, 6)
+check("and the foot row keeps its own", #two.cells, 2)
+check("the second row is right above the foot row", two.upper[1].y + two.upper[1].h <= two.cells[1].y, true)
+check("and both are in the area", two.upper[1].y >= 0 and two.cells[1].y + two.cells[1].h <= H, true)
+check("without it there is no second row", thumbLayout(160, 144, 2, nil).upper, nil)
+
 print("thumbpad: ALL GREEN")
