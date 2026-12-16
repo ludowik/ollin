@@ -14,15 +14,13 @@ class Compiler : public StmtVisitor, public ExprVisitor {
 
   private:
     Chunk chunk;
-    // One frame per enclosing construct a `break` or a `continue` could target, innermost last.
-    // Beyond the jumps to patch, a frame records WHERE it was opened, which is what lets the two
-    // statements be refused instead of jumping somewhere absurd: `func_depth` catches a break
-    // written inside a lambda, whose jump would land in the enclosing FUNCTION's code, and
-    // `is_switch` catches a break inside a switch, which is silently not the loop's.
+    // One frame per enclosing LOOP a `break` or a `continue` could target, innermost last (a
+    // switch opens none). A frame records the try depth where it was opened, and each function
+    // owns its own frames, so a break written inside a lambda finds none and is refused instead
+    // of jumping into the enclosing function's code.
     struct JumpTargets {
         std::vector<size_t> patches;
-        int try_depth = 0;      // active try blocks when opened: a jump out of one must pop it
-        bool is_switch = false; // only ever true for break: a switch does not catch continue
+        int try_depth = 0; // active try blocks when opened: a jump out of one must pop it
     };
     int try_depth_ = 0; // try bodies being compiled, the catch bodies excluded
     void check_jump_scope(const Stmt& s, const std::vector<JumpTargets>& frames, const char* what);

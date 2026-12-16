@@ -22,9 +22,9 @@ else
 end
 assert(ec == 2)
 
-## A switch does not catch a `continue`: it reaches the enclosing loop. Only `break` is refused
-## inside a switch (test_errors.sh), a case not falling through — so the two statements are
-## deliberately asymmetric, and this pins the half that still works.
+## A switch catches neither `continue` nor `break`: a case does not fall through, so both can only
+## mean the enclosing loop. (`break` used to be refused inside a switch, and before that the switch
+## captured it, the loop carrying on silently.)
 var sw_cont = ""
 for i = 1, 4 do
     switch i
@@ -35,7 +35,65 @@ for i = 1, 4 do
 end
 assert(sw_cont == "14")
 
-## A loop nested INSIDE a switch arm keeps its own break: the refusal above must not reach it.
+var sw_brk = ""
+for i = 1, 5 do
+    switch i
+        case 3
+            break
+        else
+            sw_brk = sw_brk + i
+    end
+end
+assert(sw_brk == "12")
+
+## the else arm, a while loop, a repeat of the same loop through an inner if, and the loop's own
+## code after the switch (which a break must skip)
+var sw_w = 0
+var sw_after = 0
+while true do
+    sw_w = sw_w + 1
+    switch sw_w
+        case 5
+            if sw_w > 0 then
+                break
+            end
+    end
+    sw_after = sw_after + 1
+end
+assert(sw_w == 5 and sw_after == 4)
+
+## a break in a switch crosses the try blocks between it and the loop (their handlers are popped)
+var sw_try = 0
+for i = 1, 3 do
+    try
+        switch i
+            case 2
+                break
+        end
+        sw_try = sw_try + 1
+    catch e
+        sw_try = -100
+    end
+end
+try
+    throw "later"
+catch e
+    sw_try = sw_try + 10
+end
+assert(sw_try == 11)
+
+## and a closure taken in the loop keeps its own variable when the loop is left through a switch
+var sw_fns = []
+for i = 1, 3 do
+    sw_fns.push(func() return i end)
+    switch i
+        case 2
+            break
+    end
+end
+assert(sw_fns.len() == 2 and sw_fns[1]() == 1 and sw_fns[2]() == 2)
+
+## A loop nested INSIDE a switch arm keeps its own break: it must not reach the outer loop.
 var sw_inner = ""
 switch 1
     case 1

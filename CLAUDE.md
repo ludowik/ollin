@@ -2812,13 +2812,14 @@ la garde y était la totalité du travail au lieu d'une fraction.
 
 Un saut qui QUITTE une construction doit la démonter, et le compilateur porte cette
 responsabilité — pas la VM. Chaque niveau de `break_patches`/`continue_patches` retient donc
-**où** il a été ouvert : la fonction (`func_depth`), la profondeur de `try` (`try_depth`) et
-s'il s'agit d'un `switch`.
+la profondeur de `try` où il a été ouvert (`try_depth`) ; chaque fonction a ses propres niveaux.
 
-- **`break` dans un `switch` est REFUSÉ.** Un bras ne chute pas sur le suivant, donc il n'a rien
-  à quitter ; et écrit dans une boucle il se lisait comme « sortir de la boucle » alors qu'il
-  était capté par le `switch`, la boucle continuant. Le refuser est la seule lecture qui ne
-  trompe pas. `continue`, lui, traverse et atteint la boucle — asymétrie voulue, testée.
+- **Un `switch` n'est la cible ni d'un `break` ni d'un `continue`** (décision de l'utilisateur) :
+  un bras ne chute pas sur le suivant, donc le `switch` n'a rien à quitter, et les deux mots
+  désignent la boucle englobante. Il n'ouvre aucun niveau. Hors de toute boucle, les deux sont
+  refusés (`break outside loop`). `break` y a d'abord été capté en silence par le `switch` (la
+  boucle continuait), puis REFUSÉ par réflexe du C avant que l'asymétrie avec `continue` ne soit
+  jugée sans fondement.
 - **`break`/`continue` dans une lambda déclarée dans une boucle sont REFUSÉS** : le saut visait
   une adresse du code de la fonction ENGLOBANTE, et le corps de la boucle était purement sauté,
   sans erreur.
