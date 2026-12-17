@@ -1,4 +1,4 @@
-## The controls on a touch screen: a direction pad that follows a thumb, the A and B buttons, a row at the foot for Select and Start and a row above it for the program (the menu, the snapshots, pause, start over, fast forward).
+## The controls on a touch screen: a direction pad that follows a thumb, the A and B buttons, Select and Start as two slanted pills in the middle of the foot row and a row above it for the program (the menu, the snapshots, pause, start over, fast forward).
 ## Several fingers work at once, and a finger that slides from A to B lets go of one and holds the other. What the fingers hold is `touchMask`, in the bits of `machineButtons`.
 ##
 ## The layout follows the shape of the area: upright, the picture is at the top at the full width and the controls fill what is under it; held sideways, the picture is as large as
@@ -17,12 +17,23 @@ const STRIP = ["SELECT", "START"]
 const UPPER = ["MENU", LOAD_BUTTON, SAVE_BUTTON, "PAUSE", "RESET", "FAST"]
 const STRIP_MASK = {SELECT: PAD_SELECT, START: PAD_START}      ## the buttons that the console has: the others are the program's
 
-const BUTTON_RGB = [0.8, 0.2, 0.3]
+const DPAD_RGB = [0.3, 0.3, 0.33]
+const BUTTON_RGB = [0.7, 0.13, 0.4]       ## the magenta of the console's A and B
+const RIM_RGB = [0.38, 0.05, 0.2]
+const PILL_ANGLE = -15                    ## the two small buttons slope up to the right, as on the console
 const ZONE_LEAST = 190         ## upright, the room under the picture for the pad and the buttons is at least this (less on a short area), even if the picture must be smaller than the width allows
 
 global touchMask = 0
 global touchFast = false       ## a finger is on the fast forward button
 global paused = false          ## the machine is stopped (by the button or the key): the picture stays, and the button is lit
+
+## Select and Start side by side in the middle of the foot row, as on the console, and not two keys that share the row: `row` is the cell the row gives the first.
+func pillRects(row)
+    var w = math.min(row.h * 2.4, W * 0.22)
+    var gap = row.h * 0.4
+    var x = W / 2 - gap / 2 - w
+    return [rectOf(x, row.y, w, row.h), rectOf(x + w + gap, row.y, w, row.h)]
+end
 
 ## Where everything is, for the area as it is: the picture (x, y, w, h and the scale of a pixel), the direction pad (centre and radius), the A and B buttons (centre and
 ## radius) and the buttons, the foot row first.
@@ -30,8 +41,9 @@ func padLayout()
     var g = thumbLayout(PIC_W, PIC_H, #STRIP, ZONE_LEAST, #UPPER)
     var r = g.r
     var strip = []
+    var pills = pillRects(g.cells[1])
     for i = 1, #STRIP do
-        strip.push({name: STRIP[i], rect: g.cells[i]})
+        strip.push({name: STRIP[i], rect: pills[i]})
     end
     for i = 1, #UPPER do
         strip.push({name: UPPER[i], rect: g.upper[i]})
@@ -151,19 +163,88 @@ end
 
 ## ── The drawing ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
+## The four arms of the cross: the direction the arm points to (as a unit step) and the console's bit for it.
+const ARMS = [[0, -1, PAD_UP], [1, 0, PAD_RIGHT], [0, 1, PAD_DOWN], [-1, 0, PAD_LEFT]]
+
+## The direction pad as a cross of four arms around a square, each with an arrow, the arms that are held lit. `c` is the disc a thumb may go down on.
+func drawDpad(c, mask)
+    var long = c.r
+    var half = c.r * 0.28
+    var reach = (long + half) / 2
+    var body = Color(DPAD_RGB[1], DPAD_RGB[2], DPAD_RGB[3], 0.75)
+    gfx.push()
+    gfx.rectMode("center")
+    gfx.noStroke()
+    gfx.fill(body)
+    gfx.rect(c.x, c.y, half * 2, half * 2)
+    for arm in ARMS do
+        var along = (long - half)
+        var w = arm[1] <> 0 and along or half * 2
+        var h = arm[2] <> 0 and along or half * 2
+        var x = c.x + arm[1] * reach
+        var y = c.y + arm[2] * reach
+        gfx.fill(body)
+        gfx.rect(x, y, w, h)
+        if (mask & arm[3]) <> 0 then
+            gfx.fill(Color(1, 1, 1, 0.3))
+            gfx.rect(x, y, w, h)
+        end
+        var t = half * 0.5
+        var px = -arm[2]
+        var py = arm[1]
+        var bx = x - arm[1] * t * 0.5
+        var by = y - arm[2] * t * 0.5
+        gfx.fill(Color(0, 0, 0, 0.6))
+        gfx.polygon([x + arm[1] * t, y + arm[2] * t, bx + px * t, by + py * t, bx - px * t, by - py * t])
+    end
+    gfx.pop()
+end
+
+## A button of the console: magenta in a darker rim, brighter while held, its letter beside it at the lower right as the console prints it.
+func drawGbButton(c, held, text)
+    var alpha = held and 0.95 or 0.6
+    gfx.push()
+    gfx.noStroke()
+    gfx.fill(Color(RIM_RGB[1], RIM_RGB[2], RIM_RGB[3], alpha))
+    gfx.circle(c.x, c.y, c.r)
+    var lit = held and 1.25 or 1
+    gfx.fill(Color(math.min(1, BUTTON_RGB[1] * lit), math.min(1, BUTTON_RGB[2] * lit), math.min(1, BUTTON_RGB[3] * lit), alpha))
+    gfx.circle(c.x, c.y, c.r * 0.84)
+    gfx.pop()
+    label(text, c.x + c.r * 0.95, c.y + c.r * 1.1, 22, Color(1, 1, 1, 0.85), "center")
+end
+
+## Select or Start: a slanted pill, its name on it. `r` is the rectangle a finger may go down in.
+func drawPill(r, text, held)
+    gfx.push()
+    gfx.translate(r.x + r.w / 2, r.y + r.h / 2)
+    gfx.rotate(PILL_ANGLE)
+    gfx.rectMode("center")
+    gfx.strokeSize(1)
+    gfx.fill(held and Color(0.9) or Color(0.62))
+    gfx.stroke(Color(0.75))
+    gfx.rect(0, 0, r.w * 0.82, r.h * 0.48, r.h * 0.24)
+    gfx.noStroke()
+    label(text, 0, 0, 10, Color(0.05), "center")
+    gfx.pop()
+end
+
 func drawPad()
     if not touchSeen then
         return
     end
     var l = padLayout()
     var edge = Color(1, 1, 1, 0.55)
-    var base = Color(0, 0, 0, 0.35)
-    drawStick(l.stick, heldKnob(), base, edge)
-    drawRoundButton(l.a, (touchMask & PAD_A) <> 0, BUTTON_RGB, "A", edge)
-    drawRoundButton(l.b, (touchMask & PAD_B) <> 0, BUTTON_RGB, "B", edge)
+    drawDpad(l.stick, touchMask)
+    drawGbButton(l.a, (touchMask & PAD_A) <> 0, "A")
+    drawGbButton(l.b, (touchMask & PAD_B) <> 0, "B")
     for b in l.strip do
         var mask = STRIP_MASK[b.name]
-        var lit = (mask <> nil and (touchMask & mask) <> 0) or (b.name == "FAST" and touchFast) or (b.name == "PAUSE" and paused)
-        drawTouchKey(b.rect.x, b.rect.y, b.rect.w, b.rect.h, b.name, "", "", lit, edge)
+        if mask <> nil then
+            drawPill(b.rect, b.name, (touchMask & mask) <> 0)
+        else
+            var lit = (b.name == "FAST" and touchFast) or (b.name == "PAUSE" and paused)
+            drawTouchKey(b.rect.x, b.rect.y, b.rect.w, b.rect.h, b.name, "", "", lit, edge)
+        end
     end
 end
