@@ -48,6 +48,8 @@ for shape in [[420, 800], [390, 844], [800, 390], [844, 390], [1024, 768], [900,
         end
     end
     check("{name}: no two buttons overlap", overlap, false)
+    var pills = [l.strip[1].rect, l.strip[2].rect]
+    check("{name}: Select and Start are side by side in the middle of the foot row", math.abs((pills[1].x + pills[2].x + pills[2].w) / 2 - W / 2) < 0.001 and pills[1].x + pills[1].w < pills[2].x and pills[1].y == pills[2].y, true)
     check("{name}: the picture does not run into the buttons", l.pic.y + l.pic.h <= top + 0.001, true)
     check("{name}: the pad is clear of the buttons", l.stick.y + l.stick.r <= top + 0.001, true)
     check("{name}: and the round buttons too", l.a.y + l.a.r <= top + 0.001 and l.b.y + l.b.r <= top + 0.001, true)
