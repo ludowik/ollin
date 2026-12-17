@@ -16,10 +16,10 @@ global audioOut = nil
 const BOOT_MAX_DT = 0.05        ## the boot picture's clock does not jump by more than this in an image (a slow load must not end it, or pour its chime into the stream at once)
 
 ## What the host's keys hold: [key, button].
-const HOST_KEYS = [["right", PAD_RIGHT], ["left", PAD_LEFT], ["up", PAD_UP], ["down", PAD_DOWN], ["x", PAD_A], ["z", PAD_B], ["backspace", PAD_SELECT], ["return", PAD_START]]
+const HOST_KEYS = [["right", PAD_RIGHT], ["left", PAD_LEFT], ["up", PAD_UP], ["down", PAD_DOWN], ["c", PAD_A], ["x", PAD_B], ["backspace", PAD_SELECT], ["return", PAD_START]]
 
 ## The keys the player holds: those of the buttons, and the one of fast forward.
-const HOST_KEY_NAMES = ["right", "left", "up", "down", "x", "z", "backspace", "return", "f"]
+const HOST_KEY_NAMES = ["right", "left", "up", "down", "c", "x", "backspace", "return", "f"]
 
 global fast = false             ## fast forward is on: a finger on its button or its key held
 
@@ -197,7 +197,7 @@ func draw()
     drawSpeed(W - 4)
     drawNotice(y, Color(1, 0.8, 0.2))
     if not touchSeen and elapsedTime < 8 then
-        label("arrows move, x is A, z is B, return is start, backspace is select; tab is the menu", CX, H - 32, 13, Color(1, 0.5), "center")
+        label("arrows move, c is A, x is B, return is start, backspace is select; tab is the menu", CX, H - 32, 13, Color(1, 0.5), "center")
         label("p pauses, r starts over, f held goes fast, F8 keeps a snapshot, F9 goes back to it", CX, H - 14, 13, Color(1, 0.5), "center")
     end
 end
