@@ -2815,11 +2815,7 @@ responsabilité — pas la VM. Chaque niveau de `break_patches`/`continue_patche
 la profondeur de `try` où il a été ouvert (`try_depth`) ; chaque fonction a ses propres niveaux.
 
 - **Un `switch` n'est la cible ni d'un `break` ni d'un `continue`** (décision de l'utilisateur) :
-  un bras ne chute pas sur le suivant, donc le `switch` n'a rien à quitter, et les deux mots
-  désignent la boucle englobante. Il n'ouvre aucun niveau. Hors de toute boucle, les deux sont
-  refusés (`break outside loop`). `break` y a d'abord été capté en silence par le `switch` (la
-  boucle continuait), puis REFUSÉ par réflexe du C avant que l'asymétrie avec `continue` ne soit
-  jugée sans fondement.
+  il n'ouvre aucun niveau, les deux mots désignent la boucle englobante.
 - **`break`/`continue` dans une lambda déclarée dans une boucle sont REFUSÉS** : le saut visait
   une adresse du code de la fonction ENGLOBANTE, et le corps de la boucle était purement sauté,
   sans erreur.
