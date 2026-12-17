@@ -1,8 +1,8 @@
-## The controls on a touch screen: a direction pad that follows a thumb, the A and B buttons, Select and Start as two slanted pills in the middle of the foot row and a row above it for the program (the menu, the snapshots, pause, start over, fast forward).
+## The controls on a touch screen: a direction pad that follows a thumb, the A and B buttons, Select and Start as two slanted pills in the middle, above a row at the foot for the program (the menu, the snapshots, pause, start over, fast forward).
 ## Several fingers work at once, and a finger that slides from A to B lets go of one and holds the other. What the fingers hold is `touchMask`, in the bits of `machineButtons`.
 ##
 ## The layout follows the shape of the area: upright, the picture is at the top at the full width and the controls fill what is under it; held sideways, the picture is as large as
-## the height allows, in the middle, and the controls sit over its lower corners. Either way the row of buttons is at the foot, above the home bar.
+## the height allows, in the middle, and the controls sit over its lower corners. Either way the row of the program's buttons is at the foot, above the home bar, and the pills are right above it.
 
 import "machine.ol"
 import "video.ol"
@@ -27,7 +27,7 @@ global touchMask = 0
 global touchFast = false       ## a finger is on the fast forward button
 global paused = false          ## the machine is stopped (by the button or the key): the picture stays, and the button is lit
 
-## Select and Start side by side in the middle of the foot row, as on the console, and not two keys that share the row: `row` is the cell the row gives the first.
+## Select and Start side by side in the middle of their row, as on the console, and not two keys that share it: `row` is the cell the row gives the first.
 func pillRects(row)
     var w = math.min(row.h * 2.4, W * 0.22)
     var gap = row.h * 0.4
@@ -36,17 +36,17 @@ func pillRects(row)
 end
 
 ## Where everything is, for the area as it is: the picture (x, y, w, h and the scale of a pixel), the direction pad (centre and radius), the A and B buttons (centre and
-## radius) and the buttons, the foot row first.
+## radius) and the buttons, the pills first and then the program's row at the foot.
 func padLayout()
-    var g = thumbLayout(PIC_W, PIC_H, #STRIP, ZONE_LEAST, #UPPER)
+    var g = thumbLayout(PIC_W, PIC_H, #UPPER, ZONE_LEAST, #STRIP)
     var r = g.r
     var strip = []
-    var pills = pillRects(g.cells[1])
+    var pills = pillRects(g.upper[1])
     for i = 1, #STRIP do
         strip.push({name: STRIP[i], rect: pills[i]})
     end
     for i = 1, #UPPER do
-        strip.push({name: UPPER[i], rect: g.upper[i]})
+        strip.push({name: UPPER[i], rect: g.cells[i]})
     end
     return {landscape: g.landscape, pic: g.pic, stick: g.stick, a: {x: g.right - r * 1.1, y: g.cy - r * 0.45, r: r}, b: {x: g.right - r * 3.3, y: g.cy + r * 0.45, r: r}, strip: strip}
 end
