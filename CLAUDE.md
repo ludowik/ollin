@@ -726,6 +726,17 @@ graphique NE tourne PAS avec `./build/ollin`). Pour le rendu réel sans navigate
 - Inspecter les pixels (pas de PIL/imagemagick) : via chromium (voir B) sur `file://…png`
   → `drawImage` + `getImageData` (centroïde, bbox, couleur d'un pixel).
 
+### A bis. SDL + OpenGL ES 3 (le chemin des consoles portables Linux)
+`GLES=1 bash tools/native-gfx.sh` → `build-gles/ollin` (raylib sur SDL2, contexte GLES 3 ; `libsdl2-dev` requis, `-DOLLIN_GLES=ON`). C'est
+le chemin graphique que prendrait un Anbernic sous ROCKNIX (Mesa/Panfrost), essayé ici sur le GLES 3.2 de Mesa : `OLLIN_GFX=build-gles/ollin
+bash tests/run_gfx.sh` passe en entier. `OLLIN_GLES` ne change que l'en-tête des shaders (`#version 300 es`, comme le WASM) et les
+bibliothèques liées (`GLESv2`, `EGL`, que la plateforme SDL de raylib ne lie pas). ⚠ **Sur un contexte GLES, `LoadImageFromTexture` passe par un
+framebuffer temporaire et laisse celui par défaut lié** : une lecture de pixels faite dans `draw()` (`image.getPixel` sur une image chargée ou
+un rendu) envoyait tout le dessin suivant dans le vide, sans erreur — c'est ce que le commentaire de `new_render_handle` disait déjà pour le
+WASM. `read_texture_pixels` (image_module.cpp) rend le framebuffer de l'image courante ; le piège est figé dans `tests/gfx_image_frame_test.ol`
+(mutation vérifiée : il échoue sur `build-gles` sans la correction, et passe sur le GL de bureau dans les deux cas). Non mesuré : la vitesse
+sur un vrai appareil, ni Panfrost lui-même.
+
 ### B. Web / WASM via Playwright (chromium)
 - `playwright` est installé par le hook de session, **en GLOBAL** (`npm install -g`), et
   chromium est dans `/opt/pw-browsers/`. Il n'y a PAS de `node_modules` à la racine du dépôt :
