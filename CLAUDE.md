@@ -737,6 +737,16 @@ WASM. `read_texture_pixels` (image_module.cpp) rend le framebuffer de l'image co
 (mutation vérifiée : il échoue sur `build-gles` sans la correction, et passe sur le GL de bureau dans les deux cas). Non mesuré : la vitesse
 sur un vrai appareil, ni Panfrost lui-même.
 
+**Cible réelle, lue dans l'image ROCKNIX RK3566 du 29/05/2024** (téléchargée depuis archive.org, `SYSTEM` dépaqueté dans un dossier à part) :
+glibc 2.38, libstdc++ jusqu'à `GLIBCXX_3.4.30`, SDL 2.30.3 (pilotes Wayland et offscreen), OpenGL ES 3.2. ⚠ **Cette image livre le pilote
+Mali PROPRIÉTAIRE** (`libmali`, Bifrost G52 g13p0, `libEGL`/`libGLESv2` de `usr/lib/mali`) **à côté de Mesa/Panfrost** (`panfrost_dri.so`) :
+le GLES que verra le moteur n'est donc pas forcément celui de Mesa. ⚠ **Un binaire aarch64 construit par le GCC 13.3 d'Ubuntu exige
+`GLIBCXX_3.4.32` (`ios_base_library_init`) et ne démarre pas sur cette libstdc++** : le lier avec `-static-libstdc++ -static-libgcc` (la glibc
+demandée, 2.38 au plus, est celle du système). Vérifié sous `qemu-aarch64` avec la racine de l'image comme sysroot : `tests/syntax.ol` passe,
+`gfx` est un vrai module ; l'ouverture d'une fenêtre échoue faute de GPU (`Failed to initialize graphics device`), donc le rendu sur la
+puce n'est toujours pas vu. Une racine de sysroot doit relier `lib` à `usr/lib` par un lien RELATIF, sinon qemu cherche `/lib/ld-linux-aarch64.so.1`
+sur l'hôte.
+
 ### B. Web / WASM via Playwright (chromium)
 - `playwright` est installé par le hook de session, **en GLOBAL** (`npm install -g`), et
   chromium est dans `/opt/pw-browsers/`. Il n'y a PAS de `node_modules` à la racine du dépôt :
