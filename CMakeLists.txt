@@ -19,6 +19,15 @@ set(BUILD_GAMES    OFF CACHE BOOL "" FORCE)
 # cache local to build/, not shared) or through tools/native-gfx.sh (build-gfx/, the Xvfb tests).
 option(OLLIN_NATIVE_RAYLIB "Native build with raylib graphics (default: stub)" OFF)
 
+# Native build for a device whose graphics are OpenGL ES 3 rather than desktop OpenGL (the Linux systems of the
+# retro handhelds: Mesa's Panfrost on a Mali GPU). It needs OLLIN_NATIVE_RAYLIB: raylib is then built on its SDL
+# platform with an ES 3.0 context, and the 3D shaders take their "300 es" header, as under WebGL2.
+option(OLLIN_GLES "Native raylib build on an OpenGL ES 3 context (SDL platform)" OFF)
+if(OLLIN_GLES)
+    set(PLATFORM "SDL" CACHE STRING "" FORCE)
+    set(OPENGL_VERSION "ES 3.0" CACHE STRING "" FORCE)
+endif()
+
 # How the compiler holds its scoped name tables (see src/scope_tables.h). ON = one small map per
 # scope, chained; OFF = a single map copied whole on entering a scope. The two produce the same
 # bytecode; only the cost of compiling differs, and the switch exists so the two can be compared.
@@ -164,6 +173,11 @@ else()
         set(OLLIN_GRAPHICS_SOURCE src/modules/graphics_module.cpp src/modules/graphics3d.cpp src/modules/graphics_quat.cpp src/modules/keyboard_module.cpp src/modules/mouse_module.cpp src/modules/image_module.cpp src/modules/ui_module.cpp src/modules/engine_font.cpp src/modules/webcam_stub.cpp src/modules/audio_module.cpp src/modules/sound_output.cpp src/modules/touch_module.cpp src/modules/motion_stub.cpp src/modules/https_engine_stub.cpp)
         set(OLLIN_GRAPHICS_LIB raylib)
         set(OLLIN_GRAPHICS_DEFINES OLLIN_HAS_RAYLIB)
+        if(OLLIN_GLES)
+            list(APPEND OLLIN_GRAPHICS_DEFINES OLLIN_GLES)
+            # raylib's SDL platform links SDL only: the GLES entry points are ours to supply.
+            list(APPEND OLLIN_GRAPHICS_LIB GLESv2 EGL)
+        endif()
     else()
         message(STATUS "Native build with graphics stub (no window). Set -DOLLIN_NATIVE_RAYLIB=ON for raylib.")
         set(OLLIN_GRAPHICS_SOURCE src/modules/graphics_stub.cpp src/modules/image_stub.cpp src/modules/ui_stub.cpp src/modules/webcam_stub.cpp src/modules/audio_stub.cpp src/modules/sound_output_stub.cpp src/modules/touch_stub.cpp src/modules/motion_stub.cpp src/modules/https_engine_stub.cpp)

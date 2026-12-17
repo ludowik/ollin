@@ -5,6 +5,8 @@
 #
 # Usage:   bash tools/native-gfx.sh
 #          COVERAGE=1 bash tools/native-gfx.sh   the same, instrumented, in build-cov-gfx/ (tools/coverage.sh)
+#          GLES=1 bash tools/native-gfx.sh       raylib on SDL with an OpenGL ES 3 context, in build-gles/ (the handhelds'
+#                                                graphics; needs libsdl2-dev; run it with OLLIN_GFX=build-gles/ollin)
 # Output:  build-gfx/ollin   (run it through tools/run-headless.sh)
 set -e
 cd "$(dirname "$0")/.."
@@ -12,6 +14,11 @@ cd "$(dirname "$0")/.."
 BUILD_DIR=build-gfx
 BUILD_TYPE=Release
 FLAGS=""
+GLES_OPT=""
+if [ -n "${GLES:-}" ]; then
+    BUILD_DIR=build-gles
+    GLES_OPT="-DOLLIN_GLES=ON"
+fi
 if [ -n "${COVERAGE:-}" ]; then
     BUILD_DIR=build-cov-gfx
     BUILD_TYPE=Debug
@@ -39,7 +46,7 @@ echo "raylib source : $RAYSRC"
 # 2) Configure and build the native target with raylib, reusing that source.
 EXTRA=""
 [ -f "$BUILD_DIR/_deps/raylib-src/src/raylib.h" ] || EXTRA="-DFETCHCONTENT_SOURCE_DIR_RAYLIB=$RAYSRC"
-cmake -S . -B "$BUILD_DIR" -DCMAKE_BUILD_TYPE="$BUILD_TYPE" -DOLLIN_NATIVE_RAYLIB=ON \
+cmake -S . -B "$BUILD_DIR" -DCMAKE_BUILD_TYPE="$BUILD_TYPE" -DOLLIN_NATIVE_RAYLIB=ON $GLES_OPT \
     ${FLAGS:+-DCMAKE_CXX_FLAGS="$FLAGS" -DCMAKE_EXE_LINKER_FLAGS="--coverage"} $EXTRA
 cmake --build "$BUILD_DIR" --target ollin -j"$(nproc)"
 echo "OK → $BUILD_DIR/ollin"

@@ -1,6 +1,6 @@
 ## image.beginDraw / image.endDraw inside draw(): a render texture drawn into during a frame must give the frame's own target back, with the
 ## transform the program had, so what draw() does afterwards still lands in the frame (raylib's EndTextureMode goes to the screen, and the
-## composed frame then missed everything drawn after it). It needs a window: Xvfb with the raylib build (tests/run_gfx.sh).
+## composed frame then missed everything drawn after it) — and a pixel read-back made there must not take the frame's target away either. It needs a window: Xvfb with the raylib build (tests/run_gfx.sh).
 
 const SHOT = "/tmp/ollin_gfx_image_frame_test.png"
 
@@ -28,6 +28,8 @@ func draw()
     image.beginDraw(rt)
     gfx.clear(0, 1, 0)
     image.endDraw()
+    var gr, gg, gb, ga = image.getPixel(rt, 1, 1)    ## a read-back inside draw(), on a context that does it through a framebuffer of its own
+    assert(near(gr, 0) and near(gg, 1) and near(gb, 0), "the render texture reads back what was drawn into it")
     gfx.noStroke()
     gfx.fill(1, 0, 0)
     gfx.rect(0, 0, 10, 10)                  ## red, after it
@@ -37,6 +39,8 @@ func draw()
     image.beginDraw(rt)
     gfx.clear(1, 1, 0)
     image.endDraw()
+    var yr, yg, yb, ya = image.getPixel(rt, 1, 1)   ## and again under a transform: the read must give back the frame target AND its matrix
+    assert(near(yr, 1) and near(yg, 1) and near(yb, 0), "the second read sees the new clear")
     gfx.fill(1, 1, 1)
     gfx.rect(0, 0, 6, 6)                    ## white, with the translation still in force: at 40, 30
     gfx.pop()

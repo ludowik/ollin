@@ -5,10 +5,10 @@
 // target, WASM included, and no build option can change it.
 //
 // The "#version" line is deliberately absent from the .glsl files: it depends on the target
-// (300 es under emscripten, 330 elsewhere), so every shader loader prepends k_shader_header.
+// (300 es under emscripten and on an OpenGL ES native build, 330 elsewhere), so every shader loader prepends k_shader_header.
 #pragma once
 
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(OLLIN_GLES)
 inline const char* const k_shader_header = "#version 300 es\nprecision highp float;\n";
 #else
 inline const char* const k_shader_header = "#version 330\n";

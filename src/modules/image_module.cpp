@@ -225,12 +225,26 @@ static Color to_color(const Value& v) {
     return {gc(K_R, 1), gc(K_G, 1), gc(K_B, 1), gc(K_A, 1)};
 }
 
+// Reads a texture back to the CPU. On an OpenGL ES context (the browser, the handhelds) raylib does it through a
+// temporary framebuffer and leaves the default one bound, so a read made inside draw() silently sends everything
+// drawn afterwards nowhere. The frame's target is bound again, with the modelview it had.
+static Image read_texture_pixels(const Texture2D& tex) {
+    bool in_frame = gfx_frame_target_bound();
+    Matrix modelview = rlGetMatrixModelview();
+    if (in_frame)
+        rlDrawRenderBatchActive();
+    Image img = LoadImageFromTexture(tex);
+    if (in_frame)
+        gfx_resume_frame_target(modelview);
+    return img;
+}
+
 static void pixels_open(TexHandle& h) {
     if (h.pixels_open)
         return;
     if (h.is_render) {
         if (h.gpu_dirty) {
-            Image fresh = LoadImageFromTexture(h.rtt.texture);
+            Image fresh = read_texture_pixels(h.rtt.texture);
             if (fresh.data) {
                 if (h.gpu_flipped)
                     ImageFlipVertical(&fresh);   // read back in GL order, stored top-down
@@ -250,7 +264,7 @@ static void pixels_open(TexHandle& h) {
         // generating BLANK, otherwise getPixel returns transparent and endPixels erases the
         // image.
         if (!h.cpu.data) {
-            Image fresh = LoadImageFromTexture(h.tex);
+            Image fresh = read_texture_pixels(h.tex);
             if (!fresh.data)
                 throw std::runtime_error("image: pixel access failed (texture not readable)");
             h.cpu = fresh;
