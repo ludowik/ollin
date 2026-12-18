@@ -17,6 +17,11 @@
       "id": "map",
       "name": "map with 20 000 keys",
       "source": "20 000 writes m[\"k\"+i] = i, then for k, v in m"
+    },
+    {
+      "id": "entities",
+      "name": "entities 1 000 × 50 frames",
+      "source": "bench_entities.ol shrunk: two classes, a method called on every object each frame"
     }
   ],
   "milestones": [
@@ -26,6 +31,7 @@
       "fib": 121470752,
       "loop": 112555011,
       "map": 101653234,
+      "entities": 499597302,
       "subject": "varargs + Frame POD"
     },
     {
@@ -34,6 +40,7 @@
       "fib": 116969297,
       "loop": 109555006,
       "map": 100813220,
+      "entities": 493308021,
       "subject": "close_upvals() leak"
     },
     {
@@ -42,6 +49,7 @@
       "fib": 127988198,
       "loop": 114719860,
       "map": 65479409,
+      "entities": 374163278,
       "subject": "switch + StringTable robin_hood"
     },
     {
@@ -50,6 +58,7 @@
       "fib": 127614898,
       "loop": 114422086,
       "map": 65462229,
+      "entities": 372644148,
       "subject": "builtin len()"
     },
     {
@@ -58,6 +67,7 @@
       "fib": null,
       "loop": null,
       "map": null,
+      "entities": null,
       "subject": "does not compile"
     },
     {
@@ -66,6 +76,7 @@
       "fib": 117114988,
       "loop": 97625698,
       "map": 63244665,
+      "entities": 360348302,
       "subject": "computed keys [expr]"
     },
     {
@@ -74,6 +85,7 @@
       "fib": 119215825,
       "loop": 98826364,
       "map": 63596080,
+      "entities": 364257113,
       "subject": "a protected register"
     },
     {
@@ -82,6 +94,7 @@
       "fib": 92055658,
       "loop": 32828616,
       "map": 50982385,
+      "entities": 301295312,
       "subject": "14 commits, including the FOR_PREP/FOR_LOOP fast path"
     },
     {
@@ -90,6 +103,7 @@
       "fib": 92135813,
       "loop": 32534357,
       "map": 51009570,
+      "entities": 300992978,
       "subject": "lexicographic string comparison"
     },
     {
@@ -98,6 +112,7 @@
       "fib": 91590639,
       "loop": 32219165,
       "map": 50960250,
+      "entities": 301288656,
       "subject": "string comparison, reapplied"
     },
     {
@@ -106,6 +121,7 @@
       "fib": 91517197,
       "loop": 32820950,
       "map": 50983112,
+      "entities": 300904632,
       "subject": "the engine global deltaTime"
     },
     {
@@ -114,6 +130,7 @@
       "fib": 94444726,
       "loop": 34322350,
       "map": 51304398,
+      "entities": 307024108,
       "subject": "the engine globals W and H"
     },
     {
@@ -122,6 +139,7 @@
       "fib": 93841744,
       "loop": 33422745,
       "map": 52970313,
+      "entities": 316102479,
       "subject": "review fixes"
     },
     {
@@ -130,6 +148,7 @@
       "fib": 93991978,
       "loop": 33122562,
       "map": 54148838,
+      "entities": 306632888,
       "subject": "deduplication inside the VM"
     },
     {
@@ -138,6 +157,7 @@
       "fib": 94219106,
       "loop": 33124765,
       "map": 52594853,
+      "entities": 303062537,
       "subject": "destination-driven codegen"
     },
     {
@@ -146,6 +166,7 @@
       "fib": 93772146,
       "loop": 33727908,
       "map": 52515647,
+      "entities": 302716311,
       "subject": "string indexing by codepoint"
     },
     {
@@ -154,6 +175,7 @@
       "fib": 95423400,
       "loop": 34028645,
       "map": 52576254,
+      "entities": 304137997,
       "subject": "the CW and CH globals"
     },
     {
@@ -162,6 +184,7 @@
       "fib": 95948958,
       "loop": 34328856,
       "map": 52537082,
+      "entities": 304310694,
       "subject": "the memory overlay"
     },
     {
@@ -170,6 +193,7 @@
       "fib": 93998322,
       "loop": 34628852,
       "map": 52497073,
+      "entities": 302690560,
       "subject": "pool corruption fixed"
     },
     {
@@ -178,6 +202,7 @@
       "fib": 93475534,
       "loop": 34031634,
       "map": 52521234,
+      "entities": 302881736,
       "subject": "a line N: prefix on the errors"
     },
     {
@@ -186,6 +211,7 @@
       "fib": 93792050,
       "loop": 33748188,
       "map": 52558254,
+      "entities": 303749018,
       "subject": "BuiltinFn to CallCtx"
     },
     {
@@ -194,6 +220,7 @@
       "fib": 101002219,
       "loop": 32854390,
       "map": 53806284,
+      "entities": 332181354,
       "subject": "T_MODULE removed"
     },
     {
@@ -202,6 +229,7 @@
       "fib": 100264587,
       "loop": 32865100,
       "map": 53804570,
+      "entities": 331246802,
       "subject": "SourceLoc unified"
     },
     {
@@ -210,6 +238,7 @@
       "fib": 100264668,
       "loop": 32865291,
       "map": 53804781,
+      "entities": 331246794,
       "subject": "string interpolation"
     },
     {
@@ -218,6 +247,7 @@
       "fib": 101616180,
       "loop": 33466264,
       "map": 54424440,
+      "entities": 333832688,
       "subject": "image.mapPixel"
     },
     {
@@ -226,6 +256,7 @@
       "fib": 103424087,
       "loop": 32270233,
       "map": 53849547,
+      "entities": 335515286,
       "subject": "multi-value expansion of ..."
     },
     {
@@ -234,6 +265,7 @@
       "fib": 104030277,
       "loop": 32575101,
       "map": 53895226,
+      "entities": 406636731,
       "subject": "a monomorphic inline cache on GET_INDEX"
     },
     {
@@ -242,6 +274,7 @@
       "fib": 98343300,
       "loop": 32589979,
       "map": 53166888,
+      "entities": 308316380,
       "subject": "the len key compared by pointer"
     },
     {
@@ -250,6 +283,7 @@
       "fib": 98197762,
       "loop": 32594366,
       "map": 53211117,
+      "entities": 307442083,
       "subject": "enum"
     },
     {
@@ -258,6 +292,7 @@
       "fib": 98573738,
       "loop": 32295119,
       "map": 53112175,
+      "entities": 307922247,
       "subject": "for_each_body"
     },
     {
@@ -266,6 +301,7 @@
       "fib": 99175795,
       "loop": 32299996,
       "map": 53092539,
+      "entities": 309417792,
       "subject": "one variable per loop iteration"
     },
     {
@@ -274,6 +310,7 @@
       "fib": 99178462,
       "loop": 32302639,
       "map": 53094644,
+      "entities": 309416678,
       "subject": "multiple reassignment from a multi-return call"
     },
     {
@@ -282,6 +319,7 @@
       "fib": 98878598,
       "loop": 32303057,
       "map": 53017250,
+      "entities": 308151620,
       "subject": "the boolean becomes a type of its own"
     },
     {
@@ -290,6 +328,7 @@
       "fib": 97753231,
       "loop": 32603058,
       "map": 52997247,
+      "entities": 307735766,
       "subject": "is_falsy split"
     },
     {
@@ -298,6 +337,7 @@
       "fib": 97753231,
       "loop": 32603058,
       "map": 52997247,
+      "entities": 307735766,
       "subject": "data and icount, with no hot path touched"
     },
     {
@@ -306,7 +346,8 @@
       "subject": "typeof answers \"bool\" for a boolean",
       "fib": 97761605,
       "loop": 32610820,
-      "map": 53002941
+      "map": 53002941,
+      "entities": 307719170
     },
     {
       "date": "2026-08-20",
@@ -314,7 +355,8 @@
       "subject": "vm: equality by identity for arrays, ranges, closures and functions",
       "fib": 97915543,
       "loop": 32014285,
-      "map": 53006817
+      "map": 53006817,
+      "entities": 306678770
     },
     {
       "date": "2026-08-21",
@@ -322,7 +364,8 @@
       "subject": "comments: english in the sound, audio and input modules",
       "fib": 97915653,
       "loop": 32014549,
-      "map": 53008247
+      "map": 53008247,
+      "entities": 306683808
     },
     {
       "date": "2026-08-22",
@@ -330,7 +373,8 @@
       "subject": "engine, tests and tooling: english everywhere",
       "fib": 97915653,
       "loop": 32014549,
-      "map": 53008247
+      "map": 53008247,
+      "entities": 306683808
     },
     {
       "date": "2026-08-26",
@@ -338,7 +382,8 @@
       "subject": "refuse a break that cannot mean what it reads",
       "fib": 97390901,
       "loop": 32315035,
-      "map": 53410564
+      "map": 53410564,
+      "entities": 307719376
     },
     {
       "date": "2026-08-27",
@@ -346,7 +391,8 @@
       "subject": "sweep the French out of the repository",
       "fib": 97391282,
       "loop": 32315032,
-      "map": 53410189
+      "map": 53410189,
+      "entities": 307719928
     },
     {
       "date": "2026-08-29",
@@ -354,7 +400,8 @@
       "subject": "engine globals: CW and CH become CX and CY",
       "fib": 97393885,
       "loop": 32317629,
-      "map": 53413028
+      "map": 53413028,
+      "entities": 307725128
     },
     {
       "date": "2026-08-30",
@@ -362,7 +409,8 @@
       "subject": "modules: a builder for the map, and one construction per program run",
       "fib": 101071298,
       "loop": 32019428,
-      "map": 53400474
+      "map": 53400474,
+      "entities": 310508704
     },
     {
       "date": "2026-09-04",
@@ -370,7 +418,8 @@
       "subject": "try/catch: a handler lives as long as its block, and only its own loop unwinds it",
       "fib": 77806560,
       "loop": 32006797,
-      "map": 54075167
+      "map": 54075167,
+      "entities": 291930273
     },
     {
       "date": "2026-09-05",
@@ -378,7 +427,8 @@
       "subject": "a constructor returns the object, decided at compile time",
       "fib": 75480813,
       "loop": 31706795,
-      "map": 54035160
+      "map": 54035160,
+      "entities": 289892728
     },
     {
       "date": "2026-09-06",
@@ -386,7 +436,8 @@
       "subject": "the function being compiled is the last frame of one stack",
       "fib": 75176289,
       "loop": 31701661,
-      "map": 54857023
+      "map": 54857023,
+      "entities": 289545619
     },
     {
       "date": "2026-09-10",
@@ -394,7 +445,8 @@
       "subject": "State the varargs invariant as it now holds, not as it did",
       "fib": 74878921,
       "loop": 31104402,
-      "map": 54898814
+      "map": 54898814,
+      "entities": 291603912
     },
     {
       "date": "2026-09-13",
@@ -402,7 +454,8 @@
       "subject": "array.join: put the pieces back together",
       "fib": 74879734,
       "loop": 31105119,
-      "map": 55958453
+      "map": 55958453,
+      "entities": 291611755
     },
     {
       "date": "2026-09-14",
@@ -410,7 +463,8 @@
       "subject": "keep the last code address out of reach, so an unpatched jump stays distinguishable",
       "fib": 74587220,
       "loop": 31112517,
-      "map": 55984742
+      "map": 55984742,
+      "entities": 292158711
     },
     {
       "date": "2026-09-14",
@@ -418,7 +472,8 @@
       "subject": "array: an indexed write at the end appends instead of resizing then assigning",
       "fib": 74887315,
       "loop": 31112516,
-      "map": 55964742
+      "map": 55964742,
+      "entities": 291957086
     },
     {
       "date": "2026-09-14",
@@ -426,7 +481,8 @@
       "subject": "array: reuse push for the append path; GET_INDEX asks only the half it needs",
       "fib": 75787608,
       "loop": 31112531,
-      "map": 56024744
+      "map": 56024744,
+      "entities": 292190847
     },
     {
       "date": "2026-09-18",
@@ -434,6 +490,7 @@
       "fib": 78196356,
       "loop": 32020073,
       "map": 56333781,
+      "entities": 296220802,
       "subject": "ClosurePool/UpvaluePool"
     },
     {
@@ -442,6 +499,7 @@
       "fib": 77597486,
       "loop": 31121439,
       "map": 56154935,
+      "entities": 295887718,
       "subject": "Pool accessors: namespace-scope inline variables, not function-local statics"
     },
     {
@@ -450,6 +508,7 @@
       "fib": 75365261,
       "loop": 31139850,
       "map": 56052596,
+      "entities": 291928713,
       "subject": "map: pseudo-methods on the map itself (m.keys()), and typeof tells a module apart"
     },
     {
@@ -458,6 +517,7 @@
       "fib": 75290354,
       "loop": 31139963,
       "map": 56052715,
+      "entities": 292346653,
       "subject": "simplify: factor the 5 fixed-capacity pools onto one FixedPool<T,CAP>"
     },
     {
@@ -466,6 +526,7 @@
       "fib": 75290812,
       "loop": 31140438,
       "map": 56053234,
+      "entities": 292347935,
       "subject": "Add the SIZE engine global: min(W, H)"
     },
     {
@@ -474,6 +535,7 @@
       "fib": 59913857,
       "loop": 30543166,
       "map": 55456095,
+      "entities": 283681669,
       "subject": "Constant right operands: ADDK, SUBK, MULK, EQK, NEQK, GTK, LTK, GEK, LEK read a literal from the pool instead of a LOAD_K"
     },
     {
@@ -482,6 +544,7 @@
       "fib": 59923781,
       "loop": 30553545,
       "map": 55466995,
+      "entities": 283683458,
       "subject": "Dead code: the OR opcode, which nothing emits, is removed (icount neutral on fib, loop and map); the unused Iterator::primary_is_val stays, its removal measured +0.86 % on map; tests for the paths that were only unexercised (prototype chain of maps, math.log, Color from a map, shared keys, every tween curve, two variables over a range)"
     },
     {
@@ -490,6 +553,7 @@
       "fib": 59923832,
       "loop": 30553532,
       "map": 55466982,
+      "entities": 283684192,
       "subject": "Compiler: a function ending in an if or switch that returns in its branch gets its own epilogue (it fell off its end into the next code)"
     },
     {
@@ -498,6 +562,7 @@
       "fib": 59923832,
       "loop": 30553532,
       "map": 55466982,
+      "entities": 283684192,
       "subject": "Review fixes: gfx.specular refuses NaN, stale OR opcode texts, the Earth header, the upvalue guard's message"
     },
     {
@@ -506,6 +571,7 @@
       "fib": 51358682,
       "loop": 25739958,
       "map": 46842690,
+      "entities": 183177310,
       "subject": "Ten engine commits: indexed writes read their operands in place, GET_INDEXK/SET_INDEXK and CONCAT, a frame holds its closure, run_goto keeps a pointer to its registers, the string table hashes once, the map cache survives an overwrite, float and compare-and-jump paths"
     },
     {
@@ -514,6 +580,7 @@
       "fib": 51374192,
       "loop": 25756267,
       "map": 46796485,
+      "entities": 170437032,
       "subject": "The class of an object is a slot of its map (set by the engine, no longer a data key), one is_instance for the class link test"
     },
     {
@@ -522,6 +589,7 @@
       "fib": 51521733,
       "loop": 25753481,
       "map": 46695500,
+      "entities": 170307593,
       "subject": "language: instanceOf(obj, Class) and classOf(obj) ask for the class of an object, now that no script can read it as a field; the palette of colors shares the global Color class"
     },
     {
@@ -530,6 +598,7 @@
       "fib": 51520597,
       "loop": 25752352,
       "map": 46294898,
+      "entities": 170367812,
       "subject": "simplify: dead code and unused includes removed, one way to read a handle, the class names kept in a deque with a guard on their ceiling, the monitor rate asked only once the readout can use it, the CLAUDE.md paragraph on the class link told once"
     },
     {
@@ -538,6 +607,7 @@
       "fib": 51301436,
       "loop": 25455700,
       "map": 46280652,
+      "entities": 170565932,
       "subject": "compiler: the variable of a catch, captured by a closure, is closed with the catch block; weather refuses a day that is not a date"
     },
     {
@@ -546,6 +616,7 @@
       "fib": 51319475,
       "loop": 25473542,
       "map": 46297942,
+      "entities": 170583570,
       "subject": "map.clear: a big map gives its buckets back, one helper for the version bump, simpler tests"
     },
     {
@@ -554,6 +625,7 @@
       "fib": 51316934,
       "loop": 25471132,
       "map": 46295365,
+      "entities": 170580925,
       "subject": "array.clear: a big array gives its capacity back, like a big map"
     },
     {
@@ -562,6 +634,7 @@
       "fib": 51178393,
       "loop": 25482310,
       "map": 46436175,
+      "entities": 170400647,
       "subject": "Coroutines (the day's commits): open upvalues name their register file, the coroutine type with resume and a yield that leaves run_goto by a flag, vm.cpp compiled with one GCC register-allocation region (-fira-region=one)"
     }
   ]

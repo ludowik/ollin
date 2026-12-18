@@ -618,6 +618,7 @@ plutôt que de se corriger dans le script.
 | 8 | Classes : instanciation, méthode, héritage 200K | `bench/bench_classes.*` |
 | 9 | Itération `for … in` tableau + map 2.4M | `bench/bench_iter.*` |
 | 10 | Mandelbrot 200×200 (arithmétique flottante) | `bench/bench_float.*` |
+| 11 | Entités : deux classes mises à jour par une méthode à chaque image, 1M | `bench/bench_entities.*` |
 
 Chaque benchmark affiche une **somme de contrôle** identique dans les cinq langages (longueur totale, accumulateur, nombre d'itérations) : elle vérifie que toutes les versions font bien le même travail. Toute divergence signale une traduction fautive, pas un écart de performance.
 
@@ -660,7 +661,12 @@ Chaque benchmark affiche une **somme de contrôle** identique dans les cinq lang
 - **Le coût d'UNE opération se mesure par `bash bench/opcost.sh [<réf|binaire>] [<réf|binaire>]`** : une vingtaine
   d'instructions du langage (lecture de champ, appel de méthode, création d'instance…), chacune exécutée N fois et
   ramenée à des instructions par opération, à côté de Lua 5.4 ou entre deux moteurs. C'est l'outil pour juger un
-  changement de la VM opération par opération ; `icount.sh` reste celui des trois repères historiques.
+  changement de la VM opération par opération ; `icount.sh` reste celui des repères historiques (`fib`, `loop`,
+  `map`, `entities`).
+- **Une série nouvelle d'`icount-history.json` se REMPLIT sur le passé**, en reconstruisant chaque jalon et en y
+  comptant le script : la vue exige que chaque jalon porte toutes les séries. Le script doit donc tourner sur le
+  plus ancien moteur de la série (20/06) — c'est pourquoi `bench_entities.ol` remplit son tableau par indice et non
+  par `push`, qui n'existait pas encore, et pourquoi `entities_script` (`bench/lib.sh`) retire l'horloge.
 - **Une mesure de dérive ne vaut que sur les commits qui touchent le MOTEUR** (`vm.cpp`,
   `value.h`, `compiler.cpp`, `opcode.h`, `vm.h`, `collections/`). Les jalonner par « les N
   derniers commits » ne prouve rien : la plupart portent sur les tests, la web app ou les

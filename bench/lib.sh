@@ -110,6 +110,23 @@ engines_from_args() {
     fi
 }
 
+# bench_entities.ol shrunk for counting: fewer objects and frames, and no clock, whose value printed would make the
+# count vary from one run to the next. The SAME script is measured on every milestone of icount-history.json, past
+# engines included. A reduction that no longer matches the file fails, rather than counting the whole benchmark,
+# fifty times longer and no longer comparable.
+entities_script() {
+    local out line
+    out=$(sed -e 's/^var COUNT = .*/var COUNT = 1000/' -e 's/^var FRAMES = .*/var FRAMES = 50/' -e '/cpuTime()/d' \
+        -e 's/^printf(.*/print(acc)/' bench/bench_entities.ol)
+    for line in 'var COUNT = 1000' 'var FRAMES = 50' 'print(acc)'; do
+        if ! grep -qxF "$line" <<<"$out" || grep -q cpuTime <<<"$out"; then
+            echo "bench/bench_entities.ol no longer has the lines entities_script shrinks" >&2
+            return 1
+        fi
+    done
+    echo "$out"
+}
+
 # The number of instructions <program> executes on <script>. Deterministic. A script that FAILS has no meaningful
 # count: then nothing is printed on stdout, the program's last line of output goes to stderr, and the status is 1.
 count_insns() {

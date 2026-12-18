@@ -36,8 +36,8 @@ cd "$root" || exit 1
 . bench/lib.sh
 bench_init icount
 
-# The three hot paths that stand apart: calls and conditional jumps (fib), a numeric arithmetic
-# loop (loop), and maps with iteration (map).
+# Three hot paths that stand apart: calls and conditional jumps (fib), a numeric arithmetic loop (loop), and maps
+# with iteration (map); then a program shaped like a game (entities, cf. entities_script in lib.sh).
 mkdir -p "$work/scripts"
 cat > "$work/scripts/fib.ol" <<'EOF'
 func fib(n)
@@ -66,7 +66,8 @@ for k, v in m do
 end
 print(t)
 EOF
-scripts="fib loop map"
+entities_script >"$work/scripts/entities.ol" || exit 1
+scripts="fib loop map entities"
 
 engines_from_args "$@"
 

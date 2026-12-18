@@ -16,12 +16,12 @@
       --text-dim: #a3adc4;
       --accent: #9ba1ff;
       --border-strong: #6b70ab;   /* the outline of an interactive element */
-      /* Series: three hues validated against this surface (separable for colour blindness and
-         of contrast at least 3:1 — see bench/icount.sh for the measurement, and the table of
-         values for reading without colour). */
+      /* Series: four hues of WCAG contrast at least 3:1 on --surface, kept apart under a simulated
+         deuteranopia and protanopia (Machado); the table of values reads without colour. */
       --s-fib: #3987e5;
       --s-loop: #d95926;
       --s-map: #199e70;
+      --s-entities: #e0a72e;
       --rise: #e66767;   /* more work than at the previous milestone */
       --fall: #3987e5;   /* less work */
       /* The time reading: one hue per language compared, the reference staying neutral. */
@@ -104,9 +104,11 @@
     .keys i.s-fib { background: var(--s-fib); }
     .keys i.s-loop { background: var(--s-loop); }
     .keys i.s-map { background: var(--s-map); }
+    .keys i.s-entities { background: var(--s-entities); }
     .dot.s-fib { background: var(--s-fib); }
     .dot.s-loop { background: var(--s-loop); }
     .dot.s-map { background: var(--s-map); }
+    .dot.s-entities { background: var(--s-entities); }
 
     #tip {
       position: fixed; z-index: 200; pointer-events: none; opacity: 0;
@@ -181,9 +183,9 @@
 
   <div class="block">
     <h2>The work executed, milestone by milestone</h2>
-    <p class="about">The three series share one unit and one scale. A break in the curve marks a milestone whose value is unknown: it is not interpolated.</p>
+    <p class="about">The series share one unit and one scale. A break in the curve marks a milestone whose value is unknown: it is not interpolated.</p>
     <div class="keys" id="keys"></div>
-    <svg id="curves" role="img" aria-label="The number of instructions executed by each of the three scripts, milestone by milestone"></svg>
+    <svg id="curves" role="img" aria-label="The number of instructions executed by each script, milestone by milestone"></svg>
   </div>
 
   <div class="block">
@@ -200,7 +202,7 @@
 
   <div class="block" id="block-bench">
     <h2>Multiple of the reference time</h2>
-    <p class="about">Every bar is a multiple of the reference time: left of the mark the language is faster, right of it slower. Each of the nine tests exercises a different path through the engine, and a checksum identical in all three languages guarantees they do the same work.</p>
+    <p class="about">Every bar is a multiple of the reference time: left of the mark the language is faster, right of it slower. Each test exercises a different path through the engine, and a checksum identical in every language guarantees they do the same work.</p>
     <div class="keys" id="keys-bench"></div>
     <svg id="bench" role="img" aria-label="The run time of Ollin and Python as a multiple of Lua's, for each of the nine benchmarks"></svg>
   </div>
@@ -214,10 +216,10 @@
     The instruction count, by contrast, is indifferent to the code's address and to the cache. Instructions up: a real cost, to be fixed. Instructions steady while the time moves: placement, and nothing to optimise — freezing a favourable layout would serve no purpose, the next change undoing it.
   </p>
   <p class="method">
-    <strong>The work.</strong> Read by <code>bash bench/icount.sh &lt;ref&gt; [&lt;ref&gt;]</code>, which builds each version in a throwaway workspace and counts the instructions executed (callgrind). One milestone per day measures the state at the <em>end</em> of that day: the change shown adds up every commit of the day, and the subject named — the last one's — deserves neither the credit nor the blame. Attributing a change to one commit means measuring that commit. Only the days touching the engine's core are marked; elsewhere the count is steady by construction. The lower bound is not the git history but the <strong>language</strong>: before 20 June 2026, these three scripts do not run.
+    <strong>The work.</strong> Read by <code>bash bench/icount.sh &lt;ref&gt; [&lt;ref&gt;]</code>, which builds each version in a throwaway workspace and counts the instructions executed (callgrind). One milestone per day measures the state at the <em>end</em> of that day: the change shown adds up every commit of the day, and the subject named — the last one's — deserves neither the credit nor the blame. Attributing a change to one commit means measuring that commit. Only the days touching the engine's core are marked; elsewhere the count is steady by construction. The lower bound is not the git history but the <strong>language</strong>: before 20 June 2026, these scripts do not run.
   </p>
   <p class="method">
-    <strong>The time.</strong> Read by <code>bash bench/bench_all.sh</code>. Every test is run several times and the <em>best</em> time is kept, a single run being too sensitive to contention for the processor. All three languages measure <strong>processor</strong> time, not elapsed time. No environment is normative: neither the times nor the multiples carry over from one machine or one session to another, and two figures compare only when measured in the same series.
+    <strong>The time.</strong> Read by <code>bash bench/bench_all.sh</code>. Every test is run several times and the <em>best</em> time is kept, a single run being too sensitive to contention for the processor. Every language measures <strong>processor</strong> time, not elapsed time. No environment is normative: neither the times nor the multiples carry over from one machine or one session to another, and two figures compare only when measured in the same series.
   </p>
   <h2 class="section">This window</h2>
   <p class="about">What the page is allowed to know about the window holding it. Installed as an app, the
