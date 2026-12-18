@@ -350,12 +350,19 @@ export async function init(ctx) {
       svgCurves.append(el("path", { class: "curve", d: d.trim(), stroke: "var(" + s.css + ")" }));
       const dv = last[s.id];
       svgCurves.append(el("circle", { cx: x(n - 1), cy: y(dv), r: 4.5, fill: "var(" + s.css + ")", class: "ring" }));
-      if (!small) {
-        const b = el("text", { x: x(n - 1) + 12, y: y(dv) + 4, class: "end", fill: "var(" + s.css + ")" });
-        b.textContent = millions(dv);
-        svgCurves.append(b);
-      }
     });
+    // The end values are labelled after the curves, moved apart when two series end close together: on a scale set by
+    // the highest series, the others can finish a few pixels from each other and their labels would overlap.
+    if (!small) {
+      const LINE = 14;
+      const ends = SERIES.map(s => ({ s, at: y(last[s.id]) })).sort((a, b) => a.at - b.at);
+      ends.forEach((e, k) => { if (k > 0) e.at = Math.max(e.at, ends[k - 1].at + LINE); });
+      ends.forEach(({ s, at }) => {
+        const b = el("text", { x: x(n - 1) + 12, y: at + 4, class: "end", fill: "var(" + s.css + ")" });
+        b.textContent = millions(last[s.id]);
+        svgCurves.append(b);
+      });
+    }
 
     const crosshair = el("line", { class: "crosshair", y1: m.t, y2: m.t + ih });
     const points = el("g");

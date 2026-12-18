@@ -44,6 +44,8 @@ Deux fichiers, deux natures opposées, ne pas les confondre :
   ⚠ Les champs `ollin` et `python` sont des **temps en secondes**, comme `lua` : c'est la vue qui
   en dérive le multiple. Y ranger un multiple ferait afficher n'importe quoi (la vue a longtemps
   lu le temps comme un multiple, et annonçait Ollin seize fois plus rapide que Lua sur la boucle).
+  `benchmarks` a une entrée par benchmark de `bench_all.sh` : un benchmark nouveau y reçoit son
+  `id`, son `name` et une phrase `what` qui dit ce qu'il exerce.
   ⚠ Écrire le JSON en gardant l'indentation du fichier (2 espaces) : le réécrire avec un autre
   format rend un diff de plusieurs centaines de lignes pour trois chiffres changés.
 - **`docs/data/icount-history.json` s'ALLONGE** : ajouter un jalon à `milestones`. Garder le
@@ -69,7 +71,7 @@ Un rapport en **texte lisible** — jamais un dump de JSON (règle projet). Y fa
 qu'on ait à le demander :
 
 - le tableau des temps, avec le temps absolu Lua comme référence et les coefficients ;
-- les trois comptes d'instructions ;
+- les comptes d'instructions de `fib`, `loop`, `map` et `entities` ;
 - **la limite de validité** : ces chiffres ne valent que pour cette machine et ce moment, et ne se
   comparent ni à une autre machine ni à une autre session.
 
