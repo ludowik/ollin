@@ -112,3 +112,30 @@ for cacheI = 1, 10 do
     cacheSum = cacheSum + cachePt.bump()
 end
 assert(cacheSum == 55 and cachePt.n == 10)
+
+## An index read assigned to a local is written STRAIGHT into the local, with no temporary. The local can
+## then be the object it reads (A == B), holding its last reference, or the key (A == C).
+func walkList()
+    var node = {v: 1, next: {v: 2, next: {v: 3, next: nil}}}
+    var total = 0
+    while node do
+        total += node.v
+        node = node.next       ## the only reference to the old node is the register being written
+    end
+    return total
+end
+assert(walkList() == 6)
+func followKeys()
+    var hops = [3, 1, 2]
+    var k = 1
+    k = hops[k]                ## the key register is the destination
+    k = hops[k]
+    return k
+end
+assert(followKeys() == 2)
+var aliasArr = [[5, 6]]
+aliasArr = aliasArr[1]         ## top level: the array held its last reference in the destination
+assert(aliasArr[2] == 6)
+var aliasStr = "abc"
+aliasStr = aliasStr.len()
+assert(aliasStr == 3)

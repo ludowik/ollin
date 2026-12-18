@@ -513,6 +513,10 @@ void Compiler::compile_into(const Expr& e, int dest, bool dest_at_top) {
         chunk.emit(make_abc(unary_opcode(un->op), dest, r_in, 0));
         reg_top_ = saved;
         last_reg_ = dest;
+    } else if (auto* ix = dynamic_cast<const IndexExpr*>(&e)) {
+        int saved = reg_top_;
+        emit_index(*ix, dest);
+        reg_top_ = saved;
     } else {
         int saved = reg_top_;
         if (dest_at_top)
@@ -1818,9 +1822,17 @@ void Compiler::visit(const MapExpr& e) {
 }
 
 void Compiler::visit(const IndexExpr& e) {
+    emit_index(e, -1);
+}
+
+// R[dest] = obj[key]; dest < 0 allocates the destination once the operands are evaluated. A given dest
+// (compile_into) may be a local that is also the object or the key (`o = o.next`): GET_INDEX reads both
+// before writing.
+void Compiler::emit_index(const IndexExpr& e, int dest) {
     Value folded;
     if (fold_enum_member(e, folded)) {
-        int dest = alloc_reg();
+        if (dest < 0)
+            dest = alloc_reg();
         chunk.emit(make_abx(Op::LOAD_K, dest, chunk.add_constant(folded)));
         last_reg_ = dest;
         return;
@@ -1830,7 +1842,8 @@ void Compiler::visit(const IndexExpr& e) {
     int obj_r = operand_reg(*e.obj);
     PoolIdx key_idx;
     if (const_key(*e.key, key_idx)) {
-        int dest = alloc_reg();
+        if (dest < 0)
+            dest = alloc_reg();
         chunk.emit(make_abc(Op::GET_INDEXK, dest, obj_r, key_idx));
         last_reg_ = dest;
         return;
@@ -1839,7 +1852,8 @@ void Compiler::visit(const IndexExpr& e) {
     e.key->accept(*this);
     int key_r = last_reg_;
     reg_top_ = saved2;
-    int dest = alloc_reg();
+    if (dest < 0)
+        dest = alloc_reg();
     chunk.emit(make_abc(Op::GET_INDEX, dest, obj_r, key_r));
     last_reg_ = dest;
 }

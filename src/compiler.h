@@ -226,6 +226,7 @@ class Compiler : public StmtVisitor, public ExprVisitor {
     void emit_concat(const std::vector<ConcatPiece>& pieces, int dest);
     int compile_concat(const std::vector<ConcatPiece>& pieces);
     bool const_key(const Expr& e, PoolIdx& index);
+    void emit_index(const IndexExpr& e, int dest);
     void emit_get_member(int dest, int obj_r, const std::string& name);
     // `count` < 0 means the whole list: a call with a spread last argument compiles only the
     // fixed ones through here.
