@@ -1248,6 +1248,8 @@ FuncIdx Compiler::compile_func_body(const std::string& name, const std::vector<s
 
     FuncProto fp{func_addr, (Field)n_fixed, variadic, is_static, defaults_idx, 0, {}};
     FuncIdx func_idx = chunk.add_func(fp);
+    func_debug_.push_back({name, 0}); // add_func appends, so this entry has the same index
+
     fn_stack_.back().proto_idx = func_idx;
     if (on_registered)
         on_registered(func_idx);
@@ -1258,6 +1260,7 @@ FuncIdx Compiler::compile_func_body(const std::string& name, const std::vector<s
     check_reg_count("function");
     chunk.funcs[func_idx].reg_count = (Field)reg_count_;
     chunk.patch_jump(jump_patch, chunk.current_pos());
+    func_debug_[func_idx].end = chunk.current_pos();
     return func_idx;
 }
 
@@ -1301,7 +1304,8 @@ void Compiler::visit(const FuncDeclStmt& s) {
 }
 
 void Compiler::visit(const FuncExpr& s) {
-    FuncIdx func_idx = compile_func_body("<lambda>", s.params, s.defaults, s.body, s.variadic, false, false, s.sloc());
+    const std::string& name = s.name.empty() ? std::string("<lambda>") : s.name;
+    FuncIdx func_idx = compile_func_body(name, s.params, s.defaults, s.body, s.variadic, false, false, s.sloc());
     bool has_upvals = !chunk.funcs[func_idx].upvals.empty();
     int dest = alloc_reg();
     chunk.emit(make_abx(has_upvals ? Op::MAKE_CLOSURE : Op::LOAD_FUNC, dest, func_idx));
@@ -2425,9 +2429,13 @@ void Compiler::visit(const DoStmt& s) {
     compile_block(s.body);
 }
 
-// Compiles a method, with an implicit 'self' in R[0].
-FuncIdx Compiler::compile_method_func(const FuncDeclStmt& s) {
-    return compile_func_body(s.name, s.params, s.defaults, s.body, s.variadic, s.is_static, !s.is_static, s.sloc());
+// Compiles a method, with an implicit 'self' in R[0]. The body is compiled under the bare name, which tells a
+// constructor; the disassembler shows it under the qualified one.
+FuncIdx Compiler::compile_method_func(const std::string& class_name, const FuncDeclStmt& s) {
+    FuncIdx idx =
+        compile_func_body(s.name, s.params, s.defaults, s.body, s.variadic, s.is_static, !s.is_static, s.sloc());
+    func_debug_[idx].name = class_name + "." + s.name;
+    return idx;
 }
 
 void Compiler::visit(const ClassDeclStmt& s) {
@@ -2464,7 +2472,7 @@ void Compiler::visit(const ClassDeclStmt& s) {
                 throw std::runtime_error(method->sloc().str(chunk.source_files) + ": metamethod '" + method->name +
                                          "' cannot be static (operators always have 'self')");
         }
-        FuncIdx func_idx = compile_method_func(*method);
+        FuncIdx func_idx = compile_method_func(s.name, *method);
         bool has_upvals = !chunk.funcs[func_idx].upvals.empty();
 
         int func_r = alloc_reg(), key_r = alloc_reg();

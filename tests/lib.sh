@@ -3,6 +3,12 @@
 
 OLLIN=${OLLIN:-./build/ollin}
 
+## The programs of the language suite, which must run without error: tests/run.sh runs them, tests/check_dump.sh dumps
+## them.
+pass_suite_files() {
+    echo tests/syntax.ol tests/regressions/*/*.ol
+}
+
 require_binary() {
     if [ ! -x "$OLLIN" ]; then
         echo "error: $OLLIN not found — compile it first (cmake --build build --target ollin)"

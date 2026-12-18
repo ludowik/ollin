@@ -185,7 +185,7 @@ else()
         set(OLLIN_GRAPHICS_DEFINES "")
     endif()
 
-    add_executable(ollin src/main.cpp ${OLLIN_SOURCES} ${OLLIN_GRAPHICS_SOURCE} src/modules/window_module.cpp)
+    add_executable(ollin src/main.cpp src/disasm.cpp ${OLLIN_SOURCES} ${OLLIN_GRAPHICS_SOURCE} src/modules/window_module.cpp)
     target_compile_definitions(ollin PRIVATE ${OLLIN_GRAPHICS_DEFINES})
     target_include_directories(ollin PRIVATE src libs)
     target_link_libraries(ollin PRIVATE ${OLLIN_GRAPHICS_LIB})

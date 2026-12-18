@@ -2,7 +2,7 @@
 # Runs the WHOLE Ollin test suite in one command:
 #   - the "pass" suites (.ol files that must run without error, with asserts)
 #   - the error suite (the compiler's rejection messages)
-#   - the guards: the API's naming and coverage, the persistence of `data`, the grammar's coverage by syntax.ol, the catalogue of samples, the generated programs
+#   - the guards: the API's naming and coverage, the persistence of `data`, the grammar's coverage by syntax.ol, the catalogue of samples, the generated programs, the disassembler
 # The tests of the SAMPLES sit next to their script and run apart, by tests/samples.sh.
 # Usage: bash tests/run.sh   (the ./build/ollin binary must be compiled)
 set -u
@@ -15,8 +15,7 @@ require_binary
 fails=0
 
 echo "── pass suites (.ol) ─────────────────────────────"
-run_pass tests/syntax.ol || fails=$((fails + 1))
-for f in tests/regressions/*/*.ol; do
+for f in $(pass_suite_files); do
     run_pass "$f" || fails=$((fails + 1))
 done
 
@@ -43,6 +42,7 @@ checks=(
     "guard: markup nesting|tests/check_html.sh"
     "guard: manifest name|tests/check_manifest_name.sh"
     "guard: function ceiling|tests/check_func_limit.sh"
+    "guard: disassembler|tests/check_dump.sh"
     "guard: sample catalogue|tests/check_samples.sh"
     "guard: trace animations|tests/check_trace_source.sh"
     "guard: constant operands|tests/check_const_operands.sh"

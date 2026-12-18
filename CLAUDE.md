@@ -154,7 +154,8 @@ ollin/
 │   │                  gfx (fichiers graphics_* ; graphics_module = 2D/fenêtre/boucle + graphics3d = 3D + graphics_quat = classe Quat, frontière graphics_internal.h ; graphics_stub = nil sans raylib),
 │   │                  image (+ image_stub), ui (+ ui_stub), tween, https (+ https_internal.h : moteur web ou stub), json, file, + modules.h/.cpp, module_utils.h
 │   │                  array_module = pseudo-méthodes des tableaux ET module global `array` (le même objet)
-│   ├── main.cpp       point d'entrée natif — pipeline Lexer | Parser | Compiler | VM
+│   ├── main.cpp       point d'entrée natif — pipeline Lexer | Parser | Compiler | VM ; `ollin --dump <script>` affiche le bytecode au lieu d'exécuter, `ollin --opcodes` la liste des opcodes
+│   ├── disasm.h/.cpp  le désassembleur de `--dump` (binaire natif seulement)
 │   └── wasm_main.cpp  point d'entrée WASM (playground)
 ├── tests/             suite du MOTEUR (`bash tests/run.sh`) : syntax.ol, regressions/ (un fichier par domaine), test_errors.sh, les gardes + fixtures (utils_test*.ol, config.ol). Les tests des EXEMPLES n'y sont pas : cf. « Tests des exemples »
 ├── tools/             outillage : update_build_date.py (date de build, appelé en post-build CMake),
@@ -447,6 +448,7 @@ prétexte de cette colonne.
 | `tests/check_grammar_coverage.sh` | Claude | **garde-fou de couverture** : chaque règle de `grammar.ebnf` doit être citée par une étiquette `## [grammar: …]` de `syntax.ol` |
 | `tests/check_html.sh` | Claude | **garde-fou de balisage** : les fragments de `docs/views/` et le shell doivent être correctement imbriqués — une balise non fermée ne cassait aucun test, le navigateur réparant l'arbre en silence (constaté : les deux `</div>` du rail écrasés par une passe d'édition, la liste des fichiers et tout « Resources » se retrouvant DANS l'en-tête « Files ») |
 | `tests/check_func_limit.sh` | Claude | **garde-fou du plafond de fonctions** : un programme de N fonctions est ENGENDRÉ par le script, car le plafond lui-même interdit d'en committer un — et chacune doit être appelable PAR SON NOM, la dernière comprise. Rien du plafond n'y est écrit : il est cherché (doublement puis bissection), donc la garde survit à son déplacement. ⚠ Une boucle de closures ne l'exerce PAS (un `func` du texte = un proto, et une closure s'appelle par `CALL_DYN`) |
+| `tests/check_dump.sh` | Claude | **garde-fou du désassembleur** : `ollin --dump` doit lire chaque script de la suite du langage, et CHAQUE opcode de `OLLIN_OPCODES` doit apparaître dans ces dumps — un opcode que le compilateur n'émet plus, ou qu'aucun test n'exerce, y est signalé. Vérifie aussi, sur un petit programme, ce que disent les annotations (constante, globale, fonction, méthode, table de `switch`) et que le programme n'est pas exécuté |
 | `tests/check_data_persistence.sh` | Claude | **garde-fou de la persistance de `data`** : ce qu'un lancement écrit, le suivant doit le relire (chaînes à caractères spéciaux, flottants, deux portées) ; le chargement du fichier précède le script, aucun script ne peut donc le tester seul. `HOME` est détourné vers un dossier jetable |
 | `tests/check_const_operands.sh` | Claude | **garde-fou du repli des opérandes constants** : au-delà de 65 535 constantes, un littéral à droite d'un opérateur retombe sur `LOAD_K` + l'opcode générique — programme ENGENDRÉ, le plafond étant la largeur d'un champ |
 | `tests/check_class_name_limit.sh` | Claude | **garde-fou du plafond de noms de classes** : le nom d'une classe est un id de 16 bits d'un registre (`map.cpp`), donc un programme n'a qu'un nombre limité de noms DIFFÉRENTS ; un programme ENGENDRÉ de 70 000 classes est refusé (le plafond est LU dans le message), puis un autre juste en dessous (les classes natives prennent quelques noms d'avance) compile |
@@ -933,6 +935,16 @@ commandes s'était interrompue avant de remettre l'ancien en-tête, si bien que 
 comparé à lui-même. Vérifier le `using Instr` du fichier avant de conclure à une égalité.
 
 ## Opcodes VM
+
+**La liste des opcodes est UNE seule, `OLLIN_OPCODES` dans `src/opcode.h`** : l'enum `Op`, la table d'aiguillage de
+`run_goto` et les noms du désassembleur en sont engendrés, et le second argument (la FORME : `ABX_K`, `ABC_FUNC`…) dit
+seulement au désassembleur ce qu'un opérande désigne. Ajouter un opcode, c'est une ligne de la liste et une étiquette
+`op_<NOM>` dans `run_goto` ; `tests/check_dump.sh` exige ensuite qu'un script de test le fasse émettre.
+**Lire le bytecode d'un script : `./build/ollin --dump <script>`**, avant de raisonner sur ce que le compilateur produit.
+⚠ **Les noms et les fins de corps des fonctions du dump vivent dans le `Compiler` (`func_debug()`), PAS dans le `Chunk`** : un champ de plus
+dans `Chunk` a coûté +0,26 % d'instructions sur le script `map` d'`icount.sh`, en changeant une décision de mise en
+ligne dans `run_goto` (un destructeur de chaîne appelé hors ligne), alors que la VM ne lit jamais un nom. Toute
+donnée réservée à l'outillage reste hors des structures que la VM manipule.
 
 | Opcode        | Format | Opérandes                  | Description                                      |
 |---------------|--------|----------------------------|--------------------------------------------------|

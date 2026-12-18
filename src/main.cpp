@@ -1,4 +1,5 @@
 #include "compiler.h"
+#include "disasm.h"
 #include "lexer.h"
 #include "modules/data_module.h"
 #include "parser.h"
@@ -20,7 +21,15 @@ static void append_program(Program& dst, Program src) {
 }
 
 int main(int argc, char* argv[]) {
-    std::string script_path = (argc < 2) ? "main.ol" : argv[1];
+    // `ollin --dump <script>` compiles the script and prints its bytecode instead of running it; `ollin --opcodes`
+    // lists the opcodes the engine knows.
+    if (argc == 2 && std::string(argv[1]) == "--opcodes") {
+        std::cout << opcode_names();
+        return 0;
+    }
+    bool dump = argc >= 2 && std::string(argv[1]) == "--dump";
+    int script_arg = dump ? 2 : 1;
+    std::string script_path = (argc <= script_arg) ? "main.ol" : argv[script_arg];
     std::string dir = path_dir(script_path);
     program_dir_set(dir);   // where the script's resources live, whatever the current directory
 
@@ -66,8 +75,14 @@ int main(int argc, char* argv[]) {
         // copies into chunk.source_files.
         program.source_files = *source_files;
 
+        Compiler compiler;
+        Chunk chunk = compiler.compile(program);
+        if (dump) {
+            std::cout << disassemble(chunk, compiler.func_debug());
+            return 0;
+        }
         VM vm;
-        vm.execute(Compiler().compile(program));
+        vm.execute(std::move(chunk));
         vm.run_entry_hooks(); // setup(), then draw() through gfx.run: logic shared by the native and WASM builds
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n'; // filename:line is already part of the message
