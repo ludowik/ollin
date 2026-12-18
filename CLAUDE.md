@@ -209,7 +209,7 @@ ollin/
 │                      gen_sample_icons.js (engendre les vignettes de l'écran principal, docs/samples/icons/ —
 │                      lancé à la MAIN, cf. « Écran principal »),
 │                      ollin-vscode/ (extension VS Code, colorisation)
-├── bench/             benchmarks (.ol / .lua / .py / .java, LuaJIT rejouant les .lua) + icount.sh (compte d'instructions)
+├── bench/             benchmarks (.ol / .lua / .py / .java, LuaJIT rejouant les .lua) + icount.sh (compte d'instructions) + opcost.sh (coût d'UNE opération en instructions) + lib.sh (la plomberie commune de bench_all.sh, icount.sh et opcost.sh)
 └── docs/              la web app servie par GitHub Pages, rangée par RÔLE
     ├── index.html     le shell de la SPA ; app.js est le routeur. playground.html et run.html
     │                  ne sont que des redirections vers les routes par hash
@@ -657,6 +657,10 @@ Chaque benchmark affiche une **somme de contrôle** identique dans les cinq lang
   placement, et il n'y a rien à optimiser. Sa sensibilité est vérifiée (+0,61 % pour quatre
   comparaisons ajoutées à `op_ADD`), donc un 0,00 % n'est pas un outil aveugle.
   Ne jamais invoquer la disposition sans avoir lancé ce script.
+- **Le coût d'UNE opération se mesure par `bash bench/opcost.sh [<réf|binaire>] [<réf|binaire>]`** : une vingtaine
+  d'instructions du langage (lecture de champ, appel de méthode, création d'instance…), chacune exécutée N fois et
+  ramenée à des instructions par opération, à côté de Lua 5.4 ou entre deux moteurs. C'est l'outil pour juger un
+  changement de la VM opération par opération ; `icount.sh` reste celui des trois repères historiques.
 - **Une mesure de dérive ne vaut que sur les commits qui touchent le MOTEUR** (`vm.cpp`,
   `value.h`, `compiler.cpp`, `opcode.h`, `vm.h`, `collections/`). Les jalonner par « les N
   derniers commits » ne prouve rien : la plupart portent sur les tests, la web app ou les

@@ -16,6 +16,7 @@
 #   bash bench/icount.sh                        counts for ./build/ollin
 #   bash bench/icount.sh <git-ref>              compares ./build/ollin with that commit
 #   bash bench/icount.sh <git-ref> <other-ref>  compares two commits with each other
+# A ref may also be the path of an engine binary (an experimental build, say), measured as it is.
 #
 # Sensitivity CHECKED: four comparisons added at the top of op_ADD, which the compiler cannot
 # eliminate, come out at +0.61 % on fib — an overhead bench_all.sh's times would have drowned in
@@ -32,27 +33,8 @@ set -uo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root" || exit 1
 
-if ! command -v valgrind >/dev/null 2>&1; then
-    echo "valgrind is missing: sudo apt-get install -y valgrind"
-    exit 1
-fi
-
-work=$(mktemp -d)
-scripts=""
-# THIS run's worktrees carry the PID in their name, and the cleanup removes only those: a prefix
-# shared by every run would let a second icount.sh, started in parallel, destroy the first one's
-# binaries in mid-measurement. The name cannot come from a variable filled by build_ref, which is
-# called inside a command substitution, hence in a subshell — a list accumulated there would
-# never reach this cleanup, and a worktree was indeed left behind.
-prefix="/tmp/icount-$$-"
-cleanup() {
-    local w
-    for w in $(git worktree list --porcelain | sed -n "s|^worktree $prefix|$prefix|p"); do
-        git worktree remove --force "$w" >/dev/null 2>&1
-    done
-    rm -rf "$work"
-}
-trap cleanup EXIT
+. bench/lib.sh
+bench_init icount
 
 # The three hot paths that stand apart: calls and conditional jumps (fib), a numeric arithmetic
 # loop (loop), and maps with iteration (map).
@@ -86,59 +68,22 @@ print(t)
 EOF
 scripts="fib loop map"
 
-# Builds a git ref in a throwaway worktree and returns the path of the binary.
-build_ref() {
-    local ref="$1"
-    local sha
-    sha=$(git rev-parse --short "$ref" 2>/dev/null) || {
-        echo "unknown git ref: $ref" >&2
-        return 1
-    }
-    local dir="$prefix$sha"
-    # An `rm -rf` alone would leave git's own record behind, should a run be interrupted before
-    # the trap, and `git worktree add` would then refuse a path it already knows, with a message
-    # that explains nothing. So we unregister first, then wipe what is left.
-    git worktree remove --force "$dir" >/dev/null 2>&1
-    rm -rf "$dir"
-    git worktree prune >/dev/null 2>&1
-    git worktree add -q "$dir" "$sha" || return 1
-    cmake -S "$dir" -B "$dir/build" -DCMAKE_BUILD_TYPE=Release -Wno-dev --log-level=ERROR >/dev/null 2>&1
-    cmake --build "$dir/build" -j"$(nproc 2>/dev/null || echo 4)" --target ollin >/dev/null 2>&1 || {
-        echo "cannot build $ref" >&2
-        return 1
-    }
-    echo "$dir/build/ollin"
-}
+engines_from_args "$@"
 
-# The number of instructions <binary> executes on <script>. Deterministic.
-count_insns() {
-    valgrind --tool=callgrind --callgrind-out-file=/dev/null "$1" "$2" 2>&1 \
-        | grep -oE "refs: *[0-9,]+" | tr -d ' ,' | sed 's/refs://'
-}
-
-current=$([ -x "./build/ollin" ] && echo "./build/ollin" || echo "./build/ollin.exe")
-if [ $# -ge 2 ]; then
-    name_a="$1"
-    name_b="$2"
-    bin_a=$(build_ref "$1") || exit 1
-    bin_b=$(build_ref "$2") || exit 1
-elif [ $# -eq 1 ]; then
-    name_a="$1"
-    name_b="build/ollin"
-    bin_a=$(build_ref "$1") || exit 1
-    bin_b="$current"
-else
-    name_a=""
-    name_b="build/ollin"
-    bin_b="$current"
-fi
+# Every count at once, in parallel: callgrind counts are deterministic, so running them side by side changes nothing.
+: >"$work/jobs"
+for s in $scripts; do
+    echo "$bin_b $work/scripts/$s.ol $work/b-$s.count" >>"$work/jobs"
+    [ -n "$bin_a" ] && echo "$bin_a $work/scripts/$s.ol $work/a-$s.count" >>"$work/jobs"
+done
+count_all "$work/jobs" || exit 1
 
 echo ""
 if [ -z "$name_a" ]; then
     printf "  instructions executed — %s\n\n" "$name_b"
     printf "  %-8s %16s\n" "script" "instructions"
     for s in $scripts; do
-        printf "  %-8s %16s\n" "$s" "$(count_insns "$bin_b" "$work/scripts/$s.ol")"
+        printf "  %-8s %16s\n" "$s" "$(cat "$work/b-$s.count")"
     done
     echo ""
     exit 0
@@ -148,12 +93,7 @@ printf "  instructions executed — %s to %s\n" "$name_a" "$name_b"
 printf "  (up means a real cost; steady means code placement, and nothing to optimise)\n\n"
 printf "  %-8s %16s %16s %10s\n" "script" "$name_a" "$name_b" "delta"
 for s in $scripts; do
-    a=$(count_insns "$bin_a" "$work/scripts/$s.ol")
-    b=$(count_insns "$bin_b" "$work/scripts/$s.ol")
-    if [ -z "$a" ] || [ -z "$b" ]; then
-        printf "  %-8s %16s %16s %10s\n" "$s" "${a:-N/A}" "${b:-N/A}" "N/A"
-        continue
-    fi
-    awk -v s="$s" -v a="$a" -v b="$b" 'BEGIN { printf "  %-8s %16d %16d %+9.2f%%\n", s, a, b, (b - a) / a * 100 }'
+    awk -v s="$s" -v a="$(cat "$work/a-$s.count")" -v b="$(cat "$work/b-$s.count")" \
+        'BEGIN { printf "  %-8s %16d %16d %+9.2f%%\n", s, a, b, (b - a) / a * 100 }'
 done
 echo ""

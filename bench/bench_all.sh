@@ -19,22 +19,9 @@ set -euo pipefail
 # too short. With no UTF-8 locale available we simply fall back to that slight misalignment.
 export LC_ALL=${LC_ALL:-C.UTF-8}
 RUNS=${RUNS:-3}
-OLLIN=$([ -x "./build/ollin" ] && echo "./build/ollin" || echo "./build/ollin.exe")
-# The interpreters compared against, looked up in the PATH over an EXPLICIT list of names. No
-# glob on binary names: `python3.[0-9]*` caught `python3.13-config`, which runs nothing, and the
-# table came out empty.
-first_present() {
-    local name
-    for name in "$@"; do
-        if command -v "$name" >/dev/null 2>&1; then
-            echo "$name"
-            return 0
-        fi
-    done
-    return 1
-}
-LUA=$(first_present lua5.4 lua5.3 lua54 lua || echo "")
-[ -n "$LUA" ] || { [ -x "/c/Tools/lua/lua55.exe" ] && LUA="/c/Tools/lua/lua55.exe"; }
+. "$(dirname "$0")/lib.sh"
+OLLIN=$(current_engine)
+LUA=$(find_lua)
 LUAJIT=$(first_present luajit || echo "")
 PY=$(first_present python3 python || echo "")
 JAVA=$(first_present java || echo "")
@@ -66,13 +53,9 @@ labels=("fib(35) recursive" "loop 10M" "map 100K" "array 1M" "calls 1M" "closure
 echo ""
 echo "  (best of $RUNS runs per benchmark)"
 echo "┌──────────────────────┬──────────────┬──────────────┬──────────────┬──────────────┬──────────────┐"
-# The version is READ from the interpreter, never written by hand: the header announced "Lua 5.5"
-# whatever version was measured, which made the table wrong as soon as the container provided
-# another one.
+# The versions are READ from the interpreters, never written by hand.
 lua_label="Lua ?"
-if [ -n "$LUA" ]; then
-    lua_label="Lua $("$LUA" -v 2>&1 | head -1 | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -1)"
-fi
+[ -n "$LUA" ] && lua_label=$(lua_label "$LUA")
 py_label="Python ?"
 if [ -n "$PY" ]; then
     py_label="Python $("$PY" -V 2>&1 | grep -oE '[0-9]+\.[0-9]+' | head -1)"
