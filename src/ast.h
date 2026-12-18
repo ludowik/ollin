@@ -621,6 +621,7 @@ struct RangeExpr : Expr {
 };
 
 struct FuncExpr : Expr {
+    std::string name; // "obj.field" for `func obj.field()`, empty for a lambda: for the disassembler only
     std::vector<std::string> params;
     std::vector<std::unique_ptr<Expr>> defaults;
     bool variadic = false;

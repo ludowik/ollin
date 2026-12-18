@@ -448,6 +448,7 @@ std::unique_ptr<Stmt> Parser::func_decl_stmt() {
     if (match(TokenType::DOT)) {
         std::string field = expect_name("a field name");
         auto fe = std::make_unique<FuncExpr>();
+        fe->name = name + "." + field;
         parse_params(fe->params, fe->defaults, fe->variadic);
         parse_body_until(fe->body, {TokenType::END});
         expect(TokenType::END);

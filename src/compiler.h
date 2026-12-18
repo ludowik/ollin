@@ -11,8 +11,14 @@
 class Compiler : public StmtVisitor, public ExprVisitor {
   public:
     Chunk compile(const Program& program);
+    // The name and body end of each function of the last compiled program, indexed like Chunk::funcs, for the
+    // disassembler. Kept here and not in the Chunk, which the VM holds: nothing at run time reads them.
+    const std::vector<FuncDebug>& func_debug() const {
+        return func_debug_;
+    }
 
   private:
+    std::vector<FuncDebug> func_debug_;
     Chunk chunk;
     // One frame per enclosing LOOP a `break` or a `continue` could target, innermost last (a
     // switch opens none). A frame records the try depth where it was opened, and each function
@@ -132,7 +138,7 @@ class Compiler : public StmtVisitor, public ExprVisitor {
     int resolve_upvalue(const std::string& name);
     int resolve_upval_from(int scope_idx, const std::string& name);
     int capture_upval_chain(int scope_idx, bool is_local, int idx, const std::string& name);
-    FuncIdx compile_method_func(const FuncDeclStmt& s);
+    FuncIdx compile_method_func(const std::string& class_name, const FuncDeclStmt& s);
     // A switch compiles to an indexed jump when every case value is an integer known at compile
     // time; otherwise to the comparison chain, which stays the general path.
     bool switch_table_values(const SwitchStmt& s, std::vector<std::vector<int64_t>>& out, int64_t& lo, int64_t& hi);

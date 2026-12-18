@@ -51,96 +51,96 @@ constexpr uint64_t k_max_pool = k_bx_max;     // constants, identifiers, switch 
 constexpr uint64_t k_max_func = k_field_max;
 constexpr uint64_t k_max_code = k_bx_max; // instructions in a program (a jump target is Bx)
 
+// THE list of opcodes, in their numbering order. The enum below, the dispatch table of the VM and the names of the
+// disassembler are all generated from it, so none of them can fall out of step with the others — the dispatch table
+// used to be a second list, kept in the same order by hand. X(name, form): the form says how the disassembler reads
+// the operands (see disasm.cpp); it does not change the encoding, which is ABC, ABx or Bx as the opcode's comment says.
+// ⚠ A comment here must be a /* */ one: a // comment would swallow the line continuation that follows it.
+#define OLLIN_OPCODES(X) \
+    X(LOAD_K, ABX_K)             /* R[A] = K[Bx] */ \
+    X(LOAD_NIL, A)               /* R[A] = nil */ \
+    X(MOVE, AB)                  /* R[A] = R[B] */ \
+    X(LOAD_GLOBAL, ABX_ID)       /* R[A] = G[Bx] */ \
+    X(STORE_GLOBAL, ABX_ID)      /* G[Bx] = R[A] */ \
+    X(ADD, ABC)                  /* R[A] = R[B] op R[C], for the seven arithmetic operators */ \
+    X(SUB, ABC) \
+    X(MUL, ABC) \
+    X(DIV, ABC) \
+    X(MOD, ABC) \
+    X(IDIV, ABC) \
+    X(POW, ABC) \
+    X(NEGATE, AB)                /* R[A] = op R[B] */ \
+    X(NOT, AB) \
+    X(AND, ABC)                  /* emitted by chained comparisons only: `and`/`or` are jumps */ \
+    X(EQ, ABC)                   /* R[A] = R[B] cmp R[C], a boolean */ \
+    X(NEQ, ABC) \
+    X(GT, ABC) \
+    X(LT, ABC) \
+    X(GE, ABC) \
+    X(LE, ABC) \
+    X(JUMP, BX_JUMP)             /* ip = Bx */ \
+    X(JUMP_IF_FALSE, ABX_JUMP)   /* if falsy(R[A]) ip = Bx */ \
+    X(CALL_FUNC, ABC_FUNC)       /* A = base register, B = function index, C = argc */ \
+    X(RETURN, AB)                /* copies R[A..A+B-1] to R[0..B-1], pops the frame */ \
+    X(LOAD_VARARGS, AB)          /* R[A..A+B-1] = varargs, B = 0 for all of them */ \
+    X(RETURN_V, AB)              /* returns B explicit values plus the varargs */ \
+    X(TRY, ABX_JUMP)             /* pushes a handler: catch at Bx, the caught value into R[A] */ \
+    X(POP_TRY, NONE) \
+    X(THROW, A)                  /* throws R[A] */ \
+    X(NEW_MAP, A)                /* R[A] = {} */ \
+    X(GET_INDEX, ABC)            /* R[A] = R[B][R[C]] (map: any key, array: 1-based integer) */ \
+    X(SET_INDEX, ABC)            /* R[A][R[B]] = R[C] */ \
+    X(MAKE_ITER, AB)             /* R[A] = iterator over R[B] */ \
+    X(BAND, ABC)                 /* bitwise, on integers */ \
+    X(BOR, ABC) \
+    X(BXOR, ABC) \
+    X(BNOT, AB) \
+    X(BLSHIFT, ABC) \
+    X(BRSHIFT, ABC) \
+    X(NEW_ARRAY, A)              /* R[A] = [] */ \
+    X(ARRAY_PUSH, AB)            /* R[A].push(R[B]) */ \
+    X(FOR_ITER_NEXT, ABX_JUMP)   /* next gives R[A+1] = key, R[A+2] = value; exhausted: Bx */ \
+    X(FOR_ITER_NEXT1, ABX_JUMP)  /* one variable: R[A+1] = value, or a map's key */ \
+    X(LOAD_FUNC, ABX_FUNC)       /* R[A] = the function Bx, as a value */ \
+    X(CALL_DYN, ABC)             /* A = argument base, B = register of the callee, C = argc */ \
+    X(MAKE_CLOSURE, ABX_FUNC)    /* R[A] = a closure of function Bx, capturing its upvalues from the current frame */ \
+    X(GET_UPVAL, AB)             /* R[A] = upvalue B */ \
+    X(SET_UPVAL, AB)             /* upvalue B = R[A] */ \
+    X(NEW_CLASS, ABX_CLASS)      /* Bx = (name constant << 1) | 1 if the parent is in R[A] */ \
+    X(CALL_METHOD, ABC)          /* R[A] = receiver, R[A+1] = method, C = argc; B = tail: 0, `...`, call */ \
+    X(MAKE_RANGE, ABC)           /* R[A] = range R[B]..R[B+1] (step R[B+2]); C = k_range_* */ \
+    X(FOR_PREP, ABX_JUMP)        /* R[A..A+2] = i, limit, step; empty loop: Bx; else the body */ \
+    X(FOR_LOOP, ABX_JUMP)        /* steps i; another turn jumps to the body at Bx, otherwise falls through */ \
+    X(SPREAD_RESULTS, AB)        /* multi-return destructuring: nils R[A+last_results..A+B-1] */ \
+    X(CALL_VA, ABC)              /* CALL_DYN with C fixed args + last_results_ more */ \
+    X(CALL_VARARGS, ABC)         /* as CALL_DYN, C fixed arguments followed by the current frame's varargs */ \
+    X(ARRAY_PUSH_SPREAD, AB)     /* pushes the last_results_ values R[B..] into the array R[A] */ \
+    X(ARRAY_PUSH_VARARGS, A)     /* pushes all of the current frame's varargs into the array R[A] */ \
+    X(MOVE_RESULTS, AB)          /* copies the last_results_ values from R[B..] to R[A..] */ \
+    X(RETURN_SPREAD, AB)         /* returns B explicit values plus last_results_ ones, contiguous at R[A..] */ \
+    X(SEAL_ENUM, A)              /* the map in R[A] becomes an enum, every indexed write refused */ \
+    X(CLOSE_UPVALS, A)           /* closes the open upvalues whose register is >= A, at the end of a scope */ \
+    X(CLEAR_REGS, AB)            /* R[A..A+B-1] = nil, the dead temporaries of an ended statement */ \
+    X(LEN, AB)                   /* R[A] = length of R[B], the '#' operator */ \
+    X(SWITCH, ABX_SWITCH)        /* jumps through switch_tables[Bx], indexed by the integer in R[A] */ \
+    X(ADDK, ABC_K)               /* the right operand is the constant C: no LOAD_K */ \
+    X(SUBK, ABC_K) \
+    X(MULK, ABC_K) \
+    X(EQK, ABC_K) \
+    X(NEQK, ABC_K) \
+    X(GTK, ABC_K) \
+    X(LTK, ABC_K) \
+    X(GEK, ABC_K) \
+    X(LEK, ABC_K) \
+    X(GET_INDEXK, ABC_K)         /* R[A] = R[B][K[C]]: the key is a constant (a field name, a literal index) */ \
+    X(SET_INDEXK, ABC_KB)        /* R[A][K[B]] = R[C] */ \
+    X(CONCAT, ABC)               /* R[A] = R[B] .. R[B+C-1] joined as text */ \
+    X(HALT, NONE)
+
 enum class Op : OpByte {
-    LOAD_K,       // ABx: R[A] = K[Bx]
-    LOAD_NIL,     // A:   R[A] = nil
-    MOVE,         // AB:  R[A] = R[B]
-    LOAD_GLOBAL,  // ABx: R[A] = G[Bx]
-    STORE_GLOBAL, // ABx: G[Bx] = R[A]
-    ADD,
-    SUB,
-    MUL,
-    DIV,
-    MOD,
-    IDIV,
-    POW, // ABC: R[A] = R[B] op R[C]
-    NEGATE,
-    NOT, // AB:  R[A] = op R[B]
-    AND, // ABC: logical and → true or false; only the chained comparisons emit it, `and`/`or` are jumps
-    EQ,
-    NEQ,
-    GT,
-    LT,
-    GE,
-    LE,            // ABC: R[A] = R[B] cmp R[C] → 0 or 1
-    JUMP,          // Bx: ip = Bx
-    JUMP_IF_FALSE, // ABx: if falsy(R[A]) ip = Bx
-    CALL_FUNC,     // ABC: A=base_reg, B=func_idx, C=argc
-    RETURN,        // AB: copy R[A..A+B-1] → R[0..B-1], pop frame
-    LOAD_VARARGS,  // AB: R[A..A+B-1] = varargs
-    RETURN_V,      // AB: return B explicit + varargs
-    TRY,           // ABx: push handler{catch_addr=Bx, catch_reg=A}
-    POP_TRY,
-    THROW,     // A: throw R[A]
-    NEW_MAP,   // A: R[A] = {}
-    GET_INDEX, // ABC: R[A] = R[B][R[C]]  (map→Value key, array→int 1-based)
-    SET_INDEX, // ABC: R[A][R[B]] = R[C]  (map→Value key, array→int 1-based)
-    MAKE_ITER, // AB: R[A] = iterator(R[B])  (Map ou Array)
-    BAND,
-    BOR,
-    BXOR,
-    BNOT,
-    BLSHIFT,
-    BRSHIFT,        // bitwise (integers)
-    NEW_ARRAY,      // A: R[A] = []
-    ARRAY_PUSH,     // AB: R[A].push(R[B])
-    FOR_ITER_NEXT,  // ABx: R[A]=iter; next gives R[A+1]=key, R[A+2]=val; exhausted jumps to Bx
-    FOR_ITER_NEXT1, // ABx: R[A]=iter; next gives R[A+1]=primary (key or value); exhausted jumps to Bx
-    LOAD_FUNC,      // ABx: R[A] = func_value(Bx)
-    CALL_DYN,       // ABC: A=arg_base, B=func_val_reg, C=argc
-    MAKE_CLOSURE,   // ABx: A=dest, Bx=func_idx → create closure, capture upvals from current frame
-    GET_UPVAL,      // AB:  A=dest, B=upval_idx → R[A] = upval[B]
-    SET_UPVAL,      // AB:  A=src,  B=upval_idx → upval[B] = R[A]
-    NEW_CLASS,      // ABx: R[A] = a fresh, empty T_CLASS; Bx = (constant of its name << 1) | 1 when its parent is in R[A]
-    CALL_METHOD,    // ABC: A=call_base, C=argc  R[A]=self R[A+1]=method R[A+2..]=args
-                    // B = the tail's MODE: 0 none, 1 `...` (frame varargs), 2 a call (last_results_)
-    MAKE_RANGE,     // ABC: A=dest, B=first_reg (start=R[B],end=R[B+1],step=R[B+2] if has_step), C=flags
-                    // (bit0 = incl_right, bit1 = has_step)
-    FOR_PREP, // ABx: a numeric for — R[A]=i, R[A+1]=limit, R[A+2]=step. It validates, normalises int/float, does
-              // i-=step, then ip=Bx (towards FOR_LOOP)
-    FOR_LOOP, // ABx: i+=step; within the limit (inclusive) → R[A]=i, ip=Bx (body); otherwise falls through (exit)
-    SPREAD_RESULTS,     // AB: multi-return destructuring — sets R[A+last_results..A+B-1] to nil
-    CALL_VA,            // ABC: A=arg_base, B=func_val_reg, C=n_fixed; argc = C + last_results_ (the last
-                        // argument is a multi-value call, already materialized after the fixed ones)
-    CALL_VARARGS,       // ABC: A=arg_base(the fixed ones), B=func_val_reg, C=n_fixed; the last argument is `...`.
-                        // Gathers the fixed arguments and the current frame's varargs into a FRESH area
-                        // (above the caller's varargs, so nothing is overwritten), calls, and returns
-                        // the results at A, the callee frame's result_base.
-    ARRAY_PUSH_SPREAD,  // AB: pushes last_results_ values R[B..] into the array R[A] (a spread call)
-    ARRAY_PUSH_VARARGS, // A: pushes ALL of the current frame's varargs into the array R[A] ([..., ...])
-    MOVE_RESULTS,       // AB: copies last_results_ values from R[B..] to R[A..], recomposing a nested spread
-    RETURN_SPREAD, // AB: returns B explicit values plus last_results_ (the last being a call), contiguous at R[A..]
-    SEAL_ENUM,     // A: the map in R[A] becomes an enum, and every indexed write is refused
-    CLOSE_UPVALS,  // A: closes the open upvalues whose register is >= A, at the end of a scope
-    CLEAR_REGS,    // AB: R[A..A+B-1] = nil — the dead temporaries of an ended statement
-    LEN,           // AB: R[A] = length of R[B] — the '#' operator
-    SWITCH,        // ABx: jumps through switch_tables[Bx], indexed by the integer in R[A]
-    // The right operand is a constant of the pool, C its index: a literal no longer costs a LOAD_K.
-    ADDK,
-    SUBK,
-    MULK,
-    EQK,
-    NEQK,
-    GTK,
-    LTK,
-    GEK,
-    LEK,
-    // The key is a constant of the pool (a field name, a literal index): the access no longer costs a LOAD_K.
-    // GET_INDEXK: R[A] = R[B][constants[C]]. SET_INDEXK: R[A][constants[B]] = R[C].
-    GET_INDEXK,
-    SET_INDEXK,
-    CONCAT, // ABC: R[A] = the text of R[B] .. R[B+C-1] joined — an interpolation or a chain of `+` that starts with a string
-    HALT,
+#define OLLIN_OP_ENUM(name, form) name,
+    OLLIN_OPCODES(OLLIN_OP_ENUM)
+#undef OLLIN_OP_ENUM
 };
 
 // The C field of MAKE_RANGE, a bit per fact. Named on BOTH sides: the compiler composed the
