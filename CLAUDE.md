@@ -2850,6 +2850,13 @@ la garde y était la totalité du travail au lieu d'une fraction.
 - `collectLocals` pré-alloue un registre pour chaque `FuncDeclStmt` trouvé dans le corps de la fonction englobante.
 - `visit(FuncDeclStmt)` : si `is_nested` (outer_name non vide) → émet `MAKE_CLOSURE` ou `LOAD_FUNC` dans ce registre local, pas de `STORE_GLOBAL`.
 - Appels récursifs à une fonction interne : `resolveUpvalue(callee)` remonte la chaîne de scopes → `GET_UPVAL + CALL_DYN`.
+- **Appels récursifs d'une fonction de PREMIER niveau** : ils sont compilés avant que ses upvalues soient connues. Ils sont
+  directs (`CALL_FUNC`) sauf si son corps NOMME une locale d'une fonction englobante (`may_capture`, compiler.cpp) ; le
+  critère précédent, « le premier niveau a des locales », envoyait toute fonction récursive écrite après un `var` de
+  premier niveau par `LOAD_GLOBAL + CALL_DYN` (+26 % sur `fib`, mesuré). ⚠ Un nœud d'AST qui nomme une variable le
+  dit par `variable_name()` (ast.h ; aujourd'hui `VarExpr`, `CallExpr`, `AssignStmt`, `IndexAssignStmt`). Défaut vide,
+  comme `exported_names` : un nœud nouveau qui l'oublie arrête la compilation sur « internal error: … captures a
+  variable that may_capture did not see », la garde qui remplace le plantage d'une fermeture appelée sans ses upvalues.
 
 ## Sortir d'une construction : `break`, `continue`, `return`
 

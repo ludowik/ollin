@@ -83,7 +83,7 @@ class Compiler : public StmtVisitor, public ExprVisitor {
         FuncIdx func_idx;
         int n_fixed;
         bool variadic;
-        bool is_closure = false; // true = has upvalues, called via LOAD_GLOBAL+CALL_DYN
+        bool is_closure = false; // true = may have upvalues, called via LOAD_GLOBAL+CALL_DYN
     };
     NameMap<FuncInfo> func_table;
     NameSet declared_globals_; // the declared globals: the source's, the builtins and the modules
@@ -256,6 +256,7 @@ class Compiler : public StmtVisitor, public ExprVisitor {
     // The same question about ONE statement: its own function or lambda, then its sub-bodies through
     // the memoized body_carries_func (compile_block has already asked it of most of them).
     bool stmt_carries_func(const Stmt& s);
+    bool may_capture(const std::vector<std::unique_ptr<Stmt>>& body) const;
     int keep_captured_regs(const std::vector<std::unique_ptr<Stmt>>& body, int loop_vars_top, int recycled_top,
                            int reg_top_after_body);
     std::unordered_map<const void*, bool> has_func_cache_;

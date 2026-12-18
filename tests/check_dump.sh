@@ -58,6 +58,11 @@ var handlers = {}
 func handlers.key(k)
     return k
 end
+func down(n)
+    if n > 0 then
+        down(n - 1)
+    end
+end
 var p = Point(1)
 var answer = twice(p.x) + 40
 switch answer
@@ -80,6 +85,8 @@ expect "constant of an ADDK" 'ADDK .*; 40$'
 expect "field name of a GET_INDEXK" 'GET_INDEXK .*; "x"$'
 expect "global of a LOAD_GLOBAL" 'LOAD_GLOBAL .*; assert$'
 expect "callee of a CALL_FUNC" 'CALL_FUNC .*; function [0-9]+ twice$'
+# A recursive function declared after a top-level var, naming none of them: its own calls are direct.
+expect "recursion after a top-level var" 'CALL_FUNC .*; function [0-9]+ down$'
 expect "class of a NEW_CLASS" 'NEW_CLASS .*; class "Point"$'
 expect "function defined on a field" '^function [0-9]+ handlers\.key  \(1 parameter, '
 expect "jump over a body" 'JUMP .*; skips function [0-9]+ twice$'

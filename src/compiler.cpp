@@ -1271,20 +1271,23 @@ void Compiler::visit(const FuncDeclStmt& s) {
     // Deciding by in_function() compiled a `func` inside a top-level `do` as a global while
     // binding it as a local, so its register stayed empty: `var g = h` gave nil.
     bool is_local = scopes().regs.contains(s.name);
+    // A global function is pre-registered in func_table so that its recursive calls, compiled before its upvalues are
+    // known, are direct (CALL_FUNC) unless its body MAY capture a variable — then they read the closure from the
+    // global (CALL_DYN). Deciding by "the enclosing function has locals" sent every recursive function declared
+    // after a top-level `var` through CALL_DYN: +26 % on fib, for a function that captures nothing. One living in a
+    // local register gets no entry.
+    bool may_close = !is_local && may_capture(s.body);
     FuncIdx func_idx =
         compile_func_body(s.name, s.params, s.defaults, s.body, s.variadic, false, false, s.sloc(), [&](FuncIdx idx) {
-            // A global function is pre-registered in func_table so recursive calls are optimized
-            // (CALL_DYN instead of CALL_FUNC when the function may be a closure). One living in
-            // a local register gets no entry.
-            if (!is_local) {
-                // The ENCLOSING function: this runs from inside compile_func_body, which has
-                // already pushed the new function's frame, so there are always two.
-                bool encloses_locals = !fn_stack_[fn_stack_.size() - 2].scopes.regs.empty();
-                func_table[s.name] = FuncInfo{idx, (int)s.params.size(), s.variadic, encloses_locals};
-            }
+            if (!is_local)
+                func_table[s.name] = FuncInfo{idx, (int)s.params.size(), s.variadic, may_close};
         });
 
     bool has_upvals = !chunk.funcs[func_idx].upvals.empty();
+    // A CALL_FUNC already emitted for a function that turns out to be a closure would run it without its upvalues.
+    if (has_upvals && !is_local && !may_close)
+        throw std::logic_error(s.sloc().str(chunk.source_files) + ": internal error: '" + s.name +
+                               "' captures a variable that may_capture did not see");
 
     if (is_local) {
         // Stored in the local register pre-allocated by collect_locals, with no func_table entry
@@ -2135,6 +2138,40 @@ static bool body_has_loop(const std::vector<std::unique_ptr<Stmt>>& body) {
     return body_any(body, [](const Stmt& s) {
         return dynamic_cast<const WhileStmt*>(&s) || dynamic_cast<const ForIterStmt*>(&s);
     });
+}
+
+// Whether `hit` holds for a name the code reads or writes AS A VARIABLE (variable_name, ast.h), nested functions,
+// lambdas and classes included: these are the names resolve_upvalue is asked about, so one of them naming a variable
+// of an enclosing function is the only way a function becomes a closure.
+template <typename Hit>
+static bool names_any(const std::vector<std::unique_ptr<Stmt>>& body, Hit hit) {
+    auto named = [&](const Expr& n) {
+        if (const std::string* name = n.variable_name())
+            return hit(*name);
+        auto* f = dynamic_cast<const FuncExpr*>(&n); // its body is statements, not a child expression
+        return f != nullptr && names_any(f->body, hit);
+    };
+    for (auto& s : body) {
+        const std::string* name = s->variable_name();
+        if (name != nullptr && hit(*name))
+            return true;
+        bool found = false;
+        s->for_each_expr([&](const Expr& e) { found = found || expr_any(e, named); });
+        s->for_each_body([&](const std::vector<std::unique_ptr<Stmt>>& sub) { found = found || names_any(sub, hit); });
+        if (found)
+            return true;
+    }
+    return false;
+}
+
+// Whether the body of a global function about to be compiled MAY capture a variable: it names a local of the top
+// level, shadowed or not. Asked before the body is compiled, when the upvalues are not known yet. Only the top level
+// can enclose such a function — anywhere else a `func` gets a local register — and the top level has no upvalues.
+bool Compiler::may_capture(const std::vector<std::unique_ptr<Stmt>>& body) const {
+    const ScopeTables& top = fn_stack_.front().scopes;
+    if (top.regs.empty())
+        return false;
+    return names_any(body, [&](const std::string& name) { return top.regs.contains(name); });
 }
 
 void Compiler::compile_numeric_for(const RangeExpr& r, const std::string& var1,
