@@ -1008,7 +1008,7 @@ donnée réservée à l'outillage reste hors des structures que la VM manipule.
 | SEAL_ENUM     | A      | A=map                      | `R[A].kind = ENUM` — la map devient constante (cf. « Type enum ») |
 | CLOSE_UPVALS  | A      | A=premier registre          | ferme les upvalues ouvertes dont `reg_idx >= A` (fin d'itération de boucle) |
 | CLEAR_REGS    | AB     | A=premier registre, B=nombre | `R[A..A+B-1] = nil` : les temporaires d'une instruction terminée (cf. « Un temporaire mort ne retient rien ») |
-| ADDK/SUBK/MULK/EQK/NEQK/GTK/LTK/GEK/LEK | ABC | A=dst, B=lhs, C=index de constante | comme `ADD`… mais l'opérande DROIT est `constants[C]` : un littéral n'a plus de `LOAD_K` (cf. « Opérande constant à droite ») |
+| ADDK/SUBK/MULK/MODK/EQK/NEQK/GTK/LTK/GEK/LEK | ABC | A=dst, B=lhs, C=index de constante | comme `ADD`… mais l'opérande DROIT est `constants[C]` : un littéral n'a plus de `LOAD_K` (cf. « Opérande constant à droite ») |
 | GET_INDEXK / SET_INDEXK | ABC | `R[A] = R[B][constants[C]]` / `R[A][constants[B]] = R[C]` | la CLÉ est une constante du pool (nom de champ, indice littéral) : plus de `LOAD_K` avant l'accès ; repli sur `LOAD_K` + `GET_INDEX`/`SET_INDEX` au-delà de 65 535 constantes. Même corps que la forme à registre (`goto get_index` / `set_index` : seule la source de la clé change) |
 | CONCAT        | ABC    | A=dst, B=première pièce, C=nombre | `R[A]` = le texte de `R[B..B+C-1]` mis bout à bout, en UNE chaîne : une interpolation, ou une chaîne de `+` dont l'opérande le plus à GAUCHE est un littéral chaîne (alors chaque `+` est une concaténation : `ADD` teste la chaîne avant tout). Une chaîne de `+` qui commence par un nombre ne s'aplatit pas (`1 + 2 + "x"` additionne d'abord). Au-delà de 64 pièces, l'accumulateur passe d'une fenêtre à l'autre. Mesuré : `strings` −46 % d'instructions (un internement par chaîne au lieu d'un par résultat partiel) |
 | HALT          | —      |                            | arrêt                                            |
@@ -1037,7 +1037,7 @@ Gain : **−6,8 %** d'instructions sur un fichier de 3 000 commentaires, −0,5 
 
 ## Opérande constant à droite (`ADDK`, `LTK`…)
 
-Quand l'opérande DROIT d'un `+ - * == <> < <= > >=` est un littéral (ou un membre d'enum figé),
+Quand l'opérande DROIT d'un `+ - * % == <> < <= > >=` est un littéral (ou un membre d'enum figé),
 le compilateur émet la forme `…K` qui lit `constants[C]` : le littéral ne coûte plus un `LOAD_K`.
 Un seul point de décision, `Compiler::const_operand`, appelé par tous les sites qui ont une expression à
 droite : `visit(BinaryExpr)`, `compile_into`, les affectations composées (`n += 1`, `self.n += 1`) sur

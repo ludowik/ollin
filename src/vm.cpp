@@ -1163,7 +1163,7 @@ void VM::run_goto(size_t stop_depth) {
 
     Instr _i = 0;
     Field A = 0;
-    const Value* index_key = nullptr; // the key of GET_INDEX / SET_INDEX, from a register or from the pool
+    const Value* index_key = nullptr; // the key of GET_INDEX / SET_INDEX or the right operand of MOD, from a register or from the pool
     int argc_dyn = 0; // CALL_DYN and CALL_VA differ only by it, and share one body
     int base = call_stack.back().reg_base;
     // regs never reallocates (its capacity is reserved once, in execute), so the window of the running frame
@@ -1234,9 +1234,15 @@ dispatch_loop:
         NEXT();
     }
 
-    op_MOD: {
+    op_MODK:
+        index_key = &ch->constants[C];
+        goto mod_rhs;
+
+    op_MOD:
+        index_key = &R[C];
+    mod_rhs : { // ONE body for both: a second copy cost +1.2 % on the loop benchmark, which has no modulo
         const Value& bv = R[B];
-        const Value& cv = R[C];
+        const Value& cv = *index_key;
         if (bv.is_integer() && cv.is_integer()) { // the hot path: int % int
             if (cv.as_int() == 0)
                 throw std::runtime_error("runtime: modulo by zero");

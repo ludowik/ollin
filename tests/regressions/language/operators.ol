@@ -16,7 +16,7 @@ func checkLengthOperator()
 end
 checkLengthOperator()
 
-## A literal on the RIGHT of + - * == <> < <= > >= is read from the constant pool (ADDK, SUBK, ...), not loaded
+## A literal on the RIGHT of + - * % == <> < <= > >= is read from the constant pool (ADDK, MODK, ...), not loaded
 ## into a register first. The handlers are the generic ones, so every behaviour must be the one of the register
 ## form: integer and float typing, wrap-around, strings, nil and booleans, and the metamethods of an instance.
 class ConstN
@@ -25,6 +25,7 @@ class ConstN
     func __lt(o) return self.v < o end
     func __le(o) return self.v <= o end
     func __eq(o) return self.v == o end
+    func __mod(o) return ConstN(self.v % o) end
 end
 
 enum ConstTint RED, GREEN, BLUE end
@@ -40,6 +41,9 @@ func constOperandCheck()
     assert(n + 0.5 == 7.5 and typeof(n + 0.5) == "float")
     assert(n * 2.5 == 17.5 and typeof(n * 2.5) == "float")
     assert(n < 7.5 and n >= 6.5)
+    assert(n % 4 == 3 and typeof(n % 4) == "int")
+    assert(n % 2.5 == 2.0 and typeof(n % 2.5) == "float")
+    assert(-n % 4 == -3)
 
     ## Integer arithmetic wraps, the same as with two registers.
     var big = 9223372036854775807
@@ -66,6 +70,7 @@ func constOperandCheck()
     ## An instance on the left still reaches its metamethods; the constant is the argument.
     var v = ConstN(2)
     assert((v + 3).v == 5)
+    assert((ConstN(7) % 4).v == 3)
     assert(v < 3 and not (v < 2))
     assert(v <= 2 and not (v <= 1))
     assert(v > 1 and not (v > 2))
@@ -79,6 +84,8 @@ func constOperandCheck()
     m -= 3
     m *= 2
     assert(m == 24)
+    m %= 5
+    assert(m == 4)
     var str = "a"
     str += "b"
     assert(str == "ab")
@@ -92,6 +99,12 @@ func constOperandCheck()
         caught = 1
     end
     assert(caught == 1)
+    try
+        var q = n % 0
+    catch e
+        caught = 2
+    end
+    assert(caught == 2)
     print("constant operands ok")
 end
 constOperandCheck()

@@ -408,6 +408,8 @@ static Op k_form(Op op) {
         return Op::SUBK;
     case Op::MUL:
         return Op::MULK;
+    case Op::MOD:
+        return Op::MODK;
     case Op::EQ:
         return Op::EQK;
     case Op::NEQ:
