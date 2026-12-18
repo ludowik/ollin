@@ -127,6 +127,10 @@ struct Stmt {
     // recycles a register still held by an open upvalue. A statement with none answers with an
     // empty body, which is one line and states the fact.
     virtual void for_each_expr(const ChildFn& f) const = 0;
+    // The variable this statement writes BY NAME, if any (see Expr::variable_name).
+    virtual const std::string* variable_name() const {
+        return nullptr;
+    }
     virtual ~Stmt() = default;
 };
 // Base for read-only visitors: any method left un-overridden is a no-op.
@@ -187,6 +191,12 @@ struct Expr {
     // — a walk would silently stop, and a walk that looks for a lambda would miss it. A leaf
     // answers with an empty body, which is one line and states the fact.
     virtual void for_each_child(const ChildFn& f) const = 0;
+    // The variable this node reads or calls BY NAME, if any: the names that can make a function a closure
+    // (Compiler::may_capture). A new node naming a variable must answer, or a capture goes unseen and the compiler
+    // stops on an internal error.
+    virtual const std::string* variable_name() const {
+        return nullptr;
+    }
     virtual ~Expr() = default;
 };
 
@@ -229,6 +239,9 @@ struct StringExpr : Expr {
 
 struct VarExpr : Expr {
     std::string name;
+    const std::string* variable_name() const override {
+        return &name;
+    }
     explicit VarExpr(std::string n) : name(std::move(n)) {
     }
     void for_each_child(const ChildFn&) const override { // a leaf
@@ -282,6 +295,9 @@ struct ChainedCompareExpr : Expr {
 
 struct CallExpr : Expr {
     std::string callee;
+    const std::string* variable_name() const override {
+        return &callee;
+    }
     std::vector<std::unique_ptr<Expr>> args;
     bool optional = false; // f?(): calls only when callable, otherwise nil
     void for_each_child(const ChildFn& f) const override {
@@ -331,6 +347,9 @@ struct ExprStmt : Stmt {
 
 struct AssignStmt : Stmt {
     std::string name;
+    const std::string* variable_name() const override {
+        return &name;
+    }
     char op = '\0'; // '\0' = a plain assignment; '+','-','*','/','%' = compound
     std::unique_ptr<Expr> value;
     void for_each_expr(const ChildFn& f) const override {
@@ -514,6 +533,9 @@ struct IndexExpr : Expr {
 
 struct IndexAssignStmt : Stmt {
     std::string obj; // name of the container variable, used when obj_expr is null
+    const std::string* variable_name() const override {
+        return obj_expr ? nullptr : &obj;
+    }
     // Container as an EXPRESSION, for CHAINED targets (a.b.c, a[i][j], a.b[k]…). When set it
     // takes precedence over `obj`: the compiler evaluates it to get the map or array to index.
     // Otherwise the plain name `obj` is used.

@@ -622,3 +622,108 @@ for i = 1, 5 do
     pcSum = pcSum + inc(10)
 end
 assert(pcSum == 65)
+
+## ── Compiler: a recursive top-level function after a top-level `var` ───────
+## Its recursive calls are compiled before its upvalues are known. They are direct (CALL_FUNC) unless the body NAMES a
+## top-level local; a capture the scan missed would run the closure without its upvalues. Every way of naming one is
+## exercised below, each in a recursive function, and the capture is reached at every depth.
+var rcBase = 1000
+var rcLog = []
+var rcTable = {}
+func rcRead(n)
+    if n == 0 then
+        return rcBase
+    end
+    return rcRead(n - 1) + 1
+end
+assert(rcRead(3) == 1003)
+func rcWrite(n)
+    rcBase = rcBase + 1
+    if n > 0 then
+        rcWrite(n - 1)
+    end
+end
+rcWrite(2)
+assert(rcBase == 1003)
+func rcCompound(n)
+    rcBase += 1
+    if n > 0 then
+        rcCompound(n - 1)
+    end
+end
+rcCompound(1)
+assert(rcBase == 1005)
+var rcAdd = func(x) return x + 1 end
+func rcCallLocal(n)
+    if n == 0 then
+        return 0
+    end
+    return rcAdd(rcCallLocal(n - 1))
+end
+assert(rcCallLocal(4) == 4)
+func rcIndexAssign(n)
+    rcTable[n] = n * 2
+    if n > 0 then
+        rcIndexAssign(n - 1)
+    end
+end
+rcIndexAssign(2)
+assert(rcTable[0] == 0 and rcTable[2] == 4)
+func rcLambdaOnly(n)
+    var push = func(v) rcLog.push(v) end
+    push(n)
+    if n > 0 then
+        rcLambdaOnly(n - 1)
+    end
+end
+rcLambdaOnly(2)
+assert(rcLog.join(",") == "2,1,0")
+func rcNestedFunc(n)
+    func inner()
+        return rcBase
+    end
+    if n == 0 then
+        return inner()
+    end
+    return rcNestedFunc(n - 1)
+end
+assert(rcNestedFunc(3) == 1005)
+func rcMethod(n)
+    class RcBox
+        func get()
+            return rcBase
+        end
+    end
+    if n == 0 then
+        return RcBox().get()
+    end
+    return rcMethod(n - 1)
+end
+assert(rcMethod(2) == 1005)
+var rcHandlers = {}
+func rcFieldFunc(n)
+    func rcHandlers.last()
+        return n
+    end
+    if n > 0 then
+        rcFieldFunc(n - 1)
+    end
+end
+rcFieldFunc(2)
+assert(rcHandlers.last() == 0)
+## a parameter SHADOWING a top-level local: the conservative path, still correct
+func rcShadow(rcBase)
+    if rcBase == 0 then
+        return 0
+    end
+    return rcShadow(rcBase - 1) + 2
+end
+assert(rcShadow(3) == 6)
+## naming nothing of the top level: the direct path
+func rcPlain(n)
+    if n <= 1 then
+        return n
+    end
+    return rcPlain(n - 1) + rcPlain(n - 2)
+end
+assert(rcPlain(15) == 610)
