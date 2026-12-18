@@ -126,6 +126,7 @@ constexpr uint64_t k_max_code = k_bx_max; // instructions in a program (a jump t
     X(ADDK, ABC_K)               /* the right operand is the constant C: no LOAD_K */ \
     X(SUBK, ABC_K) \
     X(MULK, ABC_K) \
+    X(MODK, ABC_K) \
     X(EQK, ABC_K) \
     X(NEQK, ABC_K) \
     X(GTK, ABC_K) \
