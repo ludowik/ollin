@@ -3106,6 +3106,14 @@ appliqué à 200 000 éléments, **−5,3 %** sur 300 000 `Color`, et **+0,00 %*
 trois endroits qui devaient s'accorder à la main ; elles ne grandissent plus le fichier de
 registres que pour les cases qu'elles ÉCRIVENT elles-mêmes. Neutre à l'instruction près.
 
+**La copie d'une `Value` (`operator=(const Value&)`) est forcée EN LIGNE, `retain()` NE l'est PAS** (value.h). GCC sortait les
+deux de `run_goto`, si bien que chaque copie d'un objet compté payait deux appels. Mesuré (`opcost.sh`, instructions par
+opération) : copie seule en ligne, lecture d'upvalue et de globale −14, appel de fonction −13, comparaison et saut −14, appel
+de méthode −17, création d'instance −30 ; `map` −0,95 %, `entities` −1,01 %, mais `loop` **+1,33 %** et `fib` +0,19 % :
+l'addition y perd UNE instruction par l'allocation de registres de `run_goto`, son corps étant inchangé. ⚠ Mettre aussi
+`retain()` en ligne a été essayé puis RETIRÉ : avec lui seul, `map` +1,21 % et `entities` +1,47 % ; avec les deux,
+`map` +1,75 %.
+
 **Les valeurs d'un retour multiple sont rassemblées sur la PILE** (`RetBuf`, vm.h) jusqu'à huit,
 avec repli sur un vecteur au-delà : un `std::vector` par retour, c'était une allocation et une
 libération pour ce qui est presque toujours une ou deux valeurs. Mesuré sur 300 000 tours faisant

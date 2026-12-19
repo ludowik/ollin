@@ -525,7 +525,10 @@ inline Value::Value(const Value& o) : tag(o.tag), str_hash(o.str_hash), ival(o.i
     // (tag >= T_STRING) needs a retain.
     retain();
 }
-inline Value& Value::operator=(const Value& o) {
+// Forced inline: GCC outlined it, and every register copy of a counted value paid a call (MOVE, GET_UPVAL,
+// LOAD_GLOBAL, argument passing). retain() stays out of line, measured: inlining it too cost map +1.21 % and
+// entities +1.47 %.
+__attribute__((always_inline)) inline Value& Value::operator=(const Value& o) {
     if (this == &o)
         return *this;
     o.retain(); // retain first, which protects the case where this and o share the resource
