@@ -636,6 +636,42 @@
       "map": 46436175,
       "entities": 170400647,
       "subject": "Coroutines (the day's commits): open upvalues name their register file, the coroutine type with resume and a yield that leaves run_goto by a flag, vm.cpp compiled with one GCC register-allocation region (-fira-region=one)"
+    },
+    {
+      "date": "2026-12-05",
+      "commit": "2b1126d",
+      "fib": 41511747,
+      "loop": 25567889,
+      "map": 46412848,
+      "entities": 166808447,
+      "subject": "CALL_FUNC and CALL_DYN push the frame in line for an ordinary call"
+    },
+    {
+      "date": "2026-12-06",
+      "commit": "f82e8b1",
+      "fib": 39411046,
+      "loop": 24967865,
+      "map": 46212817,
+      "entities": 162388312,
+      "subject": "Build: -maccumulate-outgoing-args for vm.cpp on GCC x86-64 (the CALL_METHOD short way was tried and reverted the same day)"
+    },
+    {
+      "date": "2026-12-18",
+      "commit": "15b2b22",
+      "fib": 39420983,
+      "loop": 24978897,
+      "map": 46221965,
+      "entities": 158716594,
+      "subject": "Direct recursive calls after a top-level var, an index read written straight into its local, MODK"
+    },
+    {
+      "date": "2026-12-19",
+      "commit": "95224f7",
+      "fib": 38745718,
+      "loop": 21678771,
+      "map": 45615828,
+      "entities": 154460895,
+      "subject": "FOR_LOOP writes only payloads, the copy of a Value inlined, the value tag typed as an enum with code and constants read through locals"
     }
   ]
 }
