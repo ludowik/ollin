@@ -311,3 +311,68 @@ end
 assert(len(cxEmpty) == 0 and cxSeen == 0, "an instance with no field has none, and iterating it finds none")
 assert(cxEmpty and true, "and it is truthy all the same")
 assert(not ({} and true), "while an empty map is still false")
+
+## Instances share SHAPES (Shape, map.h), and one read site serves every object of a shape, from its own slot or from
+## its class. Each case below reads through ONE site (a function) so the cache entry of the first object meets the next.
+class ShPt
+    func init(x, y)
+        self.x = x
+        self.y = y
+    end
+    func sum()
+        return self.x + self.y
+    end
+end
+class ShOther
+    func init(y, x)
+        self.y = y
+        self.x = x
+    end
+    func sum()
+        return 100
+    end
+end
+func shX(o)
+    return o.x
+end
+func shSum(o)
+    return o.sum()
+end
+var shA = ShPt(1, 2)
+var shB = ShPt(3, 4)
+var shC = ShOther(5, 6)
+assert(shX(shA) == 1 and shX(shB) == 3 and shX(shC) == 6, "one site reads the field of each object, in its own order")
+assert(shSum(shA) == 3 and shSum(shB) == 7 and shSum(shC) == 100, "and the method of each class")
+shB.sum = func() return -1 end
+assert(shSum(shA) == 3 and shB.sum() == -1, "an own field added later shadows the method for that object only")
+ShPt.sum = func(self) return self.x * 10 end
+assert(shSum(shA) == 10, "a method replaced in the class is seen through the cache")
+ShPt.sum = nil
+var shGone = nil
+try
+    shGone = shSum(shA)
+catch e
+end
+assert(shGone == nil, "and a method removed from it is gone")
+shA.x = nil
+assert(shX(shA) == nil and shA.y == 2 and len(shA) == 1, "a field set to nil is removed (the object leaves its shape)")
+shA.x = 9
+assert(shX(shA) == 9 and shX(ShPt(7, 8)) == 7, "and a shaped object still reads right after it")
+var shKey = ShPt(1, 2)
+shKey[1] = "one"
+assert(shKey[1] == "one" and shX(shKey) == 1 and len(shKey) == 3, "a key that is no name leaves the shape too")
+class ShWide
+end
+var shWide = ShWide()
+for i = 1, 40 do
+    shWide["f" + i] = i
+end
+assert(len(shWide) == 40 and shWide.f1 == 1 and shWide.f40 == 40, "many fields leave the shape for a dictionary")
+var shCopy = map.copy(shB)
+shCopy.x = 30
+assert(shX(shCopy) == 30 and shX(shB) == 3 and instanceOf(shCopy, ShPt), "a copy has its own slots and keeps its class")
+map.clear(shCopy)
+shCopy.y = 1
+assert(len(shCopy) == 1 and shCopy.y == 1 and shX(shCopy) == nil, "a cleared object starts over")
+var shKeys = map.keys(ShPt(1, 2))
+assert(len(shKeys) == 2 and shKeys.has("x") and shKeys.has("y"), "iteration and keys see the slots")

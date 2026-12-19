@@ -25,9 +25,8 @@ static int map_len(CallCtx& ctx) {
 // Reserves up front — the map's size is already known, unlike a script building an array by hand.
 static Value map_collect(const Value& m, bool want_key) {
     Value out = Value::make_array();
-    out.aptr->items.reserve(m.mptr->data.size());
-    for (auto& [k, v] : m.mptr->data)
-        out.array_push(want_key ? k : v);
+    out.aptr->items.reserve(m.mptr->size());
+    m.mptr->for_each([&](const Value& k, const Value& v) { out.array_push(want_key ? k : v); });
     return out;
 }
 
@@ -69,11 +68,7 @@ static int map_clear(CallCtx& ctx) {
         throw std::runtime_error("cannot modify an enum");
     if (m.kind == Map::MODULE || ctx.args[0].is_class())
         throw std::runtime_error("map.clear: a module or a class cannot be cleared");
-    if (m.data.size() > MapPool::POOL_MAX_SIZE)
-        decltype(m.data){}.swap(m.data);   // a big map gives its buckets back: the pool would keep them pinned
-    else
-        m.data.clear();
-    m.mark_rebuilt();
+    m.clear_for_script();
     return ctx.ret(ctx.args[0]);
 }
 
@@ -85,9 +80,7 @@ static int map_copy(CallCtx& ctx) {
         throw std::runtime_error("map.copy: a class cannot be copied");
     const Map& source = *ctx.args[0].mptr;
     Value result = Value::make_map();
-    result.mptr->data = source.data;   // one allocation at the right size, where Map::set would rehash as it grows
-    result.mptr->mark_rebuilt();
-    result.set_class(source.proto);
+    result.mptr->copy_from(source);
     return ctx.ret(result);
 }
 

@@ -30,9 +30,8 @@ struct MapIterator : Iterator {
     std::vector<std::pair<Value, Value>> snapshot;
     size_t pos = 0;
     explicit MapIterator(Map* m) : Iterator(KIND_MAP) {
-        snapshot.reserve(m->data.size());
-        for (auto& [k, v] : m->data)
-            snapshot.emplace_back(k, v);
+        snapshot.reserve(m->size());
+        m->for_each([&](const Value& k, const Value& v) { snapshot.emplace_back(k, v); });
     }
     bool next(Value& key, Value& val) override {
         if (pos >= snapshot.size())

@@ -55,12 +55,12 @@ static inline int read_slot_handle(const Value& v, const Value& cls, const char*
 static inline std::vector<std::pair<std::string, Value>> sorted_string_entries(const Value& map, const std::string& what,
                                                                                 bool say_type = false) {
     std::vector<std::pair<std::string, Value>> entries;
-    for (auto& kv : map.mptr->data) {
-        if (!kv.first.is_string())
+    map.mptr->for_each([&](const Value& k, const Value& v) {
+        if (!k.is_string())
             throw std::runtime_error(what + " must be a string" +
-                                     (say_type ? std::string(", got ") + kv.first.type_name() : std::string()));
-        entries.emplace_back(kv.first.as_string(), kv.second);
-    }
+                                     (say_type ? std::string(", got ") + k.type_name() : std::string()));
+        entries.emplace_back(k.as_string(), v);
+    });
     std::sort(entries.begin(), entries.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
     return entries;
 }

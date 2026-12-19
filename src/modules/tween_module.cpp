@@ -351,16 +351,16 @@ void add_struct_chans(std::vector<Chan>& out, const Value& cur, const Value& tgt
                                  "': both values must be instances of the same class");
     }
     int added = 0;
-    for (const auto& kv : tgt.as_map()->data) {
-        if (!kv.second.is_number() || !kv.first.is_string())
-            continue;
-        Value from = cur.map_get(kv.first);
+    tgt.as_map()->for_each([&](const Value& k, const Value& v) {
+        if (!v.is_number() || !k.is_string())
+            return;
+        Value from = cur.map_get(k);
         if (!from.is_number())
-            continue;
+            return;
         // we write INTO the instance: the tween mutates the object, it does not replace it
-        out.push_back(make_chan(cur, kv.first, from, kv.second));
+        out.push_back(make_chan(cur, k, from, v));
         added++;
-    }
+    });
     if (added == 0) {
         throw std::runtime_error(std::string(fn) + ": '" + field + "': no numeric field to animate");
     }
@@ -430,15 +430,14 @@ void add_map_chans(std::vector<Chan>& out, const Value& obj, const Value& to_map
                                  ": a tween cannot be a target — sequences do not nest");
     if (is_tween_handle(obj))
         throw std::runtime_error(std::string(fn) + ": a tween cannot be the animated object");
-    for (const auto& kv : to_map.as_map()->data) {
-        if (!kv.first.is_string())
+    to_map.as_map()->for_each([&](const Value& k, const Value& v) {
+        if (!k.is_string())
             throw std::runtime_error(std::string(fn) + ": keys must be field names");
-        Value cur = obj.map_get(kv.first);
+        Value cur = obj.map_get(k);
         if (cur.is_nil())
-            throw std::runtime_error(std::string(fn) + ": field '" + kv.first.as_string() +
-                                     "' is missing from the object");
-        add_chan(out, obj, kv.first, cur, kv.second, fn);
-    }
+            throw std::runtime_error(std::string(fn) + ": field '" + k.as_string() + "' is missing from the object");
+        add_chan(out, obj, k, cur, v, fn);
+    });
 }
 
 // Sorting out a curve given by the script: either a name or a function.
@@ -619,24 +618,24 @@ int tween_sequence(CallCtx& ctx) {
             throw std::runtime_error(where + " must be a map {to: …, delay: …}");
         Value target_obj = args[0], to_map, curve;
         double delay_s = -1.0;
-        for (const auto& kv : raw.as_map()->data) {
-            if (!kv.first.is_string())
+        raw.as_map()->for_each([&](const Value& k, const Value& v) {
+            if (!k.is_string())
                 throw std::runtime_error(where + ": keys must be names");
-            const std::string& key = kv.first.as_string();
+            const std::string& key = k.as_string();
             if (key == "to") {
-                to_map = kv.second;
+                to_map = v;
             } else if (key == "delay") {
-                if (!kv.second.is_number())
+                if (!v.is_number())
                     throw std::runtime_error(where + ": `delay` must be a number of seconds");
-                delay_s = kv.second.as_num();
+                delay_s = v.as_num();
             } else if (key == "curve") {
-                curve = kv.second;
+                curve = v;
             } else if (key == "target") {
-                target_obj = kv.second;
+                target_obj = v;
             } else {
                 throw std::runtime_error(where + ": unknown key '" + key + "' — allowed: to, delay, curve, target");
             }
-        }
+        });
         if (!(delay_s > 0.0))
             throw std::runtime_error(where + ": `delay` missing or <= 0");
         Step e;

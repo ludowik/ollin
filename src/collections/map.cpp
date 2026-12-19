@@ -86,22 +86,110 @@ bool ValueEqual::other(const Value& a, const Value& b) noexcept {
 }
 
 Value Map::get(const Value& k) const {
-    auto it = data.find(k);
-    if (it == data.end())
-        return Value{};
-    return it->second;
+    const Value* v = find_ptr(k);
+    return v ? *v : Value{};
 }
 
 const Value* Map::find_ptr(const Value& k) const {
-    auto it = data.find(k);
-    if (it == data.end())
+    if (shape) {
+        if (!k.is_string())
+            return nullptr;
+        int i = shape->slot_of(k.sptr);
+        return i < 0 ? nullptr : &slots[i];
+    }
+    auto it = dict.find(k);
+    if (it == dict.end())
         return nullptr;
     return &it->second;
 }
 
 uint64_t g_map_epoch = 0;
 
-void Map::set(const Value& k, const Value& v) {
+// Past these, an instance goes back to a dictionary: slot_of is a linear search, and every distinct order of field names
+// is a shape that lives for ever, so a script adding computed field names to its objects must not grow the table without
+// end. The cap is per CLASS, not per process: the playground runs program after program in one engine.
+static constexpr size_t k_max_shape_fields = 32;
+static constexpr size_t k_max_class_shapes = 4096;
+
+void Map::take_root_shape() {
+    if (shape || !dict.empty() || !proto.is_class())
+        return;
+    Map* cls = proto.mptr;
+    if (!cls->root_shape) {
+        Shape* root = new Shape();   // never freed: see Shape
+        root->root = root;
+        cls->root_shape = root;
+    }
+    shape = cls->root_shape;
+}
+
+void Map::leave_shape() {
+    for_each([&](const Value& k, const Value& v) { set_dict(k, v); });
+    slots.clear();
+    shape = nullptr;
+}
+
+void Map::clear_for_script() {
+    if (dict.size() > MapPool::POOL_MAX_SIZE)
+        decltype(dict){}.swap(dict);   // a big map gives its buckets back: the pool would keep them pinned
+    clear_entries();
+    take_root_shape();
+    mark_rebuilt();
+}
+
+void Map::copy_from(const Map& from) {
+    dict = from.dict;   // one allocation at the right size, where Map::set would rehash as it grows
+    slots = from.slots;
+    shape = from.shape;
+    proto = from.proto;   // the shape implies this class, so it is copied with it and not given through set_class
+    mark_rebuilt();
+}
+
+// The shape that follows `from` when the field `k` is added, or nullptr when none may be made.
+static const Shape* shape_after(const Shape* from, const Value& k) {
+    auto it = from->next.find(k.sptr);
+    if (it != from->next.end())
+        return it->second;
+    if (from->keys.size() >= k_max_shape_fields || from->root->tree_size >= k_max_class_shapes)
+        return nullptr;
+    ++from->root->tree_size;
+    Shape* to = new Shape();   // never freed: see Shape
+    to->keys = from->keys;
+    to->keys.push_back(k);
+    to->names = from->names;
+    to->names.push_back(k.sptr);
+    to->root = from->root;
+    from->next.emplace(k.sptr, to);
+    return to;
+}
+
+// The write to a shaped instance; false once the map has left its shape, for set_dict to finish. Out of line, like every
+// path that is not set_dict's own (see there).
+[[gnu::noinline]] bool Map::set_shaped(const Value& k, const Value& v) {
+    version = ++g_map_epoch;
+    if (k.is_string() && !v.is_nil()) {
+        int i = shape->slot_of(k.sptr);
+        if (i >= 0) {
+            slots[i] = v;
+            return true;
+        }
+        if (const Shape* to = shape_after(shape, k)) {
+            slots.push_back(v);
+            shape = to;
+            layout = version;
+            return true;
+        }
+    } else if (v.is_nil() && !find_ptr(k)) {
+        return true;   // removing an absent field changes nothing
+    }
+    leave_shape();
+    layout = version;
+    return false;
+}
+
+// ⚠ The ONLY caller of robin_hood's insertion: a second one (dict.emplace in leave_shape) made GCC stop inlining it here,
+// and so did the shaped path written inside this function (+1.4 % on the map benchmark, measured).
+void Map::set_dict(const Value& k, const Value& v) {
     // A nil value REMOVES the key, matching Lua's `t[k] = nil` — a read can never tell "never set"
     // from "set to nil" apart anyway (m.k reads nil either way), so keeping a ghost entry only
     // made len() overcount and a `for k, v in m` walk visit a key the script meant to drop.
@@ -110,9 +198,9 @@ void Map::set(const Value& k, const Value& v) {
     // still lands on it and sees the new value. `version` moves on every write, for the readers of the content.
     version = ++g_map_epoch;
     if (v.is_nil()) {
-        if (data.erase(k) != 0)
+        if (dict.erase(k) != 0)
             layout = version;
-    } else if (data.insert_or_assign(k, v).second) {
+    } else if (dict.insert_or_assign(k, v).second) {
         layout = version;
     }
 }

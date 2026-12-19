@@ -339,7 +339,10 @@ inline const Value& Value::class_of() const {
     return mptr->proto;
 }
 inline void Value::set_class(const Value& cls) {
+    if (mptr->shape)
+        mptr->leave_shape();   // a shape implies its class
     mptr->proto = cls;
+    mptr->take_root_shape();
 }
 inline const std::string& Value::class_name() const {
     return class_name_text(mptr->class_name);
@@ -379,7 +382,7 @@ inline int64_t Value::array_size() const {
     return (int64_t)aptr->items.size();
 }
 inline int64_t Value::map_size() const {
-    return (int64_t)mptr->data.size();
+    return (int64_t)mptr->size();
 }
 
 inline const char* Value::type_name() const {
