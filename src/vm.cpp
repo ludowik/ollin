@@ -59,6 +59,16 @@ static MetaKeys& MK() {
 // (len, keys, values, has, delete, copy, clear) — an all-cold fallback, never tried for an INSTANCE: an instance is expected to
 // define or inherit its own fields. Out of line, so that none of it sits in run_goto.
 [[gnu::noinline]] Value VM::map_member_miss(const Value& obj, const Value& key, const InternedStr* key_sptr) {
+    // A shaped instance: its shape says the name is not its own, so a method of its class is cached for every object of
+    // the shape. Only one level up: a method inherited from further up would also have to watch the classes between.
+    if (key_sptr && obj.mptr->shape) {
+        const Map* cls = obj.mptr->proto.mptr;
+        if (const Value* v = cls->find_ptr(key)) {
+            gicache_[ip - 1].fill_method(obj.mptr->shape, cls, key_sptr, v);
+            return *v;
+        }
+        return proto_chain_rest(obj.mptr->proto, key);   // past the class just searched; never the map module (an instance)
+    }
     Value chained = proto_chain_rest(obj, key);
     if (!chained.is_nil())
         return chained;
@@ -1526,17 +1536,29 @@ dispatch_loop:
         // (layout), and the same interned key (sptr). Only hits on the object's own data
         // of the object (see the fill below).
         if (obj_map && key_sptr) {
-            GetIndexCache& c = gicache_[ip - 1];
-            if (c.map == obj_map && c.layout == obj_map->layout && c.key == key_sptr) {
-                {
-                    // Copy BEFORE writing the register: if the destination aliases the object
-                    // (A==B) and held the last reference to the map, the write would destroy
-                    // it — and c.val points INSIDE that map. The temporary retains first. Block
-                    // closed before NEXT(), per the computed-goto rule.
-                    Value hit = *c.val;
-                    R[A] = std::move(hit);
+            const GetIndexCache& c = gicache_[ip - 1];
+            if (c.key == key_sptr) {
+                const Value* v = nullptr;
+                if (!c.shape) {
+                    if (c.map == obj_map && c.layout == obj_map->layout)
+                        v = c.val;
+                } else if (c.shape == obj_map->shape) {
+                    if (!c.map)
+                        v = &obj_map->slots[c.layout];
+                    else if (c.map->layout == c.layout)
+                        v = c.val;
                 }
-                NEXT();
+                if (v) {
+                    {
+                        // Copy BEFORE writing the register: if the destination aliases the object
+                        // (A==B) and held the last reference to the map, the write would destroy
+                        // it — and v points INSIDE that map. The temporary retains first. Block
+                        // closed before NEXT(), per the computed-goto rule.
+                        Value hit = *v;
+                        R[A] = std::move(hit);
+                    }
+                    NEXT();
+                }
             }
         }
         if (obj_map) { // the same two tag tests as above, already answered
@@ -1552,16 +1574,16 @@ dispatch_loop:
                 // and its own data always shadows the class).
                 if (key_sptr) {
                     GetIndexCache& c = gicache_[ip - 1];
-                    c.map = own;
-                    c.layout = own->layout;
-                    c.key = key_sptr;
-                    c.val = slot;
+                    if (own->shape)
+                        c.fill_slot(own->shape, key_sptr, slot - own->slots.data());
+                    else
+                        c.fill(own, key_sptr, slot);
                 }
                 Value hit = *slot; // read before writing the register (see the cache hit)
                 R[A] = std::move(hit);
             } else {
                 // Absent from the own data: walk the prototype chain (the class, then the classes it extends).
-                // NOT cached, because mutating the CLASS does not bump the instance's layout.
+                // Cached only for a shaped instance, whose shape proves the name absent (see map_member_miss).
                 // The map module's pseudo-methods (len, keys, values, has, delete, copy, clear) are only an
                 // all-cold fallback (nothing found anywhere), which keeps the lookup off the hot
                 // path — never tried for an INSTANCE (!is_instance), same restriction `len`
@@ -2235,11 +2257,10 @@ void VM::execute(Chunk chunk) {
     // which must exist by then, or the constants would be instances of another class that merely has the same name.
     {
         const Value& core = module_of("core");
-        for (auto& [k, v] : core.mptr->data) {
-            if (!k.is_string())
-                continue;
-            init_global(k.as_string(), v);
-        }
+        core.mptr->for_each([&](const Value& k, const Value& v) {
+            if (k.is_string())
+                init_global(k.as_string(), v);
+        });
         // A class this build lacks (Camera without a window) is nil, like `gfx` itself: the name is known, so
         // the error is the call of a nil and not an unknown name.
         for (auto& c : native_classes())

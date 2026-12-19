@@ -168,11 +168,11 @@ inline std::vector<std::pair<std::string, Value>> ui_list_items(const Value& sou
     // hence Ollin code, which could mutate the map and invalidate the iterator mid-loop.
     bool by_value = source.as_map()->kind == Map::ENUM;
     std::vector<Value> keys;
-    for (const auto& kv : source.as_map()->data) {
-        if (!kv.second.is_number())
+    source.as_map()->for_each([&](const Value& k, const Value& v) {
+        if (!v.is_number())
             by_value = false;
-        keys.push_back(kv.first);
-    }
+        keys.push_back(k);
+    });
     for (const auto& k : keys)
         out.push_back({value_to_string(k), k});
     if (by_value) {

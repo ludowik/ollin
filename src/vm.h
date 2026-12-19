@@ -130,11 +130,25 @@ class VM {
     // the entry is still there and keeps the value alive; an in-place overwrite leaves the slot where
     // it is, and the next hit reads the new value. Owning a copy would retain the object
     // long after the script dropped it, and cost a retain/release on every fill.
+    // A SHAPED entry (shape non-null) serves every object of that shape (cf. Shape, map.h): with `map` null, the field
+    // is the object's own slot, whose index `layout` then holds; otherwise it is a method found in the CLASS `map`,
+    // valid while the class's layout holds — the shape already says the object has no own field of that name. Every
+    // entry is written whole, by one of the three fills.
     struct GetIndexCache {
         const Map* map = nullptr;
-        uint64_t layout = 0; // the map's layout when the entry was cached
+        uint64_t layout = 0; // the map's layout when the entry was cached (the slot of a shaped own field)
         const InternedStr* key = nullptr;
         const Value* val = nullptr;
+        const Shape* shape = nullptr;
+        void fill(const Map* m, const InternedStr* k, const Value* v) {
+            *this = GetIndexCache{m, m->layout, k, v, nullptr};
+        }
+        void fill_slot(const Shape* s, const InternedStr* k, size_t slot) {
+            *this = GetIndexCache{nullptr, slot, k, nullptr, s};
+        }
+        void fill_method(const Shape* s, const Map* cls, const InternedStr* k, const Value* v) {
+            *this = GetIndexCache{cls, cls->layout, k, v, s};
+        }
     };
     std::vector<GetIndexCache> gicache_;
 
@@ -151,12 +165,8 @@ class VM {
         if (c.map == m && c.layout == m->layout && c.key == key_sptr)
             return c.val;
         const Value* slot = m->find_ptr(key);
-        if (slot) {
-            c.map = m;
-            c.layout = m->layout;
-            c.key = key_sptr;
-            c.val = slot;
-        }
+        if (slot)
+            c.fill(m, key_sptr, slot);
         return slot;
     }
 
