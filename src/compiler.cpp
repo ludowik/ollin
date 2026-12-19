@@ -477,44 +477,15 @@ void Compiler::compile_into(const Expr& e, int dest, bool dest_at_top) {
     } else if (dynamic_cast<const NilExpr*>(&e)) {
         chunk.emit(make_abc(Op::LOAD_NIL, dest, 0, 0));
     } else if (auto* bin = dynamic_cast<const BinaryExpr*>(&e); bin && bin->op != '&' && bin->op != '|') {
-        // Non short-circuit binary: emit the FINAL op straight into dest, with no temporary and
-        // no MOVE. This is safe because a 3-address instruction reads r_l and r_r BEFORE writing
-        // dest, so aliasing is harmless even when dest is also an operand (a = a - b gives
-        // SUB Ra,Ra,Rb). Every caller has dest < reg_top_, so operand temporaries — allocated
-        // from reg_top_ up — never overlap dest.
-        if (std::vector<ConcatPiece> pieces; concat_chain(*bin, pieces)) {
-            emit_concat(pieces, dest);
-            last_reg_ = dest;
-            return;
-        }
+        // The final op lands in dest with no MOVE; every caller has dest < reg_top_, so operand temporaries never
+        // overlap it.
         int saved = reg_top_;
-        bin->left->accept(*this);
-        int r_l = last_reg_;
-        if (reg_top_ <= r_l) // protects r_l from a 0-argument call (see visit(BinaryExpr))
-            reserve_regs_to(r_l + 1);
-        Op op = binary_arith_opcode(bin->op);
-        PoolIdx rhs;
-        if (!const_operand(op, *bin->right, rhs)) {
-            bin->right->accept(*this);
-            rhs = last_reg_;
-        }
-        chunk.emit(make_abc(op, dest, r_l, rhs));
+        emit_binary(*bin, dest);
         reg_top_ = saved;
-        last_reg_ = dest;
     } else if (auto* un = dynamic_cast<const UnaryExpr*>(&e)) {
-        Value folded;
-        if (negated_literal(*un, folded)) {
-            chunk.emit(make_abx(Op::LOAD_K, dest, chunk.add_constant(folded)));
-            last_reg_ = dest;
-            return;
-        }
-        // Unary: emit into dest directly, safe for the same reason with a single operand.
         int saved = reg_top_;
-        un->operand->accept(*this);
-        int r_in = last_reg_;
-        chunk.emit(make_abc(unary_opcode(un->op), dest, r_in, 0));
+        emit_unary(*un, dest);
         reg_top_ = saved;
-        last_reg_ = dest;
     } else if (auto* ix = dynamic_cast<const IndexExpr*>(&e)) {
         int saved = reg_top_;
         emit_index(*ix, dest);
@@ -1564,8 +1535,16 @@ void Compiler::visit(const BinaryExpr& e) {
         last_reg_ = dst;
         return;
     }
+    emit_binary(e, -1);
+}
+
+void Compiler::emit_binary(const BinaryExpr& e, int dest) {
     if (std::vector<ConcatPiece> pieces; concat_chain(e, pieces)) {
-        last_reg_ = compile_concat(pieces);
+        if (dest < 0)
+            dest = compile_concat(pieces);
+        else
+            emit_concat(pieces, dest);
+        last_reg_ = dest;
         return;
     }
     e.left->accept(*this);
@@ -1580,10 +1559,9 @@ void Compiler::visit(const BinaryExpr& e) {
         e.right->accept(*this);
         rhs = last_reg_;
     }
-    last_reg_ = reg_top_++;
-    bump_reg_count();
-
-    chunk.emit(make_abc(op, last_reg_, r_l, rhs));
+    dest = dest_or_alloc(dest);
+    chunk.emit(make_abc(op, dest, r_l, rhs));
+    last_reg_ = dest;
 }
 
 // a < b < c: each operand in its own register, comparisons taken pairwise, AND at the end.
@@ -1617,16 +1595,21 @@ void Compiler::visit(const ChainedCompareExpr& e) {
 }
 
 void Compiler::visit(const UnaryExpr& e) {
+    emit_unary(e, -1);
+}
+
+void Compiler::emit_unary(const UnaryExpr& e, int dest) {
     Value folded;
     if (negated_literal(e, folded)) {
-        last_reg_ = alloc_reg();
-        chunk.emit(make_abx(Op::LOAD_K, last_reg_, chunk.add_constant(folded)));
-        return;
+        dest = dest_or_alloc(dest);
+        chunk.emit(make_abx(Op::LOAD_K, dest, chunk.add_constant(folded)));
+    } else {
+        e.operand->accept(*this);
+        int r_in = last_reg_;
+        dest = dest_or_alloc(dest);
+        chunk.emit(make_abc(unary_opcode(e.op), dest, r_in, 0));
     }
-    e.operand->accept(*this);
-    int r_in = last_reg_;
-    last_reg_ = alloc_reg();
-    chunk.emit(make_abc(unary_opcode(e.op), last_reg_, r_in, 0));
+    last_reg_ = dest;
 }
 
 void Compiler::emit_callee_value(const std::string& name, int reg) {
@@ -1827,14 +1810,10 @@ void Compiler::visit(const IndexExpr& e) {
     emit_index(e, -1);
 }
 
-// R[dest] = obj[key]; dest < 0 allocates the destination once the operands are evaluated. A given dest
-// (compile_into) may be a local that is also the object or the key (`o = o.next`): GET_INDEX reads both
-// before writing.
 void Compiler::emit_index(const IndexExpr& e, int dest) {
     Value folded;
     if (fold_enum_member(e, folded)) {
-        if (dest < 0)
-            dest = alloc_reg();
+        dest = dest_or_alloc(dest);
         chunk.emit(make_abx(Op::LOAD_K, dest, chunk.add_constant(folded)));
         last_reg_ = dest;
         return;
@@ -1842,21 +1821,17 @@ void Compiler::emit_index(const IndexExpr& e, int dest) {
     // operand_reg keeps the object's register reserved before the key is evaluated: a 0-argument call
     // leaves reg_top_ at its own result register (see f().x and f()[i]).
     int obj_r = operand_reg(*e.obj);
-    PoolIdx key_idx;
-    if (const_key(*e.key, key_idx)) {
-        if (dest < 0)
-            dest = alloc_reg();
-        chunk.emit(make_abc(Op::GET_INDEXK, dest, obj_r, key_idx));
-        last_reg_ = dest;
-        return;
+    Op op = Op::GET_INDEXK;
+    PoolIdx key;
+    if (!const_key(*e.key, key)) {
+        int saved = reg_top_;
+        e.key->accept(*this);
+        key = last_reg_;
+        reg_top_ = saved;
+        op = Op::GET_INDEX;
     }
-    int saved2 = reg_top_;
-    e.key->accept(*this);
-    int key_r = last_reg_;
-    reg_top_ = saved2;
-    if (dest < 0)
-        dest = alloc_reg();
-    chunk.emit(make_abc(Op::GET_INDEX, dest, obj_r, key_r));
+    dest = dest_or_alloc(dest);
+    chunk.emit(make_abc(op, dest, obj_r, key));
     last_reg_ = dest;
 }
 

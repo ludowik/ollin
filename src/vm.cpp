@@ -884,7 +884,7 @@ void VM::run_goto(size_t stop_depth) {
 // which saturated the register allocation of this single function — measured.
 #define NEXT()                                                                                                         \
     do {                                                                                                               \
-        _i = code[ip++];                                                                                                 \
+        _i = code[ip++];                                                                                               \
         A = i_a(_i);                                                                                                   \
         goto* dt[i_op(_i)];                                                                                            \
     } while (0)
@@ -1163,7 +1163,8 @@ void VM::run_goto(size_t stop_depth) {
 
     Instr _i = 0;
     Field A = 0;
-    const Value* index_key = nullptr; // the key of GET_INDEX / SET_INDEX or the right operand of MOD, from a register or from the pool
+    // The operand that comes from a register or from the pool: the key of GET_INDEX / SET_INDEX, the right side of MOD.
+    const Value* operand = nullptr;
     int argc_dyn = 0; // CALL_DYN and CALL_VA differ only by it, and share one body
     int base = call_stack.back().reg_base;
     // regs never reallocates (its capacity is reserved once, in execute), so the window of the running frame
@@ -1238,14 +1239,14 @@ dispatch_loop:
     }
 
     op_MODK:
-        index_key = &K[C];
+        operand = &K[C];
         goto mod_rhs;
 
     op_MOD:
-        index_key = &R[C];
+        operand = &R[C];
     mod_rhs : { // ONE body for both: a second copy cost +1.2 % on the loop benchmark, which has no modulo
         const Value& bv = R[B];
-        const Value& cv = *index_key;
+        const Value& cv = *operand;
         if (bv.is_integer() && cv.is_integer()) { // the hot path: int % int
             if (cv.as_int() == 0)
                 throw std::runtime_error("runtime: modulo by zero");
@@ -1508,14 +1509,14 @@ dispatch_loop:
         NEXT();
 
     op_GET_INDEXK:
-        index_key = &K[C];
+        operand = &K[C];
         goto get_index;
 
     op_GET_INDEX:
-        index_key = &R[C];
+        operand = &R[C];
     get_index : {
         const Value& obj = R[B];
-        const Value& key = *index_key;
+        const Value& key = *operand;
         // Capture BEFORE writing regs[base+A]: the destination may alias the key register
         // (A==C) or the object one (A==B), so reading obj or key after `regs[A] = found` would
         // read the overwritten value.
@@ -1598,14 +1599,14 @@ dispatch_loop:
     }
 
     op_SET_INDEXK:
-        index_key = &K[B];
+        operand = &K[B];
         goto set_index;
 
     op_SET_INDEX:
-        index_key = &R[B];
+        operand = &R[B];
     set_index : {
         Value& obj = R[A];
-        const Value& key = *index_key;
+        const Value& key = *operand;
         if (obj.is_map() || obj.is_class()) {
             if (obj.mptr->kind == Map::ENUM)
                 throw std::runtime_error("cannot modify an enum" +
@@ -2077,12 +2078,10 @@ dispatch_loop:
             Value& vl = R[A + 1];
             Value& vs = R[A + 2];
             if (vi.is_integer()) { // the type was frozen by FOR_PREP
-                // R[A+1] holds the remaining-turn counter set by FOR_PREP. While it is non-zero,
-                // decrement it and step i. No overflow guard is needed: the counter guarantees
-                // that i + st stays within the initial range.
-                // Only the payloads are written: FOR_PREP froze the three tags, and nothing else writes these
-                // registers (the loop variable is aliased on R[A] only when the body never assigns it).
-                uint64_t cnt = (uint64_t)vl.as_int();
+                // R[A+1] holds the remaining-turn counter set by FOR_PREP, which guarantees that i + st stays within
+                // the initial range. Only the payloads are touched: FOR_PREP froze the three tags, and nothing else
+                // writes these registers (the loop variable is aliased on R[A] only when the body never assigns it).
+                uint64_t cnt = (uint64_t)vl.as_int(); // reading vl.ival instead measured +1.4 % on the loop benchmark
                 if (cnt != 0) {
                     vl.ival = (int64_t)(cnt - 1);
                     vi.ival += vs.ival;

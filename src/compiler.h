@@ -226,7 +226,15 @@ class Compiler : public StmtVisitor, public ExprVisitor {
     void emit_concat(const std::vector<ConcatPiece>& pieces, int dest);
     int compile_concat(const std::vector<ConcatPiece>& pieces);
     bool const_key(const Expr& e, PoolIdx& index);
+    // The emit_* forms write R[dest]; dest < 0 allocates it once the operands are evaluated (the visit path), a given dest
+    // is compile_into's. A given dest may be an operand (`a = a - b`, `o = o.next`): every one of these instructions
+    // reads its operands before it writes.
+    int dest_or_alloc(int dest) {
+        return dest < 0 ? alloc_reg() : dest;
+    }
     void emit_index(const IndexExpr& e, int dest);
+    void emit_binary(const BinaryExpr& e, int dest);
+    void emit_unary(const UnaryExpr& e, int dest);
     void emit_get_member(int dest, int obj_r, const std::string& name);
     // `count` < 0 means the whole list: a call with a spread last argument compiles only the
     // fixed ones through here.

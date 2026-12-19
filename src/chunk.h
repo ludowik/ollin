@@ -35,7 +35,7 @@ struct FuncProto {
 // of the wrong type. Likewise int 0, float 0.0 and nil share zeroed bits but differ by tag,
 // so they must stay distinct entries.
 struct ConstKey {
-    uint8_t tag;
+    Value::Tag tag;
     uint64_t bits;
     bool operator==(const ConstKey& o) const {
         return tag == o.tag && bits == o.bits;
