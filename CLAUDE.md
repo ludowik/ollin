@@ -2728,7 +2728,7 @@ Overflow int64 → wrapping silencieux (comportement x86-64).
 Struct taguée (16 octets) — layout :
 
 ```
-offset 0   : uint8_t  tag
+offset 0   : Tag      tag       (enum : uint8_t — un uint8_t peut aliaser tout octet, et chaque écriture de registre forçait run_goto à relire ip et ch : fib −2,1 %, boucle −5,2 % avec code/constantes en locales)
 offset 1-3 : uint8_t  _pad[3]
 offset 4-7 : uint32_t str_hash  (hash contenu, valide uniquement T_STRING)
 offset 8-15: union { int64_t ival; double dval; InternedStr* sptr; Map* mptr; Array* aptr; Iterator* iptr; Closure* cptr; Range* rptr; }
