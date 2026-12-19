@@ -2077,10 +2077,12 @@ dispatch_loop:
                 // R[A+1] holds the remaining-turn counter set by FOR_PREP. While it is non-zero,
                 // decrement it and step i. No overflow guard is needed: the counter guarantees
                 // that i + st stays within the initial range.
+                // Only the payloads are written: FOR_PREP froze the three tags, and nothing else writes these
+                // registers (the loop variable is aliased on R[A] only when the body never assigns it).
                 uint64_t cnt = (uint64_t)vl.as_int();
                 if (cnt != 0) {
-                    vl = Value((int64_t)(cnt - 1));
-                    vi = Value(vi.as_int() + vs.as_int());
+                    vl.ival = (int64_t)(cnt - 1);
+                    vi.ival += vs.ival;
                     cont = true;
                 } else {
                     cont = false;
@@ -2089,7 +2091,7 @@ dispatch_loop:
                 double ni = vi.as_num() + vs.as_num();
                 cont = (vs.as_num() > 0) ? (ni <= vl.as_num()) : (ni >= vl.as_num());
                 if (cont)
-                    R[A] = Value(ni);
+                    vi.dval = ni;
             }
         }
         if (cont)
