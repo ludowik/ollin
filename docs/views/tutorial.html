@@ -399,7 +399,7 @@ pre:hover .code-actions,
   <div class="logo">
     <h1>Ollin</h1>
     <p>Documentation</p>
-    <p style="font-size:0.72em;color:var(--muted);margin-top:4px">Version: <span data-build-date>2026-12-19 21:48</span></p>
+    <p style="font-size:0.72em;color:var(--muted);margin-top:4px">Version: <span data-build-date>2026-12-19 23:05</span></p>
   </div>
   <div class="section-label">Getting started</div>
   <a href="#intro">Introduction</a>
@@ -460,7 +460,7 @@ pre:hover .code-actions,
 <main>
 
 <div class="hero">
-  <h1>Ollin <span data-build-date style="font-size:0.34em;font-weight:600;color:var(--text-dim);letter-spacing:0;vertical-align:middle;margin-left:8px">2026-12-19 21:48</span></h1>
+  <h1>Ollin <span data-build-date style="font-size:0.34em;font-weight:600;color:var(--text-dim);letter-spacing:0;vertical-align:middle;margin-left:8px">2026-12-19 23:05</span></h1>
   <p class="subtitle">Minimal · Expressive · Dynamically typed · Compiled · Embeddable</p>
 
   <div class="badges">
@@ -1546,7 +1546,7 @@ t.sort(<span class="kw">func</span>(a, b)  <span class="kw">return</span> a &gt;
 <ul>
   <li><strong>Yield across a native function that calls back into Ollin</strong> — a callback given to <code>array.map</code>, <code>filter</code>, <code>sort</code>, a <code>__str</code> method: <code>cannot yield across a native call</code>. Use a plain loop in the body instead.</li>
   <li><strong>Yield outside a coroutine</strong>: <code>yield outside a coroutine</code>.</li>
-  <li><strong>Recurse without end</strong>: each coroutine has its own small stack (1024 registers, against 4096 for the program), and a body that needs more is refused with <code>stack overflow in a coroutine</code>.</li>
+  <li><strong>Recurse without end</strong>: each coroutine has its own small stack (1024 registers, against 65,536 for the program in the browser and 1,048,576 natively), and a body that needs more is refused with <code>stack overflow in a coroutine</code>.</li>
 </ul>
 <div class="callout tip">A coroutine costs 16 KB of registers, allocated when it is created. A game that keeps a few hundred is fine; a script that creates thousands at once should let them finish — or drop them — as it goes. A suspended coroutine nobody refers to any more is freed, its variables included, except those a closure still holds.</div>
 </section>

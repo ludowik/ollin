@@ -758,3 +758,13 @@ var vaCo = coroutine.create(func(a, ...)
 end)
 assert([coroutine.resume(vaCo, 1, 2, 3)].join(",") == "1,2,3", "a variadic coroutine body yields its varargs")
 assert([coroutine.resume(vaCo, "x")].join(",") == "x,2,3", "and still has them when it resumes")
+
+## A deep recursion fits: the register file was capped at 4096 registers for the whole program, so a
+## function of three registers failed near 1300 levels. 10,000 levels stay under the browser's ceiling too.
+func deepRec(n)
+    if n == 0 then
+        return 0
+    end
+    return deepRec(n - 1) + 1
+end
+assert(deepRec(10000) == 10000)

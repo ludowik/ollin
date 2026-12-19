@@ -6,7 +6,7 @@
 # the same width, so they are spread over two enclosing functions and read from the innermost one. Nothing
 # about the ceiling is written down: a program far beyond any 16-bit ceiling is refused first, the ceiling is
 # READ from the message, and a program just under it must then compile. The functions are never CALLED —
-# running one would hit the VM's own 4096-register stack, a different ceiling.
+# running one would hit the VM's own register-stack ceiling, a different one.
 set -u
 OLLIN=${OLLIN:-./build/ollin}
 here=$(dirname "$0")

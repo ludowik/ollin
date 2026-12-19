@@ -114,14 +114,19 @@ OLLIN_NOIPA bool VM::has_class_link(const Value& v) {
 
 // Grows the register file to exactly `needed`, up to k_max_regs: the capacity was reserved by execute, so nothing moves.
 void VM::grow_regs_slow(size_t needed) {
-    static_assert(k_max_regs == 4096 && k_coroutine_regs == 1024, "the messages below name the limits");
-    // (writing a limit with std::to_string moved run_goto's inlining: +0.3 % on fib)
+    // The messages name the limits as literals: writing them with std::to_string moved run_goto's inlining
+    // (+0.3 % on fib).
+#define OLLIN_STR2(x) #x
+#define OLLIN_STR(x) OLLIN_STR2(x)
     if (current_co_) {
         if (needed > k_coroutine_regs)
-            throw std::runtime_error("runtime: stack overflow in a coroutine (max 1024 registers)");
+            throw std::runtime_error("runtime: stack overflow in a coroutine (max " OLLIN_STR(OLLIN_COROUTINE_REGS)
+                                     " registers)");
     } else if (needed > k_max_regs) {
-        throw std::runtime_error("runtime: stack overflow (max 4096 registers)");
+        throw std::runtime_error("runtime: stack overflow (max " OLLIN_STR(OLLIN_MAX_REGS) " registers)");
     }
+#undef OLLIN_STR
+#undef OLLIN_STR2
     regs.resize(needed);
 }
 

@@ -230,7 +230,14 @@ class VM {
     void unwind_to_handler(const Handler& h, Value thrown);
     // Grows the register file to `needed` (up to k_max_regs, reserved once by execute, so nothing ever moves). The
     // test stays inline: nearly every call finds the file already large enough.
-    static constexpr size_t k_max_regs = 4096;
+    // Natively the reservation is address space only (the system gives a page on its first use), so the ceiling can be
+    // high; WASM linear memory is committed as soon as it is allocated, so it gets a smaller one.
+#ifdef __EMSCRIPTEN__
+#define OLLIN_MAX_REGS 65536
+#else
+#define OLLIN_MAX_REGS 1048576
+#endif
+    static constexpr size_t k_max_regs = OLLIN_MAX_REGS;
     void grow_regs(size_t needed) {
         if (regs.size() < needed)
             grow_regs_slow(needed);
@@ -342,7 +349,8 @@ class VM {
 
     // A coroutine's register file: 16 bytes a register, reserved once because a file never moves (run_goto keeps a pointer into it,
     // and so does every open upvalue). A body that needs more is refused, not grown. The program's own is k_max_regs.
-    static constexpr size_t k_coroutine_regs = 1024;
+#define OLLIN_COROUTINE_REGS 1024
+    static constexpr size_t k_coroutine_regs = OLLIN_COROUTINE_REGS;
     // How many run_goto invocations a native function has opened since the coroutine (or the program) started running: a yield is
     // refused unless it is zero, because the C++ stack of those invocations cannot be suspended. Each coroutine starts at zero.
     int native_nest_ = 0;

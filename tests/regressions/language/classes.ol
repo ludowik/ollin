@@ -59,8 +59,8 @@ assert(cn <= 5)
 ## ── VM: a meta-method call in a loop must not leak registers ────────────────
 ## (before: try_meta_binary/try_meta_unary push their frame at regs.size(), and neither
 ## op_RETURN nor finish_return (RETURN_V/RETURN_SPREAD) ever gave that space back — every
-## `a + b` on instances permanently consumed a few registers, overflowing the 4096-register
-## budget after a few hundred calls, with no recursion in sight. Two shapes are exercised: a
+## `a + b` on instances permanently consumed a few registers, overflowing the register budget
+## (4096 at the time) after a few hundred calls, with no recursion in sight. Two shapes are exercised: a
 ## meta-method body returning a scalar (plain RETURN) and one returning a freshly constructed
 ## instance (RETURN_V/RETURN_SPREAD), which leaked independently.
 class LeakScalar
