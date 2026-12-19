@@ -68,7 +68,29 @@ struct CallCtx {
 };
 
 struct Value {
-    uint8_t tag;
+    // Tag order is a PERFORMANCE INVARIANT: every NON ref-counted type first, then the
+    // T_STRING pivot and all ref-counted types contiguously. `tag < T_STRING` therefore tells
+    // values needing no memory management from those needing retain/release in a SINGLE test.
+    // Any new ref-counted type goes AFTER the pivot, any new plain type BEFORE it.
+    // An enum and not a plain uint8_t: a write through `uint8_t` may alias any byte, so every register
+    // write in run_goto forced `ip` and `ch` to be reloaded from memory.
+    enum Tag : uint8_t {
+        T_NIL = 0, // ── not ref-counted (POD, by value) ──
+        T_INTEGER = 1,
+        T_FLOAT = 2,
+        T_FUNCTION = 3, // func_idx in ival, nothing on the heap
+        T_BUILTIN = 4,  // a native function pointer in ival
+        T_BOOL = 5,     // true/false in ival (0/1) — a SEALED type, distinct from an integer
+        T_STRING = 6,   // ── the pivot: ref-counted from here on ──
+        T_MAP = 7,
+        T_ARRAY = 8,
+        T_ITERATOR = 9,
+        T_CLOSURE = 10,
+        T_CLASS = 11,    // a class prototype, reusing Map*
+        T_RANGE = 12,    // range [a;b] (Range*, ref-counted)
+        T_COROUTINE = 13 // a suspendable function (Coroutine*, ref-counted; see coroutine.h)
+    };
+    Tag tag;
     uint8_t _pad[3];   // explicit padding, implicit before
     uint32_t str_hash; // the content hash, cached; valid only for T_STRING
     union {
@@ -82,25 +104,6 @@ struct Value {
         Range* rptr;
         Coroutine* coptr;
     };
-
-    // Tag order is a PERFORMANCE INVARIANT: every NON ref-counted type first, then the
-    // T_STRING pivot and all ref-counted types contiguously. `tag < T_STRING` therefore tells
-    // values needing no memory management from those needing retain/release in a SINGLE test.
-    // Any new ref-counted type goes AFTER the pivot, any new plain type BEFORE it.
-    static constexpr uint8_t T_NIL = 0; // ── not ref-counted (POD, by value) ──
-    static constexpr uint8_t T_INTEGER = 1;
-    static constexpr uint8_t T_FLOAT = 2;
-    static constexpr uint8_t T_FUNCTION = 3; // func_idx in ival, nothing on the heap
-    static constexpr uint8_t T_BUILTIN = 4;  // a native function pointer in ival
-    static constexpr uint8_t T_BOOL = 5;     // true/false in ival (0/1) — a SEALED type, distinct from an integer
-    static constexpr uint8_t T_STRING = 6;   // ── the pivot: ref-counted from here on ──
-    static constexpr uint8_t T_MAP = 7;
-    static constexpr uint8_t T_ARRAY = 8;
-    static constexpr uint8_t T_ITERATOR = 9;
-    static constexpr uint8_t T_CLOSURE = 10;
-    static constexpr uint8_t T_CLASS = 11;  // a class prototype, reusing Map*
-    static constexpr uint8_t T_RANGE = 12;  // range [a;b] (Range*, ref-counted)
-    static constexpr uint8_t T_COROUTINE = 13; // a suspendable function (Coroutine*, ref-counted; see coroutine.h)
 
   private:
     explicit Value(Map* p) : tag(T_MAP), str_hash(0), mptr(p) {

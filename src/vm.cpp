@@ -884,7 +884,7 @@ void VM::run_goto(size_t stop_depth) {
 // which saturated the register allocation of this single function — measured.
 #define NEXT()                                                                                                         \
     do {                                                                                                               \
-        _i = ch->code[ip++];                                                                                           \
+        _i = code[ip++];                                                                                                 \
         A = i_a(_i);                                                                                                   \
         goto* dt[i_op(_i)];                                                                                            \
     } while (0)
@@ -905,7 +905,7 @@ void VM::run_goto(size_t stop_depth) {
     do {                                                                                                               \
         bool cmp_result = (expr);                                                                                      \
         R[A] = Value::make_bool(cmp_result);                                                                           \
-        Instr next_i = ch->code[ip];                                                                                   \
+        Instr next_i = code[ip];                                                                                       \
         if (i_op(next_i) == static_cast<OpByte>(Op::JUMP_IF_FALSE) && i_a(next_i) == A)                                \
             ip = cmp_result ? ip + 1 : i_bx(next_i);                                                                   \
         NEXT();                                                                                                        \
@@ -1175,12 +1175,15 @@ void VM::run_goto(size_t stop_depth) {
     // matches and this is a no-op.
     if (gicache_.size() != ch->code.size())
         gicache_.assign(ch->code.size(), GetIndexCache{});
+    // The chunk never changes while a program runs, so its code and constants are read through locals.
+    const Instr* const code = ch->code.data();
+    const Value* const K = ch->constants.data();
 dispatch_loop:
     try {
         NEXT();
 
     op_LOAD_K:
-        R[A] = ch->constants[Bx];
+        R[A] = K[Bx];
         NEXT();
 
     op_LOAD_NIL:
@@ -1235,7 +1238,7 @@ dispatch_loop:
     }
 
     op_MODK:
-        index_key = &ch->constants[C];
+        index_key = &K[C];
         goto mod_rhs;
 
     op_MOD:
@@ -1342,31 +1345,31 @@ dispatch_loop:
         BINARY_HANDLER_LE(R[C])
 
     op_ADDK:
-        BINARY_HANDLER_ADD(ch->constants[C])
+        BINARY_HANDLER_ADD(K[C])
 
     op_SUBK:
-        BINARY_HANDLER_SUB(ch->constants[C])
+        BINARY_HANDLER_SUB(K[C])
 
     op_MULK:
-        BINARY_HANDLER_MUL(ch->constants[C])
+        BINARY_HANDLER_MUL(K[C])
 
     op_EQK:
-        BINARY_HANDLER_EQ(ch->constants[C])
+        BINARY_HANDLER_EQ(K[C])
 
     op_NEQK:
-        BINARY_HANDLER_NEQ(ch->constants[C])
+        BINARY_HANDLER_NEQ(K[C])
 
     op_GTK:
-        BINARY_HANDLER_GT(ch->constants[C])
+        BINARY_HANDLER_GT(K[C])
 
     op_LTK:
-        BINARY_HANDLER_LT(ch->constants[C])
+        BINARY_HANDLER_LT(K[C])
 
     op_GEK:
-        BINARY_HANDLER_GE(ch->constants[C])
+        BINARY_HANDLER_GE(K[C])
 
     op_LEK:
-        BINARY_HANDLER_LE(ch->constants[C])
+        BINARY_HANDLER_LE(K[C])
 
     op_JUMP:
         ip = Bx;
@@ -1505,7 +1508,7 @@ dispatch_loop:
         NEXT();
 
     op_GET_INDEXK:
-        index_key = &ch->constants[C];
+        index_key = &K[C];
         goto get_index;
 
     op_GET_INDEX:
@@ -1595,7 +1598,7 @@ dispatch_loop:
     }
 
     op_SET_INDEXK:
-        index_key = &ch->constants[B];
+        index_key = &K[B];
         goto set_index;
 
     op_SET_INDEX:
@@ -1921,7 +1924,7 @@ dispatch_loop:
         // Bx: the constant of the name, shifted by one, and the low bit says the parent class is in R[A].
         if ((Bx & 1) && !R[A].is_class())
             refuse_parent(R[A]);
-        R[A] = Value::make_class(ch->constants[Bx >> 1].as_string(), (Bx & 1) ? R[A] : Value{});
+        R[A] = Value::make_class(K[Bx >> 1].as_string(), (Bx & 1) ? R[A] : Value{});
         NEXT();
 
     op_CALL_METHOD: {
