@@ -43,3 +43,16 @@ try
 catch e
     assert(e == "Tilt: fullLock must be larger than deadZone")
 end
+
+## A builtin called through its module is a method call, whose results land one register above the call base: a small
+## function must still have room for all three values, in a destructuring and in an array.
+func motionThird()
+    var a, b, c = motion.gravity()
+    return c
+end
+assert(motionThird() == 0, "the third value of a module call reaches a destructuring in a small function")
+func motionCount()
+    var t = [motion.gravity()]
+    return t.len()
+end
+assert(motionCount() == 3, "and all three reach an array literal")

@@ -107,7 +107,7 @@ constexpr uint64_t k_max_code = k_bx_max; // instructions in a program (a jump t
     X(GET_UPVAL, AB)             /* R[A] = upvalue B */ \
     X(SET_UPVAL, AB)             /* upvalue B = R[A] */ \
     X(NEW_CLASS, ABX_CLASS)      /* Bx = (name constant << 1) | 1 if the parent is in R[A] */ \
-    X(CALL_METHOD, ABC)          /* R[A] = receiver, R[A+1] = method, C = argc; B = tail: 0, `...`, call */ \
+    X(CALL_METHOD, ABC)          /* R[A] = method, R[A+1] = receiver and result, C = argc; B = tail: 0, `...`, call */ \
     X(MAKE_RANGE, ABC)           /* R[A] = range R[B]..R[B+1] (step R[B+2]); C = k_range_* */ \
     X(FOR_PREP, ABX_JUMP)        /* R[A..A+2] = i, limit, step; empty loop: Bx; else the body */ \
     X(FOR_LOOP, ABX_JUMP)        /* steps i; another turn jumps to the body at Bx, otherwise falls through */ \

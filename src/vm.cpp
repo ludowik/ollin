@@ -808,10 +808,10 @@ uint32_t VM::push_frame_self(int base, FuncIdx fi, int argc, int arg_off, Value 
     // The arguments slide from base + arg_off to base + 1, and the DIRECTION of the walk follows
     // which of the two is higher: walking the wrong way overwrites an argument before it is read.
     // Both callers used to decide that themselves, one of them with the two loops written out.
-    if (arg_off >= 1)
+    if (arg_off > 1)
         for (int i = 0; i < argc; ++i)
             regs[base + 1 + i] = std::move(regs[base + arg_off + i]);
-    else
+    else if (arg_off < 1) // at 1 the arguments are already in place (a class called as a method)
         for (int i = argc - 1; i >= 0; --i)
             regs[base + 1 + i] = std::move(regs[base + arg_off + i]);
     regs[base] = std::move(self);
@@ -1968,10 +1968,15 @@ dispatch_loop:
             } else if (B == 2) {
                 argc = C + last_results_;
             }
-            Value fn = regs[cb + 1];
+            // R[cb] is the method, R[cb + 1] the receiver and the result, R[cb + 2..] the arguments (see
+            // visit(MethodCallExpr)). The method is MOVED out of its temporary, which saves the retain of a copy.
+            // Reading it through a reference saved more on a method call, but cost the loop benchmark +1.38 %,
+            // which runs no method at all: one more instruction in the ADD handler (register allocation of run_goto).
+            int recv_r = cb + 1;
+            Value fn = std::move(regs[cb]);
             if (fn.is_class()) {
                 bool done;
-                uint32_t addr = instantiate_class(cb, 2, argc, fn, done);
+                uint32_t addr = instantiate_class(recv_r, 1, argc, fn, done);
                 if (!done)
                     ip = addr;
                 goto call_method_done;
@@ -1983,7 +1988,7 @@ dispatch_loop:
                 fn_is_static = ch->funcs[fn.as_closure()->func_idx].is_static;
             else if (fn.is_static_builtin())
                 fn_is_static = true;
-            Value& recv = regs[cb];
+            Value& recv = regs[recv_r];
             // Maps do not inject self in general: a module such as `math` must not receive
             // itself, so math.noise(x) calls noise(x) — and every OTHER module is a map too
             // (Map::kind, collections/map.h). The one exception is the map module's own
@@ -2002,20 +2007,17 @@ dispatch_loop:
                                     is_map_module_fn(fn.as_builtin());
             bool recv_is_instance = is_instance(recv) || recv.is_string() || recv.is_array() || map_pseudo_call;
             bool inject_self = recv_is_instance && !fn_is_static;
-            // The block is normalised HERE and not through push_frame_self, because a builtin
-            // method reads its arguments from these very registers just below: going through the
-            // helper would shift them a second time. This is the "already in place" axis of the
-            // convention (see vm.h), whose answer is a direct push_frame.
-            //
-            // Injecting self is an OFFSET and not a second case: the arguments slide from cb+2 to
-            // cb+1 with it and to cb+0 without, downwards either way, so one walk serves both. The
-            // two branches held the same loop twice with one index apart.
-            int off = inject_self ? 1 : 0;
-            for (int i = 0; i < argc; ++i)
-                regs[cb + off + i] = std::move(regs[cb + 2 + i]);
-            int total = argc + off;
+            // With self, the receiver is already the callee's first argument and nothing moves: this is the
+            // "already in place" axis of the convention (see vm.h), whose answer is a direct push_frame. Without
+            // it, the arguments slide down by one, over the receiver.
+            int total = argc + 1;
+            if (!inject_self) {
+                for (int i = 0; i < argc; ++i)
+                    regs[recv_r + i] = std::move(regs[recv_r + 1 + i]);
+                total = argc;
+            }
             if (fn.is_builtin()) {
-                invoke_builtin_regs(fn.as_builtin(), cb, total);
+                invoke_builtin_regs(fn.as_builtin(), recv_r, total);
                 if (__builtin_expect(yield_pending_, 0))
                     return;
                 goto call_method_done;
@@ -2023,7 +2025,7 @@ dispatch_loop:
             {
                 ClosureRef fuv;
                 FuncIdx fi = resolve_func_val(fn, fuv, METHOD_NOT_CALLABLE);
-                fp_addr = push_frame(cb, fi, total, std::move(fuv), ip, -1);
+                fp_addr = push_frame(recv_r, fi, total, std::move(fuv), ip, -1);
             }
         }
         ip = fp_addr;

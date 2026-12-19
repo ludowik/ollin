@@ -597,25 +597,25 @@ void Compiler::visit(const VarDeclStmt& s) {
     if (s.names.size() > 1 && s.values.size() == 1 && is_multi_value_expr(s.values[0].get())) {
         int base = reg_top_;
         int n = (int)s.names.size();
+        int vals = base; // where the values are, read without recomposing them
         if (dynamic_cast<const VarArgExpr*>(s.values[0].get())) {
             // var a, b = ... gives n varargs at base, nil-padded, with last_results_ = n
             chunk.emit(make_abc(Op::LOAD_VARARGS, base, n, 0));
         } else {
             s.values[0]->accept(*this); // a call: k return values, last_results_ = k
-            if (last_reg_ != base)      // the call itself spread, so recompose at base
-                chunk.emit(make_abc(Op::MOVE_RESULTS, base, last_reg_, 0));
+            vals = last_reg_;
         }
-        keep_regs_counted(base + n); // these registers are live, read just below
+        keep_regs_counted(vals + n); // these registers are live, read just below
         // Nil out the targets beyond what the call returned (k < n): otherwise they would read
         // stale registers, and `var a, b = len(x)` must leave b nil.
-        chunk.emit(make_abc(Op::SPREAD_RESULTS, base, n, 0));
+        chunk.emit(make_abc(Op::SPREAD_RESULTS, vals, n, 0));
         for (int i = 0; i < n; ++i) {
             if (s.is_global) {
-                chunk.emit(make_abx(Op::STORE_GLOBAL, (base + i), chunk.add_identifier(s.names[i])));
+                chunk.emit(make_abx(Op::STORE_GLOBAL, (vals + i), chunk.add_identifier(s.names[i])));
             } else {
                 int dest = activate_local(s.names[i]); // the call is compiled, so this is safe
-                if (base + i != dest)
-                    chunk.emit(make_abc(Op::MOVE, dest, (base + i), 0));
+                if (vals + i != dest)
+                    chunk.emit(make_abc(Op::MOVE, dest, (vals + i), 0));
             }
         }
         reg_top_ = base;
@@ -1346,7 +1346,9 @@ void Compiler::visit(const ReturnStmt& s) {
         int want = base + n_expl;
         reg_top_ = want;
         s.values.back()->accept(*this); // a terminal call: k return values, hence last_results_ = k
-        if (last_reg_ != want)
+        if (n_expl == 0)
+            base = last_reg_; // nothing to keep contiguous with: return the values where they landed
+        else if (last_reg_ != want)
             chunk.emit(make_abc(Op::MOVE_RESULTS, want, last_reg_, 0));
         pop_tries();
         chunk.emit(make_abc(Op::RETURN_SPREAD, base, n_expl, 0));
@@ -1848,9 +1850,8 @@ void Compiler::visit(const ArrayExpr& e) {
             chunk.emit(make_abc(Op::ARRAY_PUSH_VARARGS, dest, 0, 0));
         } else if (last_pos && is_call_node(elem)) {
             int saved = reg_top_;
-            int spread_base = reg_top_;
-            e.elements[i]->accept(*this); // k values at spread_base.., with last_results_ = k
-            chunk.emit(make_abc(Op::ARRAY_PUSH_SPREAD, dest, spread_base, 0));
+            e.elements[i]->accept(*this); // k values at last_reg_.., with last_results_ = k
+            chunk.emit(make_abc(Op::ARRAY_PUSH_SPREAD, dest, last_reg_, 0));
             reg_top_ = saved;
         } else {
             int saved = reg_top_;
@@ -2408,8 +2409,7 @@ void Compiler::visit(const MultiAssignStmt& s) {
             chunk.emit(make_abc(Op::LOAD_VARARGS, base, n_targets, 0));
         } else {
             s.values[0]->accept(*this);
-            if (last_reg_ != base)
-                chunk.emit(make_abc(Op::MOVE_RESULTS, base, last_reg_, 0));
+            base = last_reg_; // read the values where they landed
         }
         keep_regs_counted(base + n_targets);
         chunk.emit(make_abc(Op::SPREAD_RESULTS, base, n_targets, 0));
@@ -2569,14 +2569,17 @@ void Compiler::visit(const EnumDeclStmt& s) {
     reg_top_ = saved;
 }
 
-// Layout: R[call_base+0] is self, R[call_base+1] the method, R[call_base+2..] the arguments.
-// CALL_METHOD shifts the arguments down by one, overwriting the method, before calling.
+// Layout: R[call_base] is the method, R[call_base+1] the receiver, R[call_base+2..] the arguments, and the result
+// lands at call_base+1. The receiver takes `self` far more often than not, and then the callee's frame starts at
+// call_base+1 with every argument already in place; only a call that does not inject self (a module function)
+// shifts its arguments down by one, over the receiver.
 void Compiler::visit(const MethodCallExpr& e) {
     int call_base = reg_top_;
     int argc = (int)e.args.size();
+    int recv_r = call_base + 1;
 
     if (e.is_super) {
-        // self lives in scopes().regs["self"] and is copied to call_base. Outside a method 'self'
+        // self lives in scopes().regs["self"] and is copied to recv_r. Outside a method 'self'
         // does not exist, hence a clean diagnostic instead of a map::at crash.
         const int* self_it = scopes().regs.find("self");
         if (self_it == nullptr)
@@ -2586,33 +2589,29 @@ void Compiler::visit(const MethodCallExpr& e) {
         // always land back on B, an infinite recursion in a hierarchy of three levels or more.
         if (current_class_parent_.empty())
             throw std::runtime_error(sloc().str(chunk.source_files) + ": 'super': the current class has no parent");
-        int self_src = *self_it;
-        reserve_regs_to(call_base + 1);
-        chunk.emit(make_abc(Op::MOVE, call_base, self_src, 0));
-
-        // Temporary: tmp holds the parent class (a global).
-        int tmp = alloc_reg();
-
-        // tmp = <the lexically enclosing parent class>
+        reserve_regs_to(call_base + 2);
+        chunk.emit(make_abc(Op::MOVE, recv_r, *self_it, 0));
+        int tmp = alloc_reg(); // the lexically enclosing parent class (a global)
         chunk.emit(make_abx(Op::LOAD_GLOBAL, tmp, chunk.add_identifier(current_class_parent_)));
-        // R[call_base+1] = tmp.<method>
-        emit_get_member(call_base + 1, tmp, e.method);
-        reserve_regs_to(call_base + 2);
+        emit_get_member(call_base, tmp, e.method);
+        reg_top_ = call_base + 2;
     } else {
-        // R[call_base] = receiver (self)
-        compile_into(*e.receiver, call_base);
-        reserve_regs_to(call_base + 1);
-
-        // R[call_base+1] = GET_INDEX(receiver, method_name)
-        emit_get_member(call_base + 1, call_base, e.method);
+        // The receiver is evaluated first, then the method looked up: the order of a written `obj.m`.
+        // A receiver that is itself a method call is compiled at THIS call base, so its result lands on
+        // recv_r with no MOVE: `o.a().b()` chains without a copy per link.
+        if (dynamic_cast<const MethodCallExpr*>(e.receiver.get()))
+            e.receiver->accept(*this);
+        else
+            compile_into(*e.receiver, recv_r, true);
         reserve_regs_to(call_base + 2);
+        emit_get_member(call_base, recv_r, e.method);
     }
 
     // obj.m?() is `if m then m(args) else nil`: JUMP_IF_FALSE jumps BEFORE the arguments,
-    // when the method (R[call_base+1]) is falsy, the arguments are not evaluated.
+    // when the method (R[call_base]) is falsy, the arguments are not evaluated.
     size_t skip = 0;
     if (e.optional)
-        skip = chunk.emit_jump(Op::JUMP_IF_FALSE, (call_base + 1));
+        skip = chunk.emit_jump(Op::JUMP_IF_FALSE, call_base);
 
     // A multi-value LAST argument EXPANDS, exactly as on a plain call: `...` to every vararg, a
     // call to all of its return values. This used to be the one place the rule did not hold —
@@ -2629,8 +2628,8 @@ void Compiler::visit(const MethodCallExpr& e) {
         // arguments in is part of this frame's count.
         reserve_regs_to(call_base + 2 + n_fixed);
         chunk.emit(make_abc(Op::CALL_METHOD, call_base, is_vararg ? 1 : 2, n_fixed));
-        reg_top_ = call_base + 1;
-        last_reg_ = call_base;
+        reg_top_ = recv_r + 1;
+        last_reg_ = recv_r;
         return;
     }
 
@@ -2641,8 +2640,8 @@ void Compiler::visit(const MethodCallExpr& e) {
     if (e.optional) {
         size_t end = chunk.emit_jump(Op::JUMP);              // jumps over the LOAD_NIL
         chunk.patch_jump(skip, chunk.current_pos());         // the jump target: a nil method
-        chunk.emit(make_abc(Op::LOAD_NIL, call_base, 0, 0)); // a nil result
+        chunk.emit(make_abc(Op::LOAD_NIL, recv_r, 0, 0)); // a nil result
         chunk.patch_jump(end, chunk.current_pos());
     }
-    last_reg_ = call_base;
+    last_reg_ = recv_r;
 }
