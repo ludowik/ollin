@@ -1048,12 +1048,16 @@ locale, upvalue, globale ou champ, et les `case` d'un `switch`. Les émetteurs s
 
 - **Droite seulement** : `a + b` n'est pas `b + a` pour une chaîne ou une instance avec `__add`.
 - **Un seul corps par opérateur, deux instanciations** : chaque gestionnaire (`BINARY_HANDLER_ADD`…) est
-  une macro à un paramètre, l'opérande droit, instanciée pour `op_ADD` (`regs[base + C]`) et pour
-  `op_ADDK` (`ch->constants[C]`). Le code engendré est identique à celui de deux copies écrites à la
+  une macro à un paramètre, l'opérande droit, instanciée pour `op_ADD` (`R[C]`) et pour
+  `op_ADDK` (`K[C]`). Le code engendré est identique à celui de deux copies écrites à la
   main (mesuré : mêmes comptes d'instructions, à quelques dizaines près sur 500 millions), donc promotion, débordement, chaînes et
   méta-méthodes sont ceux du chemin à registres sans rien à tenir en accord. `tests/check_const_operands.sh`
   exerce le repli au-delà de 65 535 constantes, sur un programme engendré. `constOperandCheck`
   (`tests/regressions/`) passe à l'identique sur l'ancien binaire et sur le nouveau.
+- ⚠ **`MOD`/`MODK` font EXCEPTION : un seul corps, joint par un pointeur** (`operand`, le même que `GET_INDEX`/`SET_INDEX`)
+  et non par deux instanciations de macro. La seconde copie coûtait **+1,2 % sur la boucle**, qui n'exécute aucun modulo
+  (allocation de registres de `run_goto`). Ne pas « régulariser » `MOD` en `BINARY_HANDLER_MOD`. `DIV`, `IDIV` et `POW`
+  n'ont pas de forme `…K` : elle n'a pas été essayée.
 - **Mesuré (`bash bench/icount.sh` et les huit autres scripts de `bench/` sous callgrind, instructions
   exécutées, avant → après)** : `fib` −20,4 %, `float` −12,4 %, `objects` −4,3 %, `strings` −3,7 %,
   `classes` −2,5 %, `boucle` −1,9 %, `calls` −1,9 %, `closures` −1,5 %, `map` −1,1 %, `iter` −0,3 %.
@@ -2728,7 +2732,7 @@ Overflow int64 → wrapping silencieux (comportement x86-64).
 Struct taguée (16 octets) — layout :
 
 ```
-offset 0   : Tag      tag       (enum : uint8_t — un uint8_t peut aliaser tout octet, et chaque écriture de registre forçait run_goto à relire ip et ch : fib −2,1 %, boucle −5,2 % avec code/constantes en locales)
+offset 0   : Tag      tag       (enum : uint8_t — un uint8_t peut aliaser tout octet, et chaque écriture de registre forçait run_goto à relire ip et ch : fib −2,1 %, boucle −5,2 % avec code/constantes en locales ; ⚠ un troisième local pour `ch->funcs` a été essayé puis RETIRÉ : boucle +1,38 % pour 1 à 6 instructions gagnées par appel)
 offset 1-3 : uint8_t  _pad[3]
 offset 4-7 : uint32_t str_hash  (hash contenu, valide uniquement T_STRING)
 offset 8-15: union { int64_t ival; double dval; InternedStr* sptr; Map* mptr; Array* aptr; Iterator* iptr; Closure* cptr; Range* rptr; }

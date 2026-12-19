@@ -45,8 +45,8 @@ struct Map {
     // the module contains, and so needs no such branch anywhere else.
     // ⚠ Never set on a value the enum path can also mark: a class instance's own map is PLAIN,
     // a class object itself is T_CLASS (a different tag, unaffected by kind at all).
-    enum : uint8_t { PLAIN = 0, ENUM = 1, MODULE = 2 };
-    uint8_t kind = PLAIN;
+    enum Kind : uint8_t { PLAIN = 0, ENUM = 1, MODULE = 2 };
+    Kind kind = PLAIN;
     // The NAME of a class, as an id of the registry below (0 for a map that is no class). It sits in the alignment
     // hole after `kind`, so sizeof(Map) is unchanged, and it is not reset on recycling: only a class reads it, and
     // Value::make_class always sets it.
