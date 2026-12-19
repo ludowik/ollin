@@ -1,9 +1,9 @@
 {
   "_": "READING of execution times, produced by bench/bench_all.sh (best of N runs, PROCESSOR time). This is NOT a historical series: a time is only valid for the machine and the moment it was measured on, so this file is REPLACED by every new reading, never extended. Read by docs/views/perf.js.",
-  "date": "2026-11-22",
-  "commit": "63136ad",
+  "date": "2026-12-19",
+  "commit": "95224f7",
   "runs": 3,
-  "machine": "Intel Xeon 2.10 GHz, 4 cores - Linux x86-64 container",
+  "machine": "Intel Xeon 2.30 GHz, 4 cores - Linux x86-64 container",
   "build": "GCC 13.3, CMake Release, computed-goto",
   "reference": {
     "id": "lua",
@@ -16,11 +16,11 @@
     },
     {
       "id": "python",
-      "name": "Python 3.11.17"
+      "name": "Python 3.13.18"
     },
     {
       "id": "java",
-      "name": "Java 21.0.12.1"
+      "name": "Java 21.0.13.1"
     },
     {
       "id": "luajit",
@@ -32,101 +32,111 @@
       "id": "fib",
       "name": "fib(35) recursive",
       "what": "calls and conditional jumps",
-      "lua": 0.6321,
-      "ollin": 0.702386,
-      "python": 1.3048,
-      "java": 0.0467,
-      "luajit": 0.0859
+      "lua": 0.4347,
+      "ollin": 0.381283,
+      "python": 0.7715,
+      "java": 0.0291,
+      "luajit": 0.0484
     },
     {
       "id": "loop",
       "name": "loop 10M",
       "what": "a numeric loop and arithmetic",
-      "lua": 0.0471,
-      "ollin": 0.058689,
-      "python": 0.6232,
-      "java": 0.0038,
-      "luajit": 0.0071
+      "lua": 0.0348,
+      "ollin": 0.029216,
+      "python": 0.4631,
+      "java": 0.0028,
+      "luajit": 0.0053
     },
     {
       "id": "map",
       "name": "map 100K",
       "what": "building a table and reading it",
-      "lua": 0.0221,
-      "ollin": 0.025127,
-      "python": 0.0302,
-      "java": 0.0451,
+      "lua": 0.0155,
+      "ollin": 0.016469,
+      "python": 0.0187,
+      "java": 0.0258,
       "luajit": 0.0001
     },
     {
       "id": "array",
       "name": "array 1M",
       "what": "indexed access",
-      "lua": 0.025,
-      "ollin": 0.031213,
-      "python": 0.1506,
-      "java": 0.0056,
-      "luajit": 0.0053
+      "lua": 0.0205,
+      "ollin": 0.017849,
+      "python": 0.0919,
+      "java": 0.0051,
+      "luajit": 0.0038
     },
     {
       "id": "calls",
       "name": "calls 1M",
       "what": "a function call",
-      "lua": 0.017,
-      "ollin": 0.021157,
-      "python": 0.0915,
-      "java": 0.0009,
-      "luajit": 0.0008
+      "lua": 0.0121,
+      "ollin": 0.010341,
+      "python": 0.0614,
+      "java": 0.0006,
+      "luajit": 0.0006
     },
     {
       "id": "closures",
       "name": "closures 1M",
       "what": "closure creation (one upvalue) and a call",
-      "lua": 0.1093,
-      "ollin": 0.103367,
-      "python": 0.2677,
-      "java": 0.0004,
-      "luajit": 0.0778
+      "lua": 0.0791,
+      "ollin": 0.064667,
+      "python": 0.1517,
+      "java": 0.0265,
+      "luajit": 0.0568
     },
     {
       "id": "strings",
       "name": "strings 200K",
       "what": "concatenation and interpolation",
-      "lua": 0.0889,
-      "ollin": 0.075494,
-      "python": 0.0778,
-      "java": 0.0907,
-      "luajit": 0.0193
+      "lua": 0.0603,
+      "ollin": 0.055909,
+      "python": 0.0544,
+      "java": 0.0743,
+      "luajit": 0.0139
     },
     {
       "id": "classes",
       "name": "classes 200K",
       "what": "instantiation, methods, inheritance",
-      "lua": 0.1405,
-      "ollin": 0.080137,
-      "python": 0.1111,
-      "java": 0.0022,
-      "luajit": 0.0004
+      "lua": 0.0653,
+      "ollin": 0.049346,
+      "python": 0.0455,
+      "java": 0.0018,
+      "luajit": 0.0003
     },
     {
       "id": "iter",
       "name": "iter 2.4M",
       "what": "for … in over an array and a map",
-      "lua": 0.068,
-      "ollin": 0.041168,
-      "python": 0.1539,
-      "java": 0.0092,
-      "luajit": 0.0033
+      "lua": 0.0468,
+      "ollin": 0.023977,
+      "python": 0.0963,
+      "java": 0.0058,
+      "luajit": 0.0022
     },
     {
       "id": "mandelbrot",
       "name": "mandelbrot 200x200",
       "what": "floating-point arithmetic",
-      "lua": 0.0279,
-      "ollin": 0.045254,
-      "python": 0.1828,
-      "java": 0.0033,
-      "luajit": 0.0024
+      "lua": 0.0194,
+      "ollin": 0.026017,
+      "python": 0.1113,
+      "java": 0.0023,
+      "luajit": 0.0017
+    },
+    {
+      "id": "entities",
+      "name": "entities 1M",
+      "what": "two classes updated by a method on every object each frame",
+      "lua": 0.1143,
+      "ollin": 0.166261,
+      "python": 0.2278,
+      "java": 0.004,
+      "luajit": 0.0168
     }
   ]
 }
