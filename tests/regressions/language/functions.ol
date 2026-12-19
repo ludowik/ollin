@@ -727,3 +727,34 @@ func rcPlain(n)
     return rcPlain(n - 1) + rcPlain(n - 2)
 end
 assert(rcPlain(15) == 610)
+
+## A variadic frame starts above all its arguments, its varargs left below it, and its results go back down to where the
+## call began: a constructor, a method, a meta-method, a deep recursion and a coroutine body, each variadic.
+class VaBox
+    func init(...)
+        self.n = #[...]
+    end
+    func pick(i, ...)
+        return [...][i]
+    end
+    func __add(...)
+        return VaBox(1, 2, 3, ...)
+    end
+end
+var vaBox = VaBox(7, 8)
+assert(vaBox.n == 2, "a variadic constructor returns the object")
+assert(vaBox.pick(2, "a", "b", "c") == "b", "a variadic method returns to its call")
+assert((vaBox + vaBox).n == 4, "a variadic meta-method")
+func vaDepth(n, ...)
+    if n == 0 then
+        return #[...]
+    end
+    return vaDepth(n - 1, n, ...)
+end
+assert(vaDepth(50) == 50, "fifty variadic frames, each above the varargs of the last")
+var vaCo = coroutine.create(func(a, ...)
+    var got = yield a, ...
+    return got, ...
+end)
+assert([coroutine.resume(vaCo, 1, 2, 3)].join(",") == "1,2,3", "a variadic coroutine body yields its varargs")
+assert([coroutine.resume(vaCo, "x")].join(",") == "x,2,3", "and still has them when it resumes")

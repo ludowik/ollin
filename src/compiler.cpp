@@ -196,7 +196,7 @@ static bool is_ctor_name(const std::string& name) {
 // branch, and the jump that skips the branch lands right after it — on the epilogue, which then must
 // exist, or the function falls off its end into whatever the chunk holds next. This does NOT cover an
 // explicit valueless `return`, which is always emitted.
-static void emit_implicit_return(Chunk& chunk, bool is_ctor, bool ends_with_return) {
+void Compiler::emit_implicit_return(bool ends_with_return) {
     if (ends_with_return && !chunk.code.empty()) {
         Op last = (Op)i_op(chunk.code.back());
         if (last == Op::RETURN || last == Op::RETURN_V)
@@ -204,7 +204,17 @@ static void emit_implicit_return(Chunk& chunk, bool is_ctor, bool ends_with_retu
     }
     // A constructor falling off its end gives the object, exactly as an explicit `return` in it
     // does: self sits in R[0].
-    chunk.emit(make_abc(Op::RETURN, 0, is_ctor ? 1 : 0, 0));
+    emit_return(0, fn().in_ctor ? 1 : 0);
+}
+
+// A variadic frame starts ABOVE the arguments it was called with, its varargs staying below it (VM::push_frame):
+// its results go back down to where the call began, which RETURN_V does and RETURN does not. C = 1 says that no
+// vararg is appended. Every other function keeps RETURN, the hot path.
+void Compiler::emit_return(int a, int n) {
+    if (in_function() && chunk.funcs[fn().proto_idx].variadic)
+        chunk.emit(make_abc(Op::RETURN_V, a, n, 1));
+    else
+        chunk.emit(make_abc(Op::RETURN, a, n, 0));
 }
 
 // collect_funcs=true inside function bodies (nested FuncDecls need a local register)
@@ -1232,7 +1242,7 @@ FuncIdx Compiler::compile_func_body(const std::string& name, const std::vector<s
         on_registered(func_idx);
 
     compile_stmt_seq(body);
-    emit_implicit_return(chunk, fn().in_ctor, !body.empty() && dynamic_cast<const ReturnStmt*>(body.back().get()));
+    emit_implicit_return(!body.empty() && dynamic_cast<const ReturnStmt*>(body.back().get()));
 
     check_reg_count("function");
     chunk.funcs[func_idx].reg_count = (Field)reg_count_;
@@ -1334,7 +1344,7 @@ void Compiler::visit(const ReturnStmt& s) {
         }
         reg_top_ = saved_top;
         pop_tries();
-        chunk.emit(make_abc(Op::RETURN, 0, 1, 0));
+        emit_return(0, 1);
         return;
     }
     // return <explicit values>, <call>: when the last returned expression is a call it expands
@@ -1363,18 +1373,18 @@ void Compiler::visit(const ReturnStmt& s) {
         int n = (int)s.values.size();
         if (n == 0) {
             pop_tries();
-            chunk.emit(make_abc(Op::RETURN, 0, 0, 0));
+            emit_return(0, 0);
         } else if (n == 1) {
             // RETURN A,1 copies R[A] into R[0], so ANY register will do: the value is compiled
             // where it falls, instead of being moved to the top of the scratch area first.
             s.values[0]->accept(*this);
             pop_tries();
-            chunk.emit(make_abc(Op::RETURN, last_reg_, 1, 0));
+            emit_return(last_reg_, 1);
         } else {
             int base = reg_top_;
             compile_consecutive(base, s.values);
             pop_tries();
-            chunk.emit(make_abc(Op::RETURN, base, n, 0));
+            emit_return(base, n);
         }
     }
 }

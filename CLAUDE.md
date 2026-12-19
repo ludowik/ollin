@@ -973,7 +973,7 @@ donnée réservée à l'outillage reste hors des structures que la VM manipule.
 | JUMP_IF_FALSE | ABx    | A=cond_reg, Bx=addr        | si falsy(R[A]) → ip = Bx (aussi : appel optionnel f?()) |
 | CALL_FUNC     | ABC    | A=call_base, B=func_idx, C=argc | appel fonction utilisateur — `B` borne le nombre de fonctions d'un programme (cf. `k_max_func`) |
 | RETURN        | AB     | A=first_reg, B=count       | copie R[A..A+B-1]→R[0..B-1], pop frame          |
-| RETURN_V      | AB     | A=first_reg, B=n_explicit  | retourne n explicites + varargs, pop frame       |
+| RETURN_V      | ABC    | A=first_reg, B=n_explicit, C=1 sans varargs | retourne n explicites + varargs (C=0), ou les n seuls (C=1 : tout retour d'une fonction variadique, cf. « varargs SOUS le cadre »), pop frame |
 | LOAD_VARARGS  | AB     | A=dest, B=count (0=all)    | R[A..] = varargs du frame courant               |
 | TRY           | ABx    | A=catch_reg, Bx=catch_addr | empile handler{catch_addr, catch_reg}            |
 | POP_TRY       | —      |                            | dépile le handler (try body ok)                  |
@@ -999,7 +999,7 @@ donnée réservée à l'outillage reste hors des structures que la VM manipule.
 | GET_UPVAL     | AB     | A=dest, B=upval_idx        | R[A] = upval[B]  (ouverte: regs[base+idx], fermée: uv.val) |
 | SET_UPVAL     | AB     | A=src, B=upval_idx         | upval[B] = R[A]                                  |
 | NEW_CLASS     | ABx    | A=dest, Bx=(constante du nom << 1) \| parent | R[A] = nouvelle classe vide (T_CLASS) ; si le bit de poids faible est posé, la classe parente est dans R[A] |
-| CALL_METHOD   | ABC    | A=base, B=mode, C=argc | R[A]=fn, R[A+1]=receiver puis RÉSULTAT, R[A+2..]=args ; self auto si instance — le cadre part alors de A+1 et AUCUN argument ne bouge (sans self, ils glissent d'un cran sur le receveur). La fonction est DÉPLACÉE hors de R[A] : la lire par référence gagnait 9 instructions de plus par appel mais coûtait +1,38 % à `loop` (une instruction de plus dans l'addition, allocation de registres de `run_goto`). **B est le MODE de la queue** : 0 aucune, 1 `...` (varargs du cadre), 2 un appel (`last_results_`) — C étant alors le nombre d'arguments FIXES |
+| CALL_METHOD   | ABC    | A=base, B=mode, C=argc | R[A]=fn, R[A+1]=receiver puis RÉSULTAT, R[A+2..]=args ; self auto si instance — le cadre part alors de A+1 et AUCUN argument ne bouge (sans self, ils glissent d'un cran sur le receveur). La fonction est lue en place dans R[A]. ⚠ Copie, déplacement et référence ont chacun coûté, à un moment, une instruction de plus à l'addition de `loop`, qui n'appelle aucune méthode (allocation de registres de `run_goto`) : la forme se choisit en mesurant `loop`. **B est le MODE de la queue** : 0 aucune, 1 `...` (varargs du cadre), 2 un appel (`last_results_`) — C étant alors le nombre d'arguments FIXES |
 | SPREAD_RESULTS| AB     | A=base, B=n                | destructuration multi-retour : met R[A+last_results..A+n-1] à nil (émis après l'appel ; last_results = nb réel de valeurs renvoyées) |
 
 **Destructuration multi-retour : UN seul chemin, deux appelants.** `var a, b = f()` (`visit(VarDeclStmt)`) et `a, b = f()` (`visit(MultiAssignStmt)`) émettent la même séquence — appel compilé à une base connue, `MOVE_RESULTS` si l'appel a produit ses valeurs ailleurs, puis `SPREAD_RESULTS`. La réaffectation ne l'avait pas : elle ne comptait qu'une valeur et les cibles suivantes lisaient les temporaires voisins, donc des valeurs décalées (`a, b, c = f()` donnait `1, 1, 2` pour un retour `1, 2, 3`). Toute nouvelle forme de cible doit passer par ce chemin, pas le réinventer.
@@ -1680,7 +1680,7 @@ de stub, et le module tourne à l'identique en natif headless (où les tests le 
 > `status`, `running`, `isYieldable`) + mot-clé `yield`.
 
 **Sans pile du processeur, comme Lua** : une coroutine n'a que ce que la VM garde déjà dans des membres — fichier de registres, pile de
-cadres, gestionnaires `try` ouverts, `ip`, `va_low_`. Reprendre = **échanger** ces membres
+cadres, gestionnaires `try` ouverts, `ip`. Reprendre = **échanger** ces membres
 avec ceux de la VM (`swap_exec_state`, des échanges de pointeurs de vecteurs), suspendre = les rendre. L'échange est SYMÉTRIQUE : pendant
 qu'elle tourne, `Coroutine::st` tient l'état de **celui qui l'a reprise**, ce qui fait une seule fonction pour les deux sens. Même
 comportement en natif et en WASM, aucun Asyncify. ⚠ **Tout morceau d'état d'exécution ajouté à la VM s'ajoute à `CoState` ET à
@@ -1728,7 +1728,7 @@ comportement en natif et en WASM, aucun Asyncify. ⚠ **Tout morceau d'état d'e
   où la ligne d'un jeton compte. `yield` est une expression entière, jamais un opérande (`1 + yield` est refusé).
 - **Toutes les valeurs, quel que soit le cadre appelant** : un builtin n'écrit normalement que `result_cap` valeurs (le budget de registres du
   cadre, quelques-unes pour une petite fonction) ; `resume` et la reprise d'un `yield` rendent autant de valeurs qu'on leur en donne, donc
-  `CallCtx::reserve_results`/`VM::make_room` font la place comme une queue `...` (agrandir le fichier, relever les varargs). Sans cela
+  `CallCtx::reserve_results` fait la place (agrandir le fichier de registres). Sans cela
   `return coroutine.resume(c)` perdait des valeurs en silence dans une petite fonction (reproduit par la revue).
 - **Imbrication bornée à 100 (`k_max_co_depth`)** : chaque `resume` dans un `resume` est un `run_goto` sur la pile du processeur (~1,3 Ko en
   natif), que le fichier de registres propre à chaque coroutine ne borne pas — une chaîne sans fin faisait planter le moteur.
@@ -3094,35 +3094,25 @@ Trois questions n'ont qu'UN lieu de réponse dans `vm.cpp`, et le contourner a d
   `push_frame_self` : un builtin appelé en méthode lit ces registres-là, si bien que passer par le
   helper les décalerait deux fois.
 - **`CALL_FUNC` et `CALL_DYN` ont un chemin court pour l'appel ordinaire** (fonction non variadique appelée avec exactement ses paramètres fixes) : le cadre est empilé en ligne par `push_plain_frame` (vm.h, `always_inline`, avec le test `plain_call`), sans passer par `push_frame` (ni défauts, ni zone de varargs, ni `ClosureRef` par valeur, ni prologue). `CALL_DYN` ne construit une `ClosureRef` que si la fermeture a capturé quelque chose. Mesuré en instructions exécutées (`icount.sh` et les huit autres scripts de `bench/`, contre le moteur d'avant) : `fib` −18,7 %, `calls` −20,3 %, `closures` −9,6 %, tous les autres à ±0,3 %. Mesuré en temps : `fib` environ −10 à −15 %. `CALL_METHOD` passe encore par `push_frame`, qui reste le chemin des appels variadiques, à arguments par défaut ou de classe. La fonction partagée garde les deux chemins d'accord, mais les champs du cadre posés dans `push_plain_frame` doivent suivre ceux de `push_frame`.
-- **L'invariant du fichier de registres** — la fenêtre et la zone de varargs d'un cadre ne
-  recouvrent jamais celles d'un autre cadre vivant — est IMPOSÉ par `lift_varargs_above`, appelée
-  par `push_frame`, par `push_frame_self` avant sa glissade et par les deux queues `...`. Rien ne
-  l'énonçait avant, ce qui a laissé vivre la corruption des varargs. Un `frames_top()` qui le
-  CALCULAIT a été écrit puis retiré : personne ne l'appelait, et un invariant tient par ce qui
-  l'impose, pas par une fonction qui le décrit.
+- **Les varargs sont SOUS le cadre, comme en Lua** (`push_frame`) : un appel variadique qui reçoit des arguments en trop
+  les laisse là où l'appelant les a posés, et son cadre part au-dessus de TOUS ses arguments, ses paramètres fixes y étant
+  recopiés. Aucun cadre vivant n'écrit sous sa propre base, donc les varargs ne bougent jamais. Ils étaient rangés AU-DESSUS
+  de la fenêtre, où la fenêtre de chaque appelé pouvait les atteindre : il fallait les relever devant chaque nouveau cadre
+  (`lift_varargs_above`, un repère `va_low_` pour ne pas marcher la pile à chaque appel, et quatre appelants), et un relèvement
+  oublié ou limité à l'appelant immédiat a enterré deux fois des varargs (`vaThreeDeep` dans `tests/regressions/`). Les
+  résultats d'un tel cadre retournent à la base de l'appel (`Frame::result_base`) : le compilateur fait passer chaque retour
+  d'une fonction variadique par `RETURN_V` avec `C = 1` (`emit_return`), si bien qu'`op_RETURN`, le chemin de `fib`, n'a rien
+  à tester ; `RETURN_V` passe alors les registres eux-mêmes à `finish_return`, sans tampon (le déplacement va vers le bas).
+  Mesuré : −16 % d'instructions sur un programme d'appels variadiques, les repères à ±0,4 % ; un retour d'une fonction
+  variadique appelée SANS argument en trop paie 58 instructions de plus (l'appel hors ligne). ⚠ Recaler la base puis sauter
+  dans `op_RETURN` supprimait ce surcoût mais coûtait deux instructions par tour à `loop` (allocation de registres de
+  `run_goto`). ⚠ Chaque cadre variadique occupe `n_fixed` registres de plus (ses paramètres recopiés) : une récursion
+  variadique à quatre paramètres fixes atteint le plafond de registres à 408 niveaux au lieu de 681, comme en Lua.
 - **Le fichier de registres ne se réalloue JAMAIS** : `execute` en réserve la capacité entière (`k_max_regs`, 4096) et
   `grow_regs` refuse d'aller au-delà. C'est ce qui permet à `run_goto` de tenir `R`, un pointeur sur la fenêtre du cadre
   (`R0 + base`), recalculé par `SET_BASE` à chaque changement de `base` et nulle part ailleurs. Tout nouveau site qui
   fait CROÎTRE `regs` passe par `grow_regs`, jamais par `regs.resize` : rétrécir est sûr, grandir hors de la capacité
   déplacerait le tampon et laisserait `R` pendant. Mesuré : `loop` −13 %, `float` −8 %, `array` −10 % d'instructions.
-- ⚠ **Un relèvement porte sur TOUS les cadres vivants, jamais sur le seul appelant.** La fenêtre
-  d'un appelé dépasse celle de son appelant de son propre `reg_count`, donc elle peut couvrir
-  plusieurs zones de varargs d'un coup. Ne protéger que l'appelant immédiat enterrait les varargs
-  du GRAND-PARENT : `f(...)` appelant une méthode qui transmet `...` à une troisième fonction
-  variadique relisait `1, 1, 9` au lieu de `7, 8, 9` — d'abord recouverts par le relèvement des
-  varargs de la méthode, puis par la zone de varargs du troisième cadre. Les destinations sont
-  posées **au-dessus de toutes les sources**, sans quoi une zone atterrirait sur une zone pas
-  encore déplacée. Figé dans `tests/regressions/` (`vaThreeDeep`), et le test échoue bien sur le
-  binaire d'avant.
-- **Le filtre devant ce relèvement est un `va_low_` en O(1)**, la plus basse zone de varargs des
-  cadres vivants. La marche, elle, est en O(profondeur d'appel) : l'appeler sans condition coûte
-  **+23,4 % sur `fib`**, mesuré, la récursion re-parcourant la pile à chaque appel. Le repère peut
-  être trop BAS — un `pop` ne l'entretient PAS, pour que `op_RETURN` ne paie rien — mais jamais
-  trop haut, et la marche le réarme exactement puisqu'elle vient de voir tous les cadres : un
-  repère périmé coûte une marche qui ne trouve rien et se désarme. Une comparaison contre ce
-  membre est **moins chère que l'ancien test** qui lisait le cadre du sommet (`fib` −2,2 %).
-  ⚠ Ne pas le remplacer par un COMPTEUR de cadres variadiques : mesuré à +1,47 % sur `fib`, la
-  montée et les quatre descentes tombant sur `op_RETURN`.
 
 **`RetBuf` sert à TOUT tampon d'appel, pas seulement aux retours** : un appel natif vers un builtin
 en avait un `std::vector`, donc une allocation et une libération **par appel**, sur deux chemins qui
@@ -3158,25 +3148,12 @@ sa version courte : c'est le chemin chaud, mesuré, et il n'a pas besoin du vect
 seule différence est le NOMBRE d'arguments que porte le bloc ; tout l'arbre builtin / classe /
 fonction est écrit une fois.
 
-⚠ **Une queue `...` se règle par le RELÈVEMENT des varargs, pas par une zone neuve.** `CALL_VARARGS`
+⚠ **Une queue `...` s'écrit à la suite des arguments fixes, pas dans une zone neuve.** `CALL_VARARGS`
 avait son propre mécanisme : recopier les arguments fixes et les varargs dans une zone fraîche
 au-dessus de tout, appeler là-haut, redescendre les résultats. Il fallait la dimensionner sur deux
-besoins à la fois (les arguments ET les slots de résultat d'un builtin), une branche de classe qui
-devait relever les varargs de toute façon, et un `result_base` explicite pour le cadre — pour le cas
-ORDINAIRE d'une queue variadique. Le chemin des méthodes avait déjà la bonne forme : relever les
-varargs au-dessus du bloc, écrire la queue à la suite des arguments fixes, puis appeler comme
-n'importe quel appel. Mesuré neutre (`fib` −0,29 %, boucle +0,00 %, map +0,26 %).
-- **La capacité de résultat reste suffisante, par construction** : `lift_varargs_above` ne
-  DESCEND jamais `varargs_base`, donc quand il ne relève pas la capacité est celle que le
-  compilateur garantit (`reg_count ≥ call_base + n` pour `n` cibles) ; et quand il relève, c'est
-  que `total > n`, donc la capacité vaut `total`. Vérifié sous Xvfb sur `var w, h =
-  gfx.measureText(...)`, le cas que la zone fraîche avait été écrite pour corriger — les deux
-  valeurs arrivent.
-- ⚠ **`push_frame_self` relève AVANT de glisser.** Insérer `self` rend le cadre une case plus
-  large que le bloc que l'appelant a posé, si bien que la glissade écrit au-delà — sur les varargs
-  de l'appelant quand le bloc finit justement sur eux, ce qu'une queue `...` produit
-  (`func f(...) var o = C(1, ...)` relisait son premier vararg deux fois). Le relèvement de
-  `push_frame` vient trop tard, il est postérieur à la glissade.
+besoins à la fois (les arguments ET les slots de résultat d'un builtin). Les varargs de l'appelant
+étant sous son cadre, `append_caller_varargs` les recopie simplement à la suite des arguments fixes,
+puis l'appel se fait comme n'importe quel autre.
 
 ⚠ **Un `Frame` se construit EN PLACE** (`call_stack.emplace_back()` puis remplissage de
 `back()`) : le remplir en local puis le pousser était un déplacement complet de la structure et de
@@ -3200,13 +3177,13 @@ donc ses propres arguments (déjà lus), exactement comme `RETURN_V`.
   écriture est bornée à cette capacité → aucun débordement hors du frame.
 
 **Invariant registre (sûreté mémoire)** : chaque frame pose
-`varargs_base = reg_base + reg_count` et `regs` est dimensionné à
-`≥ reg_base + reg_count` ; d'où `result_cap = frame.varargs_base − reg_base − A`.
+`regs_end = reg_base + reg_count` et `regs` est dimensionné à
+`≥ reg_base + reg_count` ; d'où `result_cap = frame.regs_end − reg_base − A`.
 Le compilateur force `reg_count ≥ call_base + n` pour une destructuration à `n`
 cibles (compiler.cpp), donc `result_cap ≥ n` : un builtin peut toujours remplir
 les cibles, et les valeurs excédentaires tombent dans les temporaires du frame
-(ignorées, jamais au-delà de `varargs_base`). **Le frame top-level doit initialiser
-`varargs_base = top_reg_count`** (sinon `result_cap ≤ 0` et `ctx.ret` n'écrit rien).
+(ignorées, jamais au-delà de `regs_end`). **Le frame top-level doit initialiser
+`regs_end = top_reg_count`** (sinon `result_cap ≤ 0` et `ctx.ret` n'écrit rien).
 
 Les 6 sites d'appel builtin (vm.cpp : `CALL_DYN`, `CALL_METHOD`, `invokeStr`,
 init ctor, hook `run`, `callValue`) fixent `result_cap` puis `last_results_ = fn(ctx)`.

@@ -42,7 +42,6 @@ void VM::swap_exec_state(CoState& s) {
     std::swap(call_stack, s.call_stack);
     std::swap(handler_stack, s.handler_stack);
     std::swap(ip, s.ip);
-    std::swap(va_low_, s.va_low);
 }
 
 Value VM::new_coroutine(const Value& fn) {
@@ -52,12 +51,6 @@ Value VM::new_coroutine(const Value& fn) {
     co->fn = fn;
     co->st = std::make_unique<CoState>(); // the register file itself is reserved when the coroutine first runs: one never run costs nothing
     return Value::make_coroutine(co.release());
-}
-
-void VM::make_room(int end) {
-    grow_regs((size_t)end);
-    if (end > va_low_)
-        lift_varargs_above(end);
 }
 
 std::vector<Value>& VM::resume_coroutine(const Value& co_value, const Value* args, int argc) {
@@ -96,9 +89,9 @@ std::vector<Value>& VM::resume_coroutine(const Value& co_value, const Value* arg
             ip = push_frame_copied(fi, args, argc, std::move(fuv), 0, -1);
         } else {
             // The resume's values are what the pending yield call returns: they go where its results would have. Every one of
-            // them, however few slots the frame that called yield had: the room is made like a `...` tail makes it.
+            // them, however few slots the frame that called yield had: the register file grows to make the room.
             if (argc > co->yield_cap)
-                make_room(co->yield_base + argc);
+                grow_regs((size_t)(co->yield_base + argc));
             for (int i = 0; i < argc; ++i)
                 regs[(size_t)co->yield_base + i] = args[i];
             if (argc == 0 && co->yield_cap > 0)

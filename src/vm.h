@@ -114,11 +114,15 @@ class VM {
     struct Frame {
         uint32_t return_ip = 0;
         int reg_base = 0;
-        int varargs_base = 0;       // = reg_base + fp.reg_count (where varargs live in regs)
-        int n_varargs = 0;          // count of extra variadic args (0 if none)
+        int regs_end = 0;           // = reg_base + fp.reg_count: the end of the window, which bounds a builtin's results
+        int n_varargs = 0;          // count of extra variadic args (0 if none), just BELOW reg_base (see push_frame)
         int return_dest = -1;       // >= 0: RETURN stores R[0] into regs[return_dest] (metamethod result)
         bool negate_result = false; // true: RETURN logically negates the result before return_dest
                                     // (used by <> through __eq, and by >/>=/</<= on the flipped side)
+        int result_base = 0;        // where the call began, which the results go back to: read only when n_varargs != 0
+        int varargs_base() const {
+            return reg_base - n_varargs;
+        }
         ClosureRef closure;   // the closure this frame runs, if it captured anything
         OpenUpvals open_upvals;
     };
@@ -269,19 +273,14 @@ class VM {
     // run_goto for the same reason as nil_result_slot.
     uint32_t finish_return(Value* rvs, int total);
 
-    // Register variant: results go to regs[result_base..] and `cap` is derived from the current
-    // frame (varargs_base - result_base) — the error-prone computation, kept in one place.
-    // Used by CALL_DYN and CALL_METHOD.
-    int invoke_builtin_regs(Value::BuiltinFn fn, int result_base, int argc);
+    // Register variant: the arguments are at regs[dest..], the results go there too, and `cap` is derived from the
+    // current frame (regs_end - dest) — the error-prone computation, kept in one place. Used by CALL_DYN and CALL_METHOD.
+    int invoke_builtin_regs(Value::BuiltinFn fn, int dest, int argc);
 
-    // Pushes a call frame, fills in defaults and varargs, returns fp.addr. `return_dest` is a
+    // Pushes a call frame, fills in defaults, returns fp.addr. `return_dest` is a
     // register of the CALLER, where a meta-method's single result goes, and -1 when unused.
-    // A frame ALWAYS lays its results at its own base. There used to be a second, adjacent int
-    // saying otherwise, for CALL_VARARGS alone — the one path that ran in a fresh window and
-    // returned to the caller's static register. That path is gone (a `...` tail now lifts the
-    // caller's varargs and calls in place, like every other call), and with it the axis: no site
-    // named a result register, so the parameter, the Frame field and the two branches reading it
-    // all described a case that no longer existed.
+    // The results go back to new_base, the register where the call began: it is the frame's own base, except for a variadic
+    // call with extra arguments, whose frame starts above them (see its definition).
     // ⚠ NO default argument on `return_dest`, on purpose: a removed parameter once let a stale
     // `false` slide into it in SILENCE, a bool converting to int. Spelled out at every site, the
     // next signature change is a compile error wherever it lands instead of a wrong register.
@@ -297,15 +296,12 @@ class VM {
         return !fp.variadic && argc == (int)fp.n_fixed;
     }
     [[gnu::always_inline]] uint32_t push_plain_frame(int new_base, const FuncProto& fp, int argc, uint32_t return_ip) {
-        int end = new_base + std::max((int)fp.reg_count, argc);
-        grow_regs((size_t)end);
-        if (end > va_low_)
-            lift_varargs_above(end);
+        grow_regs((size_t)(new_base + std::max((int)fp.reg_count, argc)));
         call_stack.emplace_back();
         Frame& fr = call_stack.back();
         fr.return_ip = return_ip;
         fr.reg_base = new_base;
-        fr.varargs_base = new_base + fp.reg_count;
+        fr.regs_end = new_base + fp.reg_count;
         fr.n_varargs = 0;
         fr.return_dest = -1;
         return fp.addr;
@@ -316,11 +312,10 @@ class VM {
     // and each of those nine answered the same two questions:
     //
     //   where does the frame START?   at a register the caller reserved (the arguments are already
-    //                                 in place there), or above everything a live frame occupies
+    //                                 in place there), or above everything a live frame occupies;
+    //                                 push_frame itself then moves a variadic frame above its varargs
     //   where do the ARGUMENTS come from?  already in place; or shifted to make room for a `self`;
     //                                      or copied in from outside the register file
-    //
-    // (A third question, where the RESULTS go, turned out not to vary at all: see push_frame.)
     //
     // The two helpers below name the two answers that are not "already in place". The in-place
     // case stays a direct push_frame call, deliberately: it is CALL_FUNC, CALL_DYN and
@@ -339,39 +334,11 @@ class VM {
     // method call — wrote the two directions of that slide themselves.
     uint32_t push_frame_self(int base, FuncIdx fi, int argc, int arg_off, Value self,
                              ClosureRef fuv, uint32_t return_ip);
-    // THE INVARIANT under all of it: no frame's window or vararg area ever overlaps another live
-    // frame's. It is enforced by lifting the varargs of EVERY live frame above whatever is about
-    // to be written — never the immediate caller's alone, which is the statement that let a
-    // grandparent's `...` be buried. FOUR callers, ONE mechanism, and each lifts for the writes
-    // it is itself about to make: push_frame for the frame it is building; push_frame_self before
-    // its slide, which is one slot WIDER than the block the caller laid out and so reaches past
-    // it; CALL_VARARGS and CALL_METHOD before appending the current frame's own varargs to an
-    // argument block. Writing the lift a second time by hand is how the class path came to
-    // overwrite a caller's `...` while the other paths were already safe — so a new call path
-    // lifts through this function, never with a loop of its own.
-    // `end` is one past the last register about to be written. The walk is O(call depth) and the
-    // function does NOT return early on a cheap test, so no hot path may call it unguarded: the
-    // guard is va_low_ below, and calling it per frame push cost +23,4 % on fib.
-    void lift_varargs_above(int end);
-    // Grows the register file to `end` and lifts the varargs of the live frames out of the way, as push_frame does for a window.
-    void make_room(int end);
-
     // Appends the CURRENT frame's varargs at `dest` — a `...` tail, for a plain call as for a
-    // method call — and returns how many were written. Both sites had the same five lines,
-    // including the ordering that makes them correct (lift first, THEN read varargs_base), which
-    // is exactly the shape of invariant that must not be written twice. noinline and out of
-    // run_goto, like lift_varargs_above itself.
+    // method call — and returns how many were written. Both sites had the same five lines.
+    // noinline and out of run_goto.
     int append_caller_varargs(int dest);
 
-    // The lowest vararg area of any live frame, and k_no_varargs when there is none. It is the
-    // O(1) filter in front of lift_varargs_above, whose walk is O(call depth). It may be too LOW
-    // (a pop does not maintain it, so that op_RETURN pays nothing) but never too high: the only
-    // writers of a varargs_base that could lower it are push_frame and the lift, and both update
-    // it. The THIRD writer is the top-level frame in execute(), which is safe for one reason
-    // only — its n_varargs is 0, so it owns no area to protect. A frame laid out by hand with
-    // varargs of its own would have to update this, or a lift would skip it in silence.
-    static constexpr int k_no_varargs = 1 << 30;
-    int va_low_ = k_no_varargs;
 
     // A coroutine's register file: 16 bytes a register, reserved once because a file never moves (run_goto keeps a pointer into it,
     // and so does every open upvalue). A body that needs more is refused, not grown. The program's own is k_max_regs.
@@ -449,7 +416,6 @@ struct CoState {
     std::vector<VM::Frame> call_stack;
     std::vector<VM::Handler> handler_stack;
     uint32_t ip = 0;
-    int va_low = VM::k_no_varargs;
 
     // Closes, and lets go of, the open upvalues of every frame: the registers they point into are about to be freed.
     void close_all_upvalues();
@@ -462,7 +428,7 @@ inline int CallCtx::reserve_results(int n) {
         return n;
     if (regs_base < 0)
         return result_cap > 0 ? result_cap : 0; // a call that did not come from the register file has no room to make
-    vm->make_room(regs_base + n);
+    vm->grow_regs((size_t)(regs_base + n));
     result_cap = n;
     return n;
 }

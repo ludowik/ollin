@@ -131,11 +131,11 @@ int VM::invoke_builtin(Value::BuiltinFn fn, Value* results, int argc, int cap, i
     return last_results_;
 }
 
-int VM::invoke_builtin_regs(Value::BuiltinFn fn, int result_base, int argc) {
-    // cap = current frame's reg_count - (result_base - reg_base) = varargs_base - result_base.
+int VM::invoke_builtin_regs(Value::BuiltinFn fn, int dest, int argc) {
+    // cap = current frame's reg_count - (dest - reg_base) = regs_end - dest.
     // regs_base is passed so that the result slots are re-derived at write time: the builtin may
     // call Ollin code, which reallocates regs.
-    return invoke_builtin(fn, &regs[result_base], argc, call_stack.back().varargs_base - result_base, result_base);
+    return invoke_builtin(fn, &regs[dest], argc, call_stack.back().regs_end - dest, dest);
 }
 
 // A number's text. Shared by value_to_string and by invoke_str, which cannot simply call the
@@ -725,59 +725,13 @@ Value VM::call_value(const Value& fn, const Value& a, const Value& b, const Valu
     return call_value(fn, args, 4);
 }
 
-// Moves the varargs of every live frame out from under `end`, so a frame about to occupy up to
-// `end` — or a block of arguments about to be laid out there — cannot tread on them.
-//
-// EVERY live frame, not just the top one: the register file holds the vararg area of every
-// variadic frame on the stack, and a callee's window reaches past its caller's window by its own
-// reg_count, so it can cover several of those areas at once. Protecting only the immediate caller
-// let a GRANDPARENT's `...` be overwritten — `f(...)` calling a method that forwards `...` to a
-// third variadic function read back 1, 1, 9 for 7, 8, 9, f's varargs having been buried first by
-// the lift of the method's and then by the third frame's own vararg area.
-__attribute__((noinline)) void VM::lift_varargs_above(int end) {
-    // Every destination sits above every source, so nothing can land on an area not yet moved.
-    int top = end;
-    int total = 0;
-    for (const Frame& fr : call_stack) {
-        if (fr.n_varargs == 0)
-            continue;
-        if (fr.varargs_base + fr.n_varargs > top)
-            top = fr.varargs_base + fr.n_varargs;
-        if (fr.varargs_base < end)
-            total += fr.n_varargs;
-    }
-    if (total != 0) {
-        grow_regs((size_t)(top + total));
-        int dst = top;
-        for (Frame& fr : call_stack) {
-            if (fr.n_varargs == 0 || fr.varargs_base >= end)
-                continue;
-            // The values are COPIED and not moved: the arguments about to be laid down may be that
-            // same memory — a `...` tail hands the caller's varargs straight on — and they must
-            // stay put.
-            for (int i = 0; i < fr.n_varargs; ++i)
-                regs[dst + i] = regs[fr.varargs_base + i];
-            fr.varargs_base = dst;
-            dst += fr.n_varargs;
-        }
-    }
-    // Re-arm the watermark exactly, this walk having just visited every frame. A pop never
-    // maintains it — that would put work on op_RETURN, the hottest path there is — so it can be
-    // left too LOW, which costs one walk that finds nothing and then disables itself here.
-    va_low_ = k_no_varargs;
-    for (const Frame& fr : call_stack)
-        if (fr.n_varargs != 0 && fr.varargs_base < va_low_)
-            va_low_ = fr.varargs_base;
-}
-
 __attribute__((noinline)) int VM::append_caller_varargs(int dest) {
-    int n_va = call_stack.back().n_varargs;
-    if (n_va == 0)
-        return 0;
-    lift_varargs_above(dest + n_va);
-    int va_src = call_stack.back().varargs_base; // read AFTER the lift has moved them
+    // The varargs sit below the frame (see push_frame), and dest is in its window: the copy cannot overlap them.
+    const Frame& fr = call_stack.back();
+    int n_va = fr.n_varargs;
+    grow_regs((size_t)(dest + n_va));
     for (int i = 0; i < n_va; ++i)
-        regs[dest + i] = regs[va_src + i];
+        regs[dest + i] = regs[fr.varargs_base() + i];
     return n_va;
 }
 
@@ -798,12 +752,6 @@ uint32_t VM::push_frame_copied(FuncIdx fi, const Value* args, int argc, ClosureR
 uint32_t VM::push_frame_self(int base, FuncIdx fi, int argc, int arg_off, Value self,
                              ClosureRef fuv, uint32_t return_ip) {
     int total = argc + 1;
-    // Inserting self makes the frame one slot WIDER than the argument block the caller laid out,
-    // so the slide writes past it — onto the caller's varargs when the block already ends at
-    // them, which a `...` tail does (`func f(...) var o = C(1, ...)` read back its first vararg
-    // twice). push_frame lifts too, but only after the slide, so the lift belongs here: the frame
-    // is born at a register the caller owns, and it occupies base..base+total-1.
-    lift_varargs_above(base + total);
     grow_regs((size_t)(base + total));
     // The arguments slide from base + arg_off to base + 1, and the DIRECTION of the walk follows
     // which of the two is higher: walking the wrong way overwrites an argument before it is read.
@@ -821,39 +769,36 @@ uint32_t VM::push_frame_self(int base, FuncIdx fi, int argc, int arg_off, Value 
 uint32_t VM::push_frame(int new_base, FuncIdx fi, int argc, ClosureRef fuv,
                         uint32_t return_ip, int return_dest) {
     const FuncProto& fp = ch->funcs[fi];
-    // Everything this call is about to occupy: its register window, its arguments, AND the vararg
-    // area it will fill just below — which starts above the window and holds argc - n_fixed
-    // values, so it reaches FURTHER than the window does. Sized ONCE, and the lift uses the same
-    // figure: taking the window's end alone left the caller's varargs inside that area, and a
-    // variadic caller with a variadic callee still lost them (`f(1, 2, 3)` calling
-    // `g(7, 8, 9, 10, 11)` read back 7, 8, 9).
-    int n_varargs = (fp.variadic && argc > fp.n_fixed) ? argc - fp.n_fixed : 0;
-    int va_base = new_base + fp.reg_count;
-    int callee_end = std::max(new_base + std::max((int)fp.reg_count, argc), va_base + n_varargs);
-    grow_regs((size_t)callee_end);
-    // ONE compare on the hot path. The walk is O(call depth), so it must not run per call:
-    // calling it unconditionally cost +23,4 % on fib, measured — fib recurses deeply and every
-    // call would re-walk the stack.
-    if (callee_end > va_low_)
-        lift_varargs_above(callee_end);
     if (argc < fp.n_fixed) {
+        grow_regs((size_t)(new_base + fp.n_fixed));
         auto& defs = ch->func_defaults[fp.defaults_idx];
         for (int i = argc; i < fp.n_fixed; ++i)
             regs[new_base + i] = (i < (int)defs.size()) ? defs[i] : Value{};
     }
-    // callee_end already covers va_base + n_varargs, so no second grow_regs here.
-    for (int i = n_varargs - 1; i >= 0; --i)
-        regs[va_base + i] = std::move(regs[new_base + fp.n_fixed + i]);
+    // A variadic call with extra arguments, as in Lua: the varargs STAY where the caller laid them, and the frame starts above
+    // all the arguments, its fixed parameters copied up. Nothing a live frame writes later can reach below its own base, so the
+    // varargs never move — they used to sit above the window, where every callee's window could reach them, and had to be lifted
+    // out of the way of each new frame. The results go back down to the call's base (result_base), which the compiler has every
+    // return of a variadic function do through RETURN_V.
+    int n_varargs = (fp.variadic && argc > fp.n_fixed) ? argc - fp.n_fixed : 0;
+    int base = new_base;
+    if (n_varargs != 0) {
+        base = new_base + argc;
+        grow_regs((size_t)(base + std::max((int)fp.reg_count, (int)fp.n_fixed)));
+        for (int i = 0; i < fp.n_fixed; ++i)
+            regs[base + i] = std::move(regs[new_base + i]);
+    } else {
+        grow_regs((size_t)(base + std::max((int)fp.reg_count, argc)));
+    }
     // Built IN PLACE: a local Frame filled then pushed was a full move of the struct plus its
     // vector of upvalues on EVERY call — thirty million times in bench_fib.
     call_stack.emplace_back();
     Frame& fr = call_stack.back();
     fr.return_ip = return_ip;
-    fr.reg_base = new_base;
-    fr.varargs_base = va_base;
+    fr.reg_base = base;
+    fr.regs_end = base + fp.reg_count;
     fr.n_varargs = n_varargs;
-    if (n_varargs != 0 && va_base < va_low_)
-        va_low_ = va_base;
+    fr.result_base = new_base;
     fr.return_dest = return_dest;
     fr.closure = std::move(fuv);
     return fp.addr;
@@ -862,14 +807,14 @@ uint32_t VM::push_frame(int new_base, FuncIdx fi, int argc, ClosureRef fuv,
 // The tail of a return, shared by RETURN_V and RETURN_SPREAD: the two carried these twenty lines
 // twice over, differing only in HOW they gather the values. Kept out of run_goto (like
 // nil_result_slot, for the same reason) and given the gathered values, it pops the frame, lays
-// the results at the frame's base, applies the meta-method's destination, and returns the ip to resume
+// the results where the call began (the frame's base, or below it for a variadic frame), applies the meta-method's destination, and returns the ip to resume
 // at. op_RETURN keeps its own shorter version: it is the hot path, measured, and needs no vector.
 __attribute__((noinline)) uint32_t VM::finish_return(Value* rvs, int total) {
     const Frame& fr = call_stack.back();
     bool neg_ = fr.negate_result;
     int ret_dest = fr.return_dest;
     uint32_t rip = fr.return_ip;
-    int rbase = fr.reg_base;
+    int rbase = fr.n_varargs != 0 ? fr.result_base : fr.reg_base; // a variadic frame sits above its call (push_frame)
     call_stack.pop_back(); // fr is dangling from here on, hence the copies above
     grow_regs((size_t)(rbase + total));
     for (int i = 0; i < total; ++i)
@@ -1418,8 +1363,8 @@ dispatch_loop:
             uint32_t rip = fr.return_ip;
             int n = B;
             // The results go to the frame's own base, which is `base` itself — so only A has to be
-            // asked about. The comparison of the two that stood here was the last reader of
-            // result_base, an axis this frame no longer has.
+            // asked about. A variadic frame, whose results go below its base, never returns through
+            // here: the compiler gives it RETURN_V (emit_return).
             if (n > 0 && A != 0)
                 for (int i = 0; i < n; ++i)
                     R[i] = std::move(R[A + i]);
@@ -1454,7 +1399,7 @@ dispatch_loop:
             int n = (count == 0) ? n_va : count;
             size_t needed = (size_t)(base + A + n);
             grow_regs(needed);
-            int va_src = fr.varargs_base;
+            int va_src = fr.varargs_base();
             for (int i = 0; i < n; ++i)
                 R[A + i] = (i < n_va) ? regs[va_src + i] : Value{};
             last_results_ = n; // the count is published, for a spread [..., ...] and for CALL_VA
@@ -1463,11 +1408,16 @@ dispatch_loop:
     }
 
     op_RETURN_V: {
-        {
+        // C = 1: a plain return of a variadic function, whose results go back to where the call began (push_frame).
+        // finish_return reads them in place: it moves them DOWN, to a base never above the frame's, so no buffer is needed.
+        if (C != 0) {
+            close_upvals();
+            ip = finish_return(&R[A], B);
+        } else {
             close_upvals();
             int n_expl = B;
             int n_va = call_stack.back().n_varargs;
-            int va_src = call_stack.back().varargs_base;
+            int va_src = call_stack.back().varargs_base();
             int total = n_expl + n_va;
             RetBuf rvs(total);
             for (int i = 0; i < n_expl; ++i)
@@ -1782,10 +1732,9 @@ dispatch_loop:
         // keeps them from drifting apart.
 
         // A `...` tail: the frame's own varargs, appended after the C fixed arguments by the same
-        // helper the method path uses. Nothing of the caller is live above the argument block, and
-        // the lift inside that helper is the one push_frame relies on, so the call is then
-        // indistinguishable from any other — including for a builtin's result slots, which the
-        // compiler's reservation already covers.
+        // helper the method path uses. Nothing of the caller is live above the argument block, so
+        // the call is then indistinguishable from any other — including for a builtin's result
+        // slots, which the compiler's reservation already covers.
     op_CALL_VARARGS:
         argc_dyn = C + append_caller_varargs(base + A + C);
         goto call_dyn_common;
@@ -1849,7 +1798,7 @@ dispatch_loop:
         {
             Frame& cur = call_stack.back();
             int n_va = cur.n_varargs;
-            int va_src = cur.varargs_base;
+            int va_src = cur.varargs_base();
             for (int i = 0; i < n_va; ++i)
                 R[A].array_push(regs[va_src + i]);
         }
@@ -1969,11 +1918,12 @@ dispatch_loop:
                 argc = C + last_results_;
             }
             // R[cb] is the method, R[cb + 1] the receiver and the result, R[cb + 2..] the arguments (see
-            // visit(MethodCallExpr)). The method is MOVED out of its temporary, which saves the retain of a copy.
-            // Reading it through a reference saved more on a method call, but cost the loop benchmark +1.38 %,
-            // which runs no method at all: one more instruction in the ADD handler (register allocation of run_goto).
+            // visit(MethodCallExpr)). The method is read in place: the register file never moves, and nothing below
+            // writes R[cb]. ⚠ Which form costs nothing elsewhere flips with unrelated changes to run_goto: a copy, a move
+            // and this reference each cost the loop benchmark one more instruction in the ADD handler at some point
+            // (register allocation), so the form is chosen by measuring the loop, not by reasoning.
             int recv_r = cb + 1;
-            Value fn = std::move(regs[cb]);
+            const Value& fn = regs[cb];
             if (fn.is_class()) {
                 bool done;
                 uint32_t addr = instantiate_class(recv_r, 1, argc, fn, done);
@@ -2300,8 +2250,7 @@ void VM::execute(Chunk chunk) {
     grow_regs(owned_chunk.top_reg_count);
     call_stack.reserve(1000);
     Frame top;
-    top.varargs_base =
-        owned_chunk.top_reg_count; // the top-level frame's reg_count, so result_cap is right for the builtins
+    top.regs_end = owned_chunk.top_reg_count; // the top-level frame's reg_count, so result_cap is right for the builtins
     call_stack.push_back(std::move(top));
 
     run_goto(0);

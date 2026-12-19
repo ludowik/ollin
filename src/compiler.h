@@ -303,6 +303,8 @@ class Compiler : public StmtVisitor, public ExprVisitor {
     void visit(const TryCatchStmt&) override;
     void visit(const FuncDeclStmt&) override;
     void visit(const ReturnStmt&) override;
+    void emit_return(int a, int n);
+    void emit_implicit_return(bool ends_with_return);
 
     void visit(const ForIterStmt&) override;
     void visit(const BlockStmt&) override;

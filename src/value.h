@@ -63,7 +63,7 @@ struct CallCtx {
     void set_result(int i, const Value& v);
     // Makes room for `n` result values and says how many may be written. A builtin that returns as many values as it is given
     // (coroutine.resume) would otherwise lose those that do not fit the register budget of the frame that called it — a few
-    // values for a small function. The room is made the way a `...` tail makes it: the file grows, the varargs are lifted.
+    // values for a small function. The register file grows to make it: nothing live sits above a frame's results.
     int reserve_results(int n);
 };
 

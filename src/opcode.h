@@ -83,7 +83,7 @@ constexpr uint64_t k_max_code = k_bx_max; // instructions in a program (a jump t
     X(CALL_FUNC, ABC_FUNC)       /* A = base register, B = function index, C = argc */ \
     X(RETURN, AB)                /* copies R[A..A+B-1] to R[0..B-1], pops the frame */ \
     X(LOAD_VARARGS, AB)          /* R[A..A+B-1] = varargs, B = 0 for all of them */ \
-    X(RETURN_V, AB)              /* returns B explicit values plus the varargs */ \
+    X(RETURN_V, ABC)             /* returns B explicit values plus the varargs; C = 1: the B values alone */ \
     X(TRY, ABX_JUMP)             /* pushes a handler: catch at Bx, the caught value into R[A] */ \
     X(POP_TRY, NONE) \
     X(THROW, A)                  /* throws R[A] */ \
