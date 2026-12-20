@@ -528,6 +528,15 @@ L'extension GNU employée s'appelle « labels comme valeurs » : `&&etiquette` d
 gcc/clang sont **stricts** : toute variable avec destructeur non-trivial (`Value`, `std::vector`, `std::unique_ptr`…) doit être dans un bloc `{}` qui se ferme **avant** `NEXT()`.  
 Le fallback switch MSVC a été supprimé — seuls GCC et Clang sont supportés.
 
+⚠ **Le compilateur change la VM plus que bien des optimisations, et GCC est nettement devant (mesuré le 20/12/2026, même
+source, `Release`).** Le conteneur a GCC 13 (défaut), GCC 15, Clang 18 et Clang 20 (installés par le hook ; `CXX=g++-15` ou
+`clang++-20` pour une mesure). Contre GCC 13, en temps (tourniquet, minimum de 7 tours) : GCC 15 entre −6,5 % et +2,8 %,
+donc équivalent ; Clang 20 `fib` +29,7 %, `calls` +25,2 %, `objects` +25,9 %, `array` +18,1 %, `loop` +8,1 % ; Clang 18
+pire encore (`fib` +39,9 %). En instructions, Clang 20 fait `fib` +25,2 %. Les options `-fira-region=one` et
+`-maccumulate-outgoing-args` sont propres à GCC, et une partie de l'écart vient sans doute de là : non vérifié. Corollaire
+pour un essai « musttail » (qui exige Clang pour `preserve_none`) : le comparer à la VM actuelle compilée par GCC, sans quoi
+il aurait d'abord à rattraper l'écart du compilateur.
+
 **Règle** : dans chaque handler computed-goto, si des variables non-triviales sont nécessaires, les encapsuler :
 ```cpp
 op_EXEMPLE: {

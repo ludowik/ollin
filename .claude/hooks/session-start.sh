@@ -68,6 +68,25 @@ if [ "$(uname)" = "Linux" ]; then
     && echo "benchmarks : java présent" \
     || echo "⚠ benchmarks : java absent — la colonne Java sera N/A"
 
+  # ── Compilateurs récents, pour comparer la VM d'un compilateur à l'autre ───
+  # Clang 20 est dans Ubuntu ; GCC 15 vient du PPA « toolchain-r », dont la clé est tirée du
+  # serveur de clés Ubuntu (empreinte complète, jamais `trusted=yes`). Le build par défaut
+  # garde le compilateur du système : ceux-ci ne servent qu'aux mesures (CXX=g++-15 / clang++-20).
+  sudo apt-get install -y -qq --no-install-recommends clang-20 2>/dev/null || true
+  if ! command -v g++-15 >/dev/null 2>&1; then
+    TC_KEY=/usr/share/keyrings/toolchain-r.gpg
+    curl -fsS "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0xC8EC952E2A0E1FBDC5090F6A2C277A0A352154E5" \
+      | gpg --dearmor 2>/dev/null | sudo tee "$TC_KEY" >/dev/null || true
+    echo "deb [signed-by=$TC_KEY] https://ppa.launchpadcontent.net/ubuntu-toolchain-r/test/ubuntu noble main" \
+      | sudo tee /etc/apt/sources.list.d/toolchain-r.list >/dev/null
+    sudo apt-get update -qq -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/toolchain-r.list \
+      -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0 2>/dev/null || true
+    sudo apt-get install -y -qq --no-install-recommends g++-15 2>/dev/null || true
+  fi
+  for c in clang++-20 g++-15; do
+    command -v $c >/dev/null 2>&1 && echo "compilateur : $c présent" || echo "⚠ compilateur : $c absent"
+  done
+
   # ── SDK Emscripten (cible WASM) ────────────────────────────────────────────
   EMSDK_DIR="$HOME/emsdk"
   if [ ! -d "$EMSDK_DIR" ]; then
