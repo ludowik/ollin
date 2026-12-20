@@ -7,6 +7,15 @@
 #include <unordered_map>
 #include <vector>
 
+// Puts one CALL in line, whatever the compiler's heuristics decide. GCC already puts vector::emplace_back of a Frame
+// in line; Clang made it a call on every Ollin call (+28 instructions per call on fib). GCC has no statement form, and
+// needs none here.
+#if defined(__clang__)
+#define OLLIN_INLINE_CALL [[clang::always_inline]]
+#else
+#define OLLIN_INLINE_CALL
+#endif
+
 std::string value_to_string(const Value& v);
 
 // The function index a callable value stands for, and in `out_closure` the closure to hold while it runs when it captured upvalues.
@@ -222,7 +231,14 @@ class VM {
     // and the result is already written); otherwise returns the address of init's body.
     uint32_t instantiate_class(int base_reg, int arg_off, int argc, Value cls, bool& done);
     uint32_t try_meta_unary(const Value& name, int dest, Value lhs);
-    void close_upvals();                    // the whole frame (return, throw) — the HOT path
+    // The whole frame (return, throw): the HOT path, run on every return and nearly always for nothing. The test is in
+    // line so that the loop's prologue is never entered for nothing: Clang saves its registers BEFORE testing, which cost
+    // 13 instructions on every return of fib (GCC tests first).
+    void close_upvals() {
+        if (call_stack.back().open_upvals)
+            close_open_upvals();
+    }
+    void close_open_upvals();
     void close_upvals_above(int threshold); // a scope that ends, such as an iteration
     // Unwinds to handler `h`, shrinks regs back, writes the caught value into the catch
     // register and points `ip` at the catch body. Shared by op_THROW (a script-level throw) and
@@ -304,7 +320,7 @@ class VM {
     }
     [[gnu::always_inline]] uint32_t push_plain_frame(int new_base, const FuncProto& fp, int argc, uint32_t return_ip) {
         grow_regs((size_t)(new_base + std::max((int)fp.reg_count, argc)));
-        call_stack.emplace_back();
+        OLLIN_INLINE_CALL call_stack.emplace_back();
         Frame& fr = call_stack.back();
         fr.return_ip = return_ip;
         fr.reg_base = new_base;

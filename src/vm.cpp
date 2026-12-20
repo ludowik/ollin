@@ -479,10 +479,8 @@ uint32_t VM::instantiate_class(int base_reg, int arg_off, int argc, Value cls, b
 // Closes and releases ALL the frame's open upvalues. HOT path: called on every function
 // return. Deliberately kept apart from close_upvals_above — merging the two grew this code and
 // cost 5 % on bench_fib (30 M returns) for three shared lines.
-void VM::close_upvals() {
+void VM::close_open_upvals() {
     auto& ouv = call_stack.back().open_upvals;
-    if (!ouv)
-        return;
     for (auto* uv : *ouv) {
         if (!uv->closed) {
             uv->val = regs[uv->frame_base + uv->reg_idx];
@@ -797,7 +795,7 @@ uint32_t VM::push_frame(int new_base, FuncIdx fi, int argc, ClosureRef fuv,
     }
     // Built IN PLACE: a local Frame filled then pushed was a full move of the struct plus its
     // vector of upvalues on EVERY call — thirty million times in bench_fib.
-    call_stack.emplace_back();
+    OLLIN_INLINE_CALL call_stack.emplace_back();
     Frame& fr = call_stack.back();
     fr.return_ip = return_ip;
     fr.reg_base = base;

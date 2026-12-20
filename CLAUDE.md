@@ -533,7 +533,13 @@ source, `Release`).** Le conteneur a GCC 13 (défaut), GCC 15, Clang 18 et Clang
 `clang++-20` pour une mesure). Contre GCC 13, en temps (tourniquet, minimum de 7 tours) : GCC 15 entre −6,5 % et +2,8 %,
 donc équivalent ; Clang 20 `fib` +29,7 %, `calls` +25,2 %, `objects` +25,9 %, `array` +18,1 %, `loop` +8,1 % ; Clang 18
 pire encore (`fib` +39,9 %). En instructions, Clang 20 fait `fib` +25,2 %. Les options `-fira-region=one` et
-`-maccumulate-outgoing-args` sont propres à GCC, et une partie de l'écart vient sans doute de là : non vérifié. Corollaire
+`-maccumulate-outgoing-args` sont propres à GCC, et une partie de l'écart vient sans doute de là : non vérifié. Deux causes
+sont MESURÉES (callgrind sur `fib`) et corrigées : Clang laissait `vector<Frame>::emplace_back` hors ligne (+28 instructions
+par appel, d'où `OLLIN_INLINE_CALL`, vm.h) et empilait sept registres AVANT le test « aucune upvalue ouverte » de
+`close_upvals` (+13 par retour, d'où le test en ligne). Effet, en temps : Clang 20 `fib` −11,4 %, `calls` −15,7 % ; GCC 13
+`fib` −4,0 %, `calls` −4,6 % ; WASM entre −3,0 % et +1,1 %, donc neutre (le navigateur recompile le module : les décisions
+de Clang n'y ont pas ce poids). Sous Clang la boucle prend +3,8 % d'instructions (allocation de registres de `run_goto`).
+Après correction, Clang 20 reste derrière GCC 13 : `fib` +19,9 %, `objects` +25,0 %, `array` +22,2 %. Corollaire
 pour un essai « musttail » (qui exige Clang pour `preserve_none`) : le comparer à la VM actuelle compilée par GCC, sans quoi
 il aurait d'abord à rattraper l'écart du compilateur.
 
