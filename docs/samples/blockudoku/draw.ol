@@ -11,24 +11,22 @@ func cellRect(x, y, s)
     gfx.rect(x + s * 0.05, y + s * 0.05, s * 0.9, s * 0.9, s * 0.16)
 end
 
-## A block: the one blue, or the washed-out one of a piece that fits nowhere.
-func drawCell(x, y, s, alpha = 1, stuck = false)
-    var col = config.blue
-    if stuck then
-        col = config.blueStuck
-    end
+## A block of colour `col`, darkened by `light` (a bulb of the garland between two breaths).
+func drawCell(x, y, s, col, alpha = 1, light = 1)
     var g = s * 0.05
     var inner = s - 2 * g
-    gfx.fill(col[1], col[2], col[3], alpha)
+    gfx.fill(col[1] * light, col[2] * light, col[3] * light, alpha)
     gfx.rect(x + g, y + g, inner, inner, s * 0.18)
     gfx.fill(1, 1, 1, 0.22 * alpha)
     gfx.rect(x + g + s * 0.08, y + g + s * 0.06, inner - s * 0.16, inner * 0.32, s * 0.12)
 end
 
-## The blocks of a shape whose top-left corner is at (x0, y0), s wide each.
+## The blocks of a shape whose top-left corner is at (x0, y0), s wide each: the one blue, or the washed-out one of a
+## piece that fits nowhere.
 func drawShape(shape, x0, y0, s, alpha = 1, stuck = false)
+    var col = stuck and config.blueStuck or config.blue
     for off in shape.cells do
-        drawCell(x0 + off[2] * s, y0 + off[1] * s, s, alpha, stuck)
+        drawCell(x0 + off[2] * s, y0 + off[1] * s, s, col, alpha)
     end
 end
 
@@ -111,7 +109,16 @@ func drawBoard()
                 var ox, oy = cellOrigin(r, col)
                 var x = ox + (c - size) / 2
                 var y = oy + (c - size) / 2
-                drawCell(x, y, size)
+                if garland.on then
+                    var light, spark = twinkle(cell.phase, elapsedTime)
+                    drawCell(x, y, size, garland.colours[cell.hue], 1, light)
+                    if spark > 0.02 then
+                        gfx.fill(1, 1, 1, spark)
+                        gfx.circle(x + size * 0.3, y + size * 0.28, size * 0.12)
+                    end
+                else
+                    drawCell(x, y, size, config.blue)
+                end
                 if cell.f > 0.01 then
                     gfx.fill(1, 1, 1, cell.f * 0.9)
                     cellRect(x, y, size)

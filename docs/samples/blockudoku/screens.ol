@@ -1,4 +1,4 @@
-## The screens that replace the game (the options, the help, the catalogue of pieces, the languages) and the sound switch
+## The screens that replace the game (the options, the help, the catalogue of pieces, the languages) and the switches
 ## they hold.
 
 func showScreen(name)
@@ -7,25 +7,32 @@ func showScreen(name)
     game.screenTick = game.tick
 end
 
-## Switches the sound and keeps the choice for the next launch. A tap arrives twice in the same frame
-## (touch, then the mouse the system emulates from it), and a switch is the one press that is not
-## idempotent: the gesture is marked as handled, as a change of screen does.
-func toggleSound()
+## The switches of the options screen, by name: the texts shown on and off, whether it is on, and the function that
+## flips it, keeps the choice for the next launch and says whether it is on now.
+global menuFlags = {
+    sound: {on: "menuSoundOn", off: "menuSoundOff", isOn: func() return soundSwitch.on end, flip: switchSound},
+    garland: {on: "menuGarlandOn", off: "menuGarlandOff", isOn: func() return garland.on end, flip: switchGarland}
+}
+
+## Flips a switch. A tap arrives twice in the same frame (touch, then the mouse the system emulates from it), and
+## a switch is the one press that is not idempotent: the gesture is marked as handled, as a change of screen does.
+func flipFlag(flag)
     game.screenTick = game.tick
-    if switchSound() then
+    if flag.flip() then
         sounds.confirm.play()
     end
 end
 
-## The buttons of a menu screen, top to bottom: {label, primary, and what a press does: lead somewhere (goes), pick a language (lang) or switch the sound}.
+## The buttons of a menu screen, top to bottom: {label, primary, and what a press does: lead somewhere (goes), pick a language (lang) or flip a switch}.
 func optionEntries()
     var entries = []
     for entry in config.menu do
         var key = entry.text
         var toggle = nil
-        if entry.sound then
-            key = soundSwitch.on and "menuSoundOn" or "menuSoundOff"
-            toggle = toggleSound
+        if entry.flag <> nil then
+            var flag = menuFlags[entry.flag]
+            key = flag.isOn() and flag.on or flag.off
+            toggle = func() flipFlag(flag) end
         end
         entries.push({label: tr(key), goes: entry.goes, toggle: toggle, primary: entry.primary})
     end
