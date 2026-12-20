@@ -14,7 +14,7 @@ global garland = {
     ],
     duration: 1.5,                      ## seconds the garland lights after a piece is placed
     fade: 0.3,                          ## the last seconds of it, over which the blocks go back to the blue
-    speed: 9,                           ## radians per second of a bulb's breath
+    speed: 5,                           ## radians per second of a bulb's breath
     dim: 0.5,                           ## how bright a bulb is at the bottom of its breath
     sparkRate: 0.45,                    ## the sparkle runs on a slower wave than the breath, so it skips most breaths
     sparkSharp: 24,                     ## the higher, the shorter the sparkle
