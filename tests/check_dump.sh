@@ -52,7 +52,8 @@ class Point
     end
 end
 func twice(n)
-    return n * 2
+    var r = n * 2 ## two statements: a single `return` would be inlined, and no CALL_FUNC would name it
+    return r
 end
 var handlers = {}
 func handlers.key(k)

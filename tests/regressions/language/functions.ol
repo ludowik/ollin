@@ -143,6 +143,10 @@ var maX = 5
 var maY = 5
 maX, maY = maUne()
 assert(maX == 7 and maY == nil)
+## The same with a value whose evaluation leaves an intermediate in the register that the missing target reads.
+var maNest = {k: {j: 3}}
+maX, maY = maNest.k.j
+assert(maX == 3 and maY == nil)
 ## Targets that are not plain variables.
 var maM = {}
 maM.u, maM.v = maTrois()
@@ -768,3 +772,69 @@ func deepRec(n)
     return deepRec(n - 1) + 1
 end
 assert(deepRec(10000) == 10000)
+
+## INLINING: a top-level function whose body is one `return <expression>` is compiled in place of its calls. What
+## the call meant must not change.
+global inCount = 0
+func inNext()
+    inCount += 1
+    return inCount
+end
+func inSquare(x)
+    return x * x
+end
+## Each argument is evaluated once, in order.
+assert(inSquare(inNext()) == 1 and inCount == 1)
+func inPair(a, b)
+    return a * 10 + b
+end
+assert(inPair(inNext(), inNext()) == 23)
+## A parameter hides a local of the caller with the same name, for the body only.
+var inX = 5
+func inTwice(inX)
+    return inX * 2
+end
+assert(inTwice(3) == 6 and inX == 5)
+## The body reads the GLOBAL even where a local of the same name is in scope: there the call stays a call.
+global inG = 2
+func inAddG(x)
+    return x + inG
+end
+func inShadowed()
+    var inG = 100
+    return inAddG(1)
+end
+assert(inShadowed() == 3 and inAddG(1) == 3)
+## An inlined call is ONE value wherever a call would expand: a destructuring, an array, a tail argument, a return.
+func inCountArgs(...)
+    return [...].len()
+end
+## Each case follows a call of three values, so a path that read the count of the last call would find 3.
+var inW1, inW2, inW3 = maTrois()
+var inA, inB = inPair(1, 2)
+assert(inA == 12 and inB == nil)
+inW1, inW2, inW3 = maTrois()
+assert([inPair(1, 2)].len() == 1)
+inW1, inW2, inW3 = maTrois()
+assert(inCountArgs(0, inPair(1, 2)) == 2)
+func inRet()
+    return inPair(3, 4)
+end
+inW1, inW2, inW3 = maTrois()
+var inP, inQ = inRet()
+assert(inP == 34 and inQ == nil)
+## A recursive body is inlined once at the call; the call inside it stays a call.
+func inFact(n)
+    return n <= 1 and 1 or n * inFact(n - 1)
+end
+assert(inFact(6) == 720)
+## An inlined body may call another inlined function.
+func inQuad(x)
+    return inSquare(x) * inSquare(x)
+end
+assert(inQuad(2) == 16)
+## Fewer arguments than parameters: a real call, the missing one nil.
+func inOrZero(a, b)
+    return b == nil and a or a + b
+end
+assert(inOrZero(4) == 4 and inOrZero(4, 1) == 5)

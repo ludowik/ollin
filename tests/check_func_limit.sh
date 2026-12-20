@@ -35,7 +35,7 @@ import sys
 n, path = int(sys.argv[1]), sys.argv[2]
 out = []
 for i in range(1, n + 1):
-    out.append("func g%d()\n    return %d\nend\n" % (i, i))
+    out.append("func g%d()\n    var v = %d\n    return v\nend\n" % (i, i))  # two statements: not inlined
 out.append("var s = 0\n")
 for i in range(1, n + 1):
     out.append("s += g%d()\n" % i)

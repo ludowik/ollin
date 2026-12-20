@@ -1116,6 +1116,22 @@ entre −2,6 % et +1,9 %, donc dans le bruit. En instructions, `fib` −8,0 % et
 entière y prend une instruction de plus par l'allocation de registres de `run_goto` (corps inchangé). Une queue unique avec
 booléen ne coûtait que +1,4 % à `loop`, mais ne gagnait que 1,9 % de temps sur `fib` et 8,4 % sur `float` : le temps a décidé.
 
+## Inlining des fonctions à un seul `return` (compiler.cpp)
+
+Une fonction de premier niveau déclarée UNE fois, dont le corps est un seul `return <expression>` (ni défaut, ni `...`,
+ni lambda, ni appel en résultat), est compilée À LA PLACE de chaque appel qui lui passe exactement ses paramètres
+(`collect_inlinable`, `inline_target`, `emit_inline`). Une telle fonction ne peut pas être réaffectée (son nom n'est pas
+une variable), donc la cible est sûre. Mesuré (`opcost.sh`) : un appel à `return n + 1` passe de 244 à 109 instructions.
+⚠ **Trois invariants** : (1) les noms libres du corps doivent désigner à l'endroit de l'appel ce qu'ils désignaient
+dans la fonction, des globales — un local, un `const`, un alias ou une upvalue du même nom laisse l'appel en appel
+(`bound_at_site`, qui ne crée pas d'upvalue, au contraire de `resolve_upvalue`) ; (2) un appel inliné est UNE valeur et
+ne pose pas `last_results_`, donc `is_multi_value_call` doit le dire à tous les chemins qui lisent ce compte
+(destructuration, `return f()`, dernier élément d'un tableau, dernier argument) — un test le vérifie juste après un
+appel à trois valeurs, faute de quoi le compte périmé valait 1 et cachait la faute ; (3) le corps garde la LIGNE de son
+`return`. Les fixtures qui doivent émettre `CALL_FUNC` (`check_dump.sh`, `check_func_limit.sh`) ont un corps de deux
+instructions. **Résultat mesuré sur le ZX81** : −0,3 % d'instructions, rien en temps — les accès chauds de son Z80
+(`fetch8`, `getHLx`, `memAddr`) ont plusieurs instructions et ne sont pas inlinables sous cette forme.
+
 ## Décodage d'une instruction (macro `NEXT`, vm.cpp)
 
 `NEXT()` ne transporte que **le mot de l'instruction** (`_i`) et le champ **A** ; `B`, `C` et

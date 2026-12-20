@@ -267,6 +267,28 @@ class Compiler : public StmtVisitor, public ExprVisitor {
     // the memoized body_carries_func (compile_block has already asked it of most of them).
     bool stmt_carries_func(const Stmt& s);
     bool may_capture(const std::vector<std::unique_ptr<Stmt>>& body) const;
+
+    // INLINING. A top-level function declared once, whose body is a single `return <expr>` with no default, no `...`,
+    // no lambda and no multi-value result, is compiled IN PLACE at each call that passes exactly its parameters: the
+    // arguments go to consecutive registers bound to the parameter names, then the expression is compiled there. A
+    // call costs some 200 instructions more than the expression it carries (bench/opcost.sh), and the emulators
+    // fetch every byte through such a function. The body's other names (`free`) must mean at the call site what they
+    // meant in the function, the globals: a call where one of them, or the function's own name, is bound to a local
+    // or an upvalue stays a call.
+    struct InlineFn {
+        const FuncDeclStmt* decl;
+        const ReturnStmt* ret;
+        std::vector<std::string> free;
+    };
+    NameMap<InlineFn> inlinable_;
+    std::vector<const InlineFn*> inlining_; // the bodies being inlined, innermost last: no recursion, bounded depth
+    void collect_inlinable(const std::vector<std::unique_ptr<Stmt>>& top);
+    bool bound_at_site(const std::string& name) const; // a local, a pending local, a const, an alias or an upvalue
+    const InlineFn* inline_target(const CallExpr& e) const;
+    void emit_inline(const CallExpr& e, const InlineFn& f);
+    // A call that is not inlined, and that or `...`: what may produce several values at the end of a list.
+    bool is_multi_value_call(const Expr* e) const;
+    bool is_multi_value_expr(const Expr* e) const;
     int keep_captured_regs(const std::vector<std::unique_ptr<Stmt>>& body, int loop_vars_top, int recycled_top,
                            int reg_top_after_body);
     std::unordered_map<const void*, bool> has_func_cache_;

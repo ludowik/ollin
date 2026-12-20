@@ -520,6 +520,7 @@ Chunk Compiler::compile(const Program& prog) {
     NameSet certain_enums;
     collect_globals(prog.stmts, declared_globals_, enum_names_, chunk.source_files, enum_decls, assigned_names,
                     certain_enums);
+    collect_inlinable(prog.stmts);
     // An enum whose name is declared once, never reassigned, and declared where the statement is
     // CERTAIN to run has one value per member for the whole program, so `Colour.RED` can become a
     // constant load (see fold_enum_member). A declaration inside a function or under an `if` may
@@ -564,9 +565,17 @@ static bool is_call_node(const Expr* e) {
 
 // Expression that may produce SEVERAL values when it sits last in a list (call arguments,
 // array elements, return, destructuring): `...` or a call. Anywhere else it is adjusted to a
-// single value.
-static bool is_multi_value_expr(const Expr* e) {
-    return dynamic_cast<const VarArgExpr*>(e) || is_call_node(e);
+// single value. An inlined call is ONE value and sets no result count, so a path that reads one
+// (SPREAD_RESULTS, MOVE_RESULTS, CALL_VA…) must never see it.
+bool Compiler::is_multi_value_call(const Expr* e) const {
+    if (!is_call_node(e))
+        return false;
+    auto* call = dynamic_cast<const CallExpr*>(e);
+    return call == nullptr || inline_target(*call) == nullptr;
+}
+
+bool Compiler::is_multi_value_expr(const Expr* e) const {
+    return dynamic_cast<const VarArgExpr*>(e) || is_multi_value_call(e);
 }
 
 void Compiler::visit(const VarDeclStmt& s) {
@@ -1377,7 +1386,7 @@ void Compiler::visit(const ReturnStmt& s) {
     }
     // return <explicit values>, <call>: when the last returned expression is a call it expands
     // to ALL its values, as in Lua. `return ...` is still handled by spread_varargs.
-    if (!s.spread_varargs && !s.values.empty() && is_call_node(s.values.back().get())) {
+    if (!s.spread_varargs && !s.values.empty() && is_multi_value_call(s.values.back().get())) {
         int base = reg_top_;
         int n_expl = (int)s.values.size() - 1;
         compile_consecutive(base, s.values, n_expl);
@@ -1742,6 +1751,10 @@ void Compiler::visit(const CallExpr& e) {
     const int* callee_local = scopes().regs.find(e.callee);
     int callee_reg = callee_local != nullptr ? *callee_local : -1;
     bool shadowed = callee_local != nullptr || resolve_upvalue(e.callee) >= 0;
+    if (const InlineFn* f = shadowed ? nullptr : inline_target(e)) {
+        emit_inline(e, *f);
+        return;
+    }
     auto it = shadowed ? func_table.end() : func_table.find(e.callee);
     if (it != func_table.end()) {
         // Read BEFORE the arguments are compiled: a table that grows rehashes, and no hash table
@@ -1886,7 +1899,7 @@ void Compiler::visit(const ArrayExpr& e) {
         // call to all of its return values.
         if (last_pos && dynamic_cast<const VarArgExpr*>(elem)) {
             chunk.emit(make_abc(Op::ARRAY_PUSH_VARARGS, dest, 0, 0));
-        } else if (last_pos && is_call_node(elem)) {
+        } else if (last_pos && is_multi_value_call(elem)) {
             int saved = reg_top_;
             e.elements[i]->accept(*this); // k values at last_reg_.., with last_results_ = k
             chunk.emit(make_abc(Op::ARRAY_PUSH_SPREAD, dest, last_reg_, 0));
@@ -2202,6 +2215,106 @@ bool Compiler::may_capture(const std::vector<std::unique_ptr<Stmt>>& body) const
     return names_any(body, [&](const std::string& name) { return top.regs.contains(name); });
 }
 
+// The top-level functions that can be inlined (see InlineFn). Imports are flattened into BlockStmt, hence the descent
+// into those and nothing else: a `func` in any other block is a local. A name declared twice anywhere — two `func`,
+// a func and a class, a method of the same name — is left alone rather than reasoned about.
+void Compiler::collect_inlinable(const std::vector<std::unique_ptr<Stmt>>& top) {
+    NameMap<int> declared;
+    std::function<void(const std::vector<std::unique_ptr<Stmt>>&)> count = [&](const auto& body) {
+        for (auto& s : body) {
+            std::vector<std::string> names;
+            s->exported_names(names);
+            for (auto& n : names)
+                ++declared[n];
+            s->for_each_body(count);
+        }
+    };
+    count(top);
+    std::function<void(const std::vector<std::unique_ptr<Stmt>>&)> scan = [&](const auto& body) {
+        for (auto& s : body) {
+            if (auto* blk = dynamic_cast<const BlockStmt*>(s.get())) {
+                scan(blk->stmts);
+                continue;
+            }
+            auto* f = dynamic_cast<const FuncDeclStmt*>(s.get());
+            if (f == nullptr || f->variadic || f->is_static || f->body.size() != 1 || declared[f->name] != 1)
+                continue;
+            if (std::any_of(f->defaults.begin(), f->defaults.end(), [](auto& d) { return d != nullptr; }))
+                continue;
+            auto* ret = dynamic_cast<const ReturnStmt*>(f->body[0].get());
+            if (ret == nullptr || ret->spread_varargs || ret->values.size() != 1)
+                continue;
+            const Expr& value = *ret->values[0];
+            if (is_call_node(&value) || expr_any(value, [](const Expr& n) {
+                    return dynamic_cast<const FuncExpr*>(&n) != nullptr || dynamic_cast<const VarArgExpr*>(&n) != nullptr;
+                }))
+                continue;
+            InlineFn fn{f, ret, {}};
+            expr_any(value, [&](const Expr& n) {
+                const std::string* name = n.variable_name();
+                if (name != nullptr && std::find(f->params.begin(), f->params.end(), *name) == f->params.end() &&
+                    std::find(fn.free.begin(), fn.free.end(), *name) == fn.free.end())
+                    fn.free.push_back(*name);
+                return false;
+            });
+            inlinable_.emplace(f->name, std::move(fn));
+        }
+    };
+    scan(top);
+}
+
+// Whether `name` means something else here than a global: a local of any enclosing function (declared or pending),
+// a const, an import alias, or an upvalue already made. Asked without creating an upvalue, as resolve_upvalue would.
+bool Compiler::bound_at_site(const std::string& name) const {
+    for (const FuncFrame& f : fn_stack_) {
+        const ScopeTables& sc = f.scopes;
+        if (sc.regs.contains(name) || sc.pending.contains(name) || sc.consts.contains(name) ||
+            sc.aliases.contains(name) || f.upvals.count(name) != 0)
+            return true;
+    }
+    return false;
+}
+
+const Compiler::InlineFn* Compiler::inline_target(const CallExpr& e) const {
+    if (inlinable_.empty() || e.optional)
+        return nullptr;
+    auto it = inlinable_.find(e.callee);
+    if (it == inlinable_.end())
+        return nullptr;
+    const InlineFn& f = it->second;
+    if (e.args.size() != f.decl->params.size() || inlining_.size() >= 4 ||
+        std::find(inlining_.begin(), inlining_.end(), &f) != inlining_.end())
+        return nullptr;
+    if (!e.args.empty() && is_multi_value_expr(e.args.back().get()))
+        return nullptr; // the call expands its last argument: the spread path, not this one
+    if (bound_at_site(e.callee))
+        return nullptr;
+    for (auto& n : f.free)
+        if (bound_at_site(n))
+            return nullptr;
+    return &f;
+}
+
+// The arguments are evaluated in order, each once, into consecutive registers that the parameter names are bound to
+// for the time of the body. The body keeps the LINE of its own `return`, so an error raised in it is reported where
+// it is written, as it was when the function was called.
+void Compiler::emit_inline(const CallExpr& e, const InlineFn& f) {
+    int base = reg_top_;
+    compile_consecutive(base, e.args);
+    int saved_line = current_line_;
+    int saved_file = current_file_idx_;
+    inlining_.push_back(&f);
+    {
+        ScopeGuard guard(scopes());
+        for (size_t i = 0; i < f.decl->params.size(); ++i)
+            scopes().regs.set(f.decl->params[i], base + (int)i);
+        note_line(f.ret->line, f.ret->file_idx);
+        f.ret->values[0]->accept(*this);
+    }
+    inlining_.pop_back();
+    note_line(saved_line, saved_file);
+}
+
 void Compiler::compile_numeric_for(const RangeExpr& r, const std::string& var1,
                                    const std::vector<std::unique_ptr<Stmt>>& body) {
     int ctl = reg_top_; // ctl, ctl+1, ctl+2 = i, limit, step
@@ -2460,7 +2573,13 @@ void Compiler::visit(const MultiAssignStmt& s) {
     // A target is a VarExpr or an IndexExpr of any depth — the same lvalue the single assignment
     // recognises, so `a.b.c, x = 1, 2` works exactly as `a.b.c = 1` does.
     for (int i = 0; i < n_targets; ++i) {
-        int val_r = (i < n) ? base + i : alloc_reg(); // nil when there is no value
+        int val_r = base + i;
+        if (i >= n) {
+            // A fresh temporary is NOT nil: evaluating the values may have left anything there (`x, y = m.k.j` gave y
+            // the map `m.k`).
+            val_r = alloc_reg();
+            chunk.emit(make_abc(Op::LOAD_NIL, val_r, 0, 0));
+        }
         const Expr* target = s.targets[i].get();
 
         if (auto* ve = dynamic_cast<const VarExpr*>(target)) {

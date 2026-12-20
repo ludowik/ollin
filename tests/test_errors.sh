@@ -1487,6 +1487,15 @@ var r = a.map(func(v)
 end)' \
     "/dev/stdin:3: runtime: division by zero"
 
+# An inlined call (a top-level function whose body is one `return`) has no frame of its own: its error must still
+# be placed on the line of the body, as when the function was called.
+check_error "an error inside an inlined function is placed on its body" \
+    'func half(v)
+    return v / 0
+end
+var r = half(4)' \
+    "/dev/stdin:2: runtime: division by zero"
+
 check_error "a thrown value nobody catches" \
     'throw "boom"' \
     "unhandled exception: boom"
