@@ -971,6 +971,7 @@ donnée réservée à l'outillage reste hors des structures que la VM manipule.
 | EQ/NEQ/GT/LT/GE/LE | ABC | A=dst, B=lhs, C=rhs  | R[A] = 1.0 si vrai sinon 0.0 ; GT/LT/GE/LE : nombres OU deux strings (ordre lexicographique) |
 | JUMP          | Bx     | Bx=addr                    | ip = Bx                                          |
 | JUMP_IF_FALSE | ABx    | A=cond_reg, Bx=addr        | si falsy(R[A]) → ip = Bx (aussi : appel optionnel f?()) |
+| COND_JUMP     | ABx    | A=cond_reg, Bx=addr        | même saut, émis par `compile_condition` juste après la comparaison d'un `if`/`elseif`/`while`/`case` qui écrit R[A] : le chemin rapide de la comparaison prend le saut lui-même et n'écrit pas le booléen (cf. « Comparaison fusionnée avec son saut ») |
 | CALL_FUNC     | ABC    | A=call_base, B=func_idx, C=argc | appel fonction utilisateur — `B` borne le nombre de fonctions d'un programme (cf. `k_max_func`) |
 | RETURN        | AB     | A=first_reg, B=count       | copie R[A..A+B-1]→R[0..B-1], pop frame          |
 | RETURN_V      | ABC    | A=first_reg, B=n_explicit, C=1 sans varargs | retourne n explicites + varargs (C=0), ou les n seuls (C=1 : tout retour d'une fonction variadique, cf. « varargs SOUS le cadre »), pop frame |
@@ -1085,6 +1086,20 @@ locale, upvalue, globale ou champ, et les `case` d'un `switch`. Les émetteurs s
 - **Choix** : la forme à entier immédiat de 16 bits (`ADDI`, comme Lua) n'a pas été essayée : sa voie
   lente exigerait de reconstruire une `Value` dans un gestionnaire computed-goto, alors que l'index de
   constante réutilise le corps des gestionnaires tel quel et couvre aussi flottants et chaînes.
+
+## Comparaison fusionnée avec son saut (`COND_JUMP`)
+
+La comparaison regardait À L'EXÉCUTION si l'instruction suivante était le `JUMP_IF_FALSE` qui la teste. C'est désormais le
+COMPILATEUR qui le dit : `compile_condition` émet `COND_JUMP` derrière une comparaison qu'il vient d'écrire dans un temporaire,
+et le chemin rapide (entiers, flottants) saute sans écrire `R[A]`. Les chemins lents (chaînes, méta-méthodes, types mêlés)
+écrivent `R[A]` et tombent dans `COND_JUMP`, qui partage le corps de `JUMP_IF_FALSE`. ⚠ **Une condition `and` est compilée
+comme DEUX tests**, chaque opérande ayant son propre saut : sans cela `if a < b and c < d` perdait la fusion (`float` +3,4 %).
+Une condition qui NOMME une variable (`x = a < b` puis `if x`) garde `JUMP_IF_FALSE` : `x` est relu.
+Le résultat part vers DEUX queues (`cmp_true`, `cmp_false`) plutôt qu'une seule alimentée par un booléen. Mesuré contre
+l'état d'avant (tourniquet, minimum de 7 à 12 tours) : `fib` −10,9 %, `float` −16,0 %, `strings` −5,0 %, les huit autres
+entre −2,6 % et +1,9 %, donc dans le bruit. En instructions, `fib` −8,0 % et `float` −7,9 %, mais `loop` +3,1 % : l'addition
+entière y prend une instruction de plus par l'allocation de registres de `run_goto` (corps inchangé). Une queue unique avec
+booléen ne coûtait que +1,4 % à `loop`, mais ne gagnait que 1,9 % de temps sur `fib` et 8,4 % sur `float` : le temps a décidé.
 
 ## Décodage d'une instruction (macro `NEXT`, vm.cpp)
 

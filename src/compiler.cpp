@@ -790,14 +790,53 @@ void Compiler::compile_block(const std::vector<std::unique_ptr<Stmt>>& body, con
     locals_top_ = saved_locals;
 }
 
+static bool is_comparison(Op op) {
+    switch (op) {
+    case Op::EQ:
+    case Op::NEQ:
+    case Op::GT:
+    case Op::LT:
+    case Op::GE:
+    case Op::LE:
+    case Op::EQK:
+    case Op::NEQK:
+    case Op::GTK:
+    case Op::LTK:
+    case Op::GEK:
+    case Op::LEK:
+        return true;
+    default:
+        return false;
+    }
+}
+
+// Compiles the condition of an `if`, `elseif` or `while` as a TEST: every way it can be false is a jump left in
+// `false_jumps` for the caller to patch, and truth falls through. An `and` is two tests in a row, so each operand
+// gets its own jump instead of going through the value of the `and`.
+// The jump that follows a comparison just emitted into a temporary is a COND_JUMP: the comparison takes it itself
+// and does not write its boolean, which nothing reads. A condition that merely NAMES a variable keeps JUMP_IF_FALSE
+// even when the instruction before it is a comparison into that variable (`x = a < b` then `if x`): x is read later.
+void Compiler::compile_condition(const Expr& cond, std::vector<size_t>& false_jumps) {
+    auto* bin = dynamic_cast<const BinaryExpr*>(&cond);
+    if (bin && bin->op == '&') {
+        compile_condition(*bin->left, false_jumps);
+        compile_condition(*bin->right, false_jumps);
+        return;
+    }
+    int saved = reg_top_;
+    cond.accept(*this);
+    int cond_r = last_reg_;
+    reg_top_ = saved;
+    bool fused = bin && !chunk.code.empty() && is_comparison(static_cast<Op>(i_op(chunk.code.back()))) &&
+                 i_a(chunk.code.back()) == (Field)cond_r;
+    false_jumps.push_back(chunk.emit_jump(fused ? Op::COND_JUMP : Op::JUMP_IF_FALSE, cond_r));
+}
+
 void Compiler::visit(const WhileStmt& s) {
     note_line(s.line, s.file_idx);
     CodeAddr loop_start = chunk.current_pos();
-    int saved = reg_top_;
-    s.cond->accept(*this);
-    int cond_r = last_reg_;
-    size_t exit_patch = chunk.emit_jump(Op::JUMP_IF_FALSE, cond_r);
-    reg_top_ = saved;
+    std::vector<size_t> exit_patches;
+    compile_condition(*s.cond, exit_patches);
 
     fn().break_patches.push_back({{}, try_depth_});
     fn().continue_patches.push_back({{}, try_depth_});
@@ -813,8 +852,7 @@ void Compiler::visit(const WhileStmt& s) {
         cont_target = chunk.current_pos();
         close_upvals_from(body_base);
     }
-    for (size_t p : fn().continue_patches.back().patches)
-        chunk.patch_jump(p, cont_target);
+    chunk.patch_jumps(fn().continue_patches.back().patches, cont_target);
     fn().continue_patches.pop_back();
     chunk.emit(make_bx(Op::JUMP, loop_start));
 
@@ -823,9 +861,8 @@ void Compiler::visit(const WhileStmt& s) {
     // two `for` forms have always done this; the while had neither of the two points.
     if (body_carries_func(s.body))
         close_upvals_from(body_base);
-    chunk.patch_jump(exit_patch, exit_addr);
-    for (size_t p : fn().break_patches.back().patches)
-        chunk.patch_jump(p, exit_addr);
+    chunk.patch_jumps(exit_patches, exit_addr);
+    chunk.patch_jumps(fn().break_patches.back().patches, exit_addr);
     fn().break_patches.pop_back();
 }
 
@@ -833,11 +870,8 @@ void Compiler::visit(const IfStmt& s) {
     note_line(s.line, s.file_idx);
     std::vector<size_t> end_patches;
 
-    int saved = reg_top_;
-    s.cond->accept(*this);
-    int cond_r = last_reg_;
-    reg_top_ = saved;
-    size_t next_patch = chunk.emit_jump(Op::JUMP_IF_FALSE, cond_r);
+    std::vector<size_t> next_patches;
+    compile_condition(*s.cond, next_patches);
 
     // The jump to the end is only needed when a branch FOLLOWS: without one it lands on the
     // next instruction, and that dead jump was executed every time the branch was taken.
@@ -848,23 +882,19 @@ void Compiler::visit(const IfStmt& s) {
 
     for (size_t k = 0; k < s.else_ifs.size(); ++k) {
         auto& ei = s.else_ifs[k];
-        chunk.patch_jump(next_patch, chunk.current_pos());
-        int s2 = reg_top_;
-        ei.cond->accept(*this);
-        int er = last_reg_;
-        reg_top_ = s2;
-        next_patch = chunk.emit_jump(Op::JUMP_IF_FALSE, er);
+        chunk.patch_jumps(next_patches, chunk.current_pos());
+        next_patches.clear();
+        compile_condition(*ei.cond, next_patches);
         compile_block(ei.body);
         if (k + 1 < s.else_ifs.size() || !s.else_body.empty())
             end_patches.push_back(chunk.emit_jump(Op::JUMP));
     }
 
-    chunk.patch_jump(next_patch, chunk.current_pos());
+    chunk.patch_jumps(next_patches, chunk.current_pos());
     compile_block(s.else_body);
 
     CodeAddr end_addr = chunk.current_pos();
-    for (size_t p : end_patches)
-        chunk.patch_jump(p, end_addr);
+    chunk.patch_jumps(end_patches, end_addr);
 }
 
 // The integer values of every case, when they are ALL known at compile time and their span is
@@ -953,7 +983,7 @@ void Compiler::visit(const SwitchStmt& s) {
             int cond_r = alloc_reg();
             reg_top_ = above_subj; // frees the temporary after EQ
             chunk.emit(make_abc(op, cond_r, subj_r, val));
-            size_t skip = chunk.emit_jump(Op::JUMP_IF_FALSE, cond_r);
+            size_t skip = chunk.emit_jump(Op::COND_JUMP, cond_r);
             arm_patches[ai].push_back(chunk.emit_jump(Op::JUMP));
             chunk.patch_jump(skip, chunk.current_pos());
         }
@@ -963,8 +993,7 @@ void Compiler::visit(const SwitchStmt& s) {
     std::vector<CodeAddr> arm_addr(s.cases.size());
     for (size_t ai = 0; ai < s.cases.size(); ++ai) {
         arm_addr[ai] = chunk.current_pos();
-        for (size_t p : arm_patches[ai])
-            chunk.patch_jump(p, arm_addr[ai]);
+        chunk.patch_jumps(arm_patches[ai], arm_addr[ai]);
         reg_top_ = above_subj;
         compile_block(s.cases[ai].body);
         end_patches.push_back(chunk.emit_jump(Op::JUMP));
@@ -976,8 +1005,7 @@ void Compiler::visit(const SwitchStmt& s) {
     compile_block(s.else_body);
 
     CodeAddr end_addr = chunk.current_pos();
-    for (size_t p : end_patches)
-        chunk.patch_jump(p, end_addr);
+    chunk.patch_jumps(end_patches, end_addr);
     reg_top_ = saved;
 
     if (!use_table)
@@ -1956,8 +1984,7 @@ void Compiler::compile_iterator_loop(const Expr& src, const std::string& var1, c
     CodeAddr iter_end = chunk.current_pos();
     if (close_scope)
         close_upvals_from(block + 1);
-    for (size_t p : fn().continue_patches.back().patches)
-        chunk.patch_jump(p, iter_end);
+    chunk.patch_jumps(fn().continue_patches.back().patches, iter_end);
     fn().continue_patches.pop_back();
     chunk.emit(make_bx(Op::JUMP, loop_start));
 
@@ -1967,8 +1994,7 @@ void Compiler::compile_iterator_loop(const Expr& src, const std::string& var1, c
     if (close_scope)
         close_upvals_from(block + 1);
     chunk.patch_jump(exit_patch, exit);
-    for (size_t p : fn().break_patches.back().patches)
-        chunk.patch_jump(p, exit);
+    chunk.patch_jumps(fn().break_patches.back().patches, exit);
     fn().break_patches.pop_back();
 
     scopes().regs.unbind(sh1);
@@ -2219,8 +2245,7 @@ void Compiler::compile_numeric_for(const RangeExpr& r, const std::string& var1,
     CodeAddr loop_addr = chunk.current_pos();
     if (close_scope)
         close_upvals_from(var_reg);
-    for (size_t p : fn().continue_patches.back().patches)
-        chunk.patch_jump(p, loop_addr);
+    chunk.patch_jumps(fn().continue_patches.back().patches, loop_addr);
     fn().continue_patches.pop_back();
     chunk.emit(make_abx(Op::FOR_LOOP, ctl, body_addr));
 
@@ -2228,8 +2253,7 @@ void Compiler::compile_numeric_for(const RangeExpr& r, const std::string& var1,
     if (close_scope)
         close_upvals_from(var_reg);
     chunk.patch_jump(prep, exit_addr); // FOR_PREP jumps here when the loop is empty
-    for (size_t p : fn().break_patches.back().patches)
-        chunk.patch_jump(p, exit_addr);
+    chunk.patch_jumps(fn().break_patches.back().patches, exit_addr);
     fn().break_patches.pop_back();
 
     scopes().regs.unbind(shadow);

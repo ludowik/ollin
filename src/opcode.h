@@ -80,6 +80,7 @@ constexpr uint64_t k_max_code = k_bx_max; // instructions in a program (a jump t
     X(LE, ABC) \
     X(JUMP, BX_JUMP)             /* ip = Bx */ \
     X(JUMP_IF_FALSE, ABX_JUMP)   /* if falsy(R[A]) ip = Bx */ \
+    X(COND_JUMP, ABX_JUMP)       /* the same, after the comparison that writes R[A]: it takes the jump itself */ \
     X(CALL_FUNC, ABC_FUNC)       /* A = base register, B = function index, C = argc */ \
     X(RETURN, AB)                /* copies R[A..A+B-1] to R[0..B-1], pops the frame */ \
     X(LOAD_VARARGS, AB)          /* R[A..A+B-1] = varargs, B = 0 for all of them */ \

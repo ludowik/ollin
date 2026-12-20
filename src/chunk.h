@@ -95,6 +95,7 @@ struct Chunk {
     void emit(Instr i);
     size_t emit_jump(Op op, uint64_t a = 0);
     void patch_jump(size_t pos, uint64_t target);
+    void patch_jumps(const std::vector<size_t>& list, uint64_t target);
     size_t current_pos() const {
         return code.size();
     }

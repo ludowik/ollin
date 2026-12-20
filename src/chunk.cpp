@@ -69,3 +69,8 @@ void Chunk::patch_jump(size_t pos, uint64_t target) {
     Instr old = code[pos] & ~(Instr)k_bx_max;
     code[pos] = old | (Instr)target;
 }
+
+void Chunk::patch_jumps(const std::vector<size_t>& list, uint64_t target) {
+    for (size_t p : list)
+        patch_jump(p, target);
+}

@@ -252,3 +252,46 @@ if jf <= 0.5 then jtaken = jtaken + "c" end
 if jf >= 0.75 then jtaken = jtaken + "d" end
 if jc1 == 1 then jtaken = jtaken + "e" end
 assert(jtaken == "ace")
+
+## ── the compiler fuses a comparison with the jump of its condition (COND_JUMP) ─────
+## A condition that only NAMES a comparison's result reads its register: the result must be written.
+var cjX = jc1 < jc2
+if cjX then cjX = "read" end
+assert(cjX == "read")
+## Each operand of an `and` condition is its own test; a string comparison takes the slow path and writes its register.
+var cjS = ""
+for w in ["ant", "bee", "cat"] do
+    if w > "ant" and w < "cat" then cjS = cjS + w end
+    if w == "cat" and jc1 < jc2 then cjS = cjS + "!" end
+end
+assert(cjS == "bee!")
+## A comparison decided by a meta-method falls back to the plain test.
+class CjBox
+    func init(v) self.v = v end
+    func __lt(o) return self.v < o.v end
+    func __eq(o) return self.v == o.v end
+end
+var cjM = ""
+if CjBox(1) < CjBox(2) then cjM = cjM + "lt" end
+if CjBox(3) < CjBox(2) then cjM = cjM + "no" end
+if CjBox(2) == CjBox(2) and CjBox(1) <> CjBox(2) then cjM = cjM + "eq" end
+assert(cjM == "lteq")
+## An elseif chain whose conditions are `and`s: every false operand jumps to the next arm.
+func cjArm(a, b)
+    if a < 0 and b < 0 then
+        return "both"
+    elseif a < 0 and b >= 0 then
+        return "a"
+    elseif a >= 0 and b < 0 then
+        return "b"
+    else
+        return "none"
+    end
+end
+assert(cjArm(-1, -1) == "both" and cjArm(-1, 1) == "a" and cjArm(1, -1) == "b" and cjArm(1, 1) == "none")
+## A while whose `and` mixes a string and a number.
+var cjW = ""
+while #cjW < 5 and cjW <> "xxx" do
+    cjW = cjW + "x"
+end
+assert(cjW == "xxx")
