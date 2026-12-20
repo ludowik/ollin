@@ -36,6 +36,7 @@ ops=(
     "modulo a constant|x = a % 7||"
     "float multiply|y = f * 1.0001||"
     "compare and branch|if a < b then x = 1 end||"
+    "compare strings|if str == s then x = 1 end||"
     "copy an object|o2 = o||"
     "read an upvalue|x = TOP||"
     "read a global|x = G||"

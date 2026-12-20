@@ -957,6 +957,9 @@ void VM::run_goto(size_t stop_depth) {
         if (bv.is_integer() && cv.is_integer()) { /* the hot path: int == int */ \
             CMP_JUMP(bv.as_int() == cv.as_int()); \
         } \
+        if (bv.is_string() && cv.is_string()) { /* interned: equal means the same object */ \
+            CMP_JUMP(bv.sptr == cv.sptr); \
+        } \
         if (is_instance(bv)) { \
             if (uint32_t addr = try_meta_binary(MK().eq_, base + A, bv, cv)) { \
                 ip = addr; \
