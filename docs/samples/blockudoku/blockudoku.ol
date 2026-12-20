@@ -53,8 +53,8 @@ global config = {
         {text: "menuHelp", goes: "help"},
         {text: "menuPieces", goes: "pieces"},
         {text: "menuLanguage", goes: "language"},
-        {flag: "sound"},                ## a switch of screens.ol: shows it on or off, and a press flips it
-        {flag: "garland"},
+        {state: soundSwitch, textOn: "menuSoundOn", textOff: "menuSoundOff", flip: switchSound},    ## a switch: shown on or off, a press flips it
+        {state: garland, textOn: "menuGarlandOn", textOff: "menuGarlandOff", flip: switchGarland},
         {text: "menuBack", goes: "game", primary: true}
     ],
     margin: 0.04,                       ## fractions of SIZE: the margin of a screen, the band its title takes, the margin of a text
@@ -275,7 +275,7 @@ func placePiece(p, slot, r, c)
     end
     var pr = sumR / p.shape.n        ## the centre of the piece: where the wave starts and the streak bonus is born
     var pc = sumC / p.shape.n
-    garland.at = elapsedTime
+    garlandStart()
     var cleared, zones = boardFull(game.grid)
     boardClear(game.grid, cleared)
     var n = 0

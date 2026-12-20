@@ -101,6 +101,7 @@ func drawBoard()
             end
         end
     end
+    var age, glow = garlandGlow()
     for r = 1, GRID do
         for col = 1, GRID do
             var cell = game.cells[boardIdx(r, col)]
@@ -109,16 +110,13 @@ func drawBoard()
                 var ox, oy = cellOrigin(r, col)
                 var x = ox + (c - size) / 2
                 var y = oy + (c - size) / 2
-                var col = config.blue
+                var tint = config.blue
                 var spark = 0
-                if garland.on then
-                    col, spark = garlandTint(cell, elapsedTime - garland.at, config.blue)
+                if glow > 0 then
+                    tint, spark = garlandTint(cell, age, glow, config.blue)
                 end
-                drawCell(x, y, size, col)
-                if spark > 0.02 then
-                    gfx.fill(1, 1, 1, spark)
-                    gfx.circle(x + size * 0.3, y + size * 0.28, size * 0.12)
-                end
+                drawCell(x, y, size, tint)
+                drawSpark(x, y, size, spark)
                 if cell.f > 0.01 then
                     gfx.fill(1, 1, 1, cell.f * 0.9)
                     cellRect(x, y, size)

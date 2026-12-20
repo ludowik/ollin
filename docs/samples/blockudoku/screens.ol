@@ -7,18 +7,11 @@ func showScreen(name)
     game.screenTick = game.tick
 end
 
-## The switches of the options screen, by name: the texts shown on and off, whether it is on, and the function that
-## flips it, keeps the choice for the next launch and says whether it is on now.
-global menuFlags = {
-    sound: {on: "menuSoundOn", off: "menuSoundOff", isOn: func() return soundSwitch.on end, flip: switchSound},
-    garland: {on: "menuGarlandOn", off: "menuGarlandOff", isOn: func() return garland.on end, flip: switchGarland}
-}
-
 ## Flips a switch. A tap arrives twice in the same frame (touch, then the mouse the system emulates from it), and
 ## a switch is the one press that is not idempotent: the gesture is marked as handled, as a change of screen does.
-func flipFlag(flag)
+func flipSwitch(entry)
     game.screenTick = game.tick
-    if flag.flip() then
+    if entry.flip() then
         sounds.confirm.play()
     end
 end
@@ -29,10 +22,9 @@ func optionEntries()
     for entry in config.menu do
         var key = entry.text
         var toggle = nil
-        if entry.flag <> nil then
-            var flag = menuFlags[entry.flag]
-            key = flag.isOn() and flag.on or flag.off
-            toggle = func() flipFlag(flag) end
+        if entry.state <> nil then
+            key = entry.state.on and entry.textOn or entry.textOff
+            toggle = func() flipSwitch(entry) end
         end
         entries.push({label: tr(key), goes: entry.goes, toggle: toggle, primary: entry.primary})
     end

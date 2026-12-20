@@ -28,14 +28,26 @@ assert(apart, "two phases light together")
 var blue = [0.2, 0.4, 0.8]
 var bulb = garland.colours[cell.hue]
 var light = twinkle(cell.phase, 0)
-var col, spark = garlandTint(cell, 0, blue)
+var col, spark = garlandTint(cell, 0, 1, blue)
 for k = 1, 3 do
     assert(math.abs(col[k] - bulb[k] * light) < 1e-9, "a block just lit is its bulb")
 end
-col, spark = garlandTint(cell, garland.duration, blue)
-assert(col == blue and spark == 0, "a block is blue again once the garland is over")
-col = garlandTint(cell, garland.duration - garland.fade / 2, blue)
-assert(col[1] <> blue[1] and col[1] <> bulb[1] * twinkle(cell.phase, garland.duration - garland.fade / 2), "halfway back to the blue")
+garland.on = true
+garlandStart()
+var age, w = garlandGlow()
+assert(age == 0 and w == 1, "the garland lights in full when a piece is placed")
+garland.at = elapsedTime - garland.duration + garland.fade / 2
+age, w = garlandGlow()
+assert(math.abs(w - 0.5) < 1e-9, "halfway back to the blue")
+col = garlandTint(cell, age, w, blue)
+assert(col[1] <> blue[1] and col[1] <> bulb[1] * twinkle(cell.phase, age), "a block halfway back is neither its bulb nor blue")
+garland.at = elapsedTime - garland.duration
+age, w = garlandGlow()
+assert(w == 0, "the blocks are blue again once the garland is over")
+garland.on = false
+garlandStart()
+age, w = garlandGlow()
+assert(w == 0, "a garland switched off does not light")
 
 var was = data.get(garland.key, false)
 restoreGarland()

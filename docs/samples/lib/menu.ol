@@ -17,7 +17,8 @@ global helpCache = {w: -1, h: -1, lang: "", size: 0, lines: []}
 
 func useMenu(look)
     menuLook = look
-    setSound(data.get(look.soundKey, true))
+    soundSwitch.key = look.soundKey
+    setSound(data.get(soundSwitch.key, true))
 end
 
 ## Turns the whole sound on or off through the master volume, which also silences what is already playing.
@@ -29,8 +30,13 @@ end
 ## Flips the sound and keeps the choice. Says whether it is on now.
 func switchSound()
     setSound(not soundSwitch.on)
-    data.set(menuLook.soundKey, soundSwitch.on)
-    return soundSwitch.on
+    return keepSwitch(soundSwitch)
+end
+
+## Keeps a switch {on, key} for the next run, and says whether it is on now.
+func keepSwitch(sw)
+    data.set(sw.key, sw.on)
+    return sw.on
 end
 
 ## The rectangle of the i-th of n entries of a menu, centred in the area. A menu of n entries is laid out once for an area.
