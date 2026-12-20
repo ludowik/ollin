@@ -666,12 +666,21 @@
     },
     {
       "date": "2026-12-19",
-      "commit": "95224f7",
-      "fib": 38745718,
-      "loop": 21678771,
-      "map": 45615828,
-      "entities": 154460895,
-      "subject": "FOR_LOOP writes only payloads, the copy of a Value inlined, the value tag typed as an enum with code and constants read through locals"
+      "commit": "fb38348",
+      "fib": 38929251,
+      "loop": 21712837,
+      "map": 44295423,
+      "entities": 130726085,
+      "subject": "Shared shapes for instances, method calls that move no argument, varargs below the frame, a larger register file"
+    },
+    {
+      "date": "2026-12-20",
+      "commit": "c726d43",
+      "fib": 35103307,
+      "loop": 22312942,
+      "map": 44315469,
+      "entities": 129302883,
+      "subject": "Comparisons fused with their jump, the frame push kept in line under Clang, fast paths for == and <> on strings"
     }
   ]
 }
