@@ -275,6 +275,7 @@ func placePiece(p, slot, r, c)
     end
     var pr = sumR / p.shape.n        ## the centre of the piece: where the wave starts and the streak bonus is born
     var pc = sumC / p.shape.n
+    garland.at = elapsedTime
     var cleared, zones = boardFull(game.grid)
     boardClear(game.grid, cleared)
     var n = 0
