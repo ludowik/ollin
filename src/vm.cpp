@@ -476,9 +476,8 @@ uint32_t VM::instantiate_class(int base_reg, int arg_off, int argc, Value cls, b
     return push_frame_self(base_reg, fi, argc, arg_off, std::move(inst), std::move(fuv), ip);
 }
 
-// Closes and releases ALL the frame's open upvalues. HOT path: called on every function
-// return. Deliberately kept apart from close_upvals_above — merging the two grew this code and
-// cost 5 % on bench_fib (30 M returns) for three shared lines.
+// Closes and releases ALL the frame's open upvalues; reached from close_upvals (vm.h) only when there are some.
+// Kept apart from close_upvals_above: merging the two cost 5 % on bench_fib for three shared lines.
 void VM::close_open_upvals() {
     auto& ouv = call_stack.back().open_upvals;
     for (auto* uv : *ouv) {
@@ -950,16 +949,21 @@ void VM::run_goto(size_t stop_depth) {
         NEXT(); \
     }
 
+// The cases of values_equal that need no call, shared by == and <> (NEG is empty or `!`): two integers, and two
+// strings, which are interned, so equal means the same object.
+#define EQ_FAST_PATHS(bv, cv, NEG) \
+    do { \
+        if ((bv).is_integer() && (cv).is_integer()) \
+            CMP_JUMP(NEG((bv).as_int() == (cv).as_int())); \
+        if ((bv).is_string() && (cv).is_string()) \
+            CMP_JUMP(NEG((bv).sptr == (cv).sptr)); \
+    } while (0)
+
 #define BINARY_HANDLER_EQ(RHS) \
     { \
         const Value& bv = R[B]; \
         const Value& cv = RHS; \
-        if (bv.is_integer() && cv.is_integer()) { /* the hot path: int == int */ \
-            CMP_JUMP(bv.as_int() == cv.as_int()); \
-        } \
-        if (bv.is_string() && cv.is_string()) { /* interned: equal means the same object */ \
-            CMP_JUMP(bv.sptr == cv.sptr); \
-        } \
+        EQ_FAST_PATHS(bv, cv, ); \
         if (is_instance(bv)) { \
             if (uint32_t addr = try_meta_binary(MK().eq_, base + A, bv, cv)) { \
                 ip = addr; \
@@ -975,6 +979,7 @@ void VM::run_goto(size_t stop_depth) {
     { \
         const Value& bv = R[B]; \
         const Value& cv = RHS; \
+        EQ_FAST_PATHS(bv, cv, !); \
         /* a <> b goes through __eq then negates, otherwise == and <> could both be true. */ \
         if (is_instance(bv)) { \
             if (uint32_t addr = try_meta_binary(MK().eq_, base + A, bv, cv, /*negate=*/true)) { \
