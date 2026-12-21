@@ -838,3 +838,28 @@ func inOrZero(a, b)
     return b == nil and a or a + b
 end
 assert(inOrZero(4) == 4 and inOrZero(4, 1) == 5)
+## A local argument is read in place, not copied, when no closure of the function can write it; the body may then
+## write its result into that same local.
+func inMix(x, y)
+    return x * y + x
+end
+func inSelfArg()
+    var a = 3
+    a = inMix(a, a)
+    return a
+end
+assert(inSelfArg() == 12)
+## When a closure of the function can write the local, the argument is copied: the parameter keeps the value it had at
+## the call, even if the body runs code that changes the local.
+func inAfterHook(n)
+    return inHook() + n
+end
+func inCaptured()
+    var a = 1
+    global inHook = func()
+        a = 100
+        return 0
+    end
+    return inAfterHook(a)
+end
+assert(inCaptured() == 1)

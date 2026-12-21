@@ -500,6 +500,8 @@ void Compiler::compile_into(const Expr& e, int dest, bool dest_at_top) {
         int saved = reg_top_;
         emit_index(*ix, dest);
         reg_top_ = saved;
+    } else if (auto* call = dynamic_cast<const CallExpr*>(&e); const InlineFn* f = call ? inline_target(*call) : nullptr) {
+        emit_inline(*call, *f, dest);
     } else {
         int saved = reg_top_;
         if (dest_at_top)
@@ -1232,6 +1234,7 @@ FuncIdx Compiler::compile_func_body(const std::string& name, const std::vector<s
     // cannot be one.
     fn().in_ctor = with_self && is_ctor_name(name);
     fn().clear_temps = body_has_loop(body);
+    fn().locals_capturable = body_carries_func(body);
 
     // Instance method: self in R[0], parameters from R[1]. Otherwise parameters from R[0].
     int n_params = (int)params.size();
@@ -1752,7 +1755,8 @@ void Compiler::visit(const CallExpr& e) {
     int callee_reg = callee_local != nullptr ? *callee_local : -1;
     bool shadowed = callee_local != nullptr || resolve_upvalue(e.callee) >= 0;
     if (const InlineFn* f = shadowed ? nullptr : inline_target(e)) {
-        emit_inline(e, *f);
+        last_reg_ = alloc_reg();
+        emit_inline(e, *f, last_reg_);
         return;
     }
     auto it = shadowed ? func_table.end() : func_table.find(e.callee);
@@ -2295,24 +2299,37 @@ const Compiler::InlineFn* Compiler::inline_target(const CallExpr& e) const {
     return &f;
 }
 
-// The arguments are evaluated in order, each once, into consecutive registers that the parameter names are bound to
-// for the time of the body. The body keeps the LINE of its own `return`, so an error raised in it is reported where
-// it is written, as it was when the function was called.
-void Compiler::emit_inline(const CallExpr& e, const InlineFn& f) {
-    int base = reg_top_;
-    compile_consecutive(base, e.args);
+// The arguments are evaluated in order, each once, and the parameter names are bound to them for the time of the body,
+// whose last operation writes `dest` itself. A local argument is not copied when no closure can write it (see
+// locals_capturable): the parameter reads its register. The body keeps the LINE of its own `return`, so an error
+// raised in it is reported where it is written, as it was when the function was called.
+void Compiler::emit_inline(const CallExpr& e, const InlineFn& f, int dest) {
+    int saved_top = reg_top_;
+    std::vector<int> param_regs;
+    for (auto& arg : e.args) {
+        auto* var = dynamic_cast<const VarExpr*>(arg.get());
+        const int* local = var != nullptr && !fn().locals_capturable ? scopes().regs.find(var->name) : nullptr;
+        if (local != nullptr) {
+            param_regs.push_back(*local);
+            continue;
+        }
+        int r = alloc_reg();
+        compile_into(*arg, r, true);
+        param_regs.push_back(r);
+    }
     int saved_line = current_line_;
     int saved_file = current_file_idx_;
     inlining_.push_back(&f);
     {
         ScopeGuard guard(scopes());
         for (size_t i = 0; i < f.decl->params.size(); ++i)
-            scopes().regs.set(f.decl->params[i], base + (int)i);
+            scopes().regs.set(f.decl->params[i], param_regs[i]);
         note_line(f.ret->line, f.ret->file_idx);
-        f.ret->values[0]->accept(*this);
+        compile_into(*f.ret->values[0], dest);
     }
     inlining_.pop_back();
     note_line(saved_line, saved_file);
+    reg_top_ = saved_top;
 }
 
 void Compiler::compile_numeric_for(const RangeExpr& r, const std::string& var1,

@@ -64,6 +64,9 @@ class Compiler : public StmtVisitor, public ExprVisitor {
         // themselves (CLEAR_REGS): the top level and any function holding a loop, the frames that
         // can stay alive long enough for a dead temporary to matter.
         bool clear_temps = true;
+        // Whether a closure may write this body's locals: none is declared in it. An inlined call then binds a
+        // parameter straight to the register of a local argument, as nothing can change it while the body runs.
+        bool locals_capturable = true;
     };
     // A DEQUE, not a vector: a reference to a frame — the scope guard of every block holds one —
     // must survive the push of an inner function's frame, and a vector reallocates.
@@ -285,7 +288,7 @@ class Compiler : public StmtVisitor, public ExprVisitor {
     void collect_inlinable(const std::vector<std::unique_ptr<Stmt>>& top);
     bool bound_at_site(const std::string& name) const; // a local, a pending local, a const, an alias or an upvalue
     const InlineFn* inline_target(const CallExpr& e) const;
-    void emit_inline(const CallExpr& e, const InlineFn& f);
+    void emit_inline(const CallExpr& e, const InlineFn& f, int dest);
     // A call that is not inlined, and that or `...`: what may produce several values at the end of a list.
     bool is_multi_value_call(const Expr* e) const;
     bool is_multi_value_expr(const Expr* e) const;
