@@ -65,11 +65,11 @@ class Compiler : public StmtVisitor, public ExprVisitor {
         // themselves (CLEAR_REGS): the top level and any function holding a loop, the frames that
         // can stay alive long enough for a dead temporary to matter.
         bool clear_temps = true;
-        // This function's statements, and the names its closures read or write (computed on first use): an inlined
-        // call reads a local argument in place only when no closure names it, as nothing else can change it while
+        // This function's statements, and the variables its closures rebind (computed on first use): an inlined
+        // call reads a local argument in place only when no closure rebinds it, as nothing else can change it while
         // the inlined body runs.
         const std::vector<std::unique_ptr<Stmt>>* body = nullptr;
-        std::optional<NameSet> closure_names;
+        std::optional<NameSet> closure_writes;
     };
     // A DEQUE, not a vector: a reference to a frame — the scope guard of every block holds one —
     // must survive the push of an inner function's frame, and a vector reallocates.
@@ -276,9 +276,9 @@ class Compiler : public StmtVisitor, public ExprVisitor {
 
     // INLINING. A top-level function declared once, whose body is a single `return <expr>` with no default, no `...`,
     // no lambda and no multi-value result, is compiled IN PLACE at each call that passes exactly its parameters (see
-    // emit_inline): a call costs some 200 instructions more than the expression it carries (bench/opcost.sh). The body's other names (`free`) must mean at the call site what they
-    // meant in the function, the globals: a call where one of them, or the function's own name, is bound to a local
-    // or an upvalue stays a call.
+    // emit_inline): a call costs some 200 instructions more than the expression it carries (bench/opcost.sh). The
+    // body's other names (`free`) must mean at the call site what they meant in the function, the globals: a call
+    // where one of them, or the function's own name, is bound to a local or an upvalue stays a call.
     struct InlineFn {
         const FuncDeclStmt* decl;
         const ReturnStmt* ret;
@@ -290,7 +290,8 @@ class Compiler : public StmtVisitor, public ExprVisitor {
     bool bound_at_site(const std::string& name) const;
     const InlineFn* inline_target(const CallExpr& e) const;
     void emit_inline(const CallExpr& e, const InlineFn& f, int dest);
-    const NameSet& closure_names();
+    void collect_closure_writes(const std::vector<std::unique_ptr<Stmt>>& body, NameSet& out, bool inside);
+    const NameSet& closure_writes();
     bool is_multi_value_call(const Expr* e) const;
     bool is_multi_value_expr(const Expr* e) const;
     int keep_captured_regs(const std::vector<std::unique_ptr<Stmt>>& body, int loop_vars_top, int recycled_top,

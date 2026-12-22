@@ -131,6 +131,11 @@ struct Stmt {
     virtual const std::string* variable_name() const {
         return nullptr;
     }
+    // The variables this statement REBINDS: `x = …` and the bare-name targets of `a, b = …`. Writing INTO the object
+    // a variable holds (`t.x = …`) rebinds nothing, and neither does a declaration, which makes a new variable.
+    virtual void written_names(std::vector<std::string>& out) const {
+        (void)out;
+    }
     virtual ~Stmt() = default;
 };
 // Base for read-only visitors: any method left un-overridden is a no-op.
@@ -352,6 +357,9 @@ struct AssignStmt : Stmt {
     }
     char op = '\0'; // '\0' = a plain assignment; '+','-','*','/','%' = compound
     std::unique_ptr<Expr> value;
+    void written_names(std::vector<std::string>& out) const override {
+        out.push_back(name);
+    }
     void for_each_expr(const ChildFn& f) const override {
         f(*value);
     }
@@ -560,6 +568,11 @@ struct MultiAssignStmt : Stmt {
     // to live here, limited to one level, so `a.b.c = 1` compiled while `a.b.c, x = 1, 2` did not.
     std::vector<std::unique_ptr<Expr>> targets;
     std::vector<std::unique_ptr<Expr>> values;
+    void written_names(std::vector<std::string>& out) const override {
+        for (auto& t : targets)
+            if (auto* v = dynamic_cast<const VarExpr*>(t.get()))
+                out.push_back(v->name);
+    }
     void for_each_expr(const ChildFn& f) const override {
         for (auto& t : targets)
             f(*t);

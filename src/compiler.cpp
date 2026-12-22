@@ -295,41 +295,33 @@ static void collect_locals(const std::vector<std::unique_ptr<Stmt>>& stmts, std:
     v.run(stmts);
 }
 
+// What the pre-scan learns besides the globals: what decides whether an enum's members may be folded into constants,
+// and whether a function may be inlined. How many times each name is DECLARED anywhere (twice means no single value),
+// which names are ASSIGNED anywhere (`RgCol = 5` is legal, the freeze holding the CONTENT and not the name), and which
+// declarations are CERTAIN to run — the program's top level, an import's flattened BlockStmt included. All are
+// collected by one walk.
+struct PreScan {
+    NameMap<int> decls;
+    NameSet assigned;
+    NameSet certain_enums;
+    std::vector<const FuncDeclStmt*> certain_funcs;
+};
+
 // Globals declared with 'global' are visible everywhere, wherever the declaration sits, so
 // they are all collected before compilation — including those nested inside functions.
 struct CollectGlobalsVisitor : StmtQuery {
     NameSet& out;
     NameSet& enums;
     const std::vector<std::string>& files;
-    // What decides whether an enum's members may be folded into constants, and whether a function may be inlined:
-    // how many times each name is DECLARED anywhere (twice means no single value), which names are ASSIGNED anywhere
-    // (`RgCol = 5` is legal, the freeze holding the CONTENT and not the name), and which declarations are CERTAIN to
-    // run — the program's top level, an import's flattened BlockStmt included. All are collected by this one walk:
-    // each had its own recursive function before, a traversal of the tree for one question about a node this visitor
-    // already sees.
-    NameMap<int>& decls;
-    NameSet& assigned;
-    NameSet& certain;
-    std::vector<const FuncDeclStmt*>& certain_funcs;
+    PreScan& scan;
     bool cur_certain = true; // set by walk() for the statement being visited
-    std::vector<std::string> names_; // reused by walk() for each statement's declared names
 
-    CollectGlobalsVisitor(NameSet& out, NameSet& enums, const std::vector<std::string>& files, NameMap<int>& decls,
-                          NameSet& assigned, NameSet& certain, std::vector<const FuncDeclStmt*>& certain_funcs)
-        : out(out), enums(enums), files(files), decls(decls), assigned(assigned), certain(certain),
-          certain_funcs(certain_funcs) {
+    CollectGlobalsVisitor(NameSet& out, NameSet& enums, const std::vector<std::string>& files, PreScan& scan)
+        : out(out), enums(enums), files(files), scan(scan) {
     }
 
-    void visit(const AssignStmt& s) override {
-        assigned.insert(s.name);
-    }
-    void visit(const MultiAssignStmt& s) override {
-        for (auto& t : s.targets)
-            if (auto* ve = dynamic_cast<const VarExpr*>(t.get()))
-                assigned.insert(ve->name);
-    }
     void visit(const VarDeclStmt& s) override {
-        assigned.insert(s.names.begin(), s.names.end()); // a local of the same name shadows the enum
+        scan.assigned.insert(s.names.begin(), s.names.end()); // a local of the same name shadows the enum
         collect_declared(s);
     }
 
@@ -340,12 +332,16 @@ struct CollectGlobalsVisitor : StmtQuery {
     // an import is flattened into — keeps that property for its own body; a function body or an
     // `if` branch may never run.
     void walk(const std::vector<std::unique_ptr<Stmt>>& stmts, bool certain_here = true) {
+        std::vector<std::string> names;
         for (auto& s : stmts) {
             cur_certain = certain_here;
-            names_.clear();
-            s->exported_names(names_);
-            for (auto& n : names_)
-                ++decls[n];
+            names.clear();
+            s->exported_names(names);
+            for (auto& n : names)
+                ++scan.decls[n];
+            names.clear();
+            s->written_names(names);
+            scan.assigned.insert(names.begin(), names.end());
             s->accept(*this);
             bool sub_certain = certain_here && dynamic_cast<const BlockStmt*>(s.get()) != nullptr;
             s->for_each_body(
@@ -367,7 +363,7 @@ struct CollectGlobalsVisitor : StmtQuery {
             out.insert(s.name); // an enum under a bare name is a global, like a class
             enums.insert(s.name);
             if (cur_certain)
-                certain.insert(s.name);
+                scan.certain_enums.insert(s.name);
         }
     }
     void visit(const ClassDeclStmt& s) override {
@@ -375,15 +371,16 @@ struct CollectGlobalsVisitor : StmtQuery {
     }
     void visit(const FuncDeclStmt& s) override {
         if (cur_certain)
-            certain_funcs.push_back(&s);
+            scan.certain_funcs.push_back(&s);
     }
 };
 
-static void collect_globals(const std::vector<std::unique_ptr<Stmt>>& stmts, NameSet& out, NameSet& enums,
-                            const std::vector<std::string>& files, NameMap<int>& decls, NameSet& assigned,
-                            NameSet& certain, std::vector<const FuncDeclStmt*>& certain_funcs) {
-    CollectGlobalsVisitor v(out, enums, files, decls, assigned, certain, certain_funcs);
+static PreScan collect_globals(const std::vector<std::unique_ptr<Stmt>>& stmts, NameSet& out, NameSet& enums,
+                               const std::vector<std::string>& files) {
+    PreScan scan;
+    CollectGlobalsVisitor v(out, enums, files, scan);
     v.walk(stmts);
+    return scan;
 }
 
 // `Name.MEMBER` where Name is a foldable enum already compiled and MEMBER has a literal value:
@@ -509,7 +506,8 @@ void Compiler::compile_into(const Expr& e, int dest, bool dest_at_top) {
         int saved = reg_top_;
         emit_index(*ix, dest);
         reg_top_ = saved;
-    } else if (auto* call = dynamic_cast<const CallExpr*>(&e); const InlineFn* f = call ? inline_target(*call) : nullptr) {
+    } else if (auto* call = dynamic_cast<const CallExpr*>(&e);
+               const InlineFn* f = call != nullptr ? inline_target(*call) : nullptr) {
         emit_inline(*call, *f, dest);
     } else {
         int saved = reg_top_;
@@ -526,21 +524,16 @@ Chunk Compiler::compile(const Program& prog) {
     chunk.source_files = prog.source_files;
     reg_top_ = 0;
     reg_count_ = 8;
-    NameMap<int> decls;
-    NameSet assigned_names;
-    NameSet certain_enums;
-    std::vector<const FuncDeclStmt*> certain_funcs;
     fn().body = &prog.stmts;
-    collect_globals(prog.stmts, declared_globals_, enum_names_, chunk.source_files, decls, assigned_names,
-                    certain_enums, certain_funcs);
-    collect_inlinable(certain_funcs, decls);
+    PreScan scan = collect_globals(prog.stmts, declared_globals_, enum_names_, chunk.source_files);
+    collect_inlinable(scan.certain_funcs, scan.decls);
     // An enum whose name is declared once, never reassigned, and declared where the statement is
     // CERTAIN to run has one value per member for the whole program, so `Colour.RED` can become a
     // constant load (see fold_enum_member). A declaration inside a function or under an `if` may
     // never execute, and folding would then hand a value to code that used to fail on a nil enum.
-    for (auto& kv : decls)
-        if (kv.second == 1 && certain_enums.count(kv.first) != 0 && assigned_names.count(kv.first) == 0)
-            foldable_enums_.insert(kv.first);
+    for (auto& n : scan.certain_enums)
+        if (scan.decls[n] == 1 && scan.assigned.count(n) == 0)
+            foldable_enums_.insert(n);
     for (auto& n : builtin_module_names())
         declared_globals_.insert(n);
     for (auto& n : builtin_func_names())
@@ -2073,6 +2066,7 @@ static bool expr_has_lambda(const Expr& e) {
 // assignment to v, no lambda, no nested control structure. Deliberately conservative, so it
 // covers leaf bodies such as s += i.
 static bool loop_body_alias_safe(const std::vector<std::unique_ptr<Stmt>>& body, const std::string& v) {
+    std::vector<std::string> written;
     for (auto& sp : body) {
         const Stmt* s = sp.get();
         // The KINDS allowed are a deliberate guard-rail, not a shortcut: anything else — if,
@@ -2085,14 +2079,10 @@ static bool loop_body_alias_safe(const std::vector<std::unique_ptr<Stmt>>& body,
                       dynamic_cast<const ContinueStmt*>(s);
         if (!simple)
             return false;
-        // A write to v itself, whichever shape it takes. An IndexAssignStmt whose container is v
-        // does NOT write v, it writes into the object v holds, so it is not listed here.
-        if (auto* a = dynamic_cast<const AssignStmt*>(s); a && a->name == v)
+        written.clear();
+        s->written_names(written);
+        if (std::find(written.begin(), written.end(), v) != written.end())
             return false;
-        if (auto* m = dynamic_cast<const MultiAssignStmt*>(s))
-            for (auto& t : m->targets)
-                if (auto* ve = dynamic_cast<const VarExpr*>(t.get()); ve && ve->name == v)
-                    return false;
         if (auto* d = dynamic_cast<const VarDeclStmt*>(s))
             for (auto& n : d->names)
                 if (n == v)
@@ -2160,8 +2150,12 @@ static bool stmt_own_func(const Stmt& s) {
     return found;
 }
 
-// Is `hit` true of this statement or of one nested in its bodies? The body of a function or class
-// declaration belongs to ANOTHER function, so a declaration is a boundary and is never entered.
+// The body of a function or class declaration belongs to ANOTHER function.
+static bool is_func_boundary(const Stmt& s) {
+    return dynamic_cast<const FuncDeclStmt*>(&s) || dynamic_cast<const ClassDeclStmt*>(&s);
+}
+
+// Is `hit` true of this statement or of one nested in its bodies? A declaration is a boundary and is never entered.
 template <typename Pred>
 static bool stmt_any(const Stmt& s, Pred hit);
 
@@ -2177,7 +2171,7 @@ template <typename Pred>
 static bool stmt_any(const Stmt& s, Pred hit) {
     if (hit(s))
         return true;
-    if (dynamic_cast<const FuncDeclStmt*>(&s) || dynamic_cast<const ClassDeclStmt*>(&s))
+    if (is_func_boundary(s))
         return false;
     bool found = false;
     s.for_each_body([&](const std::vector<std::unique_ptr<Stmt>>& sub) {
@@ -2230,48 +2224,48 @@ bool Compiler::may_capture(const std::vector<std::unique_ptr<Stmt>>& body) const
     return names_any(body, [&](const std::string& name) { return top.regs.contains(name); });
 }
 
-// The names that a function declared in `body` reads or writes, at any depth: only through one of them can a closure
-// change a local of the body while other code of the body runs.
-static void collect_closure_names(const std::vector<std::unique_ptr<Stmt>>& body, NameSet& out) {
-    auto add = [&](const std::string& name) {
-        out.insert(name);
-        return false;
-    };
+// The variables that a function declared in `body` rebinds, at any depth (Stmt::written_names): only through one of
+// them can a closure change a local of the body while other code of the body runs. Outside every function, a sub-body
+// that carries none (body_carries_func, memoized) is skipped.
+void Compiler::collect_closure_writes(const std::vector<std::unique_ptr<Stmt>>& body, NameSet& out, bool inside) {
+    std::vector<std::string> names;
     for (auto& s : body) {
-        bool declares_func = dynamic_cast<const FuncDeclStmt*>(s.get()) || dynamic_cast<const ClassDeclStmt*>(s.get());
+        if (inside) {
+            names.clear();
+            s->written_names(names);
+            out.insert(names.begin(), names.end());
+        }
         s->for_each_expr([&](const Expr& e) {
             expr_any(e, [&](const Expr& n) {
                 if (auto* f = dynamic_cast<const FuncExpr*>(&n))
-                    names_any(f->body, add);
+                    collect_closure_writes(f->body, out, true);
                 return false;
             });
         });
+        bool sub_inside = inside || is_func_boundary(*s);
         s->for_each_body([&](const std::vector<std::unique_ptr<Stmt>>& sub) {
-            if (declares_func)
-                names_any(sub, add);
-            else
-                collect_closure_names(sub, out);
+            if (sub_inside || body_carries_func(sub))
+                collect_closure_writes(sub, out, sub_inside);
         });
     }
 }
 
 // Computed on first use, as most functions inline nothing.
-const NameSet& Compiler::closure_names() {
+const NameSet& Compiler::closure_writes() {
     FuncFrame& f = fn();
-    if (!f.closure_names) {
-        f.closure_names.emplace();
-        collect_closure_names(*f.body, *f.closure_names);
+    if (!f.closure_writes) {
+        f.closure_writes.emplace();
+        collect_closure_writes(*f.body, *f.closure_writes, false);
     }
-    return *f.closure_names;
+    return *f.closure_writes;
 }
 
 // The top-level functions that can be inlined (see InlineFn), among those certain to be declared (collect_globals:
 // the top level and the BlockStmt of an import, a `func` in any other block being a local). A name declared twice
-// anywhere — two `func`, a func and a class, a method of the same name — is left alone rather than reasoned about.
+// anywhere — two `func`, a func and a class or a variable — is left alone rather than reasoned about.
 void Compiler::collect_inlinable(const std::vector<const FuncDeclStmt*>& candidates, const NameMap<int>& decls) {
     for (const FuncDeclStmt* f : candidates) {
-        auto count = decls.find(f->name);
-        if (f->variadic || f->is_static || f->body.size() != 1 || count == decls.end() || count->second != 1)
+        if (f->variadic || f->body.size() != 1 || decls.find(f->name)->second != 1) // the walk counted f itself
             continue;
         if (std::any_of(f->defaults.begin(), f->defaults.end(), [](auto& d) { return d != nullptr; }))
             continue;
@@ -2324,16 +2318,15 @@ const Compiler::InlineFn* Compiler::inline_target(const CallExpr& e) const {
 
 // The arguments are evaluated in order, each once, and the parameter names are bound to them for the time of the body,
 // whose last operation writes `dest` itself. A local argument is not copied when no closure can write it (see
-// closure_names): the parameter reads its register. The body keeps the LINE of its own `return`, so an error
+// closure_writes): the parameter reads its register. The body keeps the LINE of its own `return`, so an error
 // raised in it is reported where it is written, as it was when the function was called.
 void Compiler::emit_inline(const CallExpr& e, const InlineFn& f, int dest) {
     int saved_top = reg_top_;
     std::vector<int> param_regs;
     for (auto& arg : e.args) {
         auto* var = dynamic_cast<const VarExpr*>(arg.get());
-        const int* local =
-            var != nullptr && closure_names().count(var->name) == 0 ? scopes().regs.find(var->name) : nullptr;
-        if (local != nullptr) {
+        const int* local = var != nullptr ? scopes().regs.find(var->name) : nullptr;
+        if (local != nullptr && closure_writes().count(var->name) == 0) {
             param_regs.push_back(*local);
             continue;
         }

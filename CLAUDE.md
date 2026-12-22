@@ -1122,15 +1122,15 @@ Une fonction de premier niveau déclarée UNE fois, dont le corps est un seul `r
 ni lambda, ni appel en résultat), est compilée À LA PLACE de chaque appel qui lui passe exactement ses paramètres
 (`collect_inlinable`, `inline_target`, `emit_inline`). Une telle fonction ne peut pas être réaffectée (son nom n'est pas
 une variable), donc la cible est sûre. La dernière opération du corps écrit directement dans la case cible, et un argument qui est une locale sert lui-même de paramètre, sans copie. Mesuré (`opcost.sh`) : un appel à `return n + 1` passe de 244 à 39 instructions, le coût de l'expression écrite à la main.
-⚠ **Trois invariants** : (1) les noms libres du corps doivent désigner à l'endroit de l'appel ce qu'ils désignaient
+⚠ **Quatre invariants** : (1) les noms libres du corps doivent désigner à l'endroit de l'appel ce qu'ils désignaient
 dans la fonction, des globales — un local, un `const`, un alias ou une upvalue du même nom laisse l'appel en appel
 (`bound_at_site`, qui ne crée pas d'upvalue, au contraire de `resolve_upvalue`) ; (2) un appel inliné est UNE valeur et
 ne pose pas `last_results_`, donc `is_multi_value_call` doit le dire à tous les chemins qui lisent ce compte
 (destructuration, `return f()`, dernier élément d'un tableau, dernier argument) — un test le vérifie juste après un
 appel à trois valeurs, faute de quoi le compte périmé valait 1 et cachait la faute ; (3) le corps garde la LIGNE de son
-`return` ; (4) une locale n'est prise en place que si AUCUNE fonction déclarée dans la fonction qui appelle ne la nomme
-(`closure_names`, calculé au premier besoin ; au premier niveau, les fonctions du programme) : une fermeture appelée par
-le corps pourrait sinon la modifier avant que le paramètre ne soit lu (figé dans `functions.ol` dans une fonction et au
+`return` ; (4) une locale n'est prise en place que si AUCUNE fonction déclarée dans la fonction qui appelle ne la
+réaffecte (`closure_writes`, d'après `Stmt::written_names` ; calculé au premier besoin ; au premier niveau, les
+fonctions du programme) : une fermeture appelée par le corps pourrait sinon la modifier avant que le paramètre ne soit lu (figé dans `functions.ol` dans une fonction et au
 premier niveau, mutations vérifiées). Les candidats et le compte des déclarations viennent du parcours unique de
 `CollectGlobalsVisitor`. `check_func_limit.sh` vérifie dans le dump que son dernier appel est bien un `CALL_FUNC`. Les fixtures qui doivent émettre `CALL_FUNC` (`check_dump.sh`, `check_func_limit.sh`) ont un corps de deux
 instructions. **Résultat mesuré sur le ZX81** : −0,3 % d'instructions, rien en temps — les accès chauds de son Z80

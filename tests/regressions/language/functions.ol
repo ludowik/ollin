@@ -873,3 +873,13 @@ func inTopAfter(n)
     return inTopBump() + n
 end
 assert(inTopAfter(inTopA) == 1)
+## A closure that rebinds the argument through a multiple assignment is seen too.
+var inTopB = 1
+func inTopSwap()
+    inTopB, inTopA = 100, 1
+    return 0
+end
+func inTopAfterSwap(n)
+    return inTopSwap() + n
+end
+assert(inTopAfterSwap(inTopB) == 1)
