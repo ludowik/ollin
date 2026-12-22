@@ -102,6 +102,15 @@ func goBackToSnapshot()
     end
 end
 
+## The entry `i` of the menu is chosen: the program starts it, and a program that was started goes on from its last snapshot, the one kept in the store
+## when it was last played (none, and it begins at power-on).
+func startEntry(i)
+    onActivate(i)
+    if playing() and snapshotLoad <> nil and snapshotLoad() then
+        showNotice("back to the last snapshot")
+    end
+end
+
 ## A button of the screen that every emulator has: MENU, the one that keeps a snapshot and the one that goes back to it; whether `name` was one of them.
 func shellButton(name)
     if name == "MENU" then
@@ -148,7 +157,7 @@ func menuTap(x, y)
         var i = choiceAt(x, y, #entries, choiceGroups(entries))
         if i <> nil then
             choice = i
-            onActivate(i)
+            startEntry(i)
         end
         return true
     end
@@ -174,7 +183,7 @@ func menuKey(key, backKeys)
         if moved <> nil then
             choice = moved
         elseif key == "return" or key == "space" then
-            onActivate(choice)
+            startEntry(choice)
         end
         return true
     end

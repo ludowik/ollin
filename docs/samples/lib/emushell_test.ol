@@ -278,6 +278,18 @@ saveLabel = "F8"
 loadLabel = "F9"
 touchSeen = false
 
+## ── Starting an entry goes on from its last snapshot ───────────────────────────────────────────────────────────────────────
+inMenu = true
+notice = ""
+have = false
+startEntry(1)
+check("a program without a snapshot begins at power-on", notice, "")
+inMenu = true
+have = true
+startEntry(1)
+check("one with a snapshot goes back to it", notice, "back to the last snapshot")
+inMenu = true
+
 ## ── The buttons of the screen ────────────────────────────────────────────────────────────────────────────────────────────────
 check("a button that is not the shell's is left to the program", shellButton("KBD"), false)
 check("and so is no button at all", shellButton(nil), false)
