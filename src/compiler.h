@@ -4,6 +4,7 @@
 #include "scope_tables.h"
 #include <deque>
 #include <functional>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -64,9 +65,11 @@ class Compiler : public StmtVisitor, public ExprVisitor {
         // themselves (CLEAR_REGS): the top level and any function holding a loop, the frames that
         // can stay alive long enough for a dead temporary to matter.
         bool clear_temps = true;
-        // Whether a closure may write this body's locals: none is declared in it. An inlined call then binds a
-        // parameter straight to the register of a local argument, as nothing can change it while the body runs.
-        bool locals_capturable = true;
+        // This function's statements, and the names its closures read or write (computed on first use): an inlined
+        // call reads a local argument in place only when no closure names it, as nothing else can change it while
+        // the inlined body runs.
+        const std::vector<std::unique_ptr<Stmt>>* body = nullptr;
+        std::optional<NameSet> closure_names;
     };
     // A DEQUE, not a vector: a reference to a frame — the scope guard of every block holds one —
     // must survive the push of an inner function's frame, and a vector reallocates.
@@ -272,24 +275,22 @@ class Compiler : public StmtVisitor, public ExprVisitor {
     bool may_capture(const std::vector<std::unique_ptr<Stmt>>& body) const;
 
     // INLINING. A top-level function declared once, whose body is a single `return <expr>` with no default, no `...`,
-    // no lambda and no multi-value result, is compiled IN PLACE at each call that passes exactly its parameters: the
-    // arguments go to consecutive registers bound to the parameter names, then the expression is compiled there. A
-    // call costs some 200 instructions more than the expression it carries (bench/opcost.sh), and the emulators
-    // fetch every byte through such a function. The body's other names (`free`) must mean at the call site what they
+    // no lambda and no multi-value result, is compiled IN PLACE at each call that passes exactly its parameters (see
+    // emit_inline): a call costs some 200 instructions more than the expression it carries (bench/opcost.sh). The body's other names (`free`) must mean at the call site what they
     // meant in the function, the globals: a call where one of them, or the function's own name, is bound to a local
     // or an upvalue stays a call.
     struct InlineFn {
         const FuncDeclStmt* decl;
         const ReturnStmt* ret;
-        std::vector<std::string> free;
+        NameSet free;
     };
     NameMap<InlineFn> inlinable_;
     std::vector<const InlineFn*> inlining_; // the bodies being inlined, innermost last: no recursion, bounded depth
-    void collect_inlinable(const std::vector<std::unique_ptr<Stmt>>& top);
-    bool bound_at_site(const std::string& name) const; // a local, a pending local, a const, an alias or an upvalue
+    void collect_inlinable(const std::vector<const FuncDeclStmt*>& candidates, const NameMap<int>& decls);
+    bool bound_at_site(const std::string& name) const;
     const InlineFn* inline_target(const CallExpr& e) const;
     void emit_inline(const CallExpr& e, const InlineFn& f, int dest);
-    // A call that is not inlined, and that or `...`: what may produce several values at the end of a list.
+    const NameSet& closure_names();
     bool is_multi_value_call(const Expr* e) const;
     bool is_multi_value_expr(const Expr* e) const;
     int keep_captured_regs(const std::vector<std::unique_ptr<Stmt>>& body, int loop_vars_top, int recycled_top,

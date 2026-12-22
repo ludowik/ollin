@@ -863,3 +863,13 @@ func inCaptured()
     return inAfterHook(a)
 end
 assert(inCaptured() == 1)
+## The same at the top level, where every top-level function may write a top-level local.
+var inTopA = 1
+func inTopBump()
+    inTopA = 100
+    return 0
+end
+func inTopAfter(n)
+    return inTopBump() + n
+end
+assert(inTopAfter(inTopA) == 1)

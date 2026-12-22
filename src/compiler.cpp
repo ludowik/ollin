@@ -301,21 +301,23 @@ struct CollectGlobalsVisitor : StmtQuery {
     NameSet& out;
     NameSet& enums;
     const std::vector<std::string>& files;
-    // What decides whether an enum's members may be folded into constants: how many times each
-    // bare-name enum is DECLARED (twice means no single value), which names are ASSIGNED anywhere
-    // (`RgCol = 5` is legal, the freeze holding the CONTENT and not the name), and which
-    // declarations are CERTAIN to run — the program's top level, an import's flattened BlockStmt
-    // included. All three are collected by this one walk: the third had its own recursive
-    // function, a fourth traversal of the tree for one question about a node this visitor
+    // What decides whether an enum's members may be folded into constants, and whether a function may be inlined:
+    // how many times each name is DECLARED anywhere (twice means no single value), which names are ASSIGNED anywhere
+    // (`RgCol = 5` is legal, the freeze holding the CONTENT and not the name), and which declarations are CERTAIN to
+    // run — the program's top level, an import's flattened BlockStmt included. All are collected by this one walk:
+    // each had its own recursive function before, a traversal of the tree for one question about a node this visitor
     // already sees.
-    NameMap<int>& enum_decls;
+    NameMap<int>& decls;
     NameSet& assigned;
     NameSet& certain;
+    std::vector<const FuncDeclStmt*>& certain_funcs;
     bool cur_certain = true; // set by walk() for the statement being visited
+    std::vector<std::string> names_; // reused by walk() for each statement's declared names
 
-    CollectGlobalsVisitor(NameSet& out, NameSet& enums, const std::vector<std::string>& files, NameMap<int>& enum_decls,
-                          NameSet& assigned, NameSet& certain)
-        : out(out), enums(enums), files(files), enum_decls(enum_decls), assigned(assigned), certain(certain) {
+    CollectGlobalsVisitor(NameSet& out, NameSet& enums, const std::vector<std::string>& files, NameMap<int>& decls,
+                          NameSet& assigned, NameSet& certain, std::vector<const FuncDeclStmt*>& certain_funcs)
+        : out(out), enums(enums), files(files), decls(decls), assigned(assigned), certain(certain),
+          certain_funcs(certain_funcs) {
     }
 
     void visit(const AssignStmt& s) override {
@@ -340,6 +342,10 @@ struct CollectGlobalsVisitor : StmtQuery {
     void walk(const std::vector<std::unique_ptr<Stmt>>& stmts, bool certain_here = true) {
         for (auto& s : stmts) {
             cur_certain = certain_here;
+            names_.clear();
+            s->exported_names(names_);
+            for (auto& n : names_)
+                ++decls[n];
             s->accept(*this);
             bool sub_certain = certain_here && dynamic_cast<const BlockStmt*>(s.get()) != nullptr;
             s->for_each_body(
@@ -360,7 +366,6 @@ struct CollectGlobalsVisitor : StmtQuery {
         if (!s.obj_expr) {
             out.insert(s.name); // an enum under a bare name is a global, like a class
             enums.insert(s.name);
-            ++enum_decls[s.name];
             if (cur_certain)
                 certain.insert(s.name);
         }
@@ -368,12 +373,16 @@ struct CollectGlobalsVisitor : StmtQuery {
     void visit(const ClassDeclStmt& s) override {
         out.insert(s.name); // a class is visible to its own methods
     }
+    void visit(const FuncDeclStmt& s) override {
+        if (cur_certain)
+            certain_funcs.push_back(&s);
+    }
 };
 
 static void collect_globals(const std::vector<std::unique_ptr<Stmt>>& stmts, NameSet& out, NameSet& enums,
-                            const std::vector<std::string>& files, NameMap<int>& enum_decls, NameSet& assigned,
-                            NameSet& certain) {
-    CollectGlobalsVisitor v(out, enums, files, enum_decls, assigned, certain);
+                            const std::vector<std::string>& files, NameMap<int>& decls, NameSet& assigned,
+                            NameSet& certain, std::vector<const FuncDeclStmt*>& certain_funcs) {
+    CollectGlobalsVisitor v(out, enums, files, decls, assigned, certain, certain_funcs);
     v.walk(stmts);
 }
 
@@ -517,17 +526,19 @@ Chunk Compiler::compile(const Program& prog) {
     chunk.source_files = prog.source_files;
     reg_top_ = 0;
     reg_count_ = 8;
-    NameMap<int> enum_decls;
+    NameMap<int> decls;
     NameSet assigned_names;
     NameSet certain_enums;
-    collect_globals(prog.stmts, declared_globals_, enum_names_, chunk.source_files, enum_decls, assigned_names,
-                    certain_enums);
-    collect_inlinable(prog.stmts);
+    std::vector<const FuncDeclStmt*> certain_funcs;
+    fn().body = &prog.stmts;
+    collect_globals(prog.stmts, declared_globals_, enum_names_, chunk.source_files, decls, assigned_names,
+                    certain_enums, certain_funcs);
+    collect_inlinable(certain_funcs, decls);
     // An enum whose name is declared once, never reassigned, and declared where the statement is
     // CERTAIN to run has one value per member for the whole program, so `Colour.RED` can become a
     // constant load (see fold_enum_member). A declaration inside a function or under an `if` may
     // never execute, and folding would then hand a value to code that used to fail on a nil enum.
-    for (auto& kv : enum_decls)
+    for (auto& kv : decls)
         if (kv.second == 1 && certain_enums.count(kv.first) != 0 && assigned_names.count(kv.first) == 0)
             foldable_enums_.insert(kv.first);
     for (auto& n : builtin_module_names())
@@ -1234,7 +1245,7 @@ FuncIdx Compiler::compile_func_body(const std::string& name, const std::vector<s
     // cannot be one.
     fn().in_ctor = with_self && is_ctor_name(name);
     fn().clear_temps = body_has_loop(body);
-    fn().locals_capturable = body_carries_func(body);
+    fn().body = &body;
 
     // Instance method: self in R[0], parameters from R[1]. Otherwise parameters from R[0].
     int n_params = (int)params.size();
@@ -1754,7 +1765,7 @@ void Compiler::visit(const CallExpr& e) {
     const int* callee_local = scopes().regs.find(e.callee);
     int callee_reg = callee_local != nullptr ? *callee_local : -1;
     bool shadowed = callee_local != nullptr || resolve_upvalue(e.callee) >= 0;
-    if (const InlineFn* f = shadowed ? nullptr : inline_target(e)) {
+    if (const InlineFn* f = inline_target(e)) {
         last_reg_ = alloc_reg();
         emit_inline(e, *f, last_reg_);
         return;
@@ -2219,61 +2230,73 @@ bool Compiler::may_capture(const std::vector<std::unique_ptr<Stmt>>& body) const
     return names_any(body, [&](const std::string& name) { return top.regs.contains(name); });
 }
 
-// The top-level functions that can be inlined (see InlineFn). Imports are flattened into BlockStmt, hence the descent
-// into those and nothing else: a `func` in any other block is a local. A name declared twice anywhere — two `func`,
-// a func and a class, a method of the same name — is left alone rather than reasoned about.
-void Compiler::collect_inlinable(const std::vector<std::unique_ptr<Stmt>>& top) {
-    NameMap<int> declared;
-    std::function<void(const std::vector<std::unique_ptr<Stmt>>&)> count = [&](const auto& body) {
-        for (auto& s : body) {
-            std::vector<std::string> names;
-            s->exported_names(names);
-            for (auto& n : names)
-                ++declared[n];
-            s->for_each_body(count);
-        }
+// The names that a function declared in `body` reads or writes, at any depth: only through one of them can a closure
+// change a local of the body while other code of the body runs.
+static void collect_closure_names(const std::vector<std::unique_ptr<Stmt>>& body, NameSet& out) {
+    auto add = [&](const std::string& name) {
+        out.insert(name);
+        return false;
     };
-    count(top);
-    std::function<void(const std::vector<std::unique_ptr<Stmt>>&)> scan = [&](const auto& body) {
-        for (auto& s : body) {
-            if (auto* blk = dynamic_cast<const BlockStmt*>(s.get())) {
-                scan(blk->stmts);
-                continue;
-            }
-            auto* f = dynamic_cast<const FuncDeclStmt*>(s.get());
-            if (f == nullptr || f->variadic || f->is_static || f->body.size() != 1 || declared[f->name] != 1)
-                continue;
-            if (std::any_of(f->defaults.begin(), f->defaults.end(), [](auto& d) { return d != nullptr; }))
-                continue;
-            auto* ret = dynamic_cast<const ReturnStmt*>(f->body[0].get());
-            if (ret == nullptr || ret->spread_varargs || ret->values.size() != 1)
-                continue;
-            const Expr& value = *ret->values[0];
-            if (is_call_node(&value) || expr_any(value, [](const Expr& n) {
-                    return dynamic_cast<const FuncExpr*>(&n) != nullptr || dynamic_cast<const VarArgExpr*>(&n) != nullptr;
-                }))
-                continue;
-            InlineFn fn{f, ret, {}};
-            expr_any(value, [&](const Expr& n) {
-                const std::string* name = n.variable_name();
-                if (name != nullptr && std::find(f->params.begin(), f->params.end(), *name) == f->params.end() &&
-                    std::find(fn.free.begin(), fn.free.end(), *name) == fn.free.end())
-                    fn.free.push_back(*name);
+    for (auto& s : body) {
+        bool declares_func = dynamic_cast<const FuncDeclStmt*>(s.get()) || dynamic_cast<const ClassDeclStmt*>(s.get());
+        s->for_each_expr([&](const Expr& e) {
+            expr_any(e, [&](const Expr& n) {
+                if (auto* f = dynamic_cast<const FuncExpr*>(&n))
+                    names_any(f->body, add);
                 return false;
             });
-            inlinable_.emplace(f->name, std::move(fn));
-        }
-    };
-    scan(top);
+        });
+        s->for_each_body([&](const std::vector<std::unique_ptr<Stmt>>& sub) {
+            if (declares_func)
+                names_any(sub, add);
+            else
+                collect_closure_names(sub, out);
+        });
+    }
+}
+
+// Computed on first use, as most functions inline nothing.
+const NameSet& Compiler::closure_names() {
+    FuncFrame& f = fn();
+    if (!f.closure_names) {
+        f.closure_names.emplace();
+        collect_closure_names(*f.body, *f.closure_names);
+    }
+    return *f.closure_names;
+}
+
+// The top-level functions that can be inlined (see InlineFn), among those certain to be declared (collect_globals:
+// the top level and the BlockStmt of an import, a `func` in any other block being a local). A name declared twice
+// anywhere — two `func`, a func and a class, a method of the same name — is left alone rather than reasoned about.
+void Compiler::collect_inlinable(const std::vector<const FuncDeclStmt*>& candidates, const NameMap<int>& decls) {
+    for (const FuncDeclStmt* f : candidates) {
+        auto count = decls.find(f->name);
+        if (f->variadic || f->is_static || f->body.size() != 1 || count == decls.end() || count->second != 1)
+            continue;
+        if (std::any_of(f->defaults.begin(), f->defaults.end(), [](auto& d) { return d != nullptr; }))
+            continue;
+        auto* ret = dynamic_cast<const ReturnStmt*>(f->body[0].get());
+        if (ret == nullptr || ret->spread_varargs || ret->values.size() != 1)
+            continue;
+        const Expr& value = *ret->values[0];
+        if (is_call_node(&value) || expr_has_lambda(value) ||
+            expr_any(value, [](const Expr& n) { return dynamic_cast<const VarArgExpr*>(&n) != nullptr; }))
+            continue;
+        InlineFn fn{f, ret, {}};
+        names_any(f->body, [&](const std::string& name) {
+            if (std::find(f->params.begin(), f->params.end(), name) == f->params.end())
+                fn.free.insert(name);
+            return false;
+        });
+        inlinable_.emplace(f->name, std::move(fn));
+    }
 }
 
 // Whether `name` means something else here than a global: a local of any enclosing function (declared or pending),
 // a const, an import alias, or an upvalue already made. Asked without creating an upvalue, as resolve_upvalue would.
 bool Compiler::bound_at_site(const std::string& name) const {
     for (const FuncFrame& f : fn_stack_) {
-        const ScopeTables& sc = f.scopes;
-        if (sc.regs.contains(name) || sc.pending.contains(name) || sc.consts.contains(name) ||
-            sc.aliases.contains(name) || f.upvals.count(name) != 0)
+        if (f.scopes.binds(name) || f.upvals.count(name) != 0)
             return true;
     }
     return false;
@@ -2301,14 +2324,15 @@ const Compiler::InlineFn* Compiler::inline_target(const CallExpr& e) const {
 
 // The arguments are evaluated in order, each once, and the parameter names are bound to them for the time of the body,
 // whose last operation writes `dest` itself. A local argument is not copied when no closure can write it (see
-// locals_capturable): the parameter reads its register. The body keeps the LINE of its own `return`, so an error
+// closure_names): the parameter reads its register. The body keeps the LINE of its own `return`, so an error
 // raised in it is reported where it is written, as it was when the function was called.
 void Compiler::emit_inline(const CallExpr& e, const InlineFn& f, int dest) {
     int saved_top = reg_top_;
     std::vector<int> param_regs;
     for (auto& arg : e.args) {
         auto* var = dynamic_cast<const VarExpr*>(arg.get());
-        const int* local = var != nullptr && !fn().locals_capturable ? scopes().regs.find(var->name) : nullptr;
+        const int* local =
+            var != nullptr && closure_names().count(var->name) == 0 ? scopes().regs.find(var->name) : nullptr;
         if (local != nullptr) {
             param_regs.push_back(*local);
             continue;

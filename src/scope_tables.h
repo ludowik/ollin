@@ -206,6 +206,10 @@ struct ScopeTables {
         consts.leave();
         aliases.leave();
     }
+    // Whether the name means something in these scopes, whichever table holds it.
+    bool binds(const std::string& name) const {
+        return regs.contains(name) || pending.contains(name) || consts.contains(name) || aliases.contains(name);
+    }
 };
 
 // Enters a scope and leaves it whatever the exit — a compile error is thrown as an exception,

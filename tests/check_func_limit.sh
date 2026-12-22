@@ -35,7 +35,7 @@ import sys
 n, path = int(sys.argv[1]), sys.argv[2]
 out = []
 for i in range(1, n + 1):
-    out.append("func g%d()\n    var v = %d\n    return v\nend\n" % (i, i))  # two statements: not inlined
+    out.append("func g%d()\n    var v = %d\n    return v\nend\n" % (i, i))  # two statements: not inlined (checked below)
 out.append("var s = 0\n")
 for i in range(1, n + 1):
     out.append("s += g%d()\n" % i)
@@ -91,6 +91,16 @@ else
     echo "FAIL $ok_n functions: a named call gave the wrong value"
     echo "     expected: $(echo "$want" | tr '\n' ' ')"
     echo "     got:      $(echo "$ok_out" | tr '\n' ' ')"
+    fails=$((fails + 1))
+fi
+
+# The value check proves nothing if the last call is not a CALL_FUNC (an inlined call reaches no index field): the
+# dump must show it.
+gen "$ok_n"
+if "$OLLIN" --dump "$work/p.ol" | grep -Eq "CALL_FUNC .*; function [0-9]+ g$ok_n\$"; then
+    echo "OK   the call to g$ok_n is a CALL_FUNC"
+else
+    echo "FAIL the call to g$ok_n is not a CALL_FUNC: the guard no longer exercises the index field"
     fails=$((fails + 1))
 fi
 
