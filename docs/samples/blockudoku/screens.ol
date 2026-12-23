@@ -31,10 +31,6 @@ func optionEntries()
     return entries
 end
 
-func backToOptions(x, y)
-    showScreen("options")
-end
-
 ## The screens that replace the game, by name: how each is drawn and what a press on it does.
 global screens = {
     options: menuScreen("options", optionEntries),

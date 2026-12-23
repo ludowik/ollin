@@ -2,28 +2,27 @@
 ## Imported by cardgame.ol.
 
 import "cardsave.ol"
-import "cardlayout.ol"
-import "carddraw.ol"
+import "area.ol"
 import "cardtexts.ol"
 import "menu.ol"
 import "gamekit.ol"
 import "draw.ol"
 
-const TABLE_LOOK = {place: Color(1, 1, 1, 0.45), target: Color(1, 0.85, 0.25)}
 const FELT = Color(0.05, 0.32, 0.2)
 const BUTTON = Color(0.03, 0.22, 0.14)
 const INK = Color(1, 1, 1)
 const INK_OFF = Color(0.36, 0.48, 0.43)
 const GOLD = Color(1, 0.85, 0.25)
+const TABLE_LOOK = {place: Color(1, 1, 1, 0.45), target: GOLD}
 const MENU_BUTTON = [0.03, 0.22, 0.14, 1]
 const MENU_PRIMARY = [1, 0.85, 0.25, 1]
 const PAD_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "C", "0", "OK"]
 
-global dealTyped = ""           ## the number being typed on the screen that chooses a deal; empty, it shows the one in progress
+global dealTyped = nil          ## the number being typed on the screen that chooses a deal; until then it shows the one in progress
 
 func showScreen(name)
     session.screen = name
-    dealTyped = ""
+    dealTyped = nil
 end
 
 ## ── The table ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -37,38 +36,39 @@ func drawCardGame()
     end
     session.view.draw(TABLE_LOOK)
     drawBar()
-    if session.won and #session.view.glides == 0 then
+    if wonShown() then
         drawWon()
     end
+end
+
+func progressText()
+    return "{tr("moves")(moveCount())}   {clockText(session.time)}"
 end
 
 func drawBar()
     var lay = session.view.layout
     var bar = lay.bar
     var width = lay.buttons.undo.x - bar.x - 10
-    var text = "{tr("moves")(moveCount())}   {clockText(session.time)}"
-    if session.stuck then
-        text = tr("stuck")
-    end
+    var text = session.stuck and tr("stuck") or progressText()
     var name = tr("deal")(session.number)
     label(name, bar.x + 4, bar.y + bar.h * 0.3, fitSize(name, 17, width), INK, "left")
     label(text, bar.x + 4, bar.y + bar.h * 0.72, fitSize(text, 15, width), session.stuck and GOLD or INK, "left")
     drawArrow(lay.buttons.undo, #table().history.past > 0 and not session.won, false)
     drawArrow(lay.buttons.redo, #table().history.future > 0 and not session.won, true)
-    buttonGround(lay.buttons.menu)
     var r = lay.buttons.menu
+    buttonGround(r, MENU_BUTTON)
     drawGear(rectOf(r.x + r.w * 0.17, r.y + r.h * 0.17, r.w * 0.66, r.h * 0.66))
 end
 
-func buttonGround(r)
+func buttonGround(r, fill)
     gfx.noStroke()
-    gfx.fill(BUTTON)
+    fillC(fill)
     gfx.rect(r.x, r.y, r.w, r.h, r.h * 0.2)
 end
 
 ## The arrow that turns back on itself, for undo; the other way round for redo.
 func drawArrow(r, enabled, forward)
-    buttonGround(r)
+    buttonGround(r, MENU_BUTTON)
     var s = r.h * 0.22
     var side = forward and 1 or -1
     var from = forward and 70 or -160
@@ -87,30 +87,38 @@ end
 
 ## ── The end of a game ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
+## The panel waits for the last card to be in its place; until then the game is won, and nothing on the panel can be pressed.
+func wonShown()
+    return session.won and #session.view.glides == 0
+end
+
+## Where the panel is, and `u`, the size of what it holds: 1, or less in an area that is not high enough.
 func wonLayout()
-    var bar = session.view.layout.bar
+    var top = safeTop()
+    var room = session.view.layout.bar.y - top
+    var u = math.min(1, room / 220)
     var w = math.min(320, W - 40)
-    var panel = rectOf(CX - w / 2, (bar.y - 210) / 2, w, 210)
-    return {panel: panel, button: rectOf(panel.x + 20, panel.y + 140, w - 40, 52)}
+    var panel = rectOf(CX - w / 2, top + (room - 210 * u) / 2, w, 210 * u)
+    return {panel: panel, u: u, button: rectOf(panel.x + 20, panel.y + 140 * u, w - 40, 52 * u)}
 end
 
 func drawWon()
     var lay = wonLayout()
     var p = lay.panel
+    var u = lay.u
     gfx.noStroke()
     gfx.fill(Color(0, 0, 0, 0.82))
     gfx.rect(p.x, p.y, p.w, p.h, 16)
-    label(tr("won"), CX, p.y + 45, 34, GOLD, "center")
-    label(tr("deal")(session.number), CX, p.y + 84, 17, INK, "center")
-    label("{tr("moves")(moveCount())}   {clockText(session.time)}", CX, p.y + 110, 17, INK, "center")
-    drawMenuButton(tr("newGame"), lay.button, MENU_PRIMARY, 20)
+    label(tr("won"), CX, p.y + 45 * u, 34 * u, GOLD, "center")
+    label(tr("deal")(session.number), CX, p.y + 84 * u, 17 * u, INK, "center")
+    label(progressText(), CX, p.y + 110 * u, 17 * u, INK, "center")
+    drawMenuButton(tr("newGame"), lay.button, MENU_PRIMARY, 20 * u)
 end
 
 ## ── The options ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 func drawMenuButton(text, r, fill, size)
-    fillC(fill)
-    gfx.rect(r.x, r.y, r.w, r.h, r.h * 0.2)
+    buttonGround(r, fill)
     label(text, r.x + r.w / 2, r.y + r.h / 2, fitSize(text, size, r.w * 0.9), fill[1] > 0.5 and Color(0.08, 0.1, 0.08) or INK, "center")
 end
 
@@ -121,7 +129,7 @@ end
 
 func optionEntries()
     return [
-        {label: tr("newGame"), new: true, primary: true},
+        {label: tr("newGame"), toggle: func() newGame() end, primary: true},
         {label: tr("chooseDeal"), goes: "deals"},
         {label: tr("statistics"), goes: "statistics"},
         {label: tr("menuHelp"), goes: "help"},
@@ -129,10 +137,6 @@ func optionEntries()
         {label: soundSwitch.on and tr("menuSoundOn") or tr("menuSoundOff"), toggle: switchSound},
         {label: tr("menuBack"), goes: "game"}
     ]
-end
-
-func pressOther(entry)
-    newGame()
 end
 
 ## ── The statistics ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -160,14 +164,14 @@ func drawStatistics()
         label(line[2], CX + w / 2, y, step * 0.4, GOLD, "right")
         y += step
     end
-    label(tr("tapBack"), CX, H - SIZE * 0.04, 14, INK, "center")
+    drawTapBack()
 end
 
 ## ── The choice of a deal ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 ## Where the number and the keys that type it are: {numberY, hintY, size, keys, back}.
 func padLayout()
-    var top = SIZE * 0.12
+    var top = safeTop() + SIZE * 0.12
     var unit = math.min((H - top) / 6.6, SIZE * 0.17)         ## the number, four rows of keys and the way back
     var w = unit * 4.2
     var lay = {numberY: top + unit * 0.35, hintY: top + unit * 0.85, size: unit * 0.6, keys: []}
@@ -179,16 +183,19 @@ func padLayout()
 end
 
 func dealChosen()
-    return dealTyped == "" and session.number or dealTyped.number()
+    return dealTyped == nil and session.number or dealTyped
 end
 
 func typeDeal(key)
     if key == "OK" then
         newDeal(math.max(1, dealChosen()))
     elseif key == "C" then
-        dealTyped = ""
-    elseif (dealTyped + key).number() <= session.game.deals then
-        dealTyped = "{(dealTyped + key).number()}"
+        dealTyped = nil
+    else
+        var typed = (dealTyped or 0) * 10 + key.number()
+        if typed <= session.game.deals then
+            dealTyped = typed
+        end
     end
 end
 
@@ -219,12 +226,8 @@ func helpParagraphs()
     return tr("help")
 end
 
-func backToOptions(x, y)
-    showScreen("options")
-end
-
 global screens = {
-    options: menuScreen("options", optionEntries, pressOther),
+    options: menuScreen("options", optionEntries),
     language: menuScreen("menuLanguage", languageEntries),
     help: helpScreen(helpParagraphs),
     statistics: {draw: drawStatistics, press: backToOptions},

@@ -62,7 +62,16 @@ end
 
 ## The title of a screen that replaces the game: the background is already painted.
 func drawScreenTitle(title)
-    drawText(title.upper(), CX, SIZE * 0.06, SIZE * 0.05, "center", "center", menuLook.ink)
+    drawText(title.upper(), CX, SIZE * 0.06 + safeTop(), SIZE * 0.05, "center", "center", menuLook.ink)
+end
+
+## The line at the foot of a screen that a press anywhere leaves for the options (backToOptions).
+func drawTapBack()
+    drawText(tr("tapBack"), CX, H - SIZE * 0.04, SIZE * 0.027, "center", "center", menuLook.muted)
+end
+
+func backToOptions(x, y)
+    menuLook.showScreen("options")
 end
 
 func drawEntries(entries)
@@ -153,7 +162,7 @@ func helpLayout(paragraphs)
     end
     cache.lang = i18n.lang
     var width = W - 2 * SIZE * menuLook.textMargin
-    var height = H - SIZE * 0.2
+    var height = H - SIZE * 0.2 - safeTop()
     var fit = fitParagraphs(paragraphs(), SIZE * 0.04, width, height, 8, 0.92)
     cache.size = fit.size
     cache.lines = fit.lines
@@ -167,17 +176,15 @@ func helpScreen(paragraphs)
         draw: func()
             var help = helpLayout(paragraphs)
             drawScreenTitle(tr("menuHelp"))
-            var y = SIZE * 0.14
+            var y = SIZE * 0.14 + safeTop()
             for line in help.lines do
                 if line <> "" then
                     drawText(line, SIZE * menuLook.textMargin, y, help.size, "left", "top", menuLook.ink)
                 end
                 y += help.size * LINE_SPACING
             end
-            drawText(tr("tapBack"), CX, H - SIZE * 0.04, SIZE * 0.027, "center", "center", menuLook.muted)
+            drawTapBack()
         end,
-        press: func(x, y)
-            menuLook.showScreen("options")
-        end
+        press: backToOptions
     }
 end

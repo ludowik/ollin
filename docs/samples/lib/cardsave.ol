@@ -1,7 +1,6 @@
 ## What a patience game keeps between two runs, with no screen: the game in progress, as the number of its deal and what was played since, and the statistics. Imported with
 ## "../lib/cardsave.ol".
 
-import "patience.ol"
 import "keep.ol"
 import "scorebook.ol"
 
@@ -33,11 +32,9 @@ func openBook()
     loadBook(book)
 end
 
-func lesser(best, value)
-    return best == 0 and value or math.min(best, value)
-end
-
-func countWin()
+## The game is won, and its record is brought up to date.
+func winGame()
+    session.won = true
     var s = countResult(book, 1, "win")
     s.fewest = lesser(s.fewest, moveCount())
     s.fastest = lesser(s.fastest, math.clamp(math.ceil(session.time), 1, TIME_MAX))

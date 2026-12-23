@@ -14,8 +14,8 @@ global book = newBook(SCORES_KEY, SCORES_VERSION, #LEVELS, {fastest: [0, MOVES_M
 ## A game ended at `level` ("win", "loss" or "draw" for the human), after `humanMoves` discs of the human's.
 func recordResult(level, result, humanMoves)
     var s = countResult(book, level, result)
-    if result == "win" and (s.fastest == 0 or humanMoves < s.fastest) then
-        s.fastest = humanMoves
+    if result == "win" then
+        s.fastest = lesser(s.fastest, humanMoves)
     end
     saveBook(book)
 end

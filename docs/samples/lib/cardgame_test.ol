@@ -2,6 +2,7 @@
 ## The game is a small one: four columns, one for each suit, the ace on top, so that one tap wins it.
 
 import "cardgame.ol"
+import "cardlayout.ol"
 import "i18n_testlib.ol"
 
 W = 400
@@ -9,6 +10,8 @@ H = 700
 CX = 200
 CY = 350
 SIZE = 400
+
+global climbing = false         ## whether the safe cards go up by themselves: the whole game would be won before a test looks at it
 
 const EASY = {
     decks: 1,
@@ -24,7 +27,7 @@ const EASY = {
             end
         end
     end,
-    safe: safeByColours
+    safe: func(table, card) return climbing and safeByColours(table, card) end
 }
 
 func easyDeal(number)
@@ -42,11 +45,10 @@ func easyLayout(w, h)
 end
 
 const GAME = {name: "Easy", key: "cardgame_test", deals: 500, deal: easyDeal, layout: easyLayout,
-    texts: {fr: {title: "Facile", help: ["Un"]}, en: {title: "Easy", help: ["One"]}}}
+    texts: {fr: {help: ["Un"]}, en: {help: ["One"]}}}
 
 ## What starting the program again does, the store being all that is left.
 func restart()
-    session.view = nil
     openCardGame(GAME)
     settle()
 end
@@ -93,6 +95,7 @@ restart()
 assert(isWhole(session.number, 1, 500) and session.screen == "game" and session.time == 0, "with nothing kept, a new deal, and the clock waits")
 assert(data.get("cardgame_test.game") == nil, "a game that has not started is not kept")
 newDeal(7)
+assert(#session.view.glides == 52 and not areaChanged(cardArea), "the deal is animated: the first frame does not take its layout for that of another area")
 settle()
 session.view.play([{from: 5, to: 9, n: 1}])
 assert(moveCount() == 1 and data.get("cardgame_test.game").number == 7, "a move is kept at once")
@@ -136,9 +139,55 @@ cardGameKey("u")
 assert(moveCount() == 0, "a key undoes")
 cardGameKey("r")
 
+advanceCardGame(1)
+assert(data.get("cardgame_test.game").time > 0, "the clock starts")
+for i = 1, 60 do
+    advanceCardGame(0.1)
+end
+assert(data.get("cardgame_test.game").time > session.time - KEEP_TIME - 0.2, "a player who thinks for long keeps the time")
+
+## A card in the hand when a key opens the options goes back: nothing is played on a table that is not seen.
+var home = session.view.homes()[table().piles[6].cards.last()]
+pointerDown(1, home.x + 5, home.y + 5)
+cardGameKey("m")
+pointerUp(1, home.x + 5, home.y + 5)
+advanceCardGame(0.1)
+assert(moveCount() == 1 and session.view.held == nil, "a key takes the card from the hand")
+cardGameKey("m")
+
+## ── The cards that go up by themselves ───────────────────────────────────────────────────────────────────────────────────────────
+climbing = true
+var wins = stats().wins
+tapColumn(5)
+advanceCardGame(1)
+advanceCardGame(1)
+assert(session.view.following and not session.won, "they are on their way")
+cardGameKey("u")
+cardGameKey("r")
+advanceCardGame(1)
+advanceCardGame(1)
+assert(session.view.following, "after undo and redo, they go on")
+openCardGame(GAME)
+assert(session.view.following and stats().losses == 0, "and after a restart, which loses nothing")
+newDeal(session.number + 1)
+assert(stats().wins == wins + 1 and stats().losses == 0 and moveCount() == 0 and not session.won, "a game left while they go up is won")
+book.entries[1] = freshEntry(book)
+settle()
+climbing = false
+session.view.play([{from: 5, to: 9, n: 1}])
+advanceCardGame(1)
+climbing = true
+
 ## ── A win ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 tapColumn(5)
+while not session.won do
+    advanceCardGame(0.05)
+end
+tapAt(wonLayout().button)
+cardGameKey("return")
+assert(session.won and #session.view.glides > 0, "the panel cannot be pressed before it is seen")
 settle()
+assert(not session.stuck, "a game that is won is not a blocked one")
 assert(session.won and stats().wins == 1 and stats().fewest == moveCount() and stats().fastest == math.ceil(session.time), "a win is counted, with its moves and its time")
 assert(data.get("cardgame_test.game") == nil, "and is not gone on with")
 time = session.time
@@ -163,6 +212,8 @@ assert(session.won and stats().wins == 3 and stats().fewest == 1, "and stays whe
 cardGameKey("n")
 settle()
 
+climbing = false
+
 ## ── A game given up ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 var number = session.number
 session.view.play([{from: 5, to: 9, n: 1}])
@@ -176,6 +227,11 @@ assert(stats().losses == 1 and stats().streak == 0 and stats().bestStreak == 3, 
 restart()
 assert(stats().losses == 1 and stats().wins == 3, "the statistics are kept")
 assert(statisticLines()[2][2] == "3 (75 %)", "the share of the wins")
+
+session.view.play([{from: 5, to: 9, n: 1}])
+data.delete("cardgame_test.game")
+restart()
+assert(stats().losses == 1, "a game that is opened does not lose the one another game left on the table")
 
 ## ── The choice of a deal ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 for size in [[320, 480], [390, 760], [667, 330], [1280, 720]] do
@@ -193,9 +249,9 @@ assert(dealChosen() == session.number, "the deal in progress is shown first")
 for key in ["0", "4", "2", "9", "1"] do
     cardGameKey(key)
 end
-assert(dealTyped == "429", "a digit that would go past the last deal is ignored, and so is a zero in front")
+assert(dealTyped == 429, "a digit that would go past the last deal is ignored, and so is a zero in front")
 cardGameKey("backspace")
-assert(dealTyped == "", "and it is wiped")
+assert(dealTyped == nil, "and it is wiped")
 var pad = padLayout()
 tapAt(pad.keys[3])
 tapAt(pad.keys[11])

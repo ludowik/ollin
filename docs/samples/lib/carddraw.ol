@@ -50,7 +50,6 @@ func drawSuit(suit, x, y, size)
         gfx.polygon(SPADE)
         gfx.polygon(STEM)
     else
-        gfx.segments(24)
         gfx.circle(0, -0.25, 0.23)
         gfx.circle(-0.23, 0.1, 0.23)
         gfx.circle(0.23, 0.1, 0.23)
@@ -63,11 +62,13 @@ end
 ## ── The cards ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 func cardShape(x, y, w, fill, edge)
+    gfx.push()
     gfx.fill(fill)
     gfx.stroke(edge)
     gfx.strokeSize(math.max(1, w * 0.02))
     gfx.segments(6)             ## the corners are a few pixels wide, and there are 52 cards: the default would cost a third of the picture
     gfx.rect(x, y, w, w * CARD_RATIO, w * 0.1)
+    gfx.pop()
     gfx.noStroke()
 end
 

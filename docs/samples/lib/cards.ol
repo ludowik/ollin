@@ -37,13 +37,13 @@ func newDeck(decks = 1)
     return list
 end
 
-## The cards of one deck in the order in which the FreeCell of Windows deals its game `number`: a player can give a friend the number of a game, or
-## look it up. The arithmetic is that of the C library it was built with, and the order of the suits in `Suit` is the one it counts on.
-func numberedDeal(number)
-    var left = newDeck()
+## The cards in the order in which the FreeCell of Windows deals its game `number`: a player can give a friend the number of a game, or
+## look it up. Several decks are shuffled together in the same way. The arithmetic is that of the C library it was built with, and the order of the suits in `Suit` is the one it counts on.
+func numberedDeal(number, decks = 1)
+    var left = newDeck(decks)
     var order = []
     var seed = number
-    for remaining = DECK, 1, -1 do
+    for remaining = #left, 1, -1 do
         seed = (seed * 214013 + 2531011) & 0x7FFFFFFF
         var pick = (seed >> 16) % remaining + 1
         order.push(left[pick])

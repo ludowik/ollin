@@ -6,27 +6,16 @@
 ## the text of its menu entry in capitals: the game does that when it draws it.
 
 import "../lib/i18n.ol"
-
-const LANGUAGES = ["fr", "en"]      ## the order of the language menu; the first one is the default
+import "../lib/menutexts.ol"
 
 const TEXTS = {
     fr: {
-        name: "Français",
         score: "Score",
         best: "Meilleur",
-        newGame: "Nouvelle partie",
-        options: "Options",
-        menuHelp: "Comment jouer",
         menuPieces: "Toutes les pièces",
-        menuLanguage: "Langue",
-        menuSoundOn: "Son : activé",
-        menuSoundOff: "Son : désactivé",
         menuGarlandOn: "Guirlande : activée",
         menuGarlandOff: "Guirlande : désactivée",
-        menuBack: "Retour au jeu",
-        back: "Retour",
         shapes: "formes",
-        tapBack: "touchez n'importe où pour revenir",
         gameOver: "PARTIE TERMINÉE",
         newBest: "Nouveau record !",
         help: func(r)
@@ -41,22 +30,12 @@ const TEXTS = {
         end
     },
     en: {
-        name: "English",
         score: "Score",
         best: "Best",
-        newGame: "New game",
-        options: "Options",
-        menuHelp: "How to play",
         menuPieces: "All pieces",
-        menuLanguage: "Language",
-        menuSoundOn: "Sound: on",
-        menuSoundOff: "Sound: off",
         menuGarlandOn: "Garland: on",
         menuGarlandOff: "Garland: off",
-        menuBack: "Back to game",
-        back: "Back",
         shapes: "shapes",
-        tapBack: "tap anywhere to go back",
         gameOver: "GAME OVER",
         newBest: "New best!",
         help: func(r)
@@ -72,4 +51,4 @@ const TEXTS = {
     }
 }
 
-useLanguages(LANGUAGES, TEXTS, "blockudoku.lang")
+useLanguages(MENU_LANGUAGES, mergeTexts(MENU_TEXTS, TEXTS), "blockudoku.lang")

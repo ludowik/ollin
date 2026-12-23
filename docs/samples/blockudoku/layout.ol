@@ -70,7 +70,7 @@ func sheetCompute()
         return
     end
     var m = SIZE * config.margin
-    var top = SIZE * config.titleBand
+    var top = safeTop() + SIZE * config.titleBand
     var areaW = W - 2 * m
     var areaH = H - top - m
     var u = math.floor(areaW / 5)

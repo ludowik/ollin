@@ -24,7 +24,13 @@ class CardTable
         self.held = nil             ## the run in the hand: {from, cards, rows (how far down each is from the first), x, y (where the first is), dx, dy (from there to
                                     ## the pointer), moving, moves (what may be played)}
         self.glides = {}            ## the cards on their way: card to {x, y (where it left), t (seconds since, negative while it waits)}
-        self.following = false      ## the safe cards go to the goals, one after the other
+        self.goOn()
+    end
+
+    ## The safe cards go to the goals one after the other (`following`), being part of the last step: there is one, and nothing is left to play again, which they would wipe.
+    func goOn()
+        var history = self.table.history
+        self.following = #history.past > 0 and #history.future == 0
     end
 
     ## ── Where things are ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -154,7 +160,7 @@ class CardTable
 
     func play(step)
         self.change(func() self.table.play(step) end)
-        self.following = true
+        self.goOn()
         self.tell("play")
     end
 
@@ -172,7 +178,7 @@ class CardTable
 
     func goBack(what, action)
         self.change(action)
-        self.following = false
+        self.goOn()
         self.tell(what)
     end
 

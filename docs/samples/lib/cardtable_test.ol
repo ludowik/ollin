@@ -200,4 +200,12 @@ var nine, eight, king = cardsOf("9S")[1], cardsOf("8D")[1], cardsOf("KC")[1]
 assert(view.glides[nine].t == 0 and view.glides[king].t == -0.1 and view.glides[eight].t == -0.2, "the cards are dealt row after row")
 assert(view.seen(eight, view.homes()[eight]).y == 700, "each waiting where they come from")
 
+## ── An undo is not undone by the cards that go by themselves ────────────────────────────────────────────────────────────────────
+view = newView({[4]: "KS AD", [5]: "2D 5C", [6]: "9H 6D"})
+tap(view, 850, 60)
+view.play([{from: 4, to: 1, n: 1}])
+view.undo()
+settle(view)
+assert(pileText(view.table, 3) == "" and #view.table.history.future == 1, "after an undo, the safe cards wait")
+
 print("cardtable: ALL GREEN")

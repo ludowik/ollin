@@ -82,6 +82,11 @@ func countResult(book, level, result)
     return s
 end
 
+## The lower of a record and a new value, 0 standing for no record yet.
+func lesser(best, value)
+    return best == 0 and value or math.min(best, value)
+end
+
 func gamesPlayed(book, level)
     var s = book.entries[level]
     return s.wins + s.losses + s.draws

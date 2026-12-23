@@ -12,7 +12,7 @@ assert(i18n.languages[1] == "fr", "French is the default language")
 var rules = {box: 3, size: 9, hints: 3}
 var hint = {row: 2, col: 5, digit: 7, unit: "x"}
 checkHelp(rules, ["{rules.box}x{rules.box}", "{rules.hints}"])
-for code in LANGUAGES do
+for code in MENU_LANGUAGES do
     var table = TEXTS[code]
     ## the texts that take figures say them
     var naked = table.hintNaked(hint)
@@ -25,7 +25,7 @@ for code in LANGUAGES do
 end
 
 ## The words of a hint leave the hint as the screen reads it: its unit stays a number.
-for code in LANGUAGES do
+for code in MENU_LANGUAGES do
     setLanguage(code)
     var hidden = {kind: "hidden", cell: boardIdx(2, 5), digit: 7, unit: 11}
     var said = hintText(hidden)

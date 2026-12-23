@@ -5,32 +5,21 @@
 ## that take figures (the hints, the names of a unit, the help), which are functions of them.
 
 import "../lib/i18n.ol"
-
-const LANGUAGES = ["fr", "en"]      ## the order of the language menu; the first one is the default
+import "../lib/menutexts.ol"
 
 const TEXTS = {
     fr: {
-        name: "Français",
         level: "Niveau",
         levelEasy: "Facile",
         levelMedium: "Moyen",
         levelHard: "Difficile",
         levelExpert: "Expert",
-        newGame: "Nouvelle partie",
         chooseLevel: "Choisissez un niveau",
         daily: "Grille du jour",
-        options: "Options",
-        menuHelp: "Comment jouer",
-        menuLanguage: "Langue",
-        menuSoundOn: "Son : activé",
-        menuSoundOff: "Son : désactivé",
         menuErrorsOn: "Erreurs en rouge : oui",
         menuErrorsOff: "Erreurs en rouge : non",
         menuInputCell: "Saisie : case puis chiffre",
         menuInputDigit: "Saisie : chiffre puis cases",
-        menuBack: "Retour au jeu",
-        back: "Retour",
-        tapBack: "touchez n'importe où pour revenir",
         pencil: "Crayon",
         erase: "Effacer",
         undo: "Annuler",
@@ -69,27 +58,17 @@ const TEXTS = {
         end
     },
     en: {
-        name: "English",
         level: "Level",
         levelEasy: "Easy",
         levelMedium: "Medium",
         levelHard: "Hard",
         levelExpert: "Expert",
-        newGame: "New game",
         chooseLevel: "Choose a level",
         daily: "Puzzle of the day",
-        options: "Options",
-        menuHelp: "How to play",
-        menuLanguage: "Language",
-        menuSoundOn: "Sound: on",
-        menuSoundOff: "Sound: off",
         menuErrorsOn: "Errors in red: yes",
         menuErrorsOff: "Errors in red: no",
         menuInputCell: "Input: cell, then digit",
         menuInputDigit: "Input: digit, then cells",
-        menuBack: "Back to game",
-        back: "Back",
-        tapBack: "tap anywhere to go back",
         pencil: "Pencil",
         erase: "Erase",
         undo: "Undo",
@@ -129,7 +108,7 @@ const TEXTS = {
     }
 }
 
-useLanguages(LANGUAGES, TEXTS, "sudoku.lang")
+useLanguages(MENU_LANGUAGES, mergeTexts(MENU_TEXTS, TEXTS), "sudoku.lang")
 
 ## The words of a hint ({kind, cell, digit, unit}, see hintFor), which is left as it is: the screen still reads its
 ## unit as a number. Uses the tables of board.ol and unitInfo of solver.ol.

@@ -31,4 +31,7 @@ for number in [1, 11982, 32000, 1000000] do
     assert(numberedDeal(number).sort().join() == deck.join(), "every card is dealt once")
 end
 
+var two = numberedDeal(617, 2)
+assert(#two == 2 * DECK and two.join() == numberedDeal(617, 2).join() and two.copy().sort().join() == newDeck(2).join(), "two decks: every card once, always in the same order")
+
 print("cards: ALL GREEN")

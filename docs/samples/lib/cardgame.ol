@@ -3,7 +3,8 @@
 ## update, draw and keyboard.pressed to updateCardGame, drawCardGame and cardGameKey (freecell/freecell.ol is an example).
 ##
 ## The game is described by a map: `name`, the title of the window; `key`, what the names of its stores start with; `deals`, how many numbered deals it has; `deal(number)`, which
-## gives the table of one (Patience); `layout(w, h)`, for an area; and `texts`, {title, help} for each language of cardtexts.ol.
+## always gives the same table (Patience) for the same one; `layout(w, h)`, for an area; and `texts`, {help} for each language, as
+## cardtexts.ol says.
 ##
 ## A still table is not drawn again: the engine's loop is stopped, and `repaint` asks for a picture when something changed.
 
@@ -12,15 +13,15 @@ import "cardtable.ol"
 import "cardscreens.ol"
 import "cardtexts.ol"
 import "pointer.ol"
-import "menu.ol"
 import "gamekit.ol"
 
 const DEAL_STAGGER = 0.012      ## seconds between two cards of the deal
+const KEEP_TIME = 5             ## the clock is kept every so many seconds, a player who thinks for long making no move that would keep it
 const LONGEST_FRAME = 1.0       ## seconds a frame counts for at most: the clock does not run while the page is hidden
 const TABLE_KEYS = {u: "undo", backspace: "undo", r: "redo", n: "new", escape: "menu", m: "menu"}
 
-global cardSounds = {}          ## by what happened, as CardTable tells it, and "goal", "won", "click", "deal"; empty without a screen
-global cardArea = {w: -1, h: -1}
+global cardSounds = {}          ## by what happened, as CardTable tells it, and "goal", "won" and "click"; empty without a screen
+global cardArea = {w: -1, h: -1}         ## the area the layout is for
 
 func buildCardSounds()
     cardSounds = {
@@ -51,6 +52,7 @@ end
 ## What needs no screen of the start: the statistics, and the game that was in progress or a new one.
 func openCardGame(game)
     session.game = game
+    session.view = nil
     openBook()
     var kept = keptSession()
     if kept == nil then
@@ -74,11 +76,11 @@ func tableTold(what)
         name = "goal"
     end
     if what <> "refused" and what <> "back" then
-        session.stuck = not table().hasMoves()
         if table().isWon() then
-            session.won = true
             name = "won"
-            countWin()
+            winGame()
+        else
+            session.stuck = not table().hasMoves()
         end
         saveSession()
     end
@@ -91,14 +93,32 @@ func setTable(number, played)
     session.time = 0.0
     session.won = false
     session.stuck = not played.hasMoves()
+    areaChanged(cardArea)
     session.view.layOut(session.game.layout(W, H))
     pointerId = nil
 end
 
+## A game that is left while its last cards go up by themselves is played to the end first: it can be won.
+func finishFollowing()
+    if session.view.following then
+        var move = table().safeMove()
+        while move <> nil do
+            table().follow(move)
+            move = table().safeMove()
+        end
+        if table().isWon() then
+            winGame()
+        end
+    end
+end
+
 ## Deals the game `number`. The one it replaces is lost when it had begun, unless it is dealt again.
 func newDeal(number)
-    if session.view <> nil and number <> session.number and moveCount() > 0 and not session.won then
-        countLoss()
+    if session.view <> nil and not session.won then
+        finishFollowing()
+        if not session.won and number <> session.number and moveCount() > 0 then
+            countLoss()
+        end
     end
     setTable(number, session.game.deal(number))
     session.view.dealFrom(CX - session.view.layout.w / 2, H, DEAL_STAGGER)
@@ -110,15 +130,16 @@ func newGame()
     newDeal(math.randInt(1, session.game.deals))
 end
 
-## What a button of the bar does, and its key.
+## What a button of the bar does, and its key. A game that is won is not taken back.
 func actOnTable(name)
-    if name == "undo" then
+    if name == "undo" and not session.won then
         session.view.undo()
-    elseif name == "redo" then
+    elseif name == "redo" and not session.won then
         session.view.redo()
     elseif name == "new" then
         newGame()
     elseif name == "menu" then
+        pointerId = nil
         playSound(cardSounds.click)
         showScreen("options")
     end
@@ -128,14 +149,10 @@ func cardGameKey(key)
     repaint()
     if session.screen <> "game" then
         keyOnScreen(key)
-    elseif session.won then
-        if key == "n" or key == "return" or key == "space" then
-            newGame()
-        elseif key == "escape" or key == "m" then
-            showScreen("options")
-        end
     elseif TABLE_KEYS[key] <> nil then
         actOnTable(TABLE_KEYS[key])
+    elseif wonShown() and (key == "return" or key == "space") then
+        newGame()
     end
 end
 
@@ -149,22 +166,12 @@ func pointerDown(id, x, y)
         screens[session.screen].press(x, y)
         return
     end
-    var buttons = session.view.layout.buttons
-    if session.won then
-        if inRect(x, y, buttons.menu) then
-            actOnTable("menu")
-        elseif inRect(x, y, wonLayout().button) then
-            newGame()
-        end
-        return
-    end
-    for name, r in buttons do
-        if inRect(x, y, r) then
-            actOnTable(name)
-            return
-        end
-    end
-    if session.view.press(x, y) then
+    var name = rectIndexAt(session.view.layout.buttons, x, y)
+    if name <> nil then
+        actOnTable(name)
+    elseif wonShown() and inRect(x, y, wonLayout().button) then
+        newGame()
+    elseif not session.won and session.view.press(x, y) then
         pointerId = id
     end
 end
@@ -193,24 +200,26 @@ func updateCardGame(dt)
     advanceCardGame(dt)
 end
 
-## One frame of `dt` seconds. The picture is asked for before and after: the last one of a card that moves shows it in its place.
+## One frame of `dt` seconds. A picture is still asked for when the last card stops: it shows it in its place.
 func advanceCardGame(dt)
     var view = session.view
     if pointerId == nil and view.held <> nil then
         view.letGo()
     end
-    if #view.glides > 0 then
-        repaint()
-    end
+    var moving = #view.glides > 0
     view.update(dt)
-    if #view.glides > 0 then
+    if moving or #view.glides > 0 then
         repaint()
     end
     if session.screen == "game" and not session.won and moveCount() > 0 then
         var shown = math.floor(session.time)
         session.time += math.min(dt, LONGEST_FRAME)
-        if math.floor(session.time) <> shown then
+        var now = math.floor(session.time)
+        if now <> shown then
             repaint()
+            if now % KEEP_TIME == 0 then
+                saveSession()
+            end
         end
     end
 end

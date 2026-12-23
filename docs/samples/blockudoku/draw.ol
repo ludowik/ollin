@@ -185,7 +185,7 @@ end
 func drawGallery()
     sheetCompute()
     drawScreenTitle(tr("menuPieces"))
-    drawText("{len(pieces.shapes)} {tr("shapes")}, {tr("tapBack")}", CX, SIZE * 0.11, SIZE * 0.027, "center", "center", config.muted)
+    drawText("{len(pieces.shapes)} {tr("shapes")}, {tr("tapBack")}", CX, SIZE * 0.11 + safeTop(), SIZE * 0.027, "center", "center", config.muted)
     var sheet = game.sheet
     for item in sheet.items do
         drawShape(item.shape, sheet.ox + item.x, sheet.oy + item.y, sheet.u)

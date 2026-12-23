@@ -79,4 +79,6 @@ reset()
 loadBook(book)
 assert(gamesPlayed(book, 1) == 0, "no store, no scores")
 data.delete(KEY)
+assert(lesser(0, 5) == 5 and lesser(3, 5) == 3 and lesser(5, 3) == 3, "the lower of a record and a new value, 0 being none")
+
 print("scorebook ok")
