@@ -40,6 +40,7 @@ end
 func startCardGame(game)
     gfx.canvas(W, H, game.name)
     gfx.fitArea()
+    gfx.antialias(true, 2)      ## the default reach smears the thin letters
     gfx.noLoop()
     followPointers()
     usePatienceTexts(game.texts, game.key + ".language")

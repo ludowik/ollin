@@ -1044,6 +1044,36 @@ static int gfx_line(CallCtx& ctx) {
     return ctx.ret(Value{});
 }
 
+// The outline of a rounded rectangle, a band of `thick` WITHIN the rectangle as on the square-cornered
+// path, whose outer edge is the edge of the fill. raylib's DrawRectangleRoundedLinesEx is half a unit off,
+// and up to 1 thick it draws a line of one PIXEL of the screen: on a dense screen the fill shows outside it.
+static void draw_round_rect_stroke(Rectangle rec, float r, float thick, Color color, int segs) {
+    segs = std::max(4, segs);
+    float ri = std::max(0.0f, r - thick);
+    Vector2 outer[2];
+    Vector2 inner[2];
+    int n = 4 * (segs + 1);
+    for (int i = 0; i <= n; i++) {
+        int corner = i / (segs + 1) % 4;   // bottom right, bottom left, top left, top right
+        float a = ((float)corner + (float)(i % (segs + 1)) / segs) * 0.5f * PI;
+        bool right = corner == 0 || corner == 3;
+        bool bottom = corner < 2;
+        float ex = right ? rec.x + rec.width : rec.x;
+        float ey = bottom ? rec.y + rec.height : rec.y;
+        float sx = right ? -1.0f : 1.0f;
+        float sy = bottom ? -1.0f : 1.0f;
+        outer[1] = {ex + sx * r + r * cosf(a), ey + sy * r + r * sinf(a)};
+        float in = std::max(r, thick);
+        inner[1] = {ex + sx * in + ri * cosf(a), ey + sy * in + ri * sinf(a)};
+        if (i > 0) {
+            DrawTriangle(outer[0], inner[1], outer[1], color);
+            DrawTriangle(outer[0], inner[0], inner[1], color);
+        }
+        outer[0] = outer[1];
+        inner[0] = inner[1];
+    }
+}
+
 static int gfx_rect(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     if (argc < 4)
@@ -1076,22 +1106,8 @@ static int gfx_rect(CallCtx& ctx) {
             DrawRectangleRounded(rec, roundness, s_segments, s_fill_color);
         if (s_has_stroke) {
             StrokeWC s = stroke_params();
-            // raylib uses OPPOSITE conventions: DrawRectangleLinesEx draws the band INSIDE the
-            // rectangle, DrawRectangleRoundedLinesEx OUTSIDE it — its roundness<=0 case shows this, as
-            // it widens by lineThick before delegating. We therefore shrink by the thickness so the
-            // outline stays WITHIN the declared geometry, as on the square-cornered path. The radius
-            // follows: the inner band carries r minus the thickness, so a radius entirely eaten by the
-            // stroke gives back exactly the square rectangle.
-            float t = s.w;
-            float iw = (float)w - 2.0f * t;
-            float ih = (float)h - 2.0f * t;
-            if (iw > 0.0f && ih > 0.0f) {
-                float iside = (iw < ih) ? iw : ih;
-                float ir = (float)r - t;
-                float iround = (ir > 0.0f) ? 2.0f * ir / iside : 0.0f;
-                if (iround > 1.0f)
-                    iround = 1.0f;
-                DrawRectangleRoundedLinesEx({(float)x + t, (float)y + t, iw, ih}, iround, s_segments, t, s.c);
+            if ((float)side > 2.0f * s.w) {
+                draw_round_rect_stroke(rec, roundness * (float)side * 0.5f, s.w, s.c, s_segments);
             } else {
                 // A stroke thicker than half the shorter side covers the whole shape. The
                 // square-cornered path then fills it — measured: a 20x20 square with a 12 stroke lights

@@ -325,6 +325,13 @@ func scene_c()
     gfx.fill(Color(1, 0, 0))
     gfx.noStroke()
     gfx.rect(80, 60, 10, 10)
+    gfx.push()
+    gfx.translate(30, 60)
+    gfx.scale(3)                                  ## what a dense screen does: a unit is three pixels
+    gfx.stroke(Color(0, 0, 1), 1)
+    gfx.fill(Color(1, 0, 0))
+    gfx.rect(0, 0, 6, 6, 2)
+    gfx.pop()
     gfx.screenshot(SHOT_C)
 end
 
@@ -341,6 +348,10 @@ func check_c()
     assert(is(s, 38, 55, 0, 1, 0))
     assert(lit(s, 50, 59, 60, 61) > 8)
     assert(is(s, 85, 65, 1, 0, 0))
+    for x = 30, 32 do
+        assert(is(s, x, 69, 0, 0, 1) and is(s, x + 15, 69, 0, 0, 1), "a rounded outline of one unit covers it whole, from the edge of the fill")
+    end
+    assert(is(s, 33, 69, 1, 0, 0) and is(s, 44, 69, 1, 0, 0) and is(s, 29, 69, 0, 0, 0), "and nothing more")
     image.free(s)
 end
 

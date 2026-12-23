@@ -13,6 +13,6 @@ uniform sampler2D texture0;
 void main() {
     float distance = texture(texture0, fragTexCoord).a - 0.5;
     float width = max(length(vec2(dFdx(distance), dFdy(distance))), 0.0001);
-    float coverage = smoothstep(-width, width, distance);
+    float coverage = clamp(distance / width + 0.5, 0.0, 1.0);
     finalColor = vec4(fragColor.rgb, fragColor.a * coverage);
 }
