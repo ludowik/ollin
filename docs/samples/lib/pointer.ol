@@ -3,7 +3,8 @@
 ## releaseLostPointer in update(), and keeps `pointerId` itself: it sets it when it takes a pointer and clears it when that one lifts. A finger also
 ## emulates the mouse, and touch.count() tells the two apart (it is already counted when the mouse callback runs), so each gesture is
 ## followed by the path that knows about every finger. The callbacks are installed by a function and not declared here: `mouse` is nil
-## where there is no screen, and a test must be able to import this file. Imported with "../lib/pointer.ol".
+## where there is no screen, and a test must be able to import this file; for the same reason the game's functions are called and never named as
+## values, a value having to exist when the file is compiled. Imported with "../lib/pointer.ol".
 
 global pointerId = nil      ## the finger or the mouse that is down: `id` can be 0, which is why it is compared and never tested
 

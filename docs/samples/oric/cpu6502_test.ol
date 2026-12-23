@@ -237,7 +237,7 @@ check("and restores the carry", fC, 1)
 
 ## A JAM opcode halts a real processor: here it stops with an error that names the address.
 boot(0x0200, [0x02])
-check("a halting opcode is refused with its address", failure(func() step() end), "illegal opcode 02 at 0200")
+check("a halting opcode is refused with its address", failure(step), "illegal opcode 02 at 0200")
 
 ## The accumulator forms of the shifts work on A, a zero included (zero is false in Ollin: an `A or memory` would read the memory instead).
 for op in [0x0A, 0x4A, 0x2A, 0x6A] do

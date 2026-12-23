@@ -118,7 +118,7 @@ func nodeDetail(n)
     elseif k == "BinaryExpr" or k == "UnaryExpr" then
         return opSymbol(a.op)
     elseif k == "ChainedCompareExpr" then
-        return a.ops.map(func(c) return opSymbol(c) end).join(" ")
+        return a.ops.map(opSymbol).join(" ")
     elseif k == "CallExpr" then
         if a.callee == "" then
             return ""

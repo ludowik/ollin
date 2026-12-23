@@ -285,7 +285,7 @@ check("and goes away when it is released", (read8(0x300) >> 3) & 1, 0)
 boot("tapes/colours.tap")
 regPC = 0x0200
 mem[0x0201] = 0x02
-check("a halting opcode that is not a tape routine is refused with a tape in", failure(func() step() end), "illegal opcode 02 at 0200")
+check("a halting opcode that is not a tape routine is refused with a tape in", failure(step), "illegal opcode 02 at 0200")
 
 ## ── The fast paths ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 ## The machine skips the ROM's key-wait loop in bulk. It must be exact: the same session run with and without the skip ends in the same cycle, the
