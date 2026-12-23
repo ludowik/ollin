@@ -1212,8 +1212,12 @@ dispatch_loop:
         const Value& bv = R[B];
         const Value& cv = *operand;
         if (bv.is_integer() && cv.is_integer()) { // the hot path: int % int
-            if (cv.as_int() == 0)
-                throw std::runtime_error("runtime: modulo by zero");
+            if ((uint64_t)cv.as_int() + 1 <= 1) { // 0 or -1, in one test
+                if (cv.as_int() == 0)
+                    throw std::runtime_error("runtime: modulo by zero");
+                R[A] = Value((int64_t)0); // the processor faults on the smallest integer % -1
+                NEXT();
+            }
             R[A] = Value(bv.as_int() % cv.as_int());
             NEXT();
         }
@@ -1235,8 +1239,12 @@ dispatch_loop:
         const Value& bv = R[B];
         const Value& cv = R[C];
         if (bv.is_integer() && cv.is_integer()) {
-            if (cv.as_int() == 0)
-                throw std::runtime_error("runtime: division by zero");
+            if ((uint64_t)cv.as_int() + 1 <= 1) { // 0 or -1, in one test
+                if (cv.as_int() == 0)
+                    throw std::runtime_error("runtime: division by zero");
+                R[A] = Value((int64_t)(0 - (uint64_t)bv.as_int())); // wraps, where the processor's division faults
+                NEXT();
+            }
             int64_t q = bv.as_int() / cv.as_int();
             // floor division: adjust if signs differ and there is a remainder
             if ((bv.as_int() ^ cv.as_int()) < 0 && q * cv.as_int() != bv.as_int())

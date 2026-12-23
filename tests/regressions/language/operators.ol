@@ -178,6 +178,11 @@ func cxOne()
 end
 assert(0 < cxOne() < 3 and not (1 < cxOne() < 3))
 
+## the smallest integer divided by -1 wraps, as every int64 overflow does, and leaves no remainder
+var smallest = -9223372036854775807 - 1
+var minusOne = -1
+assert(smallest // minusOne == smallest and smallest % minusOne == 0 and smallest % -1 == 0)
+assert(7 // minusOne == -7 and 7 % minusOne == 0 and -7 % 2 == -1)
 ## float remainder and float floor division keep the sign rules of their integer forms
 assert(5.5 % 2 == 1.5 and -5.5 % 2 == -1.5)
 assert(5.5 // 2 == 2 and -5.5 // 2 == -3)
