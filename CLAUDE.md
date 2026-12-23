@@ -40,6 +40,10 @@ recompile et l'impose.
 l'historique, ni de séparateur décoratif. L'en-tête d'un exemple tient en une phrase, plus l'idée qui le distingue ;
 `description` et `controls` vont dans `docs/samples/index.json`, les longs récits dans un `README.md` du dossier.
 
+**Contenus empruntés** (modèle, image, ROM). Un script de `tools/` rejoue la provenance et porte la licence, lue AVANT de
+prendre le fichier. `dragon.glb` et `helmet.glb` interdisent l'usage commercial ; les ROMs et les images de `frog` sont
+gardées pour l'usage personnel de l'utilisateur.
+
 ## Commandes
 
 | But | Commande |
@@ -189,6 +193,7 @@ Chacun a coûté un bug réel. `/code-review` vérifie cette liste.
 - **Consoles Linux (GLES)** : `GLES=1 bash tools/native-gfx.sh` ; lier avec `-static-libstdc++ -static-libgcc`.
 
 ### Application web
+- **Accueil** : une tuile LANCE le programme, elle n'ouvre pas l'éditeur (choix de l'utilisateur).
 - **`cleanup()`** retire tout écouteur global et met la boucle en pause.
 - **Les modules de `docs/lib/` ne s'importent jamais statiquement entre eux** : `import('…?v=' + version)`, contre le cache.
 - **État global de la page** (manifeste, titre, icône) : le défaire si la vue est remplacée pendant son démarrage.
@@ -210,26 +215,11 @@ Chacun a coûté un bug réel. `/code-review` vérifie cette liste.
 - Un rappel d'entrée déclaré deux fois : le dernier l'emporte en silence. Les garder dans le fichier d'entrée. Même effet
   pour deux fonctions de même nom dans des fichiers importés.
 
-## Décisions de l'utilisateur
-
-À ne pas rouvrir :
-- **Accueil** : une tuile LANCE le programme ; un nouveau lancement rouvre la dernière vue visitée.
-- **Kiosque (`#/play`)** : exemples du dépôt seulement ; quitter le plein écran met en pause et ramène à l'écran de lancement.
-- **Zone d'affichage** : donnée en entier, sans marge pour l'encoche ; le programme lit `window.safeTop`, `safeBottom`…
-- **Orientation** : celle du départ est gardée, sauf `gfx.fitArea()` ; le canvas n'est jamais tourné.
-- **Vignette d'un projet** : prise quoi que montre l'image, puis conservée ; seul « Capture » la remplace.
-- **Supprimer un projet** supprime aussi sa copie GitHub, par défaut.
-- **`gfx.stats`** : n'apparaît que si le débit tombe 5 % sous celui de l'écran ou si la mémoire croît de moitié.
-- **`ui`** est indépendante du viewport ; une valeur saisie n'est écrite qu'à la validation.
-- **`tween`** n'arrondit jamais. **`gfx.noLoop()`** ne suspend que `draw()`. Les rappels de `mouse` ne sont pas filtrés au toucher.
-- **`https`** : navigateur d'abord, le natif répond `"unsupported"`. **`file.read`** n'a pas de plafond de taille.
-- **Émulateurs** : choisir un programme reprend sa dernière sauvegarde.
-- **Contenus empruntés** : un script de `tools/` rejoue la provenance et porte la licence. `dragon.glb` et `helmet.glb`
-  interdisent l'usage commercial ; les ROMs et les images de `frog` sont gardées pour l'usage personnel de l'utilisateur.
-
 ## Entretien de ce fichier
 
-Une ligne n'entre ici que si, sans elle, une session future prendrait une mauvaise décision : une règle, une décision de
-l'utilisateur, un piège invisible, un résultat négatif. **Une à trois lignes par entrée.** L'explication va en commentaire
-à côté du code, la mesure dans le message de commit, le détail d'un exemple dans son dossier. Retirer ce qui est périmé.
+Une ligne n'entre ici que si, sans elle, une session future prendrait une mauvaise décision : une règle, un piège
+invisible, un résultat négatif. **Une à trois lignes par entrée.** Le comportement de l'application, du playground, d'un
+module ou d'un exemple n'y est PAS documenté, même quand l'utilisateur l'a choisi : ce choix s'écrit en commentaire à
+côté du code qui l'applique. L'explication va elle aussi à côté du code, la mesure dans le message de commit, le détail
+d'un exemple dans son dossier. Retirer ce qui est périmé.
 La version longue d'avant le 23/12/2026, avec ses mesures, se lit par `git show a39ef32f:CLAUDE.md`.
