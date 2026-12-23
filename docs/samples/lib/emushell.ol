@@ -413,8 +413,10 @@ func drawProblem(title)
     label("press return or touch the screen for the menu", CX, 280, 14, palette.GRAY, "center")
 end
 
-## The message of `showNotice`, over the picture, from `y`.
-func drawNotice(y)
+## What every machine shows over its picture: the speed when the machine does not keep up, at the top right (left of the `taken` pixels
+## that buttons may have there), and the message of `showNotice`, from `y`.
+func drawOverPicture(y, taken = 0)
+    drawSpeed(W - 4 - taken)
     if elapsedTime < noticeUntil then
         labelOnGround(notice, CX, y + 14, 15, Color(1, 0.8, 0.2), "center")
     end

@@ -137,8 +137,7 @@ func draw()
         drawSprites(x, y, s)
     end
     drawPad()
-    drawSpeed(W - 4)
-    drawNotice(y)
+    drawOverPicture(y)
     if not touchSeen and elapsedTime < 8 then
         label("arrows move, space and z fire, x is the other button, 0-9 the keypad (* and # typed); tab is the menu", CX, H - 16, 13, Color(1, 0.5), "center")
     end

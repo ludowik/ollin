@@ -196,8 +196,7 @@ func draw()
         label("PAUSED", x + w / 2, y + h / 2, 22, Color(1, 1, 1, 0.85), "center")
     end
     drawPad()
-    drawSpeed(W - 4)
-    drawNotice(y)
+    drawOverPicture(y)
     if not touchSeen and elapsedTime < 8 then
         label("arrows move, c is A, x is B, return is start, backspace is select; tab is the menu", CX, H - 32, 13, Color(1, 0.5), "center")
         label("p pauses, r starts over, f held goes fast, F8 keeps a snapshot, F9 goes back to it", CX, H - 14, 13, Color(1, 0.5), "center")

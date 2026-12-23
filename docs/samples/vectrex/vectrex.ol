@@ -201,8 +201,10 @@ func draw()
     if running() then
         drawBeam()
         drawPad()
-        drawSpeed(touchSeen and W - safeRight() - 84 - 144 or W - 4)
         if touchSeen then
+            ## Under the buttons, which take half the width of a phone.
+            var x, y, w, h = touchButtonRect(#TOUCH_BUTTONS)
+            drawOverPicture(y + h, W - x)
             for n = 1, #TOUCH_BUTTONS do
                 var x, y, w, h = touchButtonRect(n)
                 gfx.strokeSize(1)
@@ -212,8 +214,12 @@ func draw()
                 gfx.noStroke()
                 label(TOUCH_BUTTONS[n], x + w / 2, y + h / 2, 14, Color(0.75), "center")
             end
-        elseif elapsedTime < 8 then
-            label("arrows and A S D F, or touch the screen; M is the menu", CX, H - 16, 13, Color(1, 0.5), "center")
+        else
+            var left, top = screenRect()
+            drawOverPicture(top)
+            if elapsedTime < 8 then
+                label("arrows and A S D F, or touch the screen; M is the menu", CX, H - 16, 13, Color(1, 0.5), "center")
+            end
         end
         return
     end
