@@ -1789,25 +1789,17 @@ void Compiler::visit(const CallExpr& e) {
     int argc = (int)e.args.size();
     compile_consecutive(call_base, e.args);
 
-    // Every call goes through CALL_DYN; builtins are T_BUILTIN globals.
-    {
-        int func_reg = alloc_reg();
-        {
-            if (callee_reg >= 0) {
-                func_reg = callee_reg;
-                reg_top_--;
-            } else {
-                int uv = resolve_upvalue(e.callee);
-                if (uv >= 0) {
-                    chunk.emit(make_abc(Op::GET_UPVAL, func_reg, uv, 0));
-                } else {
-                    chunk.emit(make_abx(Op::LOAD_GLOBAL, func_reg, chunk.add_identifier(e.callee)));
-                }
-            }
-        }
-        chunk.emit(make_abc(Op::CALL_DYN, call_base, func_reg, argc));
-        last_reg_ = call_base;
+    // Every call goes through CALL_DYN; builtins are T_BUILTIN globals. A local is called from its own register, but one
+    // is reserved all the same: without arguments it is call_base, where the result lands, which the frame must count.
+    int func_reg = alloc_reg();
+    if (callee_reg >= 0) {
+        func_reg = callee_reg;
+        reg_top_--;
+    } else {
+        emit_callee_value(e.callee, func_reg);
     }
+    chunk.emit(make_abc(Op::CALL_DYN, call_base, func_reg, argc));
+    last_reg_ = call_base;
 }
 
 void Compiler::visit(const ExprCallExpr& e) {
