@@ -841,6 +841,18 @@ case 10
     inSeen = "ten"
 end
 assert(inSeen == "ten")
+## A call above the declaration is a call to a name not defined yet, whether the body could be inlined or not.
+var inEarly = ""
+try
+    inLate(1)
+catch e
+    inEarly = e
+end
+assert(inEarly == "undefined: inLate")
+func inLate(a)
+    return a + 1
+end
+assert(inLate(1) == 2)
 ## A recursive body is inlined once at the call; the call inside it stays a call.
 func inFact(n)
     return n <= 1 and 1 or n * inFact(n - 1)

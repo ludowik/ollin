@@ -2300,6 +2300,9 @@ bool Compiler::bound_at_site(const std::string& name) const {
 const Compiler::InlineFn* Compiler::inline_target(const CallExpr& e) const {
     if (inlinable_.empty() || e.optional)
         return nullptr;
+    // A call compiled before the declaration may run before it too, and must then fail as a call does: `undefined`.
+    if (func_table.count(e.callee) == 0)
+        return nullptr;
     auto it = inlinable_.find(e.callee);
     if (it == inlinable_.end())
         return nullptr;
