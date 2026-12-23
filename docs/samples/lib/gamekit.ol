@@ -73,10 +73,11 @@ end
 func labelOnGround(str, x, y, size, col, h)
     gfx.push()
     gfx.fontSize(size)
-    var w = gfx.measureText(str) + 12
+    var w = gfx.measureText(str)
+    var left = h == "center" and x - w / 2 or x - w
     gfx.noStroke()
     gfx.fill(Color(0, 0, 0, 0.8))
-    gfx.rect(h == "center" and x - w / 2 or x - w + 6, y - size / 2 - 3.5, w, size + 7)
+    gfx.rect(left - 6, y - size / 2 - 3.5, w + 12, size + 7)
     gfx.pop()
     label(str, x, y, size, col, h)
 end

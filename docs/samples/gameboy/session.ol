@@ -18,6 +18,11 @@ func saveKey()
     return "save " + saveName
 end
 
+## What the game saved in the cartridge, or nil when the store holds nothing that can be trusted.
+func keptSave()
+    return trusted(data.get(saveKey()), cartSavedValid)
+end
+
 ## The console is switched on with the cartridge `cart` (the bytes of its file) called `name`: what its RAM kept last time is put back.
 func powerOn(cart, name)
     flushRam()
@@ -29,7 +34,7 @@ func powerOn(cart, name)
     renderBlank()
     quickOpen(name)
     if cartBattery then
-        var saved = trusted(data.get(saveKey()), cartSavedValid)
+        var saved = keptSave()
         if saved <> nil then
             cartRestoreSaved(saved)
         end
@@ -86,12 +91,13 @@ func savedSinceQuick()
     if not cartBattery or not hasQuick() then
         return false
     end
-    var saved = trusted(data.get(saveKey()), cartSavedValid)
+    var saved = keptSave()
     if saved == nil then
         return false
     end
+    var ram = quick.cart.ram
     for i, v in saved.ram do
-        if v <> quick.cart.ram[i] then
+        if v <> ram[i] then
             return true
         end
     end

@@ -196,6 +196,18 @@ func drawBeam()
     ghostsKeep()
 end
 
+func drawTouchButtons()
+    gfx.strokeSize(1)
+    for n, name in TOUCH_BUTTONS do
+        var x, y, w, h = touchButtonRect(n)
+        gfx.fill(Color(0.08))
+        gfx.stroke(Color(0.5))
+        gfx.rect(x, y, w, h, 8)
+        gfx.noStroke()
+        label(name, x + w / 2, y + h / 2, 14, Color(0.75), "center")
+    end
+end
+
 func draw()
     gfx.clear(palette.BLACK)
     if running() then
@@ -205,15 +217,7 @@ func draw()
             ## Under the buttons, which take half the width of a phone.
             var x, y, w, h = touchButtonRect(#TOUCH_BUTTONS)
             drawOverPicture(y + h, W - x)
-            for n = 1, #TOUCH_BUTTONS do
-                var x, y, w, h = touchButtonRect(n)
-                gfx.strokeSize(1)
-                gfx.fill(Color(0.08))
-                gfx.stroke(Color(0.5))
-                gfx.rect(x, y, w, h, 8)
-                gfx.noStroke()
-                label(TOUCH_BUTTONS[n], x + w / 2, y + h / 2, 14, Color(0.75), "center")
-            end
+            drawTouchButtons()
         else
             var left, top = screenRect()
             drawOverPicture(top)

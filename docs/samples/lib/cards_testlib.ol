@@ -6,12 +6,11 @@ const RANK_LETTERS = "A23456789TJQK"
 const SUIT_LETTERS = "CDHS"
 
 func letterIndex(letters, letter)
-    for i, c in letters do
-        if c == letter then
-            return i
-        end
+    var i = letters.find(letter)
+    if letter == "" or i == nil then
+        throw "no card is written with '{letter}'"
     end
-    throw "no card is written with " + letter
+    return i
 end
 
 ## The cards of a text such as "JD 2D 9H", in its order; an empty text has none.
