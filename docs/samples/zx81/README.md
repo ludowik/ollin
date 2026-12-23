@@ -1,6 +1,6 @@
 # Sinclair ZX81
 
-A ZX81 with 1, 16, 32 or 48 KB of RAM (16 by default) written entirely in Ollin, running the machine's own 8 KB ROM. The files:
+A ZX81 with 1, 16, 32 or 48 KB of RAM (16 by default) written entirely in Ollin, running the machine's own 8 KB ROM (`zx81.rom`, the second edition). The files:
 
 - `../lib/z80.ol`: the Z80, complete: the main page and the CB, DD, FD, ED, DDCB and FDCB pages, the undocumented opcodes and flag bits (3 and 5), the
   hidden MEMPTR register and the Q latch that some flags depend on, the block instructions with their repeat-time flags, DAA, the three interrupt modes,
@@ -49,10 +49,6 @@ and the choice is kept for the next time (the `data` module). It is read when th
   looks for RAM up to 8000 only, so BASIC's RAMTOP stays there (a pack does not extend the BASIC program, it is for the program that uses it). Above the 32 KB
   pack there is nothing: a read gives FF and a write is lost.
 
-## The ROM
-
-`zx81.rom` is the 8 KB ROM of the ZX81 (the second edition, 1981).
-
 ## The tapes
 
 A program menu starts the BASIC prompt or one of the `.P` files of `programs/` and `games/`, which the machine loads with the ROM's own `LOAD ""`. A `.P` file is the
@@ -75,7 +71,7 @@ HELLO                                   SQUARES                PLOT
 50 NEXT I                                                      50 NEXT I
 ```
 
-The tapes of `games/` are not ours: `games/README.md` says what they are and where they come from.
+The tapes of `games/` are not ours: `games/README.md` describes them.
 
 ## The keyboard
 

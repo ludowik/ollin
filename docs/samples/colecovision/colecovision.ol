@@ -40,7 +40,7 @@ func startProgram(i)
     end)
 end
 
-## F9: the snapshot is put back, and with it whether the BIOS is still on its title.
+## F9, and the start of a cartridge that has a snapshot: the snapshot is put back, and with it whether the BIOS is still on its title.
 func goBack()
     if not quickLoad() then
         return false

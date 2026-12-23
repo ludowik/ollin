@@ -9,17 +9,11 @@ envelope on the sound chip (registers 0, 1, 7, 8, 11 and 12); the sound was not 
 
 ## The games added later
 
-They load through the ROM's own routines and come up to their first screen (`oric_test.ol` checks it); **none was played**.
+`3d_fongus.tap` (3D Fongus), `diamant_ile_maudite.tap` (Le Diamant de l'Ile Maudite) and `manic_miner.tap` (Manic Miner) load through the ROM's own routines and
+come up to their first screen (`oric_test.ol` checks it); **none was played**.
 
-| File | Game |
-|---|---|
-| `3d_fongus.tap` | 3D Fongus |
-| `diamant_ile_maudite.tap` | Le Diamant de l'Ile Maudite, its three tapes put end to end |
-| `manic_miner.tap` | Manic Miner |
-
-- A .tap file is the files one after the other, so the three parts of the Diamant make one tape. Its first file is a short routine of machine code, not BASIC, which is why `oric_test.ol` treats it apart. The game says
-  "Press ESC to play, unless you have saved a game on tape in the second part" (in French) and goes on to ask for a saved game if no key comes: **press ESC when that line is on the screen.** The
-  alternate dump of the second part (marked `[a]`) was not used.
-- 3D Fongus has a second dump marked `[a]` (same size), not used; there is also a disk version, which this emulator cannot read (it has no disk).
+- A .tap file is the files one after the other, so the three tapes of the Diamant, put end to end, make one. Its first file is a short routine of machine code, not BASIC, which is why `oric_test.ol` treats it apart. The game says
+  "Press ESC to play, unless you have saved a game on tape in the second part" (in French) and goes on to ask for a saved game if no key comes: **press ESC when that line is on the screen.**
+- 3D Fongus also has a disk version, which this emulator cannot read (it has no disk).
 - Manic Miner: the version of the Oric site (Software Projects, adapted for the Telestrat) is not in the TOSEC set and its page asks for a login to download, so it was not taken; the conversion here
   waits for "any key" at its title.

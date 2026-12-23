@@ -13,7 +13,7 @@ A Game Boy (the original, DMG) written entirely in Ollin: the processor, the pic
 - `video.ol`: the picture on the host's screen: the shades of `lcd` drawn into an image as runs of one shade.
 - `boot.ol`: the boot picture and its chime.
 - `touchpad.ol`: the controls on a touch screen, several fingers at once.
-- `programs.ol` and `library.ol`: the menu. `library.ol` is written by `tools/fetch_gameboy.py` and is not edited; `games/README.md` says where the cartridges come from.
+- `programs.ol` and `library.ol`: the menu. `library.ol` is written by `tools/fetch_gameboy.py` and is not edited; `games/README.md` describes the choice of cartridges.
 - `gameboy.ol`: the screen, the keys, the menu and the sound output (`../lib/emushell.ol`, shared with the other emulators).
 - `testroms/`: the test ROMs the emulator is checked against (`tools/fetch_gameboy_tests.py` fetched them; below), and the `*_test.ol` files that run them.
 

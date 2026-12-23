@@ -6,15 +6,13 @@
 Run BY HAND, not by the build: the .glb is committed. Nothing is downloaded either — the dataset
 itself lives below, which is the whole point.
 
-What this is: the Utah teapot, the emblematic test model of computer graphics. It is not a mesh but 32 bicubic Bezier patches over 290 control
-points (28 in the original model, which had no bottom). They are reproduced here as
-literal data rather than fetched, so the model is REBUILDABLE at any resolution and depends on no
-host — which matters here, every site publishing the .bpt files being unreachable from this build
-environment.
-
-The tabulation completes the mirror-symmetric patches that a well-known listing omits. Credits: docs/THIRD_PARTY.md.
-They were parsed, not retyped, and checked on reading: 32 patches
-of 4x4 indices, 290 points, highest index 289.
+What this is: the Utah teapot, the emblematic test model of computer graphics. It is not a mesh but
+32 bicubic Bezier patches over 290 control points (28 in the original model, which had no bottom).
+They are reproduced here as literal data rather than fetched, so the model is REBUILDABLE at any
+resolution and depends on no host, every site publishing the .bpt files being unreachable from this
+build environment. The figures complete the mirror-symmetric patches that a well-known listing
+omits; they were parsed, not retyped, and checked on reading: 32 patches of 4x4 indices, 290 points,
+highest index 289. Credits: docs/THIRD_PARTY.md.
 
 The source data is Z-up with the teapot standing along +Z; the model is turned to Y-up, centred on
 its bounding box and scaled to a fixed height, so the example frames it like the others. Normals

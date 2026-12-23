@@ -41,7 +41,8 @@ func startProgram(i)
     end)
 end
 
-## The cartridge that is in goes through power-on again, as when it was chosen: what it kept in its RAM is kept, the rest begins anew.
+## The cartridge that is in goes through power-on again: what it kept in its RAM is kept, the rest begins anew. Not the shell's startEntry, which would go
+## back to the snapshot.
 func restart()
     startProgram(choice)
     showNotice("started over")
@@ -75,7 +76,7 @@ func programButton(name)
     end
 end
 
-## F9: the snapshot is put back.
+## F9, and the start of a cartridge that has a snapshot: the snapshot is put back.
 func goBack()
     if not quickLoad() then
         return false

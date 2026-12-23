@@ -8,29 +8,19 @@ Run BY HAND, not by the build: its results are committed, and it needs the netwo
 Source: the archive.org item `ef_coleco_no-intro_2024-03-17` ("Coleco - ColecoVision (No-Intro 2024-03-17)"), a set of one zip per ROM. The BIOS
 is the one entry `[BIOS] ColecoVision (USA, Europe)`, every other zip is a cartridge. Credits: docs/THIRD_PARTY.md.
 
-What is checked: that each zip arrived whole, that it holds exactly one file of at most 64 KB, and the size of the BIOS.
-The files are only read as bytes and never run. File names are made of lower-case letters, digits and dashes (the web app finds the files a program
-names by a pattern that stops at a space or a quote), from the No-Intro name, which tells the region and the state of the dump: `zaxxon-usa-europe.col`.
+What is checked: that each zip arrived whole and that it holds exactly one file of at most 64 KB. The files are only read as bytes and never run. A file
+is named after its No-Intro name (tools/nointro.py), which tells the region and the state of the dump: `zaxxon-usa-europe.col`.
 """
-import hashlib
-import io
-import json
 import os
 import re
 import sys
-import urllib.parse
-import urllib.request
-import zipfile
-from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import nointro
 from sample_paths import sample_path
 
 ITEM = "ef_coleco_no-intro_2024-03-17"
-BASE = "https://archive.org/download/" + ITEM + "/"
-META = "https://archive.org/metadata/" + ITEM
 BIOS_ENTRY = "[BIOS] ColecoVision (USA, Europe).zip"
-BIOS_BYTES = 8192
 MAX_ROM = 64 * 1024
 
 REGION_TAGS = {"USA", "Europe", "USA, Europe", "Canada", "Brazil", "Taiwan"}
@@ -38,23 +28,6 @@ LANG_TAG = re.compile(r"^(En|Fr|De|Es|It)([,-][A-Za-z-]+)*$")
 TESTS = {"ColecoVision Monitor Test", "Final Test Cartridge", "Super Controller Tester"}
 
 GROUPS = ["Games", "Prototypes and betas", "Demos and programs", "Unlicensed", "Tests"]
-
-
-def fetch(url):
-    with urllib.request.urlopen(url, timeout=120) as r:
-        return r.read()
-
-
-def split_name(name):
-    """'Zaxxon (USA, Europe)' -> ('Zaxxon', ['USA, Europe'])."""
-    m = re.match(r"^(.*?)((?: \([^)]*\))*)$", name)
-    title = m.group(1)
-    tags = re.findall(r"\(([^)]*)\)", m.group(2))
-    return title, tags
-
-
-def slug(name):
-    return re.sub(r"[^a-z0-9]+", "-", name.lower().replace("&", " and ")).strip("-")
 
 
 def group_of(title, tags):
@@ -75,37 +48,18 @@ def plain(tags):
 
 
 def main():
-    meta = json.loads(fetch(META))
-    zips = {f["name"]: f for f in meta["files"] if f["name"].endswith(".zip")}
-    names = sorted(zips)
-    print(len(names), "zips in the item")
-
-    def get(name):
-        data = fetch(BASE + urllib.parse.quote(name))
-        want = zips[name].get("sha1")
-        if hashlib.sha1(data).hexdigest() != want:
-            raise SystemExit("SHA-1 of " + name + " is not the one archive.org lists")
-        zf = zipfile.ZipFile(io.BytesIO(data))
-        infos = zf.infolist()
-        if len(infos) != 1 or infos[0].file_size > MAX_ROM or infos[0].file_size == 0:
-            raise SystemExit(name + " does not hold exactly one small file")
-        return name, zf.read(infos[0])
-
-    with ThreadPoolExecutor(8) as pool:
-        got = dict(pool.map(get, names))
-
+    zips = nointro.item_zips(ITEM)
+    print(len(zips), "zips in the item")
+    got = nointro.fetch_roms(ITEM, zips, sorted(zips), MAX_ROM)
     bios = got.pop(BIOS_ENTRY)
-    if len(bios) != BIOS_BYTES:
-        raise SystemExit("the BIOS does not have the size of the ColecoVision's")
-    os.makedirs(sample_path("games", "colecovision"), exist_ok=True)
     with open(sample_path("bios.rom", "colecovision"), "wb") as f:
         f.write(bios)
 
     rows = []
-    for zname, data in got.items():
+    for zname, rom in got.items():
         name = zname[:-4]
-        title, tags = split_name(name)
-        rows.append({"name": name, "title": title, "tags": tags, "data": data, "group": group_of(title, tags)})
+        title, tags = nointro.split_name(name)
+        rows.append({"name": name, "title": title, "tags": tags, "rom": rom, "group": group_of(title, tags)})
 
     # The label: the title, then the tags that tell one dump from another. A title that would still be twice keeps its whole name.
     for r in rows:
@@ -118,26 +72,8 @@ def main():
             for r in rs:
                 r["label"] = r["name"]
     for r in rows:
-        r["file"] = "games/" + slug(r["name"]) + ".col"
-    files = [r["file"] for r in rows]
-    if len(set(files)) != len(files):
-        raise SystemExit("two ROMs would have the same file name")
-
-    for r in rows:
-        with open(sample_path(r["file"], "colecovision"), "wb") as f:
-            f.write(r["data"])
-
-    rows.sort(key=lambda r: (GROUPS.index(r["group"]), r["label"].lower()))
-    lines = []
-    for r in rows:
-        lines.append("    [%s, %s, %s]" % (json.dumps(r["label"]), json.dumps(r["file"]), json.dumps(r["group"])))
-    out = (
-        "## The cartridges of the No-Intro set, as the menu lists them: [label, file, group]. Written by tools/fetch_colecovision.py: do not edit it by hand.\n"
-        "## Credits and sources: docs/THIRD_PARTY.md.\n\n"
-        "const LIBRARY = [\n" + ",\n".join(lines) + "\n]\n"
-    )
-    with open(sample_path("library.ol", "colecovision"), "w") as f:
-        f.write(out)
+        r["file"] = "games/" + nointro.slug(r["name"]) + ".col"
+    nointro.write_library("colecovision", rows, GROUPS, "The cartridges of the No-Intro set, as the menu lists them: [label, file, group].")
     print("wrote the BIOS,", len(rows), "cartridges and library.ol")
 
 

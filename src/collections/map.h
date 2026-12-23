@@ -186,10 +186,8 @@ struct MapPool {
         pool.store_or_delete(m);
     }
 };
-// A namespace-scope inline variable, not a function-local static: the latter carries a
-// thread-safe initialization guard checked on EVERY call, measured to bloat a hot accessor's
-// code and slow it down when inlined into a path used regardless of whether pooling is ever
-// exercised (see the same fix and its measurement on upvalue_pool(), closure.h).
+// A namespace-scope inline variable, not a function-local static: no guard to check at each call (cf. upvalue_pool(),
+// closure.h).
 inline MapPool s_map_pool;
 inline MapPool& map_pool() {
     return s_map_pool;

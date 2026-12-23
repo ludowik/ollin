@@ -25,6 +25,7 @@ import zipfile
 import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from nointro import slug
 from sample_paths import sample_path
 
 OUT = sample_path("testroms", "gameboy")
@@ -43,15 +44,6 @@ MEALYBUG_PNG = RAW + "mattcurrie/mealybug-tearoom-tests/master/expected/DMG-blob
 def fetch(url):
     with urllib.request.urlopen(urllib.parse.quote(url, safe=":/"), timeout=120) as r:
         return r.read()
-
-
-def slug(name):
-    out = ""
-    for c in name.lower():
-        out += c if c.isalnum() else "-"
-    while "--" in out:
-        out = out.replace("--", "-")
-    return out.strip("-")
 
 
 def write(name, data):
@@ -165,4 +157,5 @@ def main():
             write("mealybug-" + slug(base) + ".bin", shades)
 
 
-main()
+if __name__ == "__main__":
+    main()

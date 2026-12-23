@@ -8,13 +8,11 @@ title looks at the keyboard between its notes) brings the first cavern, Central 
 
 ## The games added later
 
-Each is a .TAP file made of whole blocks, a BASIC loader first, which the ROM's own LOAD reads to its end (`spectrum_test.ol` checks that, and that no tape error is left on the screen). They were
+`jetsetwilly.tap`, `brucelee.tap`, `cauldron.tap` and `lordsofmidnight.tap` are .TAP files made of whole blocks, a BASIC loader first, which the ROM's own LOAD reads to their end (`spectrum_test.ol` checks that, and that no tape error is left on the screen). They were
 started from the menu and looked at as far as their first screen (the title, the menu), in the browser; **none was played**.
-
-`jetsetwilly.tap`, `brucelee.tap`, `cauldron.tap` and `lordsofmidnight.tap`.
 
 Jet Set Willy asks, once loaded, for a code from the code sheet that came with the game (its copy protection); that is the game's own, and the emulator does nothing about it.
 Bruce Lee's menu is chosen with the letters A, B and C, and Enter begins; The Lords of Midnight and Cauldron come up with their title.
 
-**Games that were asked for and are not here.** Jetpac, Knight Lore and Sabre Wulf (Ultimate Play the Game): the pages of the archive for them hold the pictures and the notes, and no tape (the games were
-withdrawn from the archive); the tape was not looked for anywhere else. Elite (Firebird) is there only as a .TZX file, which this emulator does not read, and its loader is not the ROM's.
+**Games that were asked for and are not here.** Jetpac, Knight Lore and Sabre Wulf (Ultimate Play the Game): the pages of World of Spectrum for them hold the pictures and the notes, and no tape (the games were
+withdrawn from it); the tape was not looked for anywhere else. Elite (Firebird) is there only as a .TZX file, which this emulator does not read, and its loader is not the ROM's.

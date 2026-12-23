@@ -1,6 +1,6 @@
 ## The programs the console can start: the cartridges of library.ol (a choice of the No-Intro set, written by tools/fetch_gameboy.py), and, last, the setting that turns the
 ## boot picture on and off. A cartridge is a file of games/, read when it is chosen (the page fetches it then: the names are in the library, not written out in the code).
-## games/README.md says where they come from.
+## games/README.md describes them; credits: docs/THIRD_PARTY.md.
 
 import "library.ol"
 import "../lib/choices.ol"

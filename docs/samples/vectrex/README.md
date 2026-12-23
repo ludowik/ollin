@@ -5,13 +5,9 @@ A Vectrex console written entirely in Ollin. So far: the memory bus (`bus.ol`), 
 joystick 1, A S D F its four buttons) and the touch screen (`touchpad.ol`: an analogue stick on the left half, four buttons at the
 bottom right; they appear at the first touch, and a keyboard axis wins over the stick). The chip's samples go to the engine's `sound.stream`; a menu (`cartridges.ol`) starts either the console's built-in game, Mine Storm, or a cartridge from a short list.
 
-## The system ROM
-
-`bios.bin` is the console's 8 KB system ROM (it holds Mine Storm).
-
 ## The cartridge
 
-The menu lists Mine Storm (what the system ROM runs with nothing in the slot) and every file of the `CARTRIDGES` list of `cartridges.ol` that is there. To
+The menu lists Mine Storm (what the system ROM, `bios.bin`, 8 KB, runs with nothing in the slot) and every file of the `CARTRIDGES` list of `cartridges.ol` that is there. To
 add a cartridge of your own (32 KB at most, no banking), put its `.bin` file beside the program, in the browser as a resource of the project, and add a line to that
 list. M (or the MENU button that shows once the screen has been touched) goes back to the menu.
 
@@ -196,5 +192,3 @@ time of a run is mostly not the processor's: of a run of the system ROM and Vexp
 
 Five commercial cartridges: `berzerk.bin`, `scramble.bin`, `startrek.bin`, `webwars.bin` and `narzod.bin` (Fortress of Narzod). Each is a dump of the cartridge's ROM, 4 or 8 KB, which begins with the copyright line `g GCE` that the system ROM reads (`cartridges_test.ol` checks it). They were started from the menu and
 looked at in the browser, each on its first screen with the game drawn and moving; **none was played through**.
-
-Mine Storm, the built-in game, is the system ROM's own and needs no cartridge.

@@ -41,8 +41,11 @@ func quickForget()
     end
 end
 
-## A program is started: its snapshot is the one in the store under its own name (none yet is nothing).
+## A program is started: its snapshot is the one in the store under its own name (none yet is nothing). The same program again keeps the one in memory, which
+## is what the store holds: reading and checking it takes longer than an image.
 func quickOpen(name)
-    quick = nil
+    if name <> quickName then
+        quick = nil
+    end
     quickName = name
 end

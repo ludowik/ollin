@@ -20,4 +20,4 @@ They load and come up to their first screen (`zx81_test.ol` checks it); **neithe
 Mazogs was saved to run by itself and starts as soon as it is loaded (its picture comes up with the text "A MAZE ADVENTURE GAME"); Flight Simulation was not, so the menu types RUN after the LOAD, as for 3D
 Monster Maze, and its title screen asks whether to do just the final approach (Y or N).
 
-**Rath of Kong** was asked for and is not here: the archive has no game of that name (the only game of that kind in its folders, `k/KONG.ZIP`, is *Crazy Kong*, a different program, which was not taken).
+**Rath of Kong** was asked for and is not here: www.zx81.nl has no game of that name (the only one of that kind there, `KONG.ZIP`, is *Crazy Kong*, a different program, which was not taken).

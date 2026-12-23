@@ -1,7 +1,7 @@
 ## The Earth seen from space: a globe turning on its tilted axis, lit by the Sun, with its clouds, the
-## glow of its atmosphere and a sky of stars. The continents are the real ones (earth_day.jpg, NASA's
-## Blue Marble) and so are the clouds, a snapshot of a real cloud cover, and the lights of the cities
-## that come on over the night side — see tools/convert_earth_textures.py for where they come from.
+## glow of its atmosphere and a sky of stars. The continents are the real ones (earth_day.jpg) and
+## so are the clouds, a snapshot of a real cloud cover, and the lights of the cities that come on over
+## the night side; tools/convert_earth_textures.py makes the pictures, docs/THIRD_PARTY.md credits them.
 ## Where the Sun stands is computed from the astronomy of the real Earth (astro.ol), so the day, the
 ## night and the seasons are the right ones for the date shown. The pictures are what is fixed: the snow
 ## is the snow of a northern winter, and the clouds do not move with the weather.

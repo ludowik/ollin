@@ -144,9 +144,8 @@ struct ArrayIteratorPool {
         pool.store_or_delete(it);
     }
 };
-// A namespace-scope inline variable, not a function-local static: see map_pool() (map.h) for
-// why — the thread-safe initialization guard of a function-local static was measured to bloat
-// and slow a hot accessor even when pooling itself is never exercised.
+// A namespace-scope inline variable, not a function-local static: no guard to check at each call (cf. upvalue_pool(),
+// closure.h).
 inline ArrayIteratorPool s_array_iter_pool;
 inline ArrayIteratorPool& array_iter_pool() {
     return s_array_iter_pool;

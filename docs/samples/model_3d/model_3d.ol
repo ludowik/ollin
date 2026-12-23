@@ -7,8 +7,8 @@
 ## classics, each bringing its own weight: Suzanne, the Blender mascot, four thousand triangles of
 ## sculpted geometry; the Stanford dragon, ninety thousand; the damaged helmet, a real painted
 ## texture over that geometry; and the Utah teapot, the emblem of the whole field, rebuilt from its
-## 32 Bezier patches rather than borrowed as a mesh. Each file's own header carries its source and
-## its credit. In the playground, add your file under "Resources" and extend the list below.
+## 32 Bezier patches rather than borrowed as a mesh. Credits: docs/THIRD_PARTY.md. In the playground,
+## add your file under "Resources" and extend the list below.
 
 ## The mouse rotation lives in trackball.ol, a library shared by the 3D examples: the host
 ## relays the three mouse callbacks to it.

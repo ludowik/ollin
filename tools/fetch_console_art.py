@@ -8,7 +8,7 @@ names this script gives them, and asks Commons only for who made them and under 
 
 For each console it writes `docs/samples/<emulator>/menu.jpg` (the photograph on black, cut to the machine, 1000 px on its longer
 side: the menu shows it behind the buttons) and `docs/samples/icons/<emulator>.png` (the same on a 256 px black square: the tile of the home screen). It prints who took
-each photograph, under which licence and where it is: the rows to copy into docs/THIRD_PARTY.md, the one place that keeps them.
+each photograph of Commons, under which licence and where it is, for docs/THIRD_PARTY.md, the one place that keeps it.
 
 A photograph on white is cut out by taking the white that is connected to the border for the background: the machine is
 never white at its edge, and the keys and the screen inside it are not connected to the border.
@@ -49,7 +49,6 @@ CONSOLES = {
 # What a person supplied instead: the picture, kept here so that the script can redo everything, and the corner (left, top, right, bottom) painted black because it holds
 # a watermark of the picture's author, a few pixels of lettering that would pull the machine off the centre of its tile.
 SUPPLIED = {"oric": ("console_art/oric-atmos.jpg", (0, 590, 200, 635))}
-NAMES = {"vectrex": "Vectrex", "oric": "Oric Atmos", "zx81": "Sinclair ZX81", "spectrum": "Sinclair ZX Spectrum 48K", "colecovision": "ColecoVision", "gameboy": "Nintendo Game Boy"}
 
 
 def get(url):
@@ -142,7 +141,6 @@ def main():
         local = sys.argv[sys.argv.index("--from") + 1]
     titles = [c[0] for c in CONSOLES.values() if c[0]]
     details = info(titles)
-    credits = []
     for folder, (title, background, threshold) in CONSOLES.items():
         if title is None:
             path, corner = SUPPLIED[folder]
@@ -165,15 +163,9 @@ def main():
         fit(framed, MENU_SIDE).save(sample_path("menu.jpg", folder), quality=84, optimize=True)
         square(framed, ICON_SIDE).save(sample_path(folder + ".png", "icons"), optimize=True)
         print(folder, framed.size)
-        if title is None:
-            credits.append((NAMES[folder], folder, "tools/" + SUPPLIED[folder][0], "supplied by the user; the author is not known (a watermark in a corner of the original is painted out)", "not known", None))
-        else:
+        if title is not None:
             d = details[title]
-            credits.append((NAMES[folder], folder, title, d["artist"], d["license"], d["page"]))
-    print("the credits, for docs/THIRD_PARTY.md:")
-    for name, folder, title, artist, licence, page in credits:
-        photo = "[%s](%s)" % (title, page) if page else "`%s`" % title
-        print("| %s: `samples/%s/menu.jpg`, `samples/icons/%s.png` | %s | %s | %s |" % (name, folder, folder, artist, photo, licence))
+            print("    credit: [%s](%s), %s, %s" % (title, d["page"], d["artist"], d["license"]))
 
 
 if __name__ == "__main__":

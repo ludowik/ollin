@@ -1,6 +1,6 @@
 # Oric Atmos
 
-An Oric Atmos with 48 KB written entirely in Ollin, running the machine's own BASIC 1.1 ROM. The files:
+An Oric Atmos with 48 KB written entirely in Ollin, running the machine's own BASIC 1.1 ROM (`atmos.rom`, 16 KB). The files:
 
 - `cpu6502.ol`: the MOS 6502, the undocumented opcodes included (they are emulated, not refused; the twelve that halt the processor stop the
   emulation with an error, except the one used by the tape, below), NMOS decimal arithmetic, cycles with page crossings. `execute` does any instruction
@@ -13,10 +13,6 @@ An Oric Atmos with 48 KB written entirely in Ollin, running the machine's own BA
 - `tape.ol`, `saves.ol` and `programs.ol`: the .tap files (read and written), the programs saved from the BASIC, and the list of programs.
 - `session.ol`: power-on and what goes on from image to image (the boot, the tape's `CLOAD` and `RUN`), without a screen: the tests run it as it is.
 - `oric.ol`: the screen, the touch controls, the program menu and the sound output.
-
-## The ROM
-
-`atmos.rom` is the 16 KB BASIC 1.1 ROM of the Atmos.
 
 ## The tapes
 
@@ -60,7 +56,7 @@ Not done: a way to export a saved program as a .tap file for another emulator, o
 of a download and an upload, which this example does not have), a way to forget one by touch, and a `CLOAD` that finds a name on a fixed tape other
 than the one in the drive. `CSAVE` of a machine code program (`CSAVE"X",A#...,E#...`) goes through the same routine and the same header, and was not tried.
 
-The tapes of `games/` are not ours: `games/README.md` says what they are and where they come from.
+The tapes of `games/` are not ours: `games/README.md` describes them.
 
 To add a tape of your own, put its `.tap` file in a folder beside the program (`games/` for a program that is not yours; in the browser, a resource of the project) and add a line to the
 list of `programs.ol`, with the title of the group it goes under. A tape is read through the ROM's routines, so a tape with a machine code program or a header the ROM does not like behaves as it

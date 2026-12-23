@@ -7,13 +7,11 @@ cities by night.
 Run BY HAND, not by the build: the images are committed, and this needs the npm registry and Pillow.
 
 Source: the npm package `three-globe`, whose example folder ships
-  example/img/earth-blue-marble.jpg   the NASA "Blue Marble" composite of the Earth, 4096 x 2048,
+  example/img/earth-blue-marble.jpg   a composite of the Earth by day, 4096 x 2048,
                                       equirectangular, the northern winter's snow cover;
-  example/clouds/clouds.png           a real cloud cover as an alpha mask, 4096 x 2048, which that
-                                      package takes from https://github.com/turban/webgl-earth;
-  example/img/earth-night.jpg         the Earth by night, 4096 x 2048: the lights of the cities (NASA's
-                                      "Black Marble" kind of picture) over a blue-tinted relief that
-                                      this script throws away.
+  example/clouds/clouds.png           a real cloud cover as an alpha mask, 4096 x 2048;
+  example/img/earth-night.jpg         the Earth by night, 4096 x 2048: the lights of the cities over a
+                                      blue-tinted relief that this script throws away.
 Credits: docs/THIRD_PARTY.md.
 
 Why not simply ship the originals: the engine's sphere reads its texture with the LATITUDE along x
