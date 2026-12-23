@@ -94,6 +94,7 @@ func setup()
     onActivate = startProgram
     snapshotSave = quickSave
     snapshotLoad = goBack
+    snapshotOutdated = savedSinceQuick
     saveLabel = SAVE_BUTTON
     loadLabel = LOAD_BUTTON
     entries = menuEntries()

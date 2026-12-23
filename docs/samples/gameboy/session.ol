@@ -71,12 +71,31 @@ end
 ## ── A snapshot at any moment ─────────────────────────────────────────────────────────────────────────────────────────────────────
 ## `quickSave` keeps the console as it is and `quickLoad` puts it back, on the cartridge that is plugged in (the snapshot is of the console, and is kept under the name of
 ## the game: lib/quicksave.ol). A snapshot read from the store is only trusted when `machineStateValid` accepts it.
+## The cartridge's RAM is kept with it, so that a store that later differs from the snapshot's RAM is a save the game made after it.
 func quickSave()
     quickKeep(machineState())
+    flushRam()
 end
 
 func hasQuick()
     return quickHas(machineStateValid)
+end
+
+## Whether the game has saved since the snapshot. The RAM is compared and not a date: going back to a snapshot keeps its RAM again, with a later date.
+func savedSinceQuick()
+    if not cartBattery or not hasQuick() then
+        return false
+    end
+    var saved = trusted(data.get(saveKey()), cartSavedValid)
+    if saved == nil then
+        return false
+    end
+    for i, v in saved.ram do
+        if v <> quick.cart.ram[i] then
+            return true
+        end
+    end
+    return false
 end
 
 ## Returns whether there was a snapshot to go back to.

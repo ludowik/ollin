@@ -24,6 +24,7 @@ global onActivate = nil         ## function(i): what choosing the entry `i` of t
 global afterRun = nil           ## function(): called after the machine has run an image, in the time the speed meter counts
 global snapshotSave = nil       ## function(): keeps the machine as it is (the program's, with lib/quicksave.ol)
 global snapshotLoad = nil       ## function() -> bool: puts the kept one back, false when there is none
+global snapshotOutdated = nil   ## function() -> bool: the program that was started has saved by itself since the snapshot, which would undo that save
 
 ## ── Files ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -103,10 +104,15 @@ func goBackToSnapshot()
 end
 
 ## The entry `i` of the menu is chosen: the program starts it, and a program that was started goes on from its last snapshot, the one kept in the store
-## when it was last played (none, and it begins at power-on).
+## when it was last played (none, or one that would undo what the game saved after it, and it begins at power-on).
 func startEntry(i)
     onActivate(i)
-    if playing() and snapshotLoad <> nil and snapshotLoad() then
+    if not playing() or snapshotLoad == nil then
+        return
+    end
+    if snapshotOutdated <> nil and snapshotOutdated() then
+        showNotice("from the game's save - " + loadWord() + " for the snapshot")
+    elseif snapshotLoad() then
         showNotice("back to the last snapshot")
     end
 end

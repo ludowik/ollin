@@ -289,6 +289,18 @@ have = true
 startEntry(1)
 check("one with a snapshot goes back to it", notice, "back to the last snapshot")
 inMenu = true
+var loads = 0
+snapshotLoad = func() loads += 1 return have end
+snapshotOutdated = func() return true end
+startEntry(1)
+check("one that has saved by itself since keeps its save", loads, 0)
+check("and says so", notice, "from the game's save - F9 for the snapshot")
+snapshotOutdated = func() return false end
+inMenu = true
+startEntry(1)
+check("one that has not goes back to its snapshot", loads, 1)
+snapshotOutdated = nil
+inMenu = true
 
 ## ── The buttons of the screen ────────────────────────────────────────────────────────────────────────────────────────────────
 check("a button that is not the shell's is left to the program", shellButton("KBD"), false)

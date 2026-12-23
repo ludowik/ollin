@@ -77,7 +77,27 @@ check("it is there to go back to", hasQuick(), true)
 check("and going back to it works", quickLoad(), true)
 check("the clock is back at the snapshot's", clockT, at)
 check("and the speed meter's count with it", totalCycles, at)
-data.delete("snapshot ram test")
+
+## The game's own save against the snapshot, when the cartridge is started again.
+powerOn(ramCart(), "ram test")
+check("a game that has not saved since goes on from its snapshot", savedSinceQuick(), false)
+quickLoad()
+cartWriteRam(0xA001, 0x33)
+powerOn(ramCart(), "ram test")
+check("one that has saved since does not", savedSinceQuick(), true)
+check("and has its save", cartRam[2], 0x33)
+quickLoad()
+powerOn(ramCart(), "ram test")
+check("going back to the snapshot all the same makes it the last one again", savedSinceQuick(), false)
+quickLoad()
+cartWriteRam(0xA001, 0x44)
+quickSave()
+check("a snapshot keeps the RAM with it", data.get("save ram test").ram[2], 0x44)
+data.delete("save ram test")
+check("a store with no save has nothing to lose", savedSinceQuick(), false)
+quickForget()
+check("nor has a cartridge without a snapshot", savedSinceQuick(), false)
+cartRamDirty = false
 
 ## ── The setting ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 data.delete(BOOT_SETTING_KEY)
