@@ -7,11 +7,14 @@
 ## image (the sound). Imported with a path relative to the importing file, "../lib/emushell.ol".
 
 import "choices.ol"
+import "draw.ol"
 import "gamekit.ol"
 import "speedmeter.ol"
 import "touchscreen.ol"
 
 const NOTICE_SECONDS = 3
+const HELP_SECONDS = 8
+const HELP_LINE = 20            ## as high as the ground of a line of 13, so that the lines touch
 
 global problem = nil            ## what went wrong, shown until the player goes back to the menu: a file that is missing, an error of the machine
 global entries = []             ## the lines of the menu
@@ -419,5 +422,17 @@ func drawOverPicture(y, taken = 0)
     drawSpeed(W - 4 - taken)
     if elapsedTime < noticeUntil then
         labelOnGround(notice, CX, y + 14, 15, Color(1, 0.8, 0.2), "center")
+    end
+end
+
+## The keys of the machine, at the foot of the area while the program is new: on as many lines as the width needs, each thing to
+## know (they are separated by "; ") staying whole.
+func drawHelp(text)
+    if elapsedTime >= HELP_SECONDS then
+        return
+    end
+    var lines = wrapText(text, 13, W - 24, "; ")
+    for i, line in lines do
+        labelOnGround(line, CX, H - 16 - (#lines - i) * HELP_LINE, 13, Color(1, 0.7), "center")
     end
 end

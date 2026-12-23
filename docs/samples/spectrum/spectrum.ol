@@ -205,8 +205,8 @@ func draw()
     end
     if keysOut() then
         drawKeyboard(KEYS, BUTTONS, keyLit, Color(1, 0.5, 0.4))
-    elseif elapsedTime < 8 then
-        label("type on the keyboard (P is PRINT); tab is the program menu", CX, H - 16, 13, Color(1, 0.5), "center")
+    else
+        drawHelp("type on the keyboard (P is PRINT); tab is the program menu")
     end
 end
 

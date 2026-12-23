@@ -42,13 +42,14 @@ func drawGradient(top, bottom)
     end
 end
 
-## A text cut into the lines that fit `width` at the font size `size`, breaking between words. An empty text has no line.
-func wrapText(str, size, width)
+## A text cut into the lines that fit `width` at the font size `size`, breaking between words, or only where `sep` stands (which the end of a
+## line drops). An empty text has no line.
+func wrapText(str, size, width, sep = " ")
     gfx.fontSize(size)
     var lines = []
     var line = ""
-    for word in str.split(" ") do
-        var trial = line + " " + word
+    for word in str.split(sep) do
+        var trial = line + sep + word
         if line == "" then
             line = word
         elseif gfx.measureText(trial) > width then

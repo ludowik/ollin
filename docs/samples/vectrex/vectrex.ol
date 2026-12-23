@@ -217,9 +217,7 @@ func draw()
         else
             var left, top = screenRect()
             drawOverPicture(top)
-            if elapsedTime < 8 then
-                label("arrows and A S D F, or touch the screen; M is the menu", CX, H - 16, 13, Color(1, 0.5), "center")
-            end
+            drawHelp("arrows and A S D F, or touch the screen; M is the menu")
         end
         return
     end

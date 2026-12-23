@@ -175,8 +175,8 @@ func draw()
         if not keysCollapsed() then
             drawStrip()
         end
-    elseif elapsedTime < 8 then
-        label("type on the keyboard; F2 is the caps lock, F8 and F9 keep and go back to a snapshot, tab the program menu", CX, H - 16, 13, Color(1, 0.5), "center")
+    else
+        drawHelp("type on the keyboard; F2 is the caps lock; F8 and F9 keep and go back to a snapshot; tab is the program menu")
     end
 end
 
