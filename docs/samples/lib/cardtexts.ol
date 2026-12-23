@@ -8,8 +8,10 @@ const PATIENCE_TEXTS = {
     fr: {
         deal: func(n) return "Donne n° {n}" end,
         moves: func(n) return n < 2 and "{n} coup" or "{n} coups" end,
-        stuck: "Plus aucun coup possible",
         won: "Gagné !",
+        lost: "Partie perdue",
+        stuck: "Plus aucun coup possible",
+        again: "Recommencer cette donne",
         chooseDeal: "Choisir une donne",
         dealHint: func(most) return "un numéro de 1 à {most}" end,
         play: "Jouer",
@@ -26,8 +28,10 @@ const PATIENCE_TEXTS = {
     en: {
         deal: func(n) return "Deal {n}" end,
         moves: func(n) return n == 1 and "1 move" or "{n} moves" end,
-        stuck: "No move is left",
         won: "You win!",
+        lost: "Game over",
+        stuck: "No move is left",
+        again: "Try this deal again",
         chooseDeal: "Choose a deal",
         dealHint: func(most) return "a number from 1 to {most}" end,
         play: "Play",

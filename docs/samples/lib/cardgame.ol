@@ -147,7 +147,7 @@ func cardGameKey(key)
         keyOnScreen(key)
     elseif TABLE_KEYS[key] <> nil then
         actOnTable(TABLE_KEYS[key])
-    elseif wonShown() and (key == "return" or key == "space") then
+    elseif endShown() and (key == "return" or key == "space") then
         newGame()
     end
 end
@@ -165,8 +165,8 @@ func pointerDown(id, x, y)
     var name = rectIndexAt(session.view.layout.buttons, x, y)
     if name <> nil then
         actOnTable(name)
-    elseif wonShown() and inRect(x, y, wonLayout().button) then
-        newGame()
+    elseif endShown() then
+        pressEnd(x, y)
     elseif not session.won and session.view.press(x, y) then
         pointerId = id
     end
@@ -207,7 +207,7 @@ func advanceCardGame(dt)
     if moving or #view.glides > 0 then
         repaint()
     end
-    if session.screen == "game" and not session.won and moveCount() > 0 then
+    if session.screen == "game" and not session.won and not session.stuck and moveCount() > 0 then
         var shown = math.floor(session.time)
         session.time += math.min(dt, LONGEST_FRAME)
         var now = math.floor(session.time)

@@ -34,8 +34,8 @@ func drawCardGame()
     end
     session.view.draw(TABLE_LOOK)
     drawBar()
-    if wonShown() then
-        drawWon()
+    if endShown() then
+        drawEnd()
     end
 end
 
@@ -47,10 +47,10 @@ func drawBar()
     var lay = session.view.layout
     var bar = lay.bar
     var width = lay.buttons.undo.x - bar.x - 10
-    var text = session.stuck and tr("stuck") or progressText()
+    var text = progressText()
     var name = tr("deal")(session.number)
     label(name, bar.x + 4, bar.y + bar.h * 0.3, fitSize(name, 17, width), INK, "left")
-    label(text, bar.x + 4, bar.y + bar.h * 0.72, fitSize(text, 15, width), session.stuck and GOLD or INK, "left")
+    label(text, bar.x + 4, bar.y + bar.h * 0.72, fitSize(text, 15, width), INK, "left")
     drawArrow(lay.buttons.undo, #table().history.past > 0 and not session.won, false)
     drawArrow(lay.buttons.redo, #table().history.future > 0 and not session.won, true)
     var r = lay.buttons.menu
@@ -83,32 +83,52 @@ func drawArrow(r, enabled, forward)
     gfx.pop()
 end
 
-## The panel waits for the last card to be in its place; until then the game is won, and nothing on the panel can be pressed.
-func wonShown()
-    return session.won and #session.view.glides == 0
+## The panel of the end waits for the last card to be in its place; until then nothing on it can be pressed.
+func endShown()
+    return (session.won or session.stuck) and #session.view.glides == 0
 end
 
-## Where the panel is, and `u`, the size of what it holds: 1, or less in an area that is not high enough.
-func wonLayout()
+## Where the panel is, and `u`, the size of what it holds: 1, or less in an area that is not high enough. A game with no move left can be tried again.
+func endLayout()
+    var names = session.stuck and ["new", "again"] or ["new"]
+    var h = 146 + 64 * #names
     var top = safeTop()
     var room = session.view.layout.bar.y - top
-    var u = math.min(1, room / 220)
+    var u = math.min(1, room / (h + 10))
     var w = math.min(320, W - 40)
-    var panel = rectOf(CX - w / 2, top + (room - 210 * u) / 2, w, 210 * u)
-    return {panel: panel, u: u, button: rectOf(panel.x + 20, panel.y + 140 * u, w - 40, 52 * u)}
+    var panel = rectOf(CX - w / 2, top + (room - h * u) / 2, w, h * u)
+    var buttons = {}
+    for i, name in names do
+        buttons[name] = rectOf(panel.x + 20, panel.y + (76 + 64 * i) * u, w - 40, 52 * u)
+    end
+    return {panel: panel, u: u, buttons: buttons}
 end
 
-func drawWon()
-    var lay = wonLayout()
+func pressEnd(x, y)
+    var name = rectIndexAt(endLayout().buttons, x, y)
+    if name == "new" then
+        newGame()
+    elseif name == "again" then
+        newDeal(session.number)
+    end
+end
+
+func drawEnd()
+    var lay = endLayout()
     var p = lay.panel
     var u = lay.u
+    var title = session.won and tr("won") or tr("lost")
+    var second = session.won and tr("deal")(session.number) or tr("stuck")
     gfx.noStroke()
     gfx.fill(Color(0, 0, 0, 0.82))
     gfx.rect(p.x, p.y, p.w, p.h, 16)
-    label(tr("won"), CX, p.y + 45 * u, 34 * u, GOLD, "center")
-    label(tr("deal")(session.number), CX, p.y + 84 * u, 17 * u, INK, "center")
+    label(title, CX, p.y + 45 * u, 34 * u, GOLD, "center")
+    label(second, CX, p.y + 84 * u, fitSize(second, 17 * u, p.w - 24), INK, "center")
     label(progressText(), CX, p.y + 110 * u, 17 * u, INK, "center")
-    drawMenuButton(tr("newGame"), lay.button, MENU_PRIMARY, 20 * u)
+    drawMenuButton(tr("newGame"), lay.buttons.new, MENU_PRIMARY, 20 * u)
+    if session.stuck then
+        drawMenuButton(tr("again"), lay.buttons.again, MENU_BUTTON, 20 * u)
+    end
 end
 
 func drawMenuButton(text, r, fill, size)

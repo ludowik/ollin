@@ -178,7 +178,7 @@ tapColumn(5)
 while not session.won do
     advanceCardGame(0.05)
 end
-tapAt(wonLayout().button)
+tapAt(endLayout().buttons.new)
 cardGameKey("return")
 assert(session.won and #session.view.glides > 0, "the panel cannot be pressed before it is seen")
 settle()
@@ -192,7 +192,7 @@ var moves = moveCount()
 tapAt(buttons.undo)
 cardGameKey("u")
 assert(session.won and moveCount() == moves, "a game that is won is not undone")
-tapAt(wonLayout().button)
+tapAt(endLayout().buttons.new)
 settle()
 assert(not session.won and moveCount() == 0 and stats().wins == 1 and stats().losses == 0, "a new game after a win loses nothing")
 tapColumn(1)
@@ -262,6 +262,20 @@ end
 table().piles[9].cards = [cardOf(13, 1)]
 tableTold("undo")
 assert(session.stuck, "with no ace and no empty column, nothing can be played")
+settle()
+assert(endShown(), "the panel says so")
+session.view.play([{from: 9, to: 1, n: 1}])
+assert(session.stuck == false and not endShown(), "one move is enough to go on")
+session.view.undo()
+assert(session.stuck and not endShown(), "the panel waits for the card to be back")
+settle()
+time = session.time
+advanceCardGame(1)
+assert(session.time == time, "the clock stops")
+number = session.number
+tapAt(endLayout().buttons.again)
+settle()
+assert(session.number == number and not session.stuck and #table().piles[5].cards == 13, "the same deal is dealt again")
 
 data.delete("cardgame_test.game")
 data.delete("cardgame_test.scores")
