@@ -32,21 +32,18 @@ end
 func drawArrow(r, enabled, forward)
     buttonGround(r)
     var s = r.h * 0.22
-    var side = forward and -1 or 1
+    var side = forward and 1 or -1
+    var from = forward and 70 or -160
     var ink = enabled and INK or INK_OFF
     gfx.push()
     gfx.translate(r.x + r.w / 2, r.y + r.h * 0.54)
     gfx.noFill()
     gfx.stroke(ink)
     gfx.strokeSize(r.h * 0.07)
-    if forward then
-        gfx.arc(0, 0, 2 * s, 2 * s, math.rad(70), math.rad(340))
-    else
-        gfx.arc(0, 0, 2 * s, 2 * s, math.rad(-160), math.rad(110))
-    end
+    gfx.arc(0, 0, 2 * s, 2 * s, math.rad(from), math.rad(from + 270))
     gfx.noStroke()
     gfx.fill(ink)
-    gfx.polygon([-side * s * 1.7, 0, -side * s * 0.3, 0, -side * s, -s * 1.1])
+    gfx.polygon([side * s * 1.7, 0, side * s * 0.3, 0, side * s, -s * 1.1])
     gfx.pop()
 end
 

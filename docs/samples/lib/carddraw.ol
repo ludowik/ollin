@@ -2,6 +2,7 @@
 ## know them. `x`, `y` is the corner of the card and `w` its width; its height is CARD_RATIO times as much. Imported with "../lib/carddraw.ol".
 
 import "cards.ol"
+import "gamekit.ol"
 
 const CARD_RATIO = 1.45
 const CARD_FACE = Color(0.99, 0.99, 0.97)
@@ -74,11 +75,7 @@ func drawFace(card, x, y, w, covered = false)
     var suit = suitOf(card)
     var rank = rankOf(card)
     cardShape(x, y, w, CARD_FACE, CARD_EDGE)
-    gfx.stroke(cardInk(card))
-    gfx.fontSize(w * INDEX_SIZE)
-    gfx.textMode("left", "center")
-    gfx.text(RANK_NAMES[rank], x + w * 0.08, y + w * INDEX_BAND * 0.5)
-    gfx.noStroke()
+    label(RANK_NAMES[rank], x + w * 0.08, y + w * INDEX_BAND * 0.5, w * INDEX_SIZE, cardInk(card), "left")
     gfx.fill(cardInk(card))
     drawSuit(suit, x + w * 0.76, y + w * INDEX_BAND * 0.5, w * 0.32)
     if covered then
@@ -115,10 +112,8 @@ func drawPlace(x, y, w, ink, rank = nil)
     gfx.stroke(ink)
     gfx.strokeSize(math.max(1.5, w * 0.03))
     gfx.rect(x, y, w, w * CARD_RATIO, w * 0.1)
-    if rank <> nil then
-        gfx.fontSize(w * 0.6)
-        gfx.textMode("center", "center")
-        gfx.text(RANK_NAMES[rank], x + w * 0.5, y + w * CARD_RATIO * 0.5)
-    end
     gfx.noStroke()
+    if rank <> nil then
+        label(RANK_NAMES[rank], x + w * 0.5, y + w * CARD_RATIO * 0.5, w * 0.6, ink, "center")
+    end
 end

@@ -21,12 +21,20 @@ class CardTable
         self.table = table
         self.told = told
         self.layout = nil
-        self.held = nil             ## the run in the hand: {from, n, x, y (where its first card is), dx, dy (from there to the pointer), startX, startY, moving, moves}
+        self.held = nil             ## the run in the hand: {from, cards, rows (how far down each is from the first), x, y (where the first is), dx, dy (from there to
+                                    ## the pointer), moving, moves (what may be played)}
         self.glides = {}            ## the cards on their way: card to {x, y (where it left), t (seconds since, negative while it waits)}
         self.following = false      ## the safe cards go to the goals, one after the other
     end
 
     ## ── Where things are ───────────────────────────────────────────────────────────────────────────────────────────────────────
+
+    ## The layout of a new area: what was in the hand or on its way is put in its place, its coordinates being those of the old one.
+    func layOut(layout)
+        self.layout = layout
+        self.held = nil
+        self.glides = {}
+    end
 
     func cardHeight()
         return self.layout.w * CARD_RATIO
@@ -72,7 +80,7 @@ class CardTable
             return home
         end
         var left = (1 - math.clamp(glide.t / GLIDE_TIME, 0, 1)) ^ 3
-        return {x: home.x + (glide.x - home.x) * left, y: home.y + (glide.y - home.y) * left}
+        return {x: math.lerp(home.x, glide.x, left), y: math.lerp(home.y, glide.y, left)}
     end
 
     ## The card under a point, as {p, n}: the pile and how many cards there are from that one up; nil when there is none. An empty pile gives n = 0.
@@ -81,16 +89,14 @@ class CardTable
         var h = self.cardHeight()
         for p, pile in self.table.piles do
             var spot = self.layout.spots[p]
-            if x >= spot.x and x <= spot.x + w then
-                var rows = self.rowsOf(p)
-                for i = #rows, 1, -1 do
-                    if y >= rows[i] and y <= rows[i] + h then
-                        return {p: p, n: #rows - i + 1}
-                    end
+            var rows = self.rowsOf(p)
+            for i = #rows, 1, -1 do
+                if inRect(x, y, rectOf(spot.x, rows[i], w, h)) then
+                    return {p: p, n: #rows - i + 1}
                 end
-                if #rows == 0 and y >= spot.y and y <= spot.y + h then
-                    return {p: p, n: 0}
-                end
+            end
+            if #rows == 0 and inRect(x, y, rectOf(spot.x, spot.y, w, h)) then
+                return {p: p, n: 0}
             end
         end
         return nil
@@ -98,14 +104,24 @@ class CardTable
 
     ## ── What changes the table ─────────────────────────────────────────────────────────────────────────────────────────────────
 
-    ## Runs `action`, and sends every card that it moved from where it was seen to its new place.
+    ## Runs `action`, and sends every card whose place it changed from where it was seen to its new one; what was in the hand goes to its place.
     func change(action)
-        var before = self.seenPlaces()
+        var before = self.homes()
+        var seen = {}
+        for card, home in before do
+            seen[card] = self.seen(card, home)
+        end
+        if self.held <> nil then
+            for i, card in self.held.cards do
+                seen[card] = self.heldPlace(i)
+            end
+        end
         self.held = nil
         action()
         for card, home in self.homes() do
-            var from = before[card]
-            if from.x <> home.x or from.y <> home.y then
+            var from = seen[card]
+            var kept = self.glides[card] <> nil and before[card].x == home.x and before[card].y == home.y      ## it is on its way there already
+            if not kept and (from.x <> home.x or from.y <> home.y) then
                 self.glides[card] = {x: from.x, y: from.y, t: 0}
             end
         end
@@ -130,20 +146,6 @@ class CardTable
         end
     end
 
-    ## Where every card is seen, those in the hand included.
-    func seenPlaces()
-        var places = self.homes()
-        for card, home in places do
-            places[card] = self.seen(card, home)
-        end
-        if self.held <> nil then
-            for i, card in self.heldCards() do
-                places[card] = self.heldPlace(i)
-            end
-        end
-        return places
-    end
-
     ## Through a local: called as a method, the function would be given this object first.
     func tell(what)
         var told = self.told
@@ -157,20 +159,21 @@ class CardTable
     end
 
     func undo()
-        self.goBack("undo", func() return self.table.undo() end)
+        if #self.table.history.past > 0 then
+            self.goBack("undo", func() self.table.undo() end)
+        end
     end
 
     func redo()
-        self.goBack("redo", func() return self.table.redo() end)
+        if #self.table.history.future > 0 then
+            self.goBack("redo", func() self.table.redo() end)
+        end
     end
 
     func goBack(what, action)
-        var step = nil
-        self.change(func() step = action() end)
+        self.change(action)
         self.following = false
-        if step <> nil then
-            self.tell(what)
-        end
+        self.tell(what)
     end
 
     func update(dt)
@@ -192,15 +195,6 @@ class CardTable
     end
 
     ## ── The hand ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
-
-    func heldCards()
-        var cards = self.table.piles[self.held.from].cards
-        var list = []
-        for i = #cards - self.held.n + 1, #cards do
-            list.push(cards[i])
-        end
-        return list
-    end
 
     ## Where the `i`-th card of the hand is: the run keeps the look it had in its pile.
     func heldPlace(i)
@@ -227,12 +221,15 @@ class CardTable
         var first = #rows - hit.n + 1
         var left = self.layout.spots[hit.p].x
         var top = rows[first]
+        var cards = []
         var offsets = []
         for i = first, #rows do
+            var card = self.table.piles[hit.p].cards[i]
+            cards.push(card)
             offsets.push(rows[i] - top)
+            self.glides[card] = nil
         end
-        self.held = {from: hit.p, n: hit.n, x: left, y: top, dx: x - left, dy: y - top, startX: x, startY: y, rows: offsets, moving: false,
-            moves: self.table.movesFrom(hit.p, hit.n)}
+        self.held = {from: hit.p, cards: cards, rows: offsets, x: left, y: top, dx: x - left, dy: y - top, moving: false, moves: self.table.movesFrom(hit.p, hit.n)}
         return true
     end
 
@@ -241,12 +238,12 @@ class CardTable
         if held == nil then
             return
         end
-        if math.abs(x - held.startX) + math.abs(y - held.startY) >= DRAG_START then
+        var toX = x - held.dx
+        var toY = y - held.dy
+        if held.moving or math.abs(toX - held.x) + math.abs(toY - held.y) >= DRAG_START then
             held.moving = true
-        end
-        if held.moving then
-            held.x = x - held.dx
-            held.y = y - held.dy
+            held.x = toX
+            held.y = toY
         end
     end
 
@@ -261,7 +258,7 @@ class CardTable
         if held.moving then
             move = self.dropMove()
         else
-            move = self.table.bestMove(held.from, held.n)
+            move = self.table.bestMove(held.from, #held.cards)
         end
         if move <> nil then
             self.play([move])
@@ -303,7 +300,7 @@ class CardTable
         var homes = self.homes()
         var inHand = {}
         if self.held <> nil then
-            for card in self.heldCards() do
+            for card in self.held.cards do
                 inHand[card] = true
             end
         end
@@ -316,12 +313,13 @@ class CardTable
                 drawPlace(spot.x, spot.y, w, look.place, first <> ANY_RANK and first or nil)
             end
             for i, card in pile.cards do
-                if self.glides[card] <> nil and not inHand[card] then
+                if inHand[card] then
+                    continue
+                end
+                if self.glides[card] <> nil then
                     flying.push({card: card, down: i <= pile.down})
-                elseif not inHand[card] then
-                    if spot.fan > 0 or card == lying.last() then
-                        self.drawCard(card, homes[card], i <= pile.down, spot.fan > 0 and card <> lying.last())
-                    end
+                elseif spot.fan > 0 or card == lying.last() then
+                    self.drawCard(card, homes[card], i <= pile.down, card <> lying.last())
                 end
             end
         end
@@ -340,8 +338,8 @@ class CardTable
             self.drawCard(entry.card, self.seen(entry.card, homes[entry.card]), entry.down, false)
         end
         if self.held <> nil then
-            for i, card in self.heldCards() do
-                self.drawCard(card, self.heldPlace(i), false, i < self.held.n)
+            for i, card in self.held.cards do
+                self.drawCard(card, self.heldPlace(i), false, i < #self.held.cards)
             end
         end
     end

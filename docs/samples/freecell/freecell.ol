@@ -34,7 +34,7 @@ end
 
 func layOutTable()
     if areaChanged(size) then
-        view.layout = freecellLayout(W, H)
+        view.layOut(freecellLayout(W, H))
     end
 end
 
@@ -72,13 +72,13 @@ func pointerDown(id, x, y)
 end
 
 func pointerMove(id, x, y)
-    if pointerId == id and pointerId <> nil then
+    if pointerId == id then
         view.drag(x, y)
     end
 end
 
 func pointerUp(id, x, y)
-    if pointerId == id and pointerId <> nil then
+    if pointerId == id then
         pointerId = nil
         view.release(x, y)
     end

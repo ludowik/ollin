@@ -137,6 +137,40 @@ view.drag(850, 300)
 view.release(850, 300)
 assert(pileText(view.table, 4) == "9S 8D" and view.seen(card, view.homes()[card]).y == 290, "a run that is let go comes back from the hand")
 
+## ── What happens while cards are on their way ────────────────────────────────────────────────────────────────────────────────────
+view = newView({[4]: "KS QD", [5]: "KC"})
+view.dealFrom(300, 700, 0.1)
+view.update(0.05)
+tap(view, 850, 20)
+view.undo()
+var waiting = 0
+for _, glide in view.glides do
+    if glide.t < 0 then
+        waiting += 1
+    end
+end
+assert(waiting == 1 and heardSince() == "refused", "a card that is refused leaves the others on their way")
+card = cardsOf("QD")[1]
+view.press(650, 60)
+assert(view.seen(card, view.homes()[card]).x == 600, "a card that is taken is no longer on its way")
+view.letGo()
+assert(view.seen(card, view.homes()[card]).x == 600 and view.glides[card] == nil, "and stays in its place when it is let go")
+
+view.press(650, 60)
+view.drag(700, 100)
+view.redo()
+view.undo()
+assert(view.held <> nil and heardSince() == "", "nothing to undo leaves the hand closed")
+view.layOut(view.layout)
+assert(view.held == nil and #view.glides == 0, "a new area puts every card in its place")
+
+view = newView({[4]: "KS AD", [5]: "2D 5C", [6]: "9H 6D"})
+tap(view, 850, 60)
+view.redo()
+settle(view)
+assert(pileText(view.table, 3) == "AD 2D", "nor does it stop the cards that go by themselves")
+heardSince()
+
 ## ── What goes by itself ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 view = newView({[4]: "2D AD", [5]: "KS", [6]: "QD"})
 settle(view)
@@ -162,7 +196,7 @@ assert(pileText(view.table, 3) == "", "nothing goes by itself while a card is in
 
 view = newView({[4]: "9S 8D", [5]: "KC"})
 view.dealFrom(300, 700, 0.1)
-var nine, eight, king = cardsOf("9S")[1], card, cardsOf("KC")[1]
+var nine, eight, king = cardsOf("9S")[1], cardsOf("8D")[1], cardsOf("KC")[1]
 assert(view.glides[nine].t == 0 and view.glides[king].t == -0.1 and view.glides[eight].t == -0.2, "the cards are dealt row after row")
 assert(view.seen(eight, view.homes()[eight]).y == 700, "each waiting where they come from")
 
