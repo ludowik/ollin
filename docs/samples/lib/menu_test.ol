@@ -69,4 +69,14 @@ setLanguage("a")
 var languages = languageEntries()
 assert(len(languages) == 3 and languages[1].label == "Aye" and languages[1].primary and not languages[2].primary)
 assert(languages[2].lang == "b" and languages[3].label == "Back" and languages[3].goes == "options")
+## Under a notch, the title goes down and the entries stay below it.
+window = {safeTop: 24}
+W = 1194
+H = 834
+CX = 597
+SIZE = 834
+for n = 1, 7 do
+    assert(optionRect(1, n).y > SIZE * 0.085 + 24 and optionRect(n, n).y + optionRect(n, n).h <= H, "{n} entries hold under the title")
+end
+
 print("menu ok")

@@ -31,15 +31,6 @@ func allCards(table)
     return list.sort().join()
 end
 
-## Plays every card that is safe on its goal, as part of the last step.
-func followSafe(table)
-    var move = table.safeMove()
-    while move <> nil do
-        table.follow(move)
-        move = table.safeMove()
-    end
-end
-
 ## Plays up to `count` random steps, `check` being called after each. The safe cards follow by themselves.
 func playAtRandom(table, rng, count, check)
     for i = 1, count do
@@ -52,7 +43,7 @@ func playAtRandom(table, rng, count, check)
         else
             return
         end
-        followSafe(table)
+        table.followAll()
         check()
     end
 end

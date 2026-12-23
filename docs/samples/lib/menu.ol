@@ -48,9 +48,10 @@ func optionRect(i, n)
     if rects == nil then
         var look = menuLook
         var w = math.min(W - 2 * SIZE * look.margin, SIZE * look.width)
-        var h = math.min(SIZE * look.height, (H * 0.84) / (n * 1.35))
+        var room = H - safeTop()        ## the title goes down by as much
+        var h = math.min(SIZE * look.height, (room * 0.84) / (n * 1.35))
         var gap = h * 0.35
-        var top = H / 2 - (n * h + (n - 1) * gap) / 2
+        var top = safeTop() + (room - (n * h + (n - 1) * gap)) / 2
         rects = []
         for k = 1, n do
             rects.push(rectOf(CX - w / 2, top + (k - 1) * (h + gap), w, h))

@@ -256,6 +256,15 @@ class Patience
     end
 
     ## The step taken back or played again, or nil when there is none.
+    ## Plays every card that is safe on its goal, as part of the last step.
+    func followAll()
+        var move = self.safeMove()
+        while move <> nil do
+            self.follow(move)
+            move = self.safeMove()
+        end
+    end
+
     func undo()
         var step = self.history.undo()
         if step <> nil then

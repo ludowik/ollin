@@ -94,7 +94,8 @@ A patience game is a description; the libraries play it. `docs/samples/freecell/
 ### Writing one
 
 The rules are a map that `Patience` reads. A Klondike with its stock and its cards face down is described in `patience_test.ol`: copy from there what FreeCell does not have. The layout is a
-function of the area that calls `tableArea`, `newLayout`, then `addSpot` or `addColumns` **once for each pile, in the order of `piles` in the rules**. The entry file is then:
+function of the area that calls `tableArea`, `newLayout`, then `addSpot` for each pile whose cards hide one another and `addColumns` once for a row of columns, **in the order of
+`piles` in the rules**. The entry file is then:
 
 ```
 import "rules.ol"
@@ -127,4 +128,4 @@ end
 ### Testing one
 
 Nothing but the drawing needs a screen. `patience_testlib.ol` lays a table out by hand (`layOut`) and plays random games that check no card is lost and every undo comes back
-(`checkRandomGames`); `cardlayout_testlib.ol` checks a layout on nine areas (`checkCardLayout`); `i18n_testlib.ol` checks the texts.
+(`checkRandomGames`); `checkCardLayout` (`cardlayout_testlib.ol`) checks a layout, to be called for each of the `TEST_AREAS`; `i18n_testlib.ol` checks the texts.

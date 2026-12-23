@@ -101,11 +101,7 @@ end
 ## A game that is left while its last cards go up by themselves is played to the end first: it can be won.
 func finishFollowing()
     if session.view.following then
-        var move = table().safeMove()
-        while move <> nil do
-            table().follow(move)
-            move = table().safeMove()
-        end
+        table().followAll()
         if table().isWon() then
             winGame()
         end
