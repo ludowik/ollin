@@ -96,8 +96,6 @@ class Patience
         end
     end
 
-    ## ── What may move ──────────────────────────────────────────────────────────────────────────────────────────────────────────
-
     ## Whether `card` may lie on `below` in a pile of this kind, the suits following `rule`.
     func isNext(kind, rule, below, card)
         return rankOf(card) == rankOf(below) + kind.step and follows(rule, below, card)
@@ -206,8 +204,6 @@ class Patience
         return nil
     end
 
-    ## ── The goal ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
-
     func isWon()
         var count = 0
         for pile in self.piles do
@@ -232,8 +228,6 @@ class Patience
         end
         return nil
     end
-
-    ## ── Playing ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
     ## Plays a step, a list of moves that is undone as one. A move keeps what undoing it needs.
     func play(step)
@@ -324,7 +318,6 @@ class Patience
         end
     end
 
-    ## ── Keeping a game ─────────────────────────────────────────────────────────────────────────────────────────────────────────
     ## A game is kept as what was played since the deal, not as the piles: it is replayed when it comes back, each move being checked, so that whatever the store holds,
     ## the cards are those of the deal and lie where the rules allow.
 

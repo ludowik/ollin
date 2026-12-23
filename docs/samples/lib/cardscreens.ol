@@ -25,8 +25,6 @@ func showScreen(name)
     dealTyped = nil
 end
 
-## ── The table ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-
 func drawCardGame()
     gfx.clear(FELT)
     gfx.segments(24)
@@ -85,8 +83,6 @@ func drawArrow(r, enabled, forward)
     gfx.pop()
 end
 
-## ── The end of a game ────────────────────────────────────────────────────────────────────────────────────────────────────────────
-
 ## The panel waits for the last card to be in its place; until then the game is won, and nothing on the panel can be pressed.
 func wonShown()
     return session.won and #session.view.glides == 0
@@ -115,8 +111,6 @@ func drawWon()
     drawMenuButton(tr("newGame"), lay.button, MENU_PRIMARY, 20 * u)
 end
 
-## ── The options ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-
 func drawMenuButton(text, r, fill, size)
     buttonGround(r, fill)
     label(text, r.x + r.w / 2, r.y + r.h / 2, fitSize(text, size, r.w * 0.9), fill[1] > 0.5 and Color(0.08, 0.1, 0.08) or INK, "center")
@@ -138,8 +132,6 @@ func optionEntries()
         {label: tr("menuBack"), goes: "game"}
     ]
 end
-
-## ── The statistics ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 func statisticLines()
     var s = book.entries[1]
@@ -166,8 +158,6 @@ func drawStatistics()
     end
     drawTapBack()
 end
-
-## ── The choice of a deal ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 ## Where the number and the keys that type it are: {numberY, hintY, size, keys, back}.
 func padLayout()
@@ -219,8 +209,6 @@ func pressDeals(x, y)
         showScreen("options")
     end
 end
-
-## ── The screens by name ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 func helpParagraphs()
     return tr("help")

@@ -60,7 +60,6 @@ func dragTo(view, x, y, toX, toY)
     view.release(toX, toY)
 end
 
-## ── Where the cards are ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 var view = newView({[2]: "5C 6C", [4]: "9S 8D 7S", [5]: "9C"})
 assert(view.rowsOf(2).join() == [10, 10].join() and view.rowsOf(4).join() == [10, 50, 90].join(), "piles that hide their cards, and columns that show them")
 view.table.piles[4].down = 2
@@ -75,7 +74,6 @@ assert(hit.p == 4 and hit.n == 2, "the card that shows is the one that is touche
 assert(view.at(650, 200).n == 1 and view.at(650, 10 + 80 + CARD_H + 1) == nil and view.at(750, 60) == nil, "the last one down to its foot, and nothing beside")
 assert(view.at(1050, 50).p == 6 and view.at(1050, 50).n == 0, "an empty pile is one too")
 
-## ── The hand ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 view = newView({[4]: "9S 8D 7S", [5]: "9C 2D", [6]: "9C"})
 assert(not view.press(850, 20) and not view.press(1050, 400) and view.held == nil, "a card that does not lead a run, and the felt, are not taken")
 dragTo(view, 650, 60, 1055, 70)
@@ -104,7 +102,6 @@ assert(view.held.x == 650 and view.held.y == 90 and view.heldPlace(2).y == 130, 
 view.letGo()
 assert(view.held == nil and heardSince() == "")
 
-## ── The tap ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 view = newView({[3]: "AD", [4]: "9S 2D", [5]: "KC", [6]: "KD"})
 tap(view, 650, 60)
 assert(pileText(view.table, 3) == "AD 2D" and heardSince() == "play", "a tap sends a card where it is wanted most")
@@ -113,7 +110,6 @@ assert(heardSince() == "refused", "and says so when nothing takes it")
 view = newView({[1]: "3C 4C"})
 assert(not view.press(50, 50) and pileText(view.table, 2) == "4C" and heardSince() == "play", "a tap turns the stock")
 
-## ── The cards that glide ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 view = newView({[4]: "9S 8D", [5]: "9C"})
 var card = cardsOf("8D")[1]
 tap(view, 650, 60)
@@ -137,7 +133,6 @@ view.drag(850, 300)
 view.release(850, 300)
 assert(pileText(view.table, 4) == "9S 8D" and view.seen(card, view.homes()[card]).y == 290, "a run that is let go comes back from the hand")
 
-## ── What happens while cards are on their way ────────────────────────────────────────────────────────────────────────────────────
 view = newView({[4]: "KS QD", [5]: "KC"})
 view.dealFrom(300, 700, 0.1)
 view.update(0.05)
@@ -171,7 +166,6 @@ settle(view)
 assert(pileText(view.table, 3) == "AD 2D", "nor does it stop the cards that go by themselves")
 heardSince()
 
-## ── What goes by itself ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 view = newView({[4]: "2D AD", [5]: "KS", [6]: "QD"})
 settle(view)
 assert(pileText(view.table, 4) == "2D AD", "nothing goes before something was played")
@@ -200,7 +194,6 @@ var nine, eight, king = cardsOf("9S")[1], cardsOf("8D")[1], cardsOf("KC")[1]
 assert(view.glides[nine].t == 0 and view.glides[king].t == -0.1 and view.glides[eight].t == -0.2, "the cards are dealt row after row")
 assert(view.seen(eight, view.homes()[eight]).y == 700, "each waiting where they come from")
 
-## ── An undo is not undone by the cards that go by themselves ────────────────────────────────────────────────────────────────────
 view = newView({[4]: "KS AD", [5]: "2D 5C", [6]: "9H 6D"})
 tap(view, 850, 60)
 view.play([{from: 4, to: 1, n: 1}])

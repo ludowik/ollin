@@ -33,8 +33,6 @@ class CardTable
         self.following = #history.past > 0 and #history.future == 0
     end
 
-    ## ── Where things are ───────────────────────────────────────────────────────────────────────────────────────────────────────
-
     ## The layout of a new area: what was in the hand or on its way is put in its place, its coordinates being those of the old one.
     func layOut(layout)
         self.layout = layout
@@ -107,8 +105,6 @@ class CardTable
         end
         return nil
     end
-
-    ## ── What changes the table ─────────────────────────────────────────────────────────────────────────────────────────────────
 
     ## Runs `action`, and sends every card whose place it changed from where it was seen to its new one; what was in the hand goes to its place.
     func change(action)
@@ -198,8 +194,6 @@ class CardTable
             end
         end
     end
-
-    ## ── The hand ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
     ## Where the `i`-th card of the hand is: the run keeps the look it had in its pile.
     func heldPlace(i)
@@ -296,8 +290,6 @@ class CardTable
         end
         return best
     end
-
-    ## ── Drawing ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
     ## The whole table, with the colours of `look`: place (an empty pile) and target (what takes the run in the hand).
     func draw(look)

@@ -48,14 +48,12 @@ func newKlondike(seed)
     return Patience(KLONDIKE, newDeck().shuffle(Random(seed)))
 end
 
-## ── The deal ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 var table = newKlondike(1)
 assert(#table.piles == 13 and table.first("stock") == STOCK and table.first("waste") == WASTE and table.first("goal") == GOAL and table.first("column") == COLUMN)
 assert( #table.piles[STOCK].cards == 24 and table.piles[STOCK].down == 24, "the stock is face down")
 assert(#table.piles[COLUMN + 6].cards == 7 and table.piles[COLUMN + 6].down == 6, "a column shows its last card")
 assert(table.runLength(STOCK) == 0 and table.runLength(WASTE) == 0 and table.runLength(COLUMN + 6) == 1, "only what shows can be taken")
 
-## ── The columns ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 layOut(table, {[7]: "2C KH QS JD", [8]: "KS", [9]: "QD", [10]: "JC", [11]: "4D 3C", [12]: "5S"})
 table.piles[7].down = 1
 assert(table.runLength(7) == 3, "a run stops at the cards that are face down")
@@ -80,7 +78,6 @@ assert(tableText(table) == before, "and is face down again when the move is undo
 table.redo()
 assert(pileText(table, 13) == "KH QS JD" and table.redo() == nil)
 
-## ── The goals ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 layOut(table, {[3]: "AS 2S", [7]: "3S", [8]: "3C", [9]: "AD", [10]: "KH 4H 3S"})
 assert(table.canMove(7, 3, 1) and not table.canMove(8, 3, 1), "a goal goes up by suit")
 assert(table.canMove(9, 4, 1) and not table.canMove(8, 4, 1), "and starts from an ace")
@@ -116,7 +113,6 @@ table.follow(table.safeMove())
 table.undo()
 assert(pileText(table, 7) == "AD", "a card that goes before anything was played is a step")
 
-## ── The stock ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 layOut(table, {[1]: "2C 3C 4C 5C"})
 table.play(table.stockStep())
 assert(pileText(table, WASTE) == "5C 4C 3C" and pileText(table, STOCK) == "2C" and table.piles[WASTE].down == 0, "three cards are turned over, the last on top")
@@ -137,10 +133,8 @@ assert(startsWith(turn, turn) and not startsWith([], turn), "a step shorter than
 layOut(table, {[7]: "9C", [8]: "9S"})
 assert(not table.hasMoves(), "two nines have nowhere to go")
 
-## ── Whole games ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 checkRandomGames("klondike", newKlondike, 40)
 
-## ── A store that cannot be trusted ───────────────────────────────────────────────────────────────────────────────────────────────
 for kept in [nil, 3, {}, {past: []}, {past: 1, future: []}, {past: [[]], future: []}, {past: [[[1, 2]]], future: []}, {past: [[[1, 99, 1]]], future: []}, {past: [[["1", 2, 1]]], future: []}] do
     assert(not newKlondike(1).replay(kept), "not a game")
 end

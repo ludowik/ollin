@@ -3,7 +3,6 @@
 import "cards.ol"
 import "cards_testlib.ol"
 
-## ── A card ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 var deck = newDeck()
 assert(#deck == 52 and deck[1] == 1 and deck[52] == 52, "a deck has 52 cards, from 1")
 assert(rankOf(1) == 1 and rankOf(4) == 1 and rankOf(5) == 2 and rankOf(52) == 13, "four cards a rank")
@@ -16,12 +15,10 @@ assert(cardsOf("TS").join() == "40" and #cardsOf("") == 0, "and read back")
 var reds = deck.filter(isRed)
 assert(#reds == 26 and reds.map(suitOf).filter(func(s) return s == Suit.CLUBS or s == Suit.SPADES end).len() == 0, "half of a deck is red: diamonds and hearts")
 
-## ── Two decks ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 var double = newDeck(2)
 assert(#double == 104 and double[104] == 104)
 assert(rankOf(53) == 1 and suitOf(53) == Suit.CLUBS and rankOf(104) == 13 and suitOf(104) == Suit.SPADES, "the second deck has the same cards as the first")
 
-## ── The numbered deals ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 ## The two deals that are published everywhere the algorithm is, row by row.
 assert(namesOf(numberedDeal(1)) == "JD 2D 9H JC 5D 7H 7C 5H KD KC 9S 5S AD QC KH 3H 2S KS 9D QD JS AS AH 3C 4C 5C TS QH 4H AC 4D 7S "
     + "3S TD 4S TH 8H 2C JH 7D 6D 8S 8D QS 6C 3D 8C TC 6S 9C 2H 6H", "deal 1")

@@ -14,8 +14,6 @@ const RANK_NAMES = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q",
 const INDEX_SIZE = 0.46             ## the height of the rank in the corner, in widths of the card: it is what is read when only the top of a card shows
 const INDEX_BAND = 0.5              ## the height of the band it stands in: how much of a card must show for it to be read
 
-## ── The suits, one unit high and centred on 0 ────────────────────────────────────────────────────────────────────────────────────
-
 ## The points of an arc of a circle, as [x1, y1, x2, y2…], from one angle to the other in degrees.
 func arcPoints(x, y, r, from, to)
     var pts = []
@@ -58,8 +56,6 @@ func drawSuit(suit, x, y, size)
     end
     gfx.pop()
 end
-
-## ── The cards ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 func cardShape(x, y, w, fill, edge)
     gfx.push()

@@ -80,7 +80,6 @@ data.delete("cardgame_test.scores")
 usePatienceTexts(GAME.texts, "cardgame_test.language")
 useCardMenu("cardgame_test.sound")
 
-## ── The words ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 checkLanguages()
 assert(i18n.languages[1] == "fr", "French is the default language")
 for code in i18n.languages do
@@ -90,7 +89,6 @@ for code in i18n.languages do
 end
 assert(clockText(0) == "0:00" and clockText(67.9) == "1:07" and clockText(3600 + 125) == "1:02:05", "the clock")
 
-## ── A game, kept and gone on with ────────────────────────────────────────────────────────────────────────────────────────────────
 restart()
 assert(isWhole(session.number, 1, 500) and session.screen == "game" and session.time == 0, "with nothing kept, a new deal, and the clock waits")
 assert(data.get("cardgame_test.game") == nil, "a game that has not started is not kept")
@@ -118,7 +116,6 @@ end
 data.set("cardgame_test.game", kept)
 assert(keptSession() <> nil, "the same one, whole, is")
 
-## ── The bar, the clock ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 var time = session.time
 advanceCardGame(0.5)
 assert(session.time == time + 0.5, "the clock runs while a game is played")
@@ -155,7 +152,6 @@ advanceCardGame(0.1)
 assert(moveCount() == 1 and session.view.held == nil, "a key takes the card from the hand")
 cardGameKey("m")
 
-## ── The cards that go up by themselves ───────────────────────────────────────────────────────────────────────────────────────────
 climbing = true
 var wins = stats().wins
 tapColumn(5)
@@ -178,7 +174,6 @@ session.view.play([{from: 5, to: 9, n: 1}])
 advanceCardGame(1)
 climbing = true
 
-## ── A win ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 tapColumn(5)
 while not session.won do
     advanceCardGame(0.05)
@@ -214,7 +209,6 @@ settle()
 
 climbing = false
 
-## ── A game given up ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 var number = session.number
 session.view.play([{from: 5, to: 9, n: 1}])
 newDeal(number)
@@ -233,7 +227,6 @@ data.delete("cardgame_test.game")
 restart()
 assert(stats().losses == 1, "a game that is opened does not lose the one another game left on the table")
 
-## ── The choice of a deal ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 for size in [[320, 480], [390, 760], [667, 330], [1280, 720]] do
     W = size[1]
     H = size[2]
@@ -262,7 +255,6 @@ cardGameKey("0")
 cardGameKey("return")
 assert(session.number == 1, "there is no deal 0")
 
-## ── The end of the moves ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 assert(not session.stuck, "there is something to play")
 for pile in table().piles do
     pile.cards = pile.cards.filter(func(card) return rankOf(card) > 1 end)
