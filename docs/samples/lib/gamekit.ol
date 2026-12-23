@@ -68,6 +68,19 @@ func label(str, x, y, size, col, h)
     gfx.pop()
 end
 
+## The same on a dark ground of its own, so that a light colour reads over any picture (at 80 % of black, a yellow has a contrast of 8 over white).
+## `h` is "center" or "right". Square corners: with gfx.antialias off, as the emulators have it, rounded ones come out speckled.
+func labelOnGround(str, x, y, size, col, h)
+    gfx.push()
+    gfx.fontSize(size)
+    var w = gfx.measureText(str) + 12
+    gfx.noStroke()
+    gfx.fill(Color(0, 0, 0, 0.8))
+    gfx.rect(h == "center" and x - w / 2 or x - w + 6, y - size / 2 - 3.5, w, size + 7)
+    gfx.pop()
+    label(str, x, y, size, col, h)
+end
+
 ## A button in the rectangle `r`, in the colours of `look`: ink, primary (the one a screen wants pressed), fill and edge, and off, textOff
 ## and edgeOff for one that cannot be pressed now.
 func drawKey(look, r, text, enabled, primary)

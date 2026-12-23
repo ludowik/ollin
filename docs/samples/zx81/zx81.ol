@@ -215,7 +215,7 @@ func draw()
     var x, y, w, h = pictureRect()
     image.draw(vidImage, x, y, w, h)
     drawSpeed(W - 4)
-    drawNotice(y, Color(0.8, 0.4, 0))
+    drawNotice(y)
     if touchSeen and not keyboardUp() then
         drawHideKeys()
     end

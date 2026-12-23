@@ -200,7 +200,7 @@ func draw()
     gfx.rect(x - m, y - m, w + 2 * m, h + 2 * m)
     image.draw(vidImage, x, y, w, h)
     drawSpeed(W - 4)
-    drawNotice(y, Color(0.8, 0.4, 0))
+    drawNotice(y)
     if touchSeen and not keyboardUp() then
         drawHideKeys()
     end

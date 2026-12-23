@@ -78,18 +78,10 @@ func speedColor()
     return Color(1, 0.4, 0.35)
 end
 
-## Drawn with its right edge at `right`, at the top of the area, on a dark ground so that it reads over any picture; nothing while the machine keeps up.
+## Drawn with its right edge at `right`, at the top of the area; nothing while the machine keeps up.
 func drawSpeed(right)
     if not speedAlarm then
         return
     end
-    var text = speedText()
-    gfx.push()
-    gfx.fontSize(13)
-    var tw = gfx.measureText(text)
-    gfx.pop()
-    gfx.noStroke()
-    gfx.fill(Color(0, 0, 0, 0.6))
-    gfx.rect(right - tw - 12, 3, tw + 12, 20, 5)
-    label(text, right - 6, 13, 13, speedColor(), "right")
+    labelOnGround(speedText(), right - 6, 13, 13, speedColor(), "right")
 end

@@ -414,8 +414,8 @@ func drawProblem(title)
 end
 
 ## The message of `showNotice`, over the picture, from `y`.
-func drawNotice(y, colour)
+func drawNotice(y)
     if elapsedTime < noticeUntil then
-        label(notice, CX, y + 14, 15, colour, "center")
+        labelOnGround(notice, CX, y + 14, 15, Color(1, 0.8, 0.2), "center")
     end
 end
