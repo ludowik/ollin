@@ -163,7 +163,7 @@ const AC_BUILTINS = [
   fn('len',    'len(v) → int'),         fn('mem',    'mem() → int (bytes used)'),
 ]
 
-// The globals injected by the engine, available without a declaration (see CLAUDE.md).
+// The globals injected by the engine, available without a declaration (VM::execute sets them).
 const glob = (label, detail) => ({ label, type: 'variable', detail })
 const AC_GLOBALS = [
   glob('deltaTime',   'engine — seconds since the previous frame'),

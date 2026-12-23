@@ -50,6 +50,8 @@ static void mouse_view_pos(Value* x, Value* y) {
     *y = Value((int64_t)fy);
 }
 
+// Not filtered on a touch screen, by choice: the system emulates the mouse for a single finger, so a program that declares
+// both `mouse` and `touch` callbacks receives the gesture twice and has to mind it.
 void mouse_poll(bool click_taken) {
     VM* vm = VM::current();
     Value m = vm->get_global("mouse");

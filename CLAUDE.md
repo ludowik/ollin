@@ -79,12 +79,6 @@ exclut MSVC) ; le WASM passe par Clang et exécute la même VM. Cibles : Windows
 | `docs/samples/` | exemples ; `index.json` est le catalogue, `lib/` les bibliothèques partagées |
 | `tools/` | outillage ; l'en-tête de chaque script dit son usage |
 
-**Le langage en bref** : `var` est local, `global` déclare une globale, tout nom doit être déclaré ; les tableaux sont
-indexés à partir de 1 ; `0`, `nil`, `false` et le vide sont FAUX ; un booléen ne se mêle pas aux nombres ; `/` rend un
-flottant ; les imports sont aplatis dans le programme.
-**Globales du moteur** : `deltaTime`, `elapsedTime`, `W`, `H`, `CX`, `CY`, `SIZE`. Animer avec `elapsedTime`, pas `time()`.
-**Points d'entrée** : `setup()`, `update()`, `draw()` ; un `draw()` sans `gfx.canvas` crée le canvas APRÈS `setup()`.
-
 ## Conventions de nommage
 
 | Surface | Convention |
@@ -150,7 +144,8 @@ Les deux chaînes FONCTIONNENT dans le conteneur : un échec est un détail à c
 - `invoke_str` passant par `call_value_multi` ; enveloppes nommées autour de `push_frame` ; chemin court dans `CALL_METHOD` ;
 - `MOD`/`MODK` en deux instanciations de macro, comme les autres opérateurs ; dépilage des `try` par la VM au `RETURN` ;
 - `yield` par exception C++ ; suppression du `CLEAR_REGS` final d'une fonction ; retrait de `Iterator::primary_is_val` ;
-- cofacteurs au lieu de l'inverse dans `lit.vert` ; relief par attributs d'instance (`gfx.heightfield` le remplace).
+- cofacteurs au lieu de l'inverse dans `lit.vert` ; relief par attributs d'instance (`gfx.heightfield` le remplace) ;
+- suréchantillonnage de la cible de rendu : elle garde la densité de l'écran, sinon les traits fins scintillent.
 
 ## Pièges
 
@@ -179,36 +174,32 @@ Chacun a coûté un bug réel. `/code-review` vérifie cette liste.
 ### Modules et rendu
 - **État d'un programme** : il se remet à zéro au DÉMARRAGE (`ollin_run`, `gfx_program_reset`), ni dans `gfx.run` ni dans
   `gfx.canvas`, qui arrivent après les déclarations du script.
-- **Audio** : aucun code Ollin, allocation ni verrou dans le rappel audio. Un contexte suspendu ne reprend que depuis le geste.
+- **Audio** : aucun code Ollin, allocation ni verrou dans le rappel audio.
 - **Tactile** : un identifiant de contact peut valoir 0. Le navigateur prouve un LEVER, il n'autorise pas une pose. Un
   pincement émule aussi la souris.
 - **Capture et lecture de pixels** : vider d'abord le lot rlgl, lire à la taille PHYSIQUE, et rendre la cible de l'image
   courante (`BeginTextureMode` ne s'imbrique pas).
 - **Texte** : toujours par `engine_draw_text`, jamais `DrawTextEx` (les polices sont des champs de distance).
 - **Texture peinte par rendu** : ses lignes sont inversées (`gpu_flipped`) ; toute écriture CPU passe par `upload_cpu`.
-- **Densité** : la cible de rendu a toujours la densité de l'écran, sans suréchantillonnage.
 - **Interruption de la boucle** : elle se DÉCLARE (`gfx_clock_break`, `resumeLoop` côté web), sinon les animations sautent.
-- **3D** : un maillage a 65 535 sommets au plus. Opaque d'abord, transparent ensuite.
+- **Modèle importé** : un maillage a 65 535 sommets au plus ; au-delà, raylib le corrompt avec un simple avertissement.
 - **`EM_ASM`** est une macro : pas de virgule hors parenthèses (ni littéral de tableau ou d'objet, ni `var a, b`).
-- **Consoles Linux (GLES)** : `GLES=1 bash tools/native-gfx.sh` ; lier avec `-static-libstdc++ -static-libgcc`.
 
 ### Application web
-- **Accueil** : une tuile LANCE le programme, elle n'ouvre pas l'éditeur (choix de l'utilisateur).
 - **`cleanup()`** retire tout écouteur global et met la boucle en pause.
 - **Les modules de `docs/lib/` ne s'importent jamais statiquement entre eux** : `import('…?v=' + version)`, contre le cache.
 - **État global de la page** (manifeste, titre, icône) : le défaire si la vue est remplacée pendant son démarrage.
 - **Vues** : leurs particularités se déclarent dans `ROUTES` (`app.js`), jamais par un nom de vue testé en dur.
 - **Lancer un programme** vide d'abord le moteur (`loadProjectIntoRuntime`), sinon il voit les fichiers du précédent.
-- **Chemins** : `resolveImport` et `pathNormalise` (`pg-run.js`) suivent la règle de `src/paths.h`. Une ressource se
-  cherche à côté du programme ; au navigateur, elle doit être nommée en toutes lettres dans le code.
-- **GitHub** : toute écriture passe par `commitOnBranch`, qui se rejoue si la branche a bougé. Un fichier est une source
-  ou une ressource selon son RÔLE, pas selon son extension.
-- **iOS** : `focus()` n'ouvre le clavier que dans le geste (`touchend`). Après une rotation, la page reste défilée
-  (`keepPageAtTop`). La place de la barre de titre de Safari sur Mac se mesure par `outerHeight − innerHeight`.
+- **Chemins** : `resolveImport` et `pathNormalise` (`pg-run.js`) suivent la même règle que `src/paths.h` : changer les deux.
+- **GitHub** : toute écriture passe par `commitOnBranch`, qui se rejoue si la branche a bougé.
+- **iOS** : clavier, son et capteurs ne s'ouvrent que DANS le gestionnaire du geste, jamais depuis la boucle de rendu.
 - **Contraste, à calculer (WCAG)** : texte ≥ 7:1, texte atténué et boutons ≥ 4,5:1, contour interactif ≥ 3:1.
   `--border` décore, `--border-strong` identifie un contrôle.
 
 ### Code Ollin
+- Animer avec `elapsedTime` ou `deltaTime`, jamais `time()`.
+- Au navigateur, une image ou un modèle se précharge par son nom : l'écrire en toutes lettres dans le code, pas le composer.
 - Un identifiant, un indice ou un compte qui peut valoir 0 se compare à `nil`, jamais par véracité.
 - Un champ animé par `tween` est flottant entre ses bornes : l'arrondir avant de s'en servir d'indice.
 - Un son demandé dans `setup()` ne s'entend pas : le navigateur attend un geste.

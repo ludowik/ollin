@@ -6,7 +6,9 @@
 # Usage:   bash tools/native-gfx.sh
 #          COVERAGE=1 bash tools/native-gfx.sh   the same, instrumented, in build-cov-gfx/ (tools/coverage.sh)
 #          GLES=1 bash tools/native-gfx.sh       raylib on SDL with an OpenGL ES 3 context, in build-gles/ (the handhelds'
-#                                                graphics; needs libsdl2-dev; run it with OLLIN_GFX=build-gles/ollin)
+#                                                graphics; needs libsdl2-dev; run it with OLLIN_GFX=build-gles/ollin).
+#                                                A binary for a handheld links with -static-libstdc++ -static-libgcc:
+#                                                its libstdc++ is older than this compiler's
 # Output:  build-gfx/ollin   (run it through tools/run-headless.sh)
 set -e
 cd "$(dirname "$0")/.."
