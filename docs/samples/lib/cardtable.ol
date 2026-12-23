@@ -152,7 +152,6 @@ class CardTable
         end
     end
 
-    ## Through a local: called as a method, the function would be given this object first.
     func tell(what)
         var told = self.told
         told(what)
