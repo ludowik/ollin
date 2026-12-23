@@ -18,6 +18,10 @@ func safeRight()
     return window and window.safeRight or 0
 end
 
+func safeTop()
+    return window and window.safeTop or 0
+end
+
 func safeBottom()
     return window and window.safeBottom or 0
 end

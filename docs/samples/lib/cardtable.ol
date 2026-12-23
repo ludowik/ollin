@@ -1,8 +1,8 @@
 ## A patience game on the screen: where each card is, the finger or the mouse that takes a run and puts it down, the tap that sends it where it is wanted most, and the cards
 ## that glide to their place. What may be played is patience.ol's to say. Only draw() needs a screen. Imported with "../lib/cardtable.ol".
 ##
-## A game gives a layout, a map {w, spots}: the width of a card, and for each pile {x, y, fan, reach}: the corner of its first card, how far down each card shows over the
-## next (0 for cards that hide one another), and the height the pile must not go past, its cards closing up to stay above it.
+## A game gives a layout (cardlayout.ol makes them), a map {w, spots, reach}: the width of a card; for each pile {x, y, fan}, the corner of its first card and how far down
+## each card shows over the next (0 for cards that hide one another); and the height no pile goes past, its cards closing up to stay above it.
 ##
 ## Everything that moves does so in one way: `change` runs what changes the table, and every card whose place is not the same any more glides from where it is SEEN, be it in
 ## the hand, or on its way already. A game is told what happened by `told(what)`: "play", "follow" (a card went to a goal by itself), "undo", "redo", "refused" (nothing takes the
@@ -52,7 +52,7 @@ class CardTable
         var last = self.rankOffset(pile, #pile.cards)
         var fan = spot.fan
         if fan > 0 and last > 0 then
-            fan = math.min(fan, (spot.reach - spot.y - self.cardHeight()) / last)
+            fan = math.min(fan, (self.layout.reach - spot.y - self.cardHeight()) / last)
         end
         var rows = []
         for i = 1, #pile.cards do

@@ -4,7 +4,6 @@
 import "cards.ol"
 import "gamekit.ol"
 
-const CARD_RATIO = 1.45
 const CARD_FACE = Color(0.99, 0.99, 0.97)
 const CARD_EDGE = Color(0.45, 0.48, 0.5)
 const CARD_RED = Color(0.78, 0.07, 0.12)
@@ -51,6 +50,7 @@ func drawSuit(suit, x, y, size)
         gfx.polygon(SPADE)
         gfx.polygon(STEM)
     else
+        gfx.segments(24)
         gfx.circle(0, -0.25, 0.23)
         gfx.circle(-0.23, 0.1, 0.23)
         gfx.circle(0.23, 0.1, 0.23)
@@ -66,6 +66,7 @@ func cardShape(x, y, w, fill, edge)
     gfx.fill(fill)
     gfx.stroke(edge)
     gfx.strokeSize(math.max(1, w * 0.02))
+    gfx.segments(6)             ## the corners are a few pixels wide, and there are 52 cards: the default would cost a third of the picture
     gfx.rect(x, y, w, w * CARD_RATIO, w * 0.1)
     gfx.noStroke()
 end

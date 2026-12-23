@@ -16,7 +16,7 @@ for area in [[390, 844], [360, 640], [844, 390], [667, 375], [768, 1024], [1024,
     var rects = [lay.bar]
     for i, spot in lay.spots do
         rects.push(rectOf(spot.x, spot.y, lay.w, cardH))
-        assert(spot.y + cardH + (i > 8 and 10 * cardH * FAN or 0) <= spot.reach + 0.001 and spot.reach < lay.bar.y, "{name}: a column of {ROWS_SHOWN} cards holds above the bar")
+        assert(spot.y + cardH + (i > 8 and 10 * cardH * FAN_LEAST or 0) <= lay.reach + 0.001 and lay.reach < lay.bar.y, "{name}: a column of {ROWS_SHOWN} cards holds above the bar")
         assert((spot.fan > 0) == (i > 8), "{name}: only the columns show their cards")
     end
     for i, a in rects do

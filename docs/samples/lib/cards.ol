@@ -3,7 +3,7 @@
 ## Imported with a path relative to the importing file, "../lib/cards.ol".
 
 const DECK = 52
-const RANKS = 13
+const CARD_RATIO = 1.45         ## the height of a card, in widths
 
 enum Suit
     CLUBS, DIAMONDS, HEARTS, SPADES

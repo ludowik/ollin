@@ -35,9 +35,9 @@ end
 func newView(cards)
     var view = CardTable(Patience(SMALL, []), hear)
     layOut(view.table, cards)
-    view.layout = {w: CARD_W, spots: []}
+    view.layout = {w: CARD_W, spots: [], reach: 500}
     for p = 1, 6 do
-        view.layout.spots.push({x: (p - 1) * 200, y: 10, fan: p >= 4 and FAN or 0, reach: 500})
+        view.layout.spots.push({x: (p - 1) * 200, y: 10, fan: p >= 4 and FAN or 0})
     end
     heardSince()
     return view
