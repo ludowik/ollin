@@ -40,10 +40,6 @@ recompile et l'impose.
 l'historique, ni de séparateur décoratif. L'en-tête d'un exemple tient en une phrase, plus l'idée qui le distingue ;
 `description` et `controls` vont dans `docs/samples/index.json`, les longs récits dans un `README.md` du dossier.
 
-**Contenus empruntés** (modèle, image, ROM). Un script de `tools/` rejoue la provenance et porte la licence, lue AVANT de
-prendre le fichier. `dragon.glb` et `helmet.glb` interdisent l'usage commercial ; les ROMs et les images de `frog` sont
-gardées pour l'usage personnel de l'utilisateur.
-
 ## Commandes
 
 | But | Commande |
