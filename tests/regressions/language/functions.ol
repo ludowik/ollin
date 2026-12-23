@@ -823,6 +823,24 @@ end
 inW1, inW2, inW3 = maTrois()
 var inP, inQ = inRet()
 assert(inP == 34 and inQ == nil)
+## The value of an inlined call is read where the call put it, whatever its body is: a constant and a bare parameter
+## are values that no operation writes, and the last register an argument used is not theirs.
+func inTen(a)
+    return 10
+end
+func inSame(a)
+    return a
+end
+var inSum = 4
+inSum += inTen(inSum / 2)
+assert(inSum == 14 and 1 + inTen(inSum * 2) == 11)
+assert(inSame(inSum + 1) * inSame(inSum + 2) == 240)
+var inSeen = ""
+switch inTen(inSum + 3)
+case 10
+    inSeen = "ten"
+end
+assert(inSeen == "ten")
 ## A recursive body is inlined once at the call; the call inside it stays a call.
 func inFact(n)
     return n <= 1 and 1 or n * inFact(n - 1)

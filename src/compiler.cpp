@@ -1759,8 +1759,9 @@ void Compiler::visit(const CallExpr& e) {
     int callee_reg = callee_local != nullptr ? *callee_local : -1;
     bool shadowed = callee_local != nullptr || resolve_upvalue(e.callee) >= 0;
     if (const InlineFn* f = inline_target(e)) {
-        last_reg_ = alloc_reg();
-        emit_inline(e, *f, last_reg_);
+        int dest = alloc_reg();
+        emit_inline(e, *f, dest);
+        last_reg_ = dest; // after: compiling the arguments and the body moved it
         return;
     }
     auto it = shadowed ? func_table.end() : func_table.find(e.callee);
