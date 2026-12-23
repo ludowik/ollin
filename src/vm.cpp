@@ -24,6 +24,20 @@
 #include <windows.h>
 #endif
 
+// An int64 that overflows wraps (docs/grammar.ebnf). C++ leaves the overflow of a signed integer undefined and guarantees that of an
+// unsigned one, hence the detour. Not -fwrapv, which would say it once for the whole engine: +8 % of instructions on the loop benchmark.
+static inline int64_t wrap_add(int64_t a, int64_t b) {
+    return (int64_t)((uint64_t)a + (uint64_t)b);
+}
+
+static inline int64_t wrap_sub(int64_t a, int64_t b) {
+    return (int64_t)((uint64_t)a - (uint64_t)b);
+}
+
+static inline int64_t wrap_mul(int64_t a, int64_t b) {
+    return (int64_t)((uint64_t)a * (uint64_t)b);
+}
+
 static VM* s_current_vm = nullptr;
 
 // Shared validation of the bounds of a range or numeric for, and the single source of truth
@@ -873,7 +887,7 @@ void VM::run_goto(size_t stop_depth) {
         const Value& bv = R[B]; \
         const Value& cv = RHS; \
         if (bv.is_integer() && cv.is_integer()) { /* the hot path: int + int */ \
-            R[A] = Value(bv.as_int() + cv.as_int()); \
+            R[A] = Value(wrap_add(bv.as_int(), cv.as_int())); \
             NEXT(); \
         } \
         if (bv.is_float() && cv.is_float()) { /* float + float: no promotion, no meta-method to look for */ \
@@ -908,7 +922,7 @@ void VM::run_goto(size_t stop_depth) {
         const Value& bv = R[B]; \
         const Value& cv = RHS; \
         if (bv.is_integer() && cv.is_integer()) { /* the hot path: int - int */ \
-            R[A] = Value(bv.as_int() - cv.as_int()); \
+            R[A] = Value(wrap_sub(bv.as_int(), cv.as_int())); \
             NEXT(); \
         } \
         if (bv.is_float() && cv.is_float()) { /* float - float: no promotion, no meta-method to look for */ \
@@ -931,7 +945,7 @@ void VM::run_goto(size_t stop_depth) {
         const Value& bv = R[B]; \
         const Value& cv = RHS; \
         if (bv.is_integer() && cv.is_integer()) { /* the hot path: int * int */ \
-            R[A] = Value(bv.as_int() * cv.as_int()); \
+            R[A] = Value(wrap_mul(bv.as_int(), cv.as_int())); \
             NEXT(); \
         } \
         if (bv.is_float() && cv.is_float()) { /* float * float: no promotion, no meta-method to look for */ \
@@ -1242,7 +1256,7 @@ dispatch_loop:
             if ((uint64_t)cv.as_int() + 1 <= 1) { // 0 or -1, in one test
                 if (cv.as_int() == 0)
                     throw std::runtime_error("runtime: division by zero");
-                R[A] = Value((int64_t)(0 - (uint64_t)bv.as_int())); // wraps, where the processor's division faults
+                R[A] = Value(wrap_sub(0, bv.as_int())); // where the processor's division faults
                 NEXT();
             }
             int64_t q = bv.as_int() / cv.as_int();
@@ -1287,7 +1301,7 @@ dispatch_loop:
             }
         }
         const Value& bv = R[B];
-        R[A] = bv.is_integer() ? Value(-bv.as_int()) : Value(-as_double(bv));
+        R[A] = bv.is_integer() ? Value(wrap_sub(0, bv.as_int())) : Value(-as_double(bv));
         NEXT();
     }
 

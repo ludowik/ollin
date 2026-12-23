@@ -49,6 +49,9 @@ func constOperandCheck()
     var big = 9223372036854775807
     assert(big + 1 < 0)
     assert(big * 2 == -2)
+    assert(-big - 2 == big)
+    var least = -big - 1
+    assert(-least == least)
 
     ## Strings: concatenation, equality and lexicographic order against a literal.
     var s = "abc"
