@@ -165,14 +165,21 @@ void write_bound(const Chan& c, bool at_to) {
 
 // Reads a step's start values, once: it begins from whatever the previous step left. On later passes
 // — a repetition, or going backwards — the bounds are kept, otherwise a return trip goes nowhere.
-void start_step(Tw& t, size_t idx) {
-    if (t.steps[idx].started)
+// The getter of a `ref` is Ollin code, which can cancel this very tween (its channels are freed) or declare another
+// (s_tweens moves): the channel is copied before the call and found again after it.
+void start_step(int slot, size_t idx) {
+    const uint32_t gen = s_tweens[slot].gen;
+    if (s_tweens[slot].steps[idx].started)
         return;
-    t.steps[idx].started = true;
-    for (auto& c : t.steps[idx].chans) {
+    s_tweens[slot].steps[idx].started = true;
+    for (size_t k = 0; k < s_tweens[slot].steps[idx].chans.size(); ++k) {
+        const Chan c = s_tweens[slot].steps[idx].chans[k];
         Value cur = c.ref.is_map() ? ref_get(c.ref) : c.holder.map_get(c.key);
+        if (!tween_alive(slot, gen))
+            return;
         if (cur.is_number()) {
-            c.from_value = cur;   // the bound is what the field holds NOW: a stale one would be written back at the start
+            // the bound is what the field holds NOW: a stale one would be written back at the start
+            s_tweens[slot].steps[idx].chans[k].from_value = cur;
         }
     }
 }
@@ -249,7 +256,7 @@ void advance(double dt) {
                 // cancel this tween AND THEN declare another, which takes the freed slot and marks it
                 // alive again. The crossed index would then address a stranger's steps, possibly
                 // fewer of them.
-                start_step(s_tweens[i], crossed);
+                start_step(i, crossed);
                 if (!tween_alive(i, gen0))
                     break;
                 settle_step_end(s_tweens[i], crossed);
@@ -278,7 +285,7 @@ void advance(double dt) {
                 done = false;
             }
         }
-        start_step(s_tweens[i], idx);   // outside of any reference held
+        start_step(i, idx);
         if (!tween_alive(i, gen0))
             continue;
         // At the end we write the EXACT value of each endpoint: an overshooting curve (back, elastic)
