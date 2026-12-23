@@ -14,7 +14,7 @@
 # over the turns. The figure is deterministic (callgrind), so a change of one instruction per operation shows.
 #
 # What the figure is NOT: a time. It ignores caches and branch prediction, so a cost that drops while the time does
-# not move is placement (cf. CLAUDE.md, « Commande perf »). And it is the cost IN THIS CONTEXT: a statement that
+# not move is placement (cf. the head of icount.sh). And it is the cost IN THIS CONTEXT: a statement that
 # keeps the loop variable from being aliased (an `if` in the body, say) carries the copy of `i` that this costs.
 # The Lua column runs the same statements written in Lua: a reference, not a target to match line by line. Its cost
 # for an operation that allocates moves a little with N, Lua's collector being paced by allocation.

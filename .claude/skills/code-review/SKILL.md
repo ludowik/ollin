@@ -77,7 +77,7 @@ Dans cet ordre de gravité :
    état périmé (une valeur lue trop tôt, jamais rafraîchie).
 2. **Sites manqués** (mode diff) : un changement de règle ou de helper (Turn 2) que tous les appelants
    n'ont pas suivi.
-3. **Invariants du projet** : la liste de `.claude/skills/_shared/project-invariants.md`, la section
+3. **Invariants du projet** : la section « Pièges » de `CLAUDE.md`, la partie
    qui correspond aux fichiers relus (`src/`, `docs/`, `.ol`). Ne signaler qu'une violation RÉELLE du
    code lu.
 4. **Tests** :
@@ -98,7 +98,7 @@ Ne PAS signaler le style, le nommage local, la performance supposée sans mesure
 ## Turn 4 — PROUVER avant de signaler
 
 Un constat de correction doit montrer son échec. Quand c'est peu coûteux, le **reproduire** : quelques
-lignes d'Ollin lancées par `./build/ollin`, un script Playwright (cf. CLAUDE.md, chaîne B), un appel dans
+lignes d'Ollin lancées par `./build/ollin`, un script Playwright (cf. CLAUDE.md, « Tests graphiques »), un appel dans
 la suite de tests. Écrire ces essais dans le répertoire temporaire de la session, **jamais dans le
 dépôt**. Marquer chaque constat :
 

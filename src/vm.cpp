@@ -1933,8 +1933,8 @@ dispatch_loop:
             // A multi-value TAIL — `obj.m(a, ...)` or `obj.m(a, f())` — is carried by B, which was
             // free (always 0), rather than by an opcode of its own: adding one cost +2.99% of the
             // instructions on bench_fib, which never calls a method at all, and the figure did not
-            // move when the handler was relocated. That is the structural cost CLAUDE.md records
-            // for SWITCH — the register allocation of run_goto, shared by every handler — so the
+            // move when the handler was relocated. That is the structural cost already
+            // measured for SWITCH — the register allocation of run_goto, shared by every handler — so the
             // count belongs in a field and not in the dispatch table. C is the FIXED argument
             // count; everything below then treats a call of any length alike, which is the point:
             // whether the receiver takes `self` does not depend on how many arguments there are.

@@ -98,5 +98,5 @@ inline uint64_t rng_clock_seed() {
 }
 
 // The generator of math.rand, math.randInt, Color.random. A namespace-scope inline variable, and not a
-// function-local static: no guard to check at each call (cf. the pools, CLAUDE.md).
+// function-local static: no guard to check at each call (cf. upvalue_pool(), closure.h).
 inline Rng g_engine_rng{rng_clock_seed()};

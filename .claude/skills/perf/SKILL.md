@@ -5,8 +5,7 @@ description: Relevé de performances complet — temps (bench/bench_all.sh) ET t
 
 `temps + instructions → publication dans #/perf → commit`
 
-C'est le mot-clé **perf** de `CLAUDE.md`, rendu invocable. La section « Commande `perf` » de
-`CLAUDE.md` reste la référence : ce fichier ne fait que l'exécuter dans l'ordre.
+Se lance aussi quand l'utilisateur dit simplement « perf ». Ce fichier est la référence du relevé.
 
 ## Phase 1 — le TEMPS
 
@@ -20,7 +19,7 @@ publié cessent alors de s'accorder (constaté).
 
 Ce que le script fait déjà, et qu'il ne faut pas refaire à la main : il localise seul les
 interpréteurs, lance chaque benchmark **RUNS fois** (3 par défaut) et garde le **meilleur** temps,
-mesure le temps **PROCESSEUR** dans les trois langages, et affiche une somme de contrôle par
+mesure le temps **PROCESSEUR**, lu par le script lui-même (donc hors démarrage), dans les cinq langages, et affiche une somme de contrôle par
 benchmark. Une colonne à `N/A` signifie qu'un interpréteur manque — le dire, ne pas le contourner.
 Si `lua5.4` manque, `sudo apt-get install -y lua5.4` suffit ; **ne jamais compiler Lua depuis les
 sources** (`lua.org` est bloqué par le proxy).
@@ -63,6 +62,11 @@ Deux fichiers, deux natures opposées, ne pas les confondre :
   cette calibration, un écart de bibliothèque C ou de version de compilateur passerait pour un
   changement du moteur.
 
+  ⚠ **Un jalon par JOURNÉE cumule tous ses commits** : le sujet affiché, celui du dernier, n'en porte ni le mérite ni le
+  blâme. Attribuer un écart à un commit demande de mesurer CE commit.
+  ⚠ **Une série nouvelle se remplit sur tout le passé** : la vue exige que chaque jalon porte toutes les séries, donc
+  le script doit tourner sur le plus ancien moteur de la série, celui du 20/06/2026 (avant, le langage ne suffit pas).
+
 La vue `#/perf` lit les deux et reste valide si l'un manque (sa section disparaît).
 
 ## Phase 4 — rendre compte, puis committer
@@ -81,7 +85,7 @@ Puis `bash tests/run.sh`, commit, push (`main` et la branche de session).
 
 - Inventer une raison à un écart. S'en tenir aux faits mesurés.
 - Attribuer un écart de quelques pour cent à un changement de code sans l'avoir mesuré : la
-  disposition du code fait ±7 % sur `fib` (fait vérifié, cf. `CLAUDE.md`). Instructions stables et
+  disposition du code fait ±7 % sur `fib` (fait vérifié). Instructions stables et
   temps qui bouge ⇒ placement, il n'y a rien à optimiser.
 - Comparer à des chiffres d'une autre session ou d'une autre machine, même « pour donner une
   idée ».

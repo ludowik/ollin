@@ -312,8 +312,8 @@ class VM {
 
     // The ordinary call, in line: a function that is not variadic, given exactly its fixed parameters, so
     // there are no defaults to fill and no vararg area. Returns where the callee's code starts. The
-    // closure, if the callee has one, is the caller's to put in the frame. Measured (see CLAUDE.md,
-    // "convention d'appel"): the same work behind push_frame's signature costs about 40 instructions more.
+    // closure, if the callee has one, is the caller's to put in the frame. Measured: the same work behind
+    // push_frame's signature costs about 40 instructions more.
     // `plain_call` says whether a call qualifies; both are written here so that they cannot drift apart.
     static bool plain_call(const FuncProto& fp, int argc) {
         return !fp.variadic && argc == (int)fp.n_fixed;
@@ -342,9 +342,8 @@ class VM {
     //
     // The two helpers below name the two answers that are not "already in place". The in-place
     // case stays a direct push_frame call, deliberately: it is CALL_FUNC, CALL_DYN and
-    // CALL_METHOD, thirty million calls in bench_fib, and CLAUDE.md records that wrapping this
-    // path in named helpers cost +1,4 % and was reverted. Naming an axis must not add a layer to
-    // the one path that cannot afford one.
+    // CALL_METHOD, thirty million calls in bench_fib, and wrapping this path in named helpers was measured
+    // at +1.4 % on it, then reverted. Naming an axis must not add a layer to the one path that cannot afford one.
     //
     // A frame born ABOVE everything, its arguments copied in from outside the register file — the
     // `__str` bridge, a meta-method, and the native-to-Ollin call all did this by hand. A `self`

@@ -47,7 +47,7 @@ static int map_has(CallCtx& ctx) {
 
 // Removes the key and returns its former value, or nil when absent. Map::set itself is
 // deliberately NOT enum-guarded (it is also how a module's own data, and an enum's members
-// before SEAL_ENUM, get written — see "Type enum" in CLAUDE.md), so the guard is repeated here
+// before SEAL_ENUM, get written), so the guard is repeated here
 // at the script-facing call site, same as op_SET_INDEX's for `m[k] = nil` — same wording, so a
 // frozen enum reads the same complaint through either spelling.
 static int map_delete(CallCtx& ctx) {

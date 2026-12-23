@@ -155,7 +155,7 @@ class Compiler : public StmtVisitor, public ExprVisitor {
                              const std::vector<std::unique_ptr<Stmt>>& body);
 
     // reg_count_ is the HIGH-WATER MARK of reg_top_: it is what FuncProto.reg_count commits to,
-    // and what bounds a builtin's result slots (see "Invariant registre" in CLAUDE.md). Every
+    // and what bounds a builtin's result slots (CallCtx::result_cap). Every
     // site that moves reg_top_ must raise it, so the rule lives here instead of in the fifty
     // copies of `if (reg_top_ > reg_count_)` it used to be written as — one forgotten copy
     // under-reports reg_count and lets a builtin write outside its frame.

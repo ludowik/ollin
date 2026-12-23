@@ -49,7 +49,7 @@ struct UpvaluePool {
 // close_upvals() — the hottest path in the VM, run on every function return whether or not
 // the frame ever opened an upvalue. Measured cost of that guard alone: +14 % on run_goto's
 // machine code size and +11 pp of `fib`'s time, a benchmark that never creates a closure
-// (bisected against the commit that introduced this pool; see CLAUDE.md).
+// (bisected against the commit that introduced this pool).
 inline UpvaluePool s_upvalue_pool;
 inline UpvaluePool& upvalue_pool() {
     return s_upvalue_pool;

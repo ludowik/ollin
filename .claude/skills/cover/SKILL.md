@@ -6,8 +6,8 @@ description: Couverture de lignes du moteur par la suite de tests — lance tool
 `tools/coverage.sh → tableau de synthèse → lecture → lignes non exécutées des fichiers faibles → pistes de tests`
 
 Ce skill LIT la couverture, il n'écrit aucun test : proposer où les mettre, attendre le GO (règle
-« plan ⇒ pas d'implémentation sans GO » de `CLAUDE.md`). La section « Couverture » de `CLAUDE.md`
-reste la référence de ce que la mesure vaut.
+« plan ⇒ pas d'implémentation sans GO » de `CLAUDE.md`). L'en-tête de
+`tools/coverage.sh` dit ce que la mesure vaut.
 
 ## Phase 1 — la mesure
 
@@ -35,7 +35,7 @@ C'est le seul tableau à rendre ; le tableau par fichier du script n'est jamais 
   `syntax.ol`) et `bash tests/check_api_coverage.sh` (fonctions exposées nommées par un test).
   Ce sont des couvertures de NOMS, pas de lignes : le dire.
 - Une colonne ou une note « évolution » seulement si l'état précédent est connu (relevé de la
-  même session, ou le chiffre de `CLAUDE.md`), et en nommant la base de comparaison.
+  même session), et en nommant la base de comparaison.
 
 Puis un compte rendu en français, en prose et listes :
 
