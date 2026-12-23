@@ -77,3 +77,54 @@ program (`quickName`, `quickKey`, `quickKeep`, `quickForget`, `quickOpen`), and 
 a valid one of the store; `isShaped`, `isBytes`, `isWholes`, on top of `keep.ol`). What a machine is made of is its own: each session writes `quickSave()` (`quickKeep(machineState())`), `quickLoad()` and
 `quickValid`, and sets `snapshotSave` and `snapshotLoad` of the shell. Choosing a program in the menu goes on from its last snapshot when the store has one (`startEntry`, `emushell.ol`), unless the program's `snapshotOutdated` says that the game has saved by itself since. The chips that two machines share write their own state: `viaState`/`viaRestore`/`viaStateValid` (`via6522.ol`), the same three for
 `psgState` (`psg.ol`) and `cpuState` (`z80.ol`; the 6502 and the 6809 have theirs beside the processor). A state is a map of numbers, booleans and arrays of bytes, so that it goes through `data` as it is.
+
+## cardgame.ol — a patience game
+
+A patience game is a description; the libraries play it. `docs/samples/freecell/` is a whole one: its rules, its layout, its words, and an entry file of a few lines.
+
+| file | what it holds |
+|---|---|
+| `cards.ol`, `history.ol` | the cards as numbers, the numbered deals; undo and redo |
+| `patience.ol` | the rules: the piles, what may move where, the safe cards, the win. Its header lists what a description says |
+| `cardtable.ol`, `carddraw.ol` | the table on the screen: the taps, the drags, the cards on their way; how a card is drawn |
+| `cardlayout.ol` | the places of the piles, and the bar with its buttons |
+| `cardgame.ol`, `cardscreens.ol` | the program around the table: the keys, the clock, the sounds, the options, the statistics |
+| `cardsave.ol`, `cardtexts.ol` | what is kept between two runs; the shared words, in French and English |
+
+### Writing one
+
+The rules are a map that `Patience` reads. A Klondike with its stock and its cards face down is described in `patience_test.ol`: copy from there what FreeCell does not have. The layout is a
+function of the area that calls `tableArea`, `newLayout`, then `addSpot` or `addColumns` **once for each pile, in the order of `piles` in the rules**. The entry file is then:
+
+```
+import "rules.ol"
+import "layout.ol"
+import "texts.ol"
+import "../lib/cardgame.ol"
+
+func setup()
+    startCardGame({name: "Klondike", key: "klondike", deals: 32000, deal: newKlondike, layout: klondikeLayout, texts: KLONDIKE_TEXTS})
+end
+
+func update(dt)
+    updateCardGame(dt)
+end
+
+func draw()
+    drawCardGame()
+end
+
+func keyboard.pressed(key)
+    cardGameKey(key)
+end
+```
+
+- `deal(number)` must give the same cards each time for a number: the game that is kept is the number of its deal and the moves played since. `numberedDeal(number, decks)` does it.
+- `key` starts the names under which the game, the statistics and the choices are kept. Two levels of difficulty are two descriptions with two keys: each has its own statistics.
+- `texts` is `{fr: {help: [...]}, en: {help: [...]}}`: the rules of the game only; how cards are dragged and the words of the menus are added.
+- The engine's loop is stopped while nothing moves. Code that changes the picture by itself calls `repaint()`.
+
+### Testing one
+
+Nothing but the drawing needs a screen. `patience_testlib.ol` lays a table out by hand (`layOut`) and plays random games that check no card is lost and every undo comes back
+(`checkRandomGames`); `cardlayout_testlib.ol` checks a layout on nine areas (`checkCardLayout`); `i18n_testlib.ol` checks the texts.
