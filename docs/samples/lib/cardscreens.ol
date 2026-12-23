@@ -129,7 +129,7 @@ end
 
 func optionEntries()
     return [
-        {label: tr("newGame"), toggle: func() newGame() end, primary: true},
+        {label: tr("newGame"), toggle: newGame, primary: true},
         {label: tr("chooseDeal"), goes: "deals"},
         {label: tr("statistics"), goes: "statistics"},
         {label: tr("menuHelp"), goes: "help"},

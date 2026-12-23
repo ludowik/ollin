@@ -93,6 +93,9 @@ class Compiler : public StmtVisitor, public ExprVisitor {
     };
     NameMap<FuncInfo> func_table;
     NameSet declared_globals_; // the declared globals: the source's, the builtins and the modules
+    // Every function of the program's top level, known before anything is compiled: one can be named above its
+    // declaration, as it can be called there. Not in declared_globals_, which are the names that can be ASSIGNED.
+    NameSet global_funcs_;
     // Enums declared under a plain name, so that visible writes are refused at compile time with a
     // message naming the element. The VM still covers every other path.
     NameSet enum_names_;

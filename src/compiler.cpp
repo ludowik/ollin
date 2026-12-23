@@ -526,6 +526,8 @@ Chunk Compiler::compile(const Program& prog) {
     reg_count_ = 8;
     fn().body = &prog.stmts;
     PreScan scan = collect_globals(prog.stmts, declared_globals_, enum_names_, chunk.source_files);
+    for (const FuncDeclStmt* f : scan.certain_funcs)
+        global_funcs_.insert(f->name);
     collect_inlinable(scan.certain_funcs, scan.decls);
     // An enum whose name is declared once, never reassigned, and declared where the statement is
     // CERTAIN to run has one value per member for the whole program, so `Colour.RED` can become a
@@ -1555,7 +1557,7 @@ void Compiler::visit(const VarExpr& e) {
             return;
         }
     }
-    if (!declared_globals_.count(e.name))
+    if (!declared_globals_.count(e.name) && !global_funcs_.count(e.name))
         throw std::runtime_error(sloc().str(chunk.source_files) + ": undeclared variable '" + e.name + "'");
     last_reg_ = alloc_reg();
     chunk.emit(make_abx(Op::LOAD_GLOBAL, last_reg_, chunk.add_identifier(e.name)));

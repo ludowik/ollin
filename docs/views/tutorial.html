@@ -399,7 +399,7 @@ pre:hover .code-actions,
   <div class="logo">
     <h1>Ollin</h1>
     <p>Documentation</p>
-    <p style="font-size:0.72em;color:var(--muted);margin-top:4px">Version: <span data-build-date>2026-12-23 18:23</span></p>
+    <p style="font-size:0.72em;color:var(--muted);margin-top:4px">Version: <span data-build-date>2026-12-23 18:30</span></p>
   </div>
   <div class="section-label">Getting started</div>
   <a href="#intro">Introduction</a>
@@ -460,7 +460,7 @@ pre:hover .code-actions,
 <main>
 
 <div class="hero">
-  <h1>Ollin <span data-build-date style="font-size:0.34em;font-weight:600;color:var(--text-dim);letter-spacing:0;vertical-align:middle;margin-left:8px">2026-12-23 18:23</span></h1>
+  <h1>Ollin <span data-build-date style="font-size:0.34em;font-weight:600;color:var(--text-dim);letter-spacing:0;vertical-align:middle;margin-left:8px">2026-12-23 18:30</span></h1>
   <p class="subtitle">Minimal · Expressive · Dynamically typed · Compiled · Embeddable</p>
 
   <div class="badges">
@@ -907,6 +907,15 @@ the same value, <code>"1"</code> and <code>1</code> are not.</p>
 <span class="kw">end</span>
 
 <span class="bi">assert</span>(add(<span class="num">3</span>, <span class="num">4</span>) == <span class="num">7</span>)</code></pre>
+
+<p>The functions of a program can be written in any order: one is known above its declaration, to be called or to be used as a value. The program only has to have reached the declaration by the time the line runs.</p>
+<pre><code><span class="kw">func</span> twiceAll(list)
+    <span class="kw">return</span> list.map(twice)      <span class="cmt">## twice is declared below</span>
+<span class="kw">end</span>
+<span class="kw">func</span> twice(x)
+    <span class="kw">return</span> x * <span class="num">2</span>
+<span class="kw">end</span>
+<span class="bi">assert</span>(twiceAll([<span class="num">1</span>, <span class="num">2</span>]).join() == <span class="str">"24"</span>)</code></pre>
 
 <h3>A function on a map field</h3>
 <p><code>func obj.field(...)</code> defines a function straight onto a field of a map or a module — sugar for <code>obj.field = func(...) ... end</code>. Handy for the engine hooks (<code>keyboard.pressed</code>, for instance).</p>

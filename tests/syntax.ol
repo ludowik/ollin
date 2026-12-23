@@ -434,6 +434,15 @@ func add(a, b)
 end
 assert(add(3, 4) == 7)
 
+## a function named above its declaration, as a value
+func nameBelow()
+    return below
+end
+func below(x)
+    return x + 1
+end
+assert(nameBelow()(1) == 2)
+
 ## postfix on a parenthesised expression: (expr)(args), (expr)[i], (expr).field
 assert((func(x) return x * 2 end)(21) == 42)   ## calling a parenthesised lambda
 assert(([10, 20, 30])[2] == 20)                 ## index

@@ -913,3 +913,21 @@ func inTopAfterSwap(n)
     return inTopSwap() + n
 end
 assert(inTopAfterSwap(inTopB) == 1)
+
+## A function of the top level is a value above its declaration too, as it can be called there: in a variable, an argument, a map,
+## and it is the same value as below.
+func namedEarly()
+    var one = declaredLater
+    var kept = {go: closesLater}
+    return [one(1), kept.go(1), [1, 2].map(declaredLater).join(), one]
+end
+var laterBase = 10
+func declaredLater(n)
+    return n + 1
+end
+func closesLater(n)
+    return laterBase + n
+end
+var early = namedEarly()
+assert(early[1] == 2 and early[2] == 11 and early[3] == "23")
+assert(early[4] == declaredLater)

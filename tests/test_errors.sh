@@ -70,6 +70,27 @@ check_error "a var used above its declaration (inside a function)" \
 end' \
     "undeclared variable 'w'"
 
+# A function of the top level can be named above its declaration, but the program must have reached it by then; a
+# misspelt name, or a function local to another, stays a compile error.
+check_error "a function used as a value before its declaration has run" \
+    'var f = later
+func later() end' \
+    "undefined: later"
+check_error "a misspelt function used as a value" \
+    'func f() return latter end
+func later() end' \
+    "undeclared variable 'latter'"
+check_error "a function local to another used as a value elsewhere" \
+    'func f() return inner end
+func g()
+    func inner() end
+end' \
+    "undeclared variable 'inner'"
+check_error "assigning to a function declared below" \
+    'func f() later = 3 end
+func later() end' \
+    "undeclared variable 'later'"
+
 check_error "global redeclaration" \
     'global g = 1
 global g = 2' \

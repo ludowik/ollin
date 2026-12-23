@@ -171,6 +171,9 @@ funcDecl       = "func" IDENT [ "." IDENT ] "(" [ params ] ")" NL { stmt } "end"
                (* "func obj.field(...) ... end" is sugar for "obj.field = func(...) ... end":
                   it defines a function on a field of a map or a module, as in
                   func keyboard.pressed(key) ... end *)
+               (* the name of a function of the top level is known in the whole program: above its declaration,
+                  it can be called and used as a value alike. What counts is the moment: reached before the
+                  declaration has run, it is a runtime error, "undefined" *)
 params         = param { "," param } [ "," "..." ] | "..." ;
 param          = IDENT [ "=" literal ] ;
                  (* "..." among the parameters makes the function variadic. In the BODY, `...`
