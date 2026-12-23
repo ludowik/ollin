@@ -8,6 +8,9 @@ particular model.
 import json
 import struct
 
+# What a borrowed model says of itself: a pointer, so that a credit is written in one place only.
+CREDIT = "Credits and licence: docs/THIRD_PARTY.md of the Ollin repository."
+
 # Where an example keeps its data lives in sample_paths.py, which the texture converters use as well; it is
 # re-exported here so that the generators keep writing gl.sample_path(...).
 from sample_paths import sample_path  # noqa: F401

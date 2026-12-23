@@ -4,7 +4,7 @@
     python3 tools/gen_stratos_glb.py
 
 Run BY HAND, not by the build: the .glb is committed, like the font atlases. Nothing here is read at
-run time and nothing is downloaded — the model is ours, so no third-party licence applies.
+run time and nothing is downloaded.
 
 The body is a LOFT: a handful of cross-sections along the car's length, each a ring of 18 points, and
 the skin stretched between them. The Stratos is a wedge — a low pointed nose, a windscreen raked to

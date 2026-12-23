@@ -3,7 +3,7 @@
 ## a BASIC program that does not run by itself, RUN once it is loaded (oric.ol).
 ##
 ## The tapes of tapes/ were typed into the emulated BASIC and read back from its memory (tools/gen_oric_tapes.py); their listings are in README.md. The
-## tapes of games/ are other people's programs: games/README.md says where they come from.
+## tapes of games/ are described in games/README.md; credits: docs/THIRD_PARTY.md.
 
 import "saves.ol"
 import "../lib/choices.ol"

@@ -6,17 +6,14 @@
 Run BY HAND, not by the build: the .glb is committed. Nothing is downloaded either — the dataset
 itself lives below, which is the whole point.
 
-What this is: Martin Newell's teapot, modelled at the University of Utah in 1975, the emblematic
-test model of computer graphics. It is not a mesh but 32 bicubic Bezier patches over 290 control
-points (28 in the original model, which had no bottom), and those numbers have circulated
-unchanged, freely and under no copyright claim, for fifty years. They are reproduced here as
+What this is: the Utah teapot, the emblematic test model of computer graphics. It is not a mesh but 32 bicubic Bezier patches over 290 control
+points (28 in the original model, which had no bottom). They are reproduced here as
 literal data rather than fetched, so the model is REBUILDABLE at any resolution and depends on no
 host — which matters here, every site publishing the .bpt files being unreachable from this build
 environment.
 
-Provenance of these particular figures: the tabulation that completes the mirror-symmetric patches
-omitted by Steve Baker's well-known listing, published in the README of
-github.com/LUXOPHIA/UtahTeapot. They were parsed, not retyped, and checked on reading: 32 patches
+The tabulation completes the mirror-symmetric patches that a well-known listing omits. Credits: docs/THIRD_PARTY.md.
+They were parsed, not retyped, and checked on reading: 32 patches
 of 4x4 indices, 290 points, highest index 289.
 
 The source data is Z-up with the teapot standing along +Z; the model is turned to Y-up, centred on
@@ -218,8 +215,7 @@ def build():
     v_idx = out.ushorts(idx)
     doc = {
         "asset": {"version": "2.0", "generator": "ollin tools/gen_teapot_glb.py",
-                  "copyright": "The Utah teapot, Martin Newell, University of Utah, 1975. "
-                               "Tessellated from the 32 Bezier patches of the public dataset."},
+                  "copyright": gl.CREDIT},
         "scene": 0,
         "scenes": [{"nodes": [0]}],
         "nodes": [{"name": "Teapot", "mesh": 0}],

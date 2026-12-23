@@ -1,6 +1,5 @@
 # Suzanne, the Blender mascot - external model (OBJ) for Ollin
-# From KhronosGroup/glTF-Sample-Assets, (c) 2017 UX3D, by Norbert Nopper.
-# Creative Commons Zero v1.0 Universal. Converted by tools/convert_suzanne_obj.py
+# Credits and licence: docs/THIRD_PARTY.md of the Ollin repository.
 v 0.4922 0.1855 0.7207
 v 0.4727 0.2430 0.7512
 v 0.4639 0.1982 0.7534

@@ -41,10 +41,8 @@ three and a half megabytes. `file.read` of a name the page has not been given as
 
 ## The ROMs
 
-`bios.rom` is the 8 KB OS 7 ROM of the ColecoVision, `games/` holds the 200 cartridges of the No-Intro set `ef_coleco_no-intro_2024-03-17` of archive.org (the BIOS comes from the same set), all kept in the repository at the
-owner's request, as for the other emulators' ROMs. **None of it is our work**: the BIOS is Coleco's, the cartridges belong to their publishers (Zaxxon is Sega's, published by Coleco), and nothing here says that they may be
-redistributed. `tools/fetch_colecovision.py` downloads them again, checks each zip against the SHA-1 archive.org lists for it and the BIOS against its published MD5 (`2c66f5911e5b42b8ebe113403548eee7`) and CRC32 (`3aa93ef3`), and writes
-`bios.rom`, the files of `games/` and `library.ol`. `games/README.md` has the rest.
+`bios.rom` is the 8 KB OS 7 ROM of the ColecoVision, `games/` holds the 200 cartridges of a No-Intro set. `tools/fetch_colecovision.py` downloads them again and
+writes `bios.rom`, the files of `games/` and `library.ol`. `games/README.md` has the rest.
 
 ## What is verified, and what is not
 

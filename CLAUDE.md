@@ -73,6 +73,7 @@ exclut MSVC) ; le WASM passe par Clang et exécute la même VM. Cibles : Windows
 | `src/shaders/` | GLSL embarqué à la configuration CMake |
 | `docs/app.js`, `docs/views/`, `docs/lib/` | routeur, vues (`init(ctx)` → `cleanup()`), modules partagés |
 | `docs/samples/` | exemples ; `index.json` est le catalogue, `lib/` les bibliothèques partagées |
+| `docs/THIRD_PARTY.md` | le SEUL endroit où s'écrivent crédits, sources et licences des fichiers de tiers |
 | `tools/` | outillage ; l'en-tête de chaque script dit son usage |
 
 ## Conventions de nommage

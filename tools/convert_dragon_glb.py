@@ -5,11 +5,7 @@
 
 Run BY HAND, not by the build: the .glb is committed, and this needs the network.
 
-Source and licence, the reason this script exists rather than a bare download: the mesh comes from
-KhronosGroup/glTF-Sample-Assets (Models/DragonAttenuation), itself a decimation of the dragon
-scanned by the **Stanford Computer Graphics Laboratory**, whose terms REQUIRE that credit and
-allow free redistribution but NOT commercial use without permission. That restriction is carried
-by this one file, and it is why the credit is written into the model's own metadata.
+Source: KhronosGroup/glTF-Sample-Assets (Models/DragonAttenuation). Credit and licence: docs/THIRD_PARTY.md.
 
 Why it is here: mass. The dragon is 91 216 triangles of scanned geometry, an order of magnitude
 above every other sample model, so it measures what the loader and one draw call really cost.
@@ -65,7 +61,7 @@ def split(pos, nrm, idx):
 
 
 def build(parts):
-    """Packs the geometry-only parts into a .glb, with the Stanford credit in the asset metadata."""
+    """Packs the geometry-only parts into a .glb, with the pointer to its credit in the asset metadata."""
     out = gl.Blob()
     accessors, primitives = [], []
     for pos, nrm, idx in parts:
@@ -85,9 +81,7 @@ def build(parts):
         "asset": {
             "version": "2.0",
             "generator": "ollin tools/convert_dragon_glb.py",
-            "copyright": "Stanford dragon - credit: Stanford Computer Graphics Laboratory. "
-                         "Free redistribution allowed, no commercial use without permission. "
-                         "Decimated mesh from KhronosGroup/glTF-Sample-Assets.",
+            "copyright": gl.CREDIT,
         },
         "scene": 0,
         "scenes": [{"nodes": [0]}],

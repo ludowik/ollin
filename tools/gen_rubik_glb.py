@@ -3,9 +3,7 @@
 
     python3 tools/gen_rubik_glb.py
 
-Run BY HAND, not by the build: the .glb is committed, like the font atlases. Nothing is downloaded
-— the model is ours, so no third-party licence applies. (The Rubik's Cube name is a trademark of
-Spin Master; what is drawn here is a 3x3 sticker pattern, not a brand, and nothing carries a mark.)
+Run BY HAND, not by the build: the .glb is committed, like the font atlases. Nothing is downloaded.
 
 What it is for: a glTF that carries its own TEXTURE. It replaces a cube wrapped in a repeating 4x4
 checker, which showed the same picture on all six faces — the least a texture can prove. A solved

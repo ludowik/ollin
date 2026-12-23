@@ -9,10 +9,7 @@ two pages, in that order).
 
 Source: Computer Archeology's analysis of the arcade game, https://computerarcheology.com/Arcade/Frogger/ — the page GFX
 prints the whole graphics ROM (4096 bytes) as a hex dump and says how it is stored, and the page Code is the commented
-disassembly of the program, whose data tables give the lanes. The pictures and the tables are the work of Konami (the
-Sega-licensed version is the same) and they are NOT ours: they are in this repository because its owner chose to have
-the original look and lanes in an example for his own use, and this script is the record of where they came from. Nothing
-else in the example comes from the game's ROM, apart from what its README.md lists.
+disassembly of the program, whose data tables give the lanes. Credits: docs/THIRD_PARTY.md.
 
 How the graphics ROM is read (all of it from the GFX page, and checked against that page's own pictures):
   - a tile is 8x8 pixels of 2 bits; one bit of each pixel comes from the first 2 KB of the ROM and the other from the

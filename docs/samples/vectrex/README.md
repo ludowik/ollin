@@ -7,11 +7,7 @@ bottom right; they appear at the first touch, and a keyboard axis wins over the 
 
 ## The system ROM
 
-`bios.bin` is the console's 8 KB system ROM (it holds Mine Storm), kept in the repository at the owner's request. It was taken
-from `rom.dat` in the vecx emulator's repository (github.com/jhawthorn/vecx); SHA-1 `65d07426b520ddd3115d40f255511e0fd2e20ae7`.
-It is not our work: the Vectrex belongs to its rights holders. RetroPie reports that Smith Engineering allowed the free,
-non-commercial distribution of the original Vectrex ROMs in 1992; this was not checked at the source, and it covers neither
-commercial use nor third-party games.
+`bios.bin` is the console's 8 KB system ROM (it holds Mine Storm).
 
 ## The cartridge
 
@@ -19,9 +15,8 @@ The menu lists Mine Storm (what the system ROM runs with nothing in the slot) an
 add a cartridge of your own (32 KB at most, no banking), put its `.bin` file beside the program, in the browser as a resource of the project, and add a line to that
 list. M (or the MENU button that shows once the screen has been touched) goes back to the menu.
 
-`game.bin` is **Vexpawn**, a game of Hexpawn (pawns on a 3x3 board, the Vectrex learns from its games) by Kokovec, taken as
-`Binary/Vexpawn.bin` from github.com/Kokovec/Vexpawn at commit `ea0e40a5b37ea98bea533361d7ce01ccac7bc2c3`; SHA-1 `7287b93dd150bb15ab4cb8536ee4d0262a6bce67`. It is released under the GNU GPL
-version 3, whose text is in `LICENSE-vexpawn`; the sources are in that repository. Any other cartridge of up to 32 KB can replace it.
+`game.bin` is **Vexpawn**, a game of Hexpawn (pawns on a 3x3 board, the Vectrex learns from its games).
+Any other cartridge of up to 32 KB can replace it.
 
 ## The picture, and the flicker of some games
 
@@ -199,17 +194,7 @@ time of a run is mostly not the processor's: of a run of the system ROM and Vexp
 
 ## The cartridges of `games/`
 
-Five commercial cartridges, other people's programs kept here to try the emulator on real software; nothing here says that they may be redistributed (the rights are those of GCE, Milton Bradley and the
-authors of each). Each is a dump of the cartridge's ROM, 4 or 8 KB, which begins with the copyright line `g GCE` that the system ROM reads (`cartridges_test.ol` checks it). They were started from the menu and
+Five commercial cartridges: `berzerk.bin`, `scramble.bin`, `startrek.bin`, `webwars.bin` and `narzod.bin` (Fortress of Narzod). Each is a dump of the cartridge's ROM, 4 or 8 KB, which begins with the copyright line `g GCE` that the system ROM reads (`cartridges_test.ol` checks it). They were started from the menu and
 looked at in the browser, each on its first screen with the game drawn and moving; **none was played through**.
 
-| File | Game | Origin | SHA-1 | Bytes |
-|---|---|---|---|---|
-| `berzerk.bin` | Berzerk (1982) | archive.org item `vectrex-berzerk`, `Berzerk-1982.vec` | `e4badd494ed548721328ef869d33ad70e3e522c9` | 4,096 |
-| `scramble.bin` | Scramble (1982) | `GeneralComputerVectrex-GoodVect-1.06.rar` (item `vectrex-goodvect-archive-1.06`), `Scramble (1982).7z` | `38e38b5c60466146d4648f8929b5ce3a08dcbe0d` | 4,096 |
-| `startrek.bin` | Star Trek: The Motion Picture (1982) | archive.org item `vectrex-startrek`, `StarTrek-TheMotionPicture-1982.vec` | `3a2ee61316fb316d9e9efdf5ee405e813475b466` | 4,096 |
-| `webwars.bin` | Web Wars (1983) | the same GoodVect rar, `Web Warp (1983).7z` (which holds Web Warp and Web Wars), `Web Wars (1983).vec` | `08e2df9f7769c16a4d730adf8d659f8ea4be7f9d` | 8,192 |
-| `narzod.bin` | Fortress of Narzod (1982) | item `vectrex-fortressofnarzon`, `FortressofNarzod-1982.vec` | `286e061331289b031de33725a4966c379c1df47f` | 8,192 |
-
-Berzerk, Scramble and Fortress of Narzod were taken from the single-game items and the GoodVect set both, and the checksums agree. The ".vec" files are the plain bytes of the ROM under another extension,
-renamed `.bin`; the variants marked `[b1]`, `[o1]` or "prototype" of the same sets were not used. Mine Storm, the built-in game, is the system ROM's own and needs no cartridge.
+Mine Storm, the built-in game, is the system ROM's own and needs no cartridge.

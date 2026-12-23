@@ -1,3 +1,244 @@
+# Third-party contents: credits and licences
+
+The one place of the repository that says whose work each borrowed file is, where it came from and under which terms. What is not
+listed here is Ollin's own. "Not known" and "not checked" mean what they say.
+
+## Code and fonts
+
+| What | Where | Author | Licence |
+|---|---|---|---|
+| raylib, and the libraries it bundles | built into `docs/wasm/ollin.wasm` | Ramon Santamaria (@raysan5) and the authors of its `src/external` | zlib ([text](#raylib)); the bundled libraries under their own |
+| robin_hood hashing | `libs/robin_hood.h` | Martin Ankerl | MIT (text at the head of the file) |
+| CodeMirror 6 and Lezer | `docs/vendor/codemirror.js` | Marijn Haverbeke and others | MIT ([text](#codemirror-and-lezer)) |
+| JetBrains Mono | `docs/fonts/` | The JetBrains Mono Project Authors | SIL OFL 1.1 ([text](#fonts)) |
+| Liberation Sans and Liberation Mono | `src/modules/font_sans.h`, `font_mono.h`, built into the engine | Google Corporation (digitized data), Red Hat | SIL OFL 1.1 ([text](#fonts)) |
+
+## 3D models
+
+| File | Author | Source | Licence |
+|---|---|---|---|
+| `samples/model_3d/suzanne.obj` | UX3D (2017), by Norbert Nopper; Suzanne is the Blender mascot | KhronosGroup/glTF-Sample-Assets, `Suzanne` | CC0 1.0 |
+| `samples/model_3d/dragon.glb` | Stanford Computer Graphics Laboratory | KhronosGroup/glTF-Sample-Assets, `DragonAttenuation` (a decimation of the scan) | credit required, free redistribution, **no commercial use without permission** |
+| `samples/model_3d/helmet.glb` | ctxwing (2018, rebuild and glTF conversion); theblueturtle_ (2016, earlier version) | KhronosGroup/glTF-Sample-Assets, `DamagedHelmet` | CC BY 4.0 for the first, CC BY-NC 4.0 for the second: credit required, **no commercial use** |
+| `samples/model_3d/teapot.glb` | Martin Newell, University of Utah (1975) | the 32 Bezier patches, as tabulated in github.com/LUXOPHIA/UtahTeapot | circulated freely, no licence stated |
+
+The dragon and the helmet are changed from their sources: only the geometry is kept (and, for the helmet, the base colour picture).
+
+## Pictures
+
+| File | Author | Source | Licence |
+|---|---|---|---|
+| Vectrex: `samples/vectrex/menu.jpg`, `samples/icons/vectrex.png` | Evan-Amos | [GCE-Vectrex-Bare-FL.jpg](https://commons.wikimedia.org/wiki/File:GCE-Vectrex-Bare-FL.jpg) | public domain |
+| ZX81: `samples/zx81/menu.jpg`, `samples/icons/zx81.png` | Journey234 | [Sinclair ZX81.jpg](https://commons.wikimedia.org/wiki/File:Sinclair_ZX81.jpg) | public domain |
+| Spectrum: `samples/spectrum/menu.jpg`, `samples/icons/spectrum.png` | Bill Bertram | [ZXSpectrum48k.jpg](https://commons.wikimedia.org/wiki/File:ZXSpectrum48k.jpg) | CC BY-SA 2.5, and so are the pictures made from it |
+| ColecoVision: `samples/colecovision/menu.jpg`, `samples/icons/colecovision.png` | OliverGalvin | [ColecoVision-wController-L.png](https://commons.wikimedia.org/wiki/File:ColecoVision-wController-L.png) | CC0 |
+| Game Boy: `samples/gameboy/menu.jpg`, `samples/icons/gameboy.png` | Evan-Amos | [Game-Boy-FL.jpg](https://commons.wikimedia.org/wiki/File:Game-Boy-FL.jpg) | public domain |
+| Oric Atmos: `samples/oric/menu.jpg`, `samples/icons/oric.png` | not known | supplied by the owner of the repository | not known |
+| `samples/earth/`, the ground and the cities by night | NASA, by the look of them | the example folder of the npm package `three-globe` (MIT for its code) | none stated for the pictures; not checked |
+| `samples/earth/`, the clouds | not known | the same package, which takes them from github.com/turban/webgl-earth | not checked |
+| `samples/frog/tiles.ol`, `arcade.ol` (pictures and lanes) | Konami | the arcade game of 1981, as analysed at <https://computerarcheology.com/Arcade/Frogger/> | **no permission** |
+| `assets/smiley.png` | not known | not recorded | not known |
+
+The photographs of the consoles are cut out on black and scaled.
+
+## ROMs and programs of the emulators
+
+Except where the last column says otherwise, these belong to their rights holders and **nothing says that they may be redistributed**.
+The owner of the repository chose to have them.
+
+| File (under `samples/`) | Work | Source | Terms |
+|---|---|---|---|
+| `zx81/zx81.rom` | the ZX81's ROM, second edition (1981) | github.com/hammingweight/zx81-javascript-emulator | not checked |
+| `zx81/games/monstermaze.p` | 3D Monster Maze, Malcolm Evans, J.K. Greye Software (1981) | www.zx81.nl | no permission |
+| `zx81/games/zxchess.p` | ZX Chess II, Artic Computing (1981) | www.zx81.nl | no permission |
+| `zx81/games/mazogs.p` | Mazogs, Don Priestley, Bug-Byte (1982) | www.zx81.nl | no permission |
+| `zx81/games/flight.p` | Flight Simulation, Psion (1982) | www.zx81.nl | no permission |
+| `spectrum/spectrum.rom` | the 48K Spectrum's ROM, Sinclair Research (1982) | github.com/chernandezba/zesarux | not checked |
+| `spectrum/games/manicminer.tap` | Manic Miner, Matthew Smith, Bug-Byte then Software Projects (1983) | World of Spectrum | no permission |
+| `spectrum/games/jetsetwilly.tap` | Jet Set Willy, Software Projects (1984) | World of Spectrum | no permission |
+| `spectrum/games/brucelee.tap` | Bruce Lee, Datasoft (1984) | World of Spectrum | no permission |
+| `spectrum/games/cauldron.tap` | Cauldron, Palace Software (1985) | World of Spectrum | no permission |
+| `spectrum/games/lordsofmidnight.tap` | The Lords of Midnight, Beyond (1984) | World of Spectrum | no permission |
+| `oric/atmos.rom` | the Atmos's BASIC 1.1 ROM | github.com/jedeoric/basic | not checked |
+| `oric/games/aigle_dor.tap` | L'Aigle d'Or, Louis Marie Rocques, Loriciels (1984) | supplied by the owner of the repository | no permission |
+| `oric/games/3d_fongus.tap` | 3D Fongus, Loriciels (1985) | the TOSEC set for the Oric-1 and Atmos, archive.org | no permission |
+| `oric/games/diamant_ile_maudite.tap` | Le Diamant de l'Ile Maudite, Loriciels (1984) | the same set | no permission |
+| `oric/games/manic_miner.tap` | Manic Miner, converted for the Oric by N. Haworth | the same set | marked public domain by TOSEC |
+| `vectrex/bios.bin` | the Vectrex's system ROM, with Mine Storm | github.com/jhawthorn/vecx | free non-commercial distribution allowed by Smith Engineering in 1992, as RetroPie reports; not checked at the source |
+| `vectrex/game.bin` | Vexpawn, by Kokovec | github.com/Kokovec/Vexpawn, which has the sources | **GNU GPL 3** ([text](#gnu-general-public-license-version-3)) |
+| `vectrex/games/` (Berzerk, Scramble, Star Trek, Web Wars, Fortress of Narzod) | GCE, Milton Bradley and their authors (1982, 1983) | archive.org, single-game items and the GoodVect set | no permission |
+| `colecovision/bios.rom` | the ColecoVision's OS 7, Coleco | archive.org, item `ef_coleco_no-intro_2024-03-17` | no permission |
+| `colecovision/games/` (200 cartridges) | their publishers | the same item | no permission |
+| `gameboy/games/` (115 cartridges) | their publishers | archive.org, item `ef_Nintendo_Gameboy_No-Intro_2024-04-23` | no permission |
+
+## Test programs and test data
+
+| File (under `samples/`) | Author | Source | Licence |
+|---|---|---|---|
+| `gameboy/testroms/cpu-instrs*`, `instr-timing`, `mem-timing`, `dmg-sound-*` | Shay Green (blargg) | github.com/retrio/gb-test-roms | none stated |
+| `gameboy/testroms/dmg-acid2*`, `mealybug-*` | Matt Currie | the projects dmg-acid2 and mealybug-tearoom-tests | MIT |
+| `lib/prelim.com`, `zexdoc.cim`, `zexall.cim` | the authors of the Z80 instruction exercisers | github.com/superzazu/z80, `roms/` | not checked |
+| `lib/z80_cases.bin`, `lib/sm83_cases.bin`, `oric/cpu6502_cases.bin` | the SingleStepTests project | github.com/SingleStepTests (`z80`, `sm83`, `65x02`) | not checked |
+
+# Licence texts
+
+## raylib
+
+```text
+Copyright (c) 2013-2026 Ramon Santamaria (@raysan5)
+
+This software is provided "as-is", without any express or implied warranty. In no event 
+will the authors be held liable for any damages arising from the use of this software.
+
+Permission is granted to anyone to use this software for any purpose, including commercial 
+applications, and to alter it and redistribute it freely, subject to the following restrictions:
+
+  1. The origin of this software must not be misrepresented; you must not claim that you 
+  wrote the original software. If you use this software in a product, an acknowledgment 
+  in the product documentation would be appreciated but is not required.
+
+  2. Altered source versions must be plainly marked as such, and must not be misrepresented
+  as being the original software.
+
+  3. This notice may not be removed or altered from any source distribution.
+```
+
+## CodeMirror and Lezer
+
+The Lezer packages carry the same text, their years being 2018 onwards.
+
+```text
+MIT License
+
+Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+```
+
+## Fonts
+
+JetBrains Mono, then Liberation.
+
+```text
+Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
+
+Digitized data copyright (c) 2010 Google Corporation with Reserved Font Arimo, Tinos and Cousine.
+Copyright (c) 2012 Red Hat, Inc. with Reserved Font Name Liberation.
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+```
+
+## GNU General Public License, version 3
+
+Vexpawn only.
+
+```text
                     GNU GENERAL PUBLIC LICENSE
                        Version 3, 29 June 2007
 
@@ -672,3 +913,4 @@ may consider it more useful to permit linking proprietary applications with
 the library.  If this is what you want to do, use the GNU Lesser General
 Public License instead of this License.  But first, please read
 <https://www.gnu.org/licenses/why-not-lgpl.html>.
+```

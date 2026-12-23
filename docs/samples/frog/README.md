@@ -30,11 +30,10 @@ The arcade game of 1981 in which a frog crosses a road and a river to fill five 
 
 **Not done**: the snake, the otters and the lady frog, which the arcade game also has; two players; the tunes.
 
-## Provenance
+## The generated files
 
-The pictures and the tables are the work of Konami (the Sega-licensed version is the same game). They are in the repository
-because its owner chose to have the original look and lanes in an example for his own use. `tiles.ol` and `arcade.ol` are
-generated: run `python3 tools/convert_frog_data.py` (it needs the network) to rebuild them, and never edit them by hand.
+`tiles.ol` and `arcade.ol` are generated: run `python3 tools/convert_frog_data.py` (it needs the network) to rebuild them,
+and never edit them by hand.
 
 ## Files
 

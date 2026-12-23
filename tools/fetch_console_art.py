@@ -4,14 +4,13 @@
     python3 -I tools/fetch_console_art.py [--from DIR]
 
 Run BY HAND, not by the build: its results are committed, and it needs the network (with `--from DIR` it reads the photographs already downloaded there, under the
-names this script gives them, and asks Commons only for who made them and under which licence). It is the record of where the pictures came from.
+names this script gives them, and asks Commons only for who made them and under which licence).
 
 For each console it writes `docs/samples/<emulator>/menu.jpg` (the photograph on black, cut to the machine, 1000 px on its longer
-side: the menu shows it behind the buttons) and `docs/samples/icons/<emulator>.png` (the same on a 256 px black square: the tile of the home screen), and it writes
-`docs/samples/console-photos.md`, which says who took each photograph, under which licence, and where it is.
+side: the menu shows it behind the buttons) and `docs/samples/icons/<emulator>.png` (the same on a 256 px black square: the tile of the home screen). It prints who took
+each photograph, under which licence and where it is: the rows to copy into docs/THIRD_PARTY.md, the one place that keeps them.
 
-The photographs are the work of their authors and are used under the licences below (public domain, CC0, CC BY-SA); the menu pictures are derivatives of them, so
-the two that are CC BY-SA stay CC BY-SA. A photograph on white is cut out by taking the white that is connected to the border for the background: the machine is
+A photograph on white is cut out by taking the white that is connected to the border for the background: the machine is
 never white at its edge, and the keys and the screen inside it are not connected to the border.
 
 What is checked: a photograph whose background is declared black must have black corners (the script stops otherwise); the downloaded files are only read as
@@ -171,15 +170,10 @@ def main():
         else:
             d = details[title]
             credits.append((NAMES[folder], folder, title, d["artist"], d["license"], d["page"]))
-    lines = ["# The photographs behind the emulators' menus and on their tiles", "",
-             "Fetched from Wikimedia Commons, cut out on black and scaled by `tools/fetch_console_art.py`; the pictures are `<emulator>/menu.jpg` and `icons/<emulator>.png`.",
-             "A picture made from a CC BY-SA photograph is CC BY-SA too. The Oric's is the exception: its picture was supplied by the user, and where it comes from is not known.", "", "| Console | Photograph | Author | Licence |", "|---|---|---|---|"]
+    print("the credits, for docs/THIRD_PARTY.md:")
     for name, folder, title, artist, licence, page in credits:
         photo = "[%s](%s)" % (title, page) if page else "`%s`" % title
-        lines.append("| %s | %s | %s | %s |" % (name, photo, artist, licence))
-    with open(sample_path("console-photos.md", ""), "w") as f:
-        f.write("\n".join(lines) + "\n")
-    print("wrote console-photos.md")
+        print("| %s: `samples/%s/menu.jpg`, `samples/icons/%s.png` | %s | %s | %s |" % (name, folder, folder, artist, photo, licence))
 
 
 if __name__ == "__main__":

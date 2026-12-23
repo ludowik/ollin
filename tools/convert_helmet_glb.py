@@ -5,10 +5,7 @@
 
 Run BY HAND, not by the build: the .glb is committed, and this needs the network.
 
-Source and licence: KhronosGroup/glTF-Sample-Assets (Models/DamagedHelmet). © 2018 ctxwing for
-the rebuild and glTF conversion, under CC-BY 4.0; © 2016 theblueturtle_ for the earlier version
-of the model, under CC-BY-NC 4.0. Credit is REQUIRED and the non-commercial clause applies, like
-the dragon. Both credits are written into the model's own metadata.
+Source: KhronosGroup/glTF-Sample-Assets (Models/DamagedHelmet). Credit and licence: docs/THIRD_PARTY.md.
 
 Why it is here: it is the model every PBR renderer has shown since 2016, and it is the only sample
 carrying a real painted TEXTURE over sculpted geometry — rubik.glb only proves the path exists.
@@ -28,10 +25,6 @@ import gltf_util as gl
 
 URL = ("https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/"
        "Models/DamagedHelmet/glTF-Binary/DamagedHelmet.glb")
-
-CREDIT = ("Damaged Helmet - (c) 2018 ctxwing (rebuild and glTF conversion, CC-BY 4.0), "
-          "(c) 2016 theblueturtle_ (earlier version of the model, CC-BY-NC 4.0). "
-          "Credit required, no commercial use. From KhronosGroup/glTF-Sample-Assets.")
 
 
 def main():
@@ -65,7 +58,7 @@ def main():
     v_img = out.view(texture)
     built = {
         "asset": {"version": "2.0", "generator": "ollin tools/convert_helmet_glb.py",
-                  "copyright": CREDIT},
+                  "copyright": gl.CREDIT},
         "scene": 0,
         "scenes": [{"nodes": [0]}],
         "nodes": [{"name": "DamagedHelmet", "mesh": 0}],

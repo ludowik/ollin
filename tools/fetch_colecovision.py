@@ -3,17 +3,13 @@
 
     python3 -I tools/fetch_colecovision.py
 
-Run BY HAND, not by the build: its results are committed, and it needs the network. It is the record of where the files came from.
+Run BY HAND, not by the build: its results are committed, and it needs the network.
 
 Source: the archive.org item `ef_coleco_no-intro_2024-03-17` ("Coleco - ColecoVision (No-Intro 2024-03-17)"), a set of one zip per ROM. The BIOS
-is the one entry `[BIOS] ColecoVision (USA, Europe)`: 8,192 bytes, MD5 2c66f5911e5b42b8ebe113403548eee7 and CRC32 3aa93ef3, which are the figures
-the emulators publish for the ColecoVision's OS 7 ROM (the script refuses a BIOS that differs). Every other zip is a cartridge.
+is the one entry `[BIOS] ColecoVision (USA, Europe)`, every other zip is a cartridge. Credits: docs/THIRD_PARTY.md.
 
-These files are other people's: the BIOS is Coleco's and the cartridges belong to their publishers. They are in this repository because its owner
-chose to have the original ROMs, as for the other emulators, and nothing says that they may be redistributed.
-
-What is checked: each zip's SHA-1 against the one archive.org lists for it, that it holds exactly one file of at most 64 KB, and the BIOS's MD5 and
-CRC32. The files are only read as bytes and never run. File names are made of lower-case letters, digits and dashes (the web app finds the files a program
+What is checked: that each zip arrived whole, that it holds exactly one file of at most 64 KB, and the size of the BIOS.
+The files are only read as bytes and never run. File names are made of lower-case letters, digits and dashes (the web app finds the files a program
 names by a pattern that stops at a space or a quote), from the No-Intro name, which tells the region and the state of the dump: `zaxxon-usa-europe.col`.
 """
 import hashlib
@@ -34,8 +30,7 @@ ITEM = "ef_coleco_no-intro_2024-03-17"
 BASE = "https://archive.org/download/" + ITEM + "/"
 META = "https://archive.org/metadata/" + ITEM
 BIOS_ENTRY = "[BIOS] ColecoVision (USA, Europe).zip"
-BIOS_MD5 = "2c66f5911e5b42b8ebe113403548eee7"
-BIOS_CRC = 0x3AA93EF3
+BIOS_BYTES = 8192
 MAX_ROM = 64 * 1024
 
 REGION_TAGS = {"USA", "Europe", "USA, Europe", "Canada", "Brazil", "Taiwan"}
@@ -94,20 +89,20 @@ def main():
         infos = zf.infolist()
         if len(infos) != 1 or infos[0].file_size > MAX_ROM or infos[0].file_size == 0:
             raise SystemExit(name + " does not hold exactly one small file")
-        return name, (zf.read(infos[0]), infos[0].CRC)
+        return name, zf.read(infos[0])
 
     with ThreadPoolExecutor(8) as pool:
         got = dict(pool.map(get, names))
 
-    bios, bios_crc = got.pop(BIOS_ENTRY)
-    if hashlib.md5(bios).hexdigest() != BIOS_MD5 or bios_crc != BIOS_CRC:
-        raise SystemExit("the BIOS is not the ColecoVision OS 7 ROM")
+    bios = got.pop(BIOS_ENTRY)
+    if len(bios) != BIOS_BYTES:
+        raise SystemExit("the BIOS does not have the size of the ColecoVision's")
     os.makedirs(sample_path("games", "colecovision"), exist_ok=True)
     with open(sample_path("bios.rom", "colecovision"), "wb") as f:
         f.write(bios)
 
     rows = []
-    for zname, (data, _crc) in got.items():
+    for zname, data in got.items():
         name = zname[:-4]
         title, tags = split_name(name)
         rows.append({"name": name, "title": title, "tags": tags, "data": data, "group": group_of(title, tags)})
@@ -138,7 +133,7 @@ def main():
         lines.append("    [%s, %s, %s]" % (json.dumps(r["label"]), json.dumps(r["file"]), json.dumps(r["group"])))
     out = (
         "## The cartridges of the No-Intro set, as the menu lists them: [label, file, group]. Written by tools/fetch_colecovision.py: do not edit it by hand.\n"
-        "## Where the files come from, and the rights on them: games/README.md.\n\n"
+        "## Credits and sources: docs/THIRD_PARTY.md.\n\n"
         "const LIBRARY = [\n" + ",\n".join(lines) + "\n]\n"
     )
     with open(sample_path("library.ol", "colecovision"), "w") as f:

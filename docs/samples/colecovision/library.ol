@@ -1,5 +1,5 @@
 ## The cartridges of the No-Intro set, as the menu lists them: [label, file, group]. Written by tools/fetch_colecovision.py: do not edit it by hand.
-## Where the files come from, and the rights on them: games/README.md.
+## Credits and sources: docs/THIRD_PARTY.md.
 
 const LIBRARY = [
     ["2010 - The Graphic Action Game", "games/2010-the-graphic-action-game-usa.col", "Games"],

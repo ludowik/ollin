@@ -1,5 +1,5 @@
 ## The cartridges of the No-Intro set that the menu lists: [label, file, group]. Written by tools/fetch_gameboy.py: do not edit it by hand.
-## Where the files come from, and the rights on them: games/README.md.
+## Credits and sources: docs/THIRD_PARTY.md.
 
 const LIBRARY = [
     ["Adventure Island", "games/adventure-island-usa-europe.gb", "A to C"],

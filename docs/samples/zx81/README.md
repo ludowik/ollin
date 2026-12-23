@@ -51,14 +51,11 @@ and the choice is kept for the next time (the `data` module). It is read when th
 
 ## The ROM
 
-`zx81.rom` is the 8 KB ROM of the ZX81 (the second edition, 1981), kept in the repository at the owner's request, as for the Oric's and the Vectrex's. It is
-`src/roms/zx81.rom` of github.com/hammingweight/zx81-javascript-emulator, branch `master` (the commit was not recorded); SHA-1
-`7b143ee964e9ada89d1f9e88f0bd48d919184cfc`. It is not our work: the ROM is the property of its rights holders, and nothing here says that it may be
-redistributed. The licence of the repository it came from was not checked either.
+`zx81.rom` is the 8 KB ROM of the ZX81 (the second edition, 1981).
 
 ## The tapes
 
-A program menu starts the BASIC prompt or one of the `.P` files of `programs/` (ours) and `games/` (other people's), which the machine loads with the ROM's own `LOAD ""`. A `.P` file is the
+A program menu starts the BASIC prompt or one of the `.P` files of `programs/` and `games/`, which the machine loads with the ROM's own `LOAD ""`. A `.P` file is the
 memory of the ZX81 from its system variables (4009) to the end of the program, as the ROM sends it to the tape, without the name and the pulses. The
 tape routines of the ROM wait for pulses on the keyboard port, which this machine does not make, so (as the other emulators do) `tape.ol` takes over
 four routines, by address: LOAD-WAIT (0347) and LOAD-BYTE (034C) for loading, SAVE-LEADER (02FC) and SAVE-BYTE (031E) for saving; the machine does what

@@ -35,15 +35,11 @@ tape's pulses itself (the speed-loaders of most commercial games from 1984), can
 
 ## The ROM
 
-`spectrum.rom` is the 16 KB ROM of the 48K Spectrum, kept in the repository at the owner's request, as for the ZX81's and the Oric's. It is `src/48.rom` of
-github.com/chernandezba/zesarux (the emulator ZEsarUX), branch `master` (the commit was not recorded); SHA-1 `5ea7c2b824672e914525d1d5c419d71b84a426a2`, which is the checksum that
-the 48K ROM of the other emulators has. It is not our work: the ROM is the property of its rights holders, and nothing here says that it may be redistributed. The licence of the
-repository it came from was not checked either. Three other dumps of the 48K ROM, in the TOSEC set on archive.org, differ from it in 272 to 2,516 bytes; this one was taken for
-being the reference checksum.
+`spectrum.rom` is the 16 KB ROM of the 48K Spectrum. Other dumps of it, in the TOSEC set, differ in 272 to 2,516 bytes: this one is the dump the other emulators use.
 
 ## The programs
 
-A program menu starts the BASIC prompt or one of the tapes of `games/`, which are other people's programs (`games/README.md` says where they come from). To add a tape,
+A program menu starts the BASIC prompt or one of the tapes of `games/`. To add a tape,
 put its .TAP file beside the program and add a line to the list of `programs.ol`; a file with the extension .sna is started as a snapshot.
 
 ## The sound

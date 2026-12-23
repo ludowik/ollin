@@ -4,7 +4,7 @@
     python3 tools/gen_terrain_glb.py
 
 Run BY HAND, not by the build: the .glb is committed, like the font atlases. Nothing here is read
-at run time, and nothing is downloaded — the model is ours, so no third-party licence applies.
+at run time, and nothing is downloaded.
 
 What it is for: the third way a file can carry its appearance, the one no other sample shows.
 A borrowed model would not do: almost none carry COLOR_0, and the point is precisely that a single

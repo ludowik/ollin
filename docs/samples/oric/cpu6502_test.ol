@@ -3,7 +3,7 @@
 ## sample of 10,000 per opcode that a reference implementation produced). A case is the registers and the memory it touches before, the same
 ## after, and the number of cycles: the data are random, flags and decimal mode included, so the page crossings, the wrap of the zero page
 ## and the decimal arithmetic all turn up. The same 6502 passed 400 cases for each opcode (97,600 in all) and Klaus Dormann's functional test
-## (a program of 64 KB that runs 96 million cycles, GPL, not kept here); README.md says how far that goes.
+## (a program of 64 KB that runs 96 million cycles, not kept here); README.md says how far that goes.
 ## After that, the parts the cases do not reach: the interrupts, BRK, the reset, and the opcodes that halt.
 
 import "cpu6502.ol"

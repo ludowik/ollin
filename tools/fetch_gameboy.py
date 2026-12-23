@@ -3,16 +3,15 @@
 
     python3 -I tools/fetch_gameboy.py
 
-Run BY HAND, not by the build: its results are committed, and it needs the network. It is the record of where the files came from.
+Run BY HAND, not by the build: its results are committed, and it needs the network.
 
 Source: the archive.org item `ef_Nintendo_Gameboy_No-Intro_2024-04-23` ("Nintendo - Game Boy (No-Intro 2024-04-23)"), a set of one zip per ROM. The whole
 set is some 2,200 files and a quarter of a gigabyte; the repository keeps the games named in WANTED (well-known titles of the console), one dump of each:
 the retail one (no prototype, beta, sample, demo, unlicensed or compilation release), of the region and the revision that come first in the orders below.
 
-These files are other people's: the cartridges belong to their publishers. They are in this repository because its owner chose to have the original ROMs, as for
-the other emulators, and nothing says that they may be redistributed.
+Credits: docs/THIRD_PARTY.md.
 
-What is checked: each zip's SHA-1 against the one archive.org lists for it, that it holds exactly one file of at most 2 MB, the header checksum of the cartridge, that it is a
+What is checked: that each zip arrived whole, that it holds exactly one file of at most 2 MB, the header checksum of the cartridge, that it is a
 circuit the emulator has (lib/gbcart.ol) and that it is not made for the Game Boy Color alone (the emulator is the original Game Boy). The files are only read as bytes and
 never run. File names are made of lower-case letters, digits and dashes (the web app finds the files a program names by a pattern that stops at a space or a quote), from
 the No-Intro name: `tetris-world-rev-1.gb`.
@@ -157,7 +156,7 @@ def main():
     lines = ["    [%s, %s, %s]" % (json.dumps(r["label"]), json.dumps(r["file"]), json.dumps(r["group"])) for r in rows]
     out = (
         "## The cartridges of the No-Intro set that the menu lists: [label, file, group]. Written by tools/fetch_gameboy.py: do not edit it by hand.\n"
-        "## Where the files come from, and the rights on them: games/README.md.\n\n"
+        "## Credits and sources: docs/THIRD_PARTY.md.\n\n"
         "const LIBRARY = [\n" + ",\n".join(lines) + "\n]\n"
     )
     with open(sample_path("library.ol", "gameboy"), "w") as f:

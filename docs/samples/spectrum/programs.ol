@@ -2,7 +2,7 @@
 ## program (in the browser, a resource of the project); to add one, add a line to the list. Starting a tape types LOAD "" once the machine is at its prompt, and the
 ## program runs by itself when it was saved to (with a LINE after its SAVE, or a BASIC loader that starts it).
 ##
-## The tapes of games/ are other people's programs: games/README.md says where they come from.
+## The tapes of games/ are described in games/README.md; credits: docs/THIRD_PARTY.md.
 
 import "../lib/choices.ol"
 

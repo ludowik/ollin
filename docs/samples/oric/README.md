@@ -16,14 +16,11 @@ An Oric Atmos with 48 KB written entirely in Ollin, running the machine's own BA
 
 ## The ROM
 
-`atmos.rom` is the 16 KB BASIC 1.1 ROM of the Atmos, kept in the repository at the owner's request, as for the Vectrex's `bios.bin`. It is
-`original/basic11b.rom` of github.com/jedeoric/basic at commit `afc7101ce65c5a86aebe5844619336721ac99b41`; SHA-1
-`9451a1a09d8f75944dbd6f91193fc360f1de80ac`, MD5 `a330779c42ad7d0c4ac6ef9e92788ec6`. It is not our work: the ROM is the property of its rights
-holders, and nothing here says that it may be redistributed. The licence of the repository it came from was not checked either.
+`atmos.rom` is the 16 KB BASIC 1.1 ROM of the Atmos.
 
 ## The tapes
 
-A program menu starts the BASIC prompt or one of the tapes, which it lists in groups: the demos (`tapes/`, ours), the games (`games/`, other people's) and the programs saved from the BASIC. A `.tap` file is the stream of bytes a tape carries (SYNC, a header, the name, the
+A program menu starts the BASIC prompt or one of the tapes, which it lists in groups: the demos (`tapes/`, ours), the games (`games/`) and the programs saved from the BASIC. A `.tap` file is the stream of bytes a tape carries (SYNC, a header, the name, the
 data), without the pulses. The tape routines of the ROM wait for pulses on the VIA, which this machine does not make; so, as the other emulators do
 ("turbo tape"), a halting opcode is planted at the start of the two routines (the one that looks for the sync, E735, and the one that reads a
 byte, E6C9) and `tape.ol` does what they would have done, from the bytes. The ROM's own `CLOAD""` does the rest: the messages, the name, the
@@ -106,7 +103,7 @@ No real Oric was available, so "verified" means compared with a source that coul
 SingleStepTests project (github.com/SingleStepTests/65x02, the 6502 set, where a reference implementation produced 10,000 cases per opcode).
 A case is the registers and memory touched before and after and the number of cycles, with random data, so flags, decimal mode, page crossings
 and zero page wrap all turn up. The same core passed 400 cases per opcode (97,600) and Klaus Dormann's functional test
-(64 KB, 96 million cycles; GPL, not kept here). What it does not check: the dummy reads and writes of the bus, which the cases list cycle by cycle and this
+(64 KB, 96 million cycles; not kept here). What it does not check: the dummy reads and writes of the bus, which the cases list cycle by cycle and this
 core does not make (a dummy read of a VIA register could clear a flag on a real machine; nothing here was checked for it), the interrupt timing to the cycle, and the halting opcodes. The interrupts, BRK, the reset and the halts have hand-made tests.
 Writing the decode table, the cases found a wrong addressing mode for JSR, a wrong cycle table for BRK and the stack operations, and a `0 and`
 (zero is false in Ollin) that made SHY write to a wrong address.

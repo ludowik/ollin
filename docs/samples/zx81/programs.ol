@@ -3,7 +3,7 @@
 ## prompt, and the program runs by itself when it was saved to (with a GOTO after its SAVE).
 ##
 ## The programs of programs/ were typed into the emulated BASIC and saved by its own SAVE (tools/zx81_tapes.ol); their listings are in README.md. The tapes of
-## games/ are other people's programs: games/README.md says where they come from.
+## games/ are described in games/README.md; credits: docs/THIRD_PARTY.md.
 
 import "../lib/choices.ol"
 

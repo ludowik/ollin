@@ -3,13 +3,12 @@
 
     python3 -I tools/fetch_gameboy_tests.py
 
-Run BY HAND, not by the build: its results are committed, and it needs the network. It is the record of where the files came from.
+Run BY HAND, not by the build: its results are committed, and it needs the network.
 
-Sources, all from raw.githubusercontent.com or the release page of the project, and none of them run here (they are only written as bytes):
+Sources, all from raw.githubusercontent.com or the release page of the project, and none of them run here (they are only written as bytes). Credits: docs/THIRD_PARTY.md.
   - Blargg's CPU tests, from retrio/gb-test-roms: `cpu_instrs` (the eleven tests one by one, and the file that runs them all), `instr_timing`, `mem_timing`, and the twelve tests of the sound chip (`dmg_sound`).
-    The ROMs are Shay Gerhardt Green's (blargg); the archive carries no licence text, they are kept for the use of this repository's owner, as the other ROMs are.
-  - dmg-acid2, by Matt Currie (MIT licence), release v1.0: the picture a correct chip draws is `dmg-acid2.bin`, made from the project's img/reference-dmg.png.
-  - the Mealybug Tearoom tests, by Matt Currie (MIT licence): the ROMs of the project's zip that have a picture for the DMG (expected/DMG-blob/<name>.png, the one a DMG draws; a ROM
+  - dmg-acid2, release v1.0: the picture a correct chip draws is `dmg-acid2.bin`, made from the project's img/reference-dmg.png.
+  - the Mealybug Tearoom tests: the ROMs of the project's zip that have a picture for the DMG (expected/DMG-blob/<name>.png, the one a DMG draws; a ROM
     without one is left out), each with its picture.
 
 A picture is written as 160 x 144 bytes, each 0-3 (0 the lightest shade): the references use the four greys 255, 170, 85 and 0, and the script refuses any other colour.
