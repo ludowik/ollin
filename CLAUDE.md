@@ -37,7 +37,7 @@ recompile et l'impose.
 `./build/ollin <script>` avant tout build WASM.
 
 **Commentaires** (C++ et Ollin). Seulement le *pourquoi* : invariant, piège, décision, ordre requis. Jamais le *quoi*, ni
-l'historique, ni ce qui découle du fonctionnement normal du langage, ni de séparateur décoratif. L'en-tête d'un exemple tient en une phrase, plus l'idée qui le distingue ;
+l'historique, ni de séparateur décoratif. L'en-tête d'un exemple tient en une phrase, plus l'idée qui le distingue ;
 `description` et `controls` vont dans `docs/samples/index.json`, les longs récits dans un `README.md` du dossier.
 
 ## Commandes
