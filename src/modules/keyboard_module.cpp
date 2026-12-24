@@ -281,6 +281,19 @@ static int kbd_covered(CallCtx& ctx) {
     return ctx.ret(Value(share));
 }
 
+// keyboard.isUp(): whether the keyboard of a phone or a tablet is on the screen. The bar of shortcuts, which covered() counts, is not
+// one: the page tells them apart by their height. Always false outside the browser.
+static int kbd_is_up(CallCtx& ctx) {
+    bool up = false;
+#ifdef __EMSCRIPTEN__
+    up = EM_ASM_INT({
+        var t = window.__ollinTextInput;
+        return t && t.isUp() ? 1 : 0;
+    });
+#endif
+    return ctx.ret(Value::make_bool(up));
+}
+
 static int kbd_show(CallCtx& ctx) {
     keyboard_show();
     return ctx.ret(Value());
@@ -401,5 +414,6 @@ Value make_keyboard_module() {
         .fn("hide", kbd_hide)
         .fn("trace", kbd_trace)
         .fn("covered", kbd_covered)
+        .fn("isUp", kbd_is_up)
         .done();
 }

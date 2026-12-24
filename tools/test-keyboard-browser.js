@@ -388,14 +388,14 @@ server.listen(0, '127.0.0.1', async () => {
       const take = (px, wait) => pg.evaluate(async ([taken, ms]) => {
         window.__taken = taken
         window.visualViewport.dispatchEvent(new Event('resize'))
-        const share = Math.round(window.__ollinTextInput.covered() * 100)
+        const share = Math.round(window.__ollinTextInput.covered() * 100) + (window.__ollinTextInput.isUp() ? ' up' : '')
         await new Promise((done) => setTimeout(done, ms))
         return share + (document.activeElement && document.activeElement.isContentEditable ? ' focused' : ' free')
       }, [px, wait])
       const seen = []
       // The bar alone, the keyboard, a small move while typing (not followed), then the keyboard gone and the bar that takes its place.
       for (const [px, wait] of [[170, 400], [350, 400], [320, 400], [0, 100], [170, 400]]) seen.push(await take(px, wait))
-      const expectedSeen = '24 focused, 50 focused, 50 focused, 0 focused, 24 free'
+      const expectedSeen = '24 focused, 50 up focused, 50 up focused, 0 focused, 24 free'
       const goneOk = seen.join(', ') === expectedSeen
       console.log(goneOk ? 'OK   a keyboard that goes gives the focus back, the bar of shortcuts alone does not' : `FAIL a keyboard that goes: got ${seen.join(', ')}, expected ${expectedSeen}`)
       if (!goneOk) failed = true

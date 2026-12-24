@@ -19,7 +19,7 @@ global session = {
     won: false,
     stuck: false                ## nothing can be played any more
 }
-global book = nil               ## the statistics of the variant in progress
+global book = nil               ## the statistics, a level for each variant
 
 func table()
     return session.view.table
@@ -47,23 +47,22 @@ func chooseVariant(variant)
     data.set(session.game.key + ".variant", variant)
 end
 
-## The first variant has the store of a game that has only one.
 func openBook()
-    book = newBook(session.game.key + ".scores" + (session.variant > 1 and ".{session.variant}" or ""), 1, 1, {fewest: [0, COUNT_MAX], fastest: [0, TIME_MAX]})      ## the last two are 0 until a game is won
+    book = newBook(session.game.key + ".scores", 1, variantCount(), {fewest: [0, COUNT_MAX], fastest: [0, TIME_MAX]})      ## the last two are 0 until a game is won
     loadBook(book)
 end
 
 ## The game is won, and its record is brought up to date.
 func winGame()
     session.won = true
-    var s = countResult(book, 1, "win")
+    var s = countResult(book, session.variant, "win")
     s.fewest = lesser(s.fewest, moveCount())
     s.fastest = lesser(s.fastest, math.clamp(math.ceil(session.time), 1, TIME_MAX))
     saveBook(book)
 end
 
 func countLoss()
-    countResult(book, 1, "loss")
+    countResult(book, session.variant, "loss")
     saveBook(book)
 end
 

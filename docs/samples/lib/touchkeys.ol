@@ -6,8 +6,6 @@ import "area.ol"
 import "gamekit.ol"
 import "touchscreen.ol"
 
-const KEYBOARD_LEAST = 0.27     ## what covers less of the area is not a keyboard but the bar of shortcuts of a tablet that has a hardware one, which takes up to a quarter of it
-
 ## The share of the area, from its foot, that the system covers with its keyboard or its bar.
 func coveredShare()
     return keyboard and keyboard.covered and keyboard.covered() or 0
@@ -15,7 +13,7 @@ end
 
 ## The system keyboard of a phone is up: it has the letters, so the keys of the screen are put away and the picture takes their room.
 func keyboardUp()
-    return coveredShare() > KEYBOARD_LEAST
+    return keyboard and keyboard.isUp and keyboard.isUp() or false
 end
 
 ## The height that the picture and the keys share: above the system keyboard or its bar, above the home bar of the device otherwise.

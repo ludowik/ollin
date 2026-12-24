@@ -72,7 +72,7 @@ func tapColumn(c)
 end
 
 func stats()
-    return book.entries[1]
+    return book.entries[session.variant]
 end
 
 data.delete("cardgame_test.game")
@@ -292,7 +292,7 @@ TWO_WAYS.deal = func(number, variant)
     dealtBy = variant
     return easyDeal(number)
 end
-for name in ["game", "scores", "scores.2", "variant"] do
+for name in ["game", "scores", "variant"] do
     data.delete("cardgame_test_2.{name}")
 end
 
@@ -315,11 +315,11 @@ assert(session.number == same and session.variant == 2 and dealtBy == 2 and sess
 newDeal(same)
 assert(session.variant == 1 and stats().losses == 0, "the same number by another way is another game")
 session.variant = 2
-openBook()
 assert(stats().losses == 1 and statisticLines()[1][2] == "two", "and the one that was left is lost, in its own statistics")
 data.set("cardgame_test_2.variant", 3)
 data.delete("cardgame_test_2.game")
 openCardGame(TWO_WAYS)
+assert(#book.entries == 2 and book.entries[2].losses == 1 and stats().losses == 0, "both are read back when the program starts again")
 assert(session.chosen == 1, "a choice that does not exist is not trusted")
 session.view.play([{from: 5, to: 9, n: 1}])
 var old = data.get("cardgame_test_2.game")
@@ -329,7 +329,7 @@ assert(keptSession().variant == 1, "a game kept before there was a choice is one
 old.variant = 3
 data.set("cardgame_test_2.game", old)
 assert(keptSession() == nil, "and one of a way that does not exist is not trusted")
-for name in ["game", "scores", "scores.2", "variant"] do
+for name in ["game", "scores", "variant"] do
     data.delete("cardgame_test_2.{name}")
 end
 

@@ -54,6 +54,7 @@ end
 func openCardGame(game)
     session.game = game
     session.view = nil
+    openBook()
     readChosenVariant()
     var kept = keptSession()
     if kept == nil then
@@ -91,7 +92,6 @@ end
 func setTable(number, variant, played)
     session.number = number
     session.variant = variant
-    openBook()
     session.view = CardTable(played, tableTold)
     session.time = 0.0
     session.won = false

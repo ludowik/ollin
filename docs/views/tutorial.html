@@ -399,7 +399,7 @@ pre:hover .code-actions,
   <div class="logo">
     <h1>Ollin</h1>
     <p>Documentation</p>
-    <p style="font-size:0.72em;color:var(--muted);margin-top:4px">Version: <span data-build-date>2026-12-24 15:37</span></p>
+    <p style="font-size:0.72em;color:var(--muted);margin-top:4px">Version: <span data-build-date>2026-12-24 17:09</span></p>
   </div>
   <div class="section-label">Getting started</div>
   <a href="#intro">Introduction</a>
@@ -460,7 +460,7 @@ pre:hover .code-actions,
 <main>
 
 <div class="hero">
-  <h1>Ollin <span data-build-date style="font-size:0.34em;font-weight:600;color:var(--text-dim);letter-spacing:0;vertical-align:middle;margin-left:8px">2026-12-24 15:37</span></h1>
+  <h1>Ollin <span data-build-date style="font-size:0.34em;font-weight:600;color:var(--text-dim);letter-spacing:0;vertical-align:middle;margin-left:8px">2026-12-24 17:09</span></h1>
   <p class="subtitle">Minimal · Expressive · Dynamically typed · Compiled · Embeddable</p>
 
   <div class="badges">
@@ -2428,6 +2428,7 @@ print(v3)          ## Vec2(4,6)</code></pre>
     <tr><td><code>keyboard.show()</code></td><td>Asks for the <strong>keyboard of a phone</strong>; does nothing on a computer. Call it from a tap handler (<code>mouse.pressed</code>)</td></tr>
     <tr><td><code>keyboard.trace([lines])</code></td><td>The last <code>lines</code> (12 by default) of what the page saw of a phone's keyboard, as one text, newest last: the focus it took and lost, the keys it sent, the size of the visible area. A diagnostic — the <em>Keyboard diagnostic</em> example shows it on the screen. Empty outside the browser</td></tr>
     <tr><td><code>keyboard.covered()</code></td><td>The share, from 0 to 1, of the bottom of the drawing area that the keyboard of a phone hides: the area keeps the size it had when the keyboard came, which then covers its bottom. A program that wants its picture or its field to stay in view fits itself into what is left (<code>H * (1 - keyboard.covered())</code>). With a hardware keyboard a tablet may show a bar of shortcuts instead, which hides up to a quarter. 0 when nothing covers the area, and on a computer</td></tr>
+    <tr><td><code>keyboard.isUp()</code></td><td><code>true</code> while the keyboard of a phone or a tablet is on the screen: a program that draws its own keys puts them away. The bar of shortcuts, which <code>keyboard.covered()</code> counts, is not a keyboard. <code>false</code> on a computer</td></tr>
     <tr><td><code>keyboard.hide()</code></td><td>Puts the keyboard of a phone away</td></tr>
   </tbody>
 </table>

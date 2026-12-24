@@ -159,8 +159,8 @@ func optionEntries()
 end
 
 func statisticLines()
-    var s = book.entries[1]
-    var played = gamesPlayed(book, 1)
+    var s = book.entries[session.variant]
+    var played = gamesPlayed(book, session.variant)
     var lines = [
         [tr("played"), "{played}"],
         [tr("wins"), played > 0 and "{s.wins} ({math.round(100 * s.wins / played)} %)" or "0"],

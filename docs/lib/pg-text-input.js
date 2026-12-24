@@ -21,7 +21,7 @@
 //    comes up. So from the moment the keyboard is let come until it goes the pane keeps the size it had (freeze), and the
 //    keyboard simply covers the bottom of it. A rotation or another width lets it go: no keyboard changes the width. An
 //    armed sink freezes nothing, since no keyboard is there: the window may be resized or split. A program that wants
-//    to stay in view fits itself into what the keyboard leaves: covered() says how much of the canvas it hides.
+//    to stay in view fits itself into what the keyboard leaves: covered() says how much of the canvas it hides, isUp() whether it is there.
 // Programs that declare neither keyboard.typed nor a ui.textField ("wanted" stays false) are not touched at all.
 //
 // The engine and this module meet in window.__ollinTextInput: the engine calls frame(wanted) once per frame, show() and
@@ -68,6 +68,7 @@ export function installTextInput(canvas) {
   let dismissed = false     // the user took the focus away (the "done" key of a phone, a swipe): the engine ends a field's edit
   let closing = false       // hide() and reset() blur the sink themselves, which is no dismissal
   let peak = 0              // the largest share of the canvas the keyboard has hidden since it came (covered())
+  let up = false            // the keyboard is up (isUp()); while the page is laid out again after a turn, the last answer holds
   let lastShare = 0
   let askedAt = -Infinity   // when show() found no armed sink and left its request to the next touchend
   const ASK_LIFETIME = 1500 // ms: a request that old is no tap's, and the touchend of a later tap must not answer it
@@ -101,7 +102,7 @@ export function installTextInput(canvas) {
   let turn = turnOf()
   let settledAt = 0         // after a turn or another width the page is laid out over several frames: until then covered() keeps no share
   // The least share of the canvas a keyboard covers. With a hardware keyboard an iPad shows a floating bar of shortcuts instead, and
-  // takes up to a quarter of the height for it (seen on a 13-inch one held sideways). lib/touchkeys.ol of the samples has the same limit.
+  // takes up to a quarter of the height for it (seen on a 13-inch one held sideways).
   const KEYBOARD_LEAST = 0.27
   let cameUp = false        // a keyboard has been seen since the sink took the focus
   let goneTimer = 0
@@ -123,7 +124,7 @@ export function installTextInput(canvas) {
     noteViewport('visual resize')
     clearTimeout(goneTimer)
     goneTimer = setTimeout(() => {
-      if (cameUp && focused() && api.covered() < KEYBOARD_LEAST) {
+      if (cameUp && focused() && !api.isUp()) {
         note('the keyboard has gone: the focus goes too')
         sink.blur()
       }
@@ -157,10 +158,11 @@ export function installTextInput(canvas) {
     },
 
     // The share, from 0 to 1, of the bottom of the canvas that the keyboard hides: what is below the bottom of the visual
-    // viewport, which is the part of the page the keyboard has not taken. 0 while there is no keyboard.
+    // viewport, which is the part of the page the keyboard has not taken. 0 while nothing covers it.
     covered() {
       if (!vv || !shown || !focused()) {
         peak = 0
+        up = false
         return 0
       }
       const box = canvas.getBoundingClientRect()
@@ -171,7 +173,7 @@ export function installTextInput(canvas) {
       // breathe with every key. The largest share seen since the keyboard came is kept until it goes or the phone turns. What
       // covers less than a keyboard (the bar of shortcuts) is told as it is.
       const settling = performance.now() < settledAt
-      const up = share >= KEYBOARD_LEAST
+      if (!settling) up = share >= KEYBOARD_LEAST
       if (up && !settling) cameUp = true
       peak = settling ? 0 : up ? Math.max(peak, share) : share
       if (Math.abs(share - lastShare) > 0.005) {
@@ -180,6 +182,12 @@ export function installTextInput(canvas) {
           ' canvas bottom ' + Math.round(box.bottom))
       }
       return settling ? share : peak
+    },
+
+    // Whether what covers the canvas is a keyboard, and not only the bar of shortcuts.
+    isUp() {
+      api.covered()
+      return up
     },
 
     // The last lines of what the page saw, as one text.
