@@ -231,7 +231,7 @@ end
 
 func keyboard.typed(text)
     if playing() then
-        typeText(text)
+        hostType(text)
     end
 end
 

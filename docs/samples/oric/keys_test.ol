@@ -94,6 +94,26 @@ func hold(names)
 end
 hold(["8"])
 check("a digit held on the host is not pressed: its character is typed", down("8"), false)
+hold(["space"])
+check("the space bar is: it is the fire of the games", down("space"), true)
+hostType(" ")
+check("and the character it makes is not typed as well", keysBusy(), false)
+typeText("a")
+keysTick()
+check("another character ends it", down("space"), false)
+while keysBusy() do
+    keysTick()
+end
+keysTick()
+check("and it does not come back until it is let go", down("space"), false)
+held = {}
+keysTick()
+hostType(" ")
+check("a space the host does not hold (a phone's keyboard) is typed", keysBusy(), true)
+keysReset()
+held = {ctrl: true, space: true}
+keysTick()
+check("CTRL goes with the space bar", down("ctrl") and down("space"), true)
 hold(["shift", "8"])
 check("nor is the shift held with it", down("shift"), false)
 hold(["shift"])

@@ -37,13 +37,13 @@ global recMark = nil            ## where the file's START_MARK is in recBytes
 global recTotal = nil           ## how many bytes the file has, once its header says
 global recLast = 0              ## the cycle of the last byte
 
-## What a tape holds: [type, auto-run flag, name], or nil when it does not start with a header.
-func tapeInfo(bytes)
-    var i = 1
-    while i <= #bytes and bytes[i] == 0x16 do
+## What the file at `from` on a tape is: [type, auto-run flag, name, where the next one can begin], or nil when there is no header there.
+func tapeInfo(bytes, from = 1)
+    var i = from
+    while i <= #bytes and bytes[i] == SYNC_BYTE do
         i += 1
     end
-    if i == 1 or i + 9 > #bytes or bytes[i] <> 0x24 then
+    if i == from or i + 9 > #bytes or bytes[i] <> START_MARK then
         return nil
     end
     var type = bytes[i + 3]
@@ -54,7 +54,32 @@ func tapeInfo(bytes)
         name += string.fromCode(bytes[k])
         k += 1
     end
-    return [type, auto, name]
+    var size = ((bytes[i + 5] << 8) | bytes[i + 6]) - ((bytes[i + 7] << 8) | bytes[i + 8])
+    return [type, auto, name, k + 1 + math.max(0, size)]
+end
+
+## Where the file called `name` begins on the tape, the first one from `from` on, else the first one from the start; nil when there is none.
+func tapeFind(bytes, name, from)
+    var before = nil
+    var i = 1
+    while i <= #bytes do
+        var info = nil
+        if bytes[i] == SYNC_BYTE then
+            info = tapeInfo(bytes, i)
+        end
+        if info == nil then
+            i += 1
+        else
+            if info[3] == name then
+                if i >= from then
+                    return i
+                end
+                before = before or i
+            end
+            i = info[4]
+        end
+    end
+    return before
 end
 
 func plantTrap(address)
@@ -75,7 +100,8 @@ func requestedName()
     return name
 end
 
-## A CLOAD of a name that was saved reads that program; any other reads what is in the drive.
+## A CLOAD of a name that was saved reads that program; any other reads what is in the drive. A game in several files asks for them in the order it needs them, which is not
+## that of the tape (the levels of Attack of the PETSCII Robots): the tape is wound to the one it asks for, as a player would do.
 func chooseTape()
     var name = requestedName()
     if name <> "" and tapeLibrary <> nil then
@@ -83,7 +109,11 @@ func chooseTape()
         if bytes <> nil then
             tapeBytes = bytes
             tapePos = 1
+            return
         end
+    end
+    if name <> "" and tapeBytes <> nil then
+        tapePos = tapeFind(tapeBytes, name, tapePos) or tapePos
     end
 end
 

@@ -17,3 +17,21 @@ come up to their first screen (`oric_test.ol` checks it); **none was played**.
 - 3D Fongus also has a disk version, which this emulator cannot read (it has no disk).
 - Manic Miner: the version of the Oric site (Software Projects, adapted for the Telestrat) is not in the TOSEC set and its page asks for a login to download, so it was not taken; the conversion here
   waits for "any key" at its title.
+
+## The best of the ranking of oric.org
+
+Six more, taken from the top of the ranking the players of oric.org make (www.oric.org, "top games overall"), among those that exist on tape and that their authors give away. Each
+was started and played for a few seconds in the emulator (`oric_test.ol` starts them all); **none was played through**.
+
+| Game | Rank | How to begin |
+|---|---|---|
+| Attack of the PETSCII Robots | 9 | Space starts. The arrows move; W, A, S and D fire; Z searches, M moves an object, `[` and `]` change item and weapon |
+| Impossible Mission | 13 | Space starts, in the lift: up and down move it, left and right leave it. Space jumps; in the lift it opens the pocket computer |
+| Rush Hour 4K | 24 | B, A or E chooses the difficulty, I shows the instructions |
+| Oricium | 28 | A key at "plug vsync cable", then Q; space skips the story; P plays, B is the beginner's game |
+| Stormlord | 37 | Space starts and fires, the arrows move and jump |
+| Boulder Dash | 147 | Space chooses the version, then the cave. The arrows move; space with an arrow digs without moving |
+
+- `petscii_robots.tap` and `boulder_dash.tap` hold several files one after the other, which the game asks for by name when it needs them (`tapeFind`, `../tape.ol`). For the
+  robots, the 19 tapes of the download were put end to end: `PETROBOTS`, `TITLE`, `FONTS`, `TILESET`, `MUSIC1`, `MUSIC2` and `LEVELA` to `LEVELM`. `ORICMON`, a tool, was left out.
+- Not here because oric.org has them on disk only, which this emulator cannot read: Athanor (4), Blake's 7 (8) and 1337 (22).

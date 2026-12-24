@@ -73,7 +73,23 @@ check("its auto-run flag", info[2], AUTO_NONE)
 check("its name", info[3], "AB")
 check("bytes that are no tape", tapeInfo([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]), nil)
 check("a tape cut after its sync", tapeInfo([0x16, 0x16, 0x24]), nil)
-const CODE_FIRST = ["games/diamant_ile_maudite.tap"]       ## a game whose tape begins with a file of machine code (a small loader), not a BASIC program
+
+## A tape of several files is wound to the one a program asks for.
+func fileOnTape(letter, data)
+    return [0x16, 0x16, 0x16, 0x24, 0xFF, 0xFF, 0x80, 0x00, 0x05, #data, 0x05, 0x00, 0x00, letter.code(), 0x00].concat(data)
+end
+var fileA = fileOnTape("A", [1, 2, 3])
+var fileB = fileOnTape("B", fileOnTape("C", [9]))       ## data that looks like a file is not one
+var reel = fileA.concat(fileB).concat(fileA)
+var secondA = #fileA + #fileB + 1
+check("a file further on the tape is found", tapeFind(reel, "B", 1), #fileA + 1)
+check("one behind is found too: the tape is rewound", tapeFind(reel, "B", secondA), #fileA + 1)
+check("of two with the same name, the next one", tapeFind(reel, "A", 2), secondA)
+check("the one the tape is at counts", tapeFind(reel, "A", 1), 1)
+check("a file inside the data of another is not a file", tapeFind(reel, "C", 1), nil)
+check("nor is a name the tape does not have", tapeFind(reel, "D", 1), nil)
+## The games whose tape begins with a file of machine code, not a BASIC program.
+const CODE_FIRST = ["games/diamant_ile_maudite.tap", "games/petscii_robots.tap", "games/boulder_dash.tap", "games/impossible_mission.tap", "games/stormlord.tap"]
 for p in PROGRAMS do
     if p[2] <> "" then
         var i = tapeInfo(file.read(p[2]))
@@ -87,7 +103,7 @@ for p in PROGRAMS do
     end
 end
 
-check("the menu lists BASIC and the tapes that are there", choiceLabels(availableEntries(PROGRAMS)).join(","), "BASIC,Colours,Circles,Music,L'Aigle d'Or,Manic Miner,3D Fongus,Le Diamant de l'Ile Maudite")
+check("the menu lists BASIC and the tapes that are there", choiceLabels(availableEntries(PROGRAMS)).join(","), "BASIC,Colours,Circles,Music,L'Aigle d'Or,Manic Miner,3D Fongus,Le Diamant de l'Ile Maudite,Attack of the PETSCII Robots,Boulder Dash,Impossible Mission,Oricium,Rush Hour 4K,Stormlord")
 
 ## ── The ROM boots ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 boot(nil)
@@ -200,6 +216,65 @@ check("without an error", onScreen("ERROR"), false)
 boot("games/diamant_ile_maudite.tap")
 check("Le Diamant de l'Ile Maudite, three tapes in one, asks for ESC from its first part", runUntil("Press.ESC pour jouer", 3000), true)
 check("without an error", onScreen("ERROR"), false)
+
+## The games that draw their own letters show no text to look for: what they put in the hires screen is.
+func inkedCells()
+    var n = 0
+    for a = HIRES_SCREEN, HIRES_SCREEN + 7999 do
+        if (mem[a + 1] & 0x60) <> 0 and (mem[a + 1] & 0x3F) <> 0 then
+            n += 1
+        end
+    end
+    return n
+end
+func hiresSum()
+    var sum = 0
+    for a = HIRES_SCREEN, HIRES_SCREEN + 7999 do
+        sum = (sum * 31 + mem[a + 1]) & 0xFFFFFF
+    end
+    return sum
+end
+func holdKey(name, n)
+    pressKey(name, true)
+    runFrames(n)
+    pressKey(name, false)
+    runFrames(5)
+end
+for name in ["impossible_mission", "oricium", "stormlord"] do
+    boot("games/{name}.tap")
+    check("{name} is read to its end", runUntilTapeRead(3000), true)
+    runFrames(100)
+    check("and draws its title", inkedCells() > 1000, true)
+    var title = hiresSum()
+    holdKey("space", 10)
+    runFrames(100)
+    check("which the space bar leaves", hiresSum() <> title, true)
+end
+boot("games/rush_hour_4k.tap")
+check("Rush Hour 4K shows its title", runUntil("GAME PROGRAMMING", 3000), true)
+typeText("b")
+check("and its first puzzle", runUntil("LEVEL 1", 600), true)
+
+## The two games in several files: each is asked for by its name, and not in the order of the tape. Returns whether the last one read is the one of that name.
+func lastRead(name)
+    var start = tapeFind(tapeBytes, name, 1)
+    return tapePos > start and tapePos <= tapeInfo(tapeBytes, start)[4] + 1
+end
+boot("games/petscii_robots.tap")
+runFrames(700)
+check("Attack of the PETSCII Robots loads its tune last, and shows its menu", lastRead("MUSIC1"), true)
+typeText(" ")
+runFrames(300)
+check("a game begins with the first level", lastRead("LEVELA"), true)
+boot("games/boulder_dash.tap")
+runFrames(500)
+check("Boulder Dash loads its engine and its splash", lastRead("BSPLASH"), true)
+holdKey("up", 10)
+holdKey("space", 10)
+runFrames(200)
+holdKey("space", 10)
+runFrames(300)
+check("then the caves of the version that was chosen, the last of the tape here", lastRead("BBCAVES"), true)
 
 ## ── The tape goes out ────────────────────────────────────────────────────────────────────────────────────────────────────────
 tapeEject()
@@ -418,12 +493,12 @@ tapeBytes = nil
 for name in savedNames() do
     forgetTape(name)
 end
-check("with nothing saved, the menu is the fixed programs", choiceLabels(menuEntries()).join(","), "BASIC,Colours,Circles,Music,L'Aigle d'Or,Manic Miner,3D Fongus,Le Diamant de l'Ile Maudite")
+check("with nothing saved, the menu is the fixed programs", choiceLabels(menuEntries()).join(","), "BASIC,Colours,Circles,Music,L'Aigle d'Or,Manic Miner,3D Fongus,Le Diamant de l'Ile Maudite,Attack of the PETSCII Robots,Boulder Dash,Impossible Mission,Oricium,Rush Hour 4K,Stormlord")
 saveTape("OLD", file.read("programs/colours.tap"))
 saveTape("NEW", file.read("programs/circles.tap"))
 var listed = menuEntries()
-check("a saved program is a line of the menu, the newest first", choiceLabels(listed).join(","), "BASIC,Colours,Circles,Music,L'Aigle d'Or,Manic Miner,3D Fongus,Le Diamant de l'Ile Maudite,NEW (saved),OLD (saved)")
-check("the lines are listed in groups: the demos, the games, then the saved programs", choiceGroups(listed).join(","), ",Demos,Demos,Demos,Games,Games,Games,Games,Saved,Saved")
+check("a saved program is a line of the menu, the newest first", choiceLabels(listed).join(","), "BASIC,Colours,Circles,Music,L'Aigle d'Or,Manic Miner,3D Fongus,Le Diamant de l'Ile Maudite,Attack of the PETSCII Robots,Boulder Dash,Impossible Mission,Oricium,Rush Hour 4K,Stormlord,NEW (saved),OLD (saved)")
+check("the lines are listed in groups: the demos, the games, then the saved programs", choiceGroups(listed).join(","), ",Demos,Demos,Demos," + ["Games"].repeat(10).join(",") + ",Saved,Saved")
 var fixed = #availableEntries(PROGRAMS)
 check("and the line says which program it is", listed[fixed + 1][4], "NEW")
 for i = 1, fixed do

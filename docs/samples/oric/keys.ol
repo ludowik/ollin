@@ -9,6 +9,8 @@
 ##    CTRL combination produces is no text;
 ##  - a character typed (`keyboard.typed`, which a phone's keyboard also gives) is pressed on the matrix for a few frames, with SHIFT when the Oric
 ##    needs it for it. This is the only way in for the characters the host has no key name for, and it is the same on a phone as on a desktop.
+##  - the space bar is held like the first ones, since it is the fire or the jump of most games, until another character is typed: at the prompt the fingers overlap, and the
+##    ROM loses a letter that goes down while the space is still there.
 ## The case of a letter typed follows the Oric's CAPS lock, which it shows at the right of its status line: while it is on, a letter comes out capital
 ## from the plain key (BASIC wants capitals, and shift does not change that); while it is off, a capital letter is made with shift and a small one
 ## from the plain key. `toggleCaps` presses CTRL+T, which is how the machine switches it, since the host's own CTRL+T belongs to the browser.
@@ -44,7 +46,7 @@ SHIFTED[QUOTE] = "'"
 ## The keys the host holds, polled by name each frame.
 const HELD = ["return", "escape", "backspace", "left", "right", "up", "down"]
 const HELD_WITH_CTRL = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z",
-                        "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "space"]
+                        "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
 
 keyTable = KEY_AT
 
@@ -97,14 +99,26 @@ func pressPulse(p, down)
     end
 end
 
+## What the host's keyboard typed. The space bar is followed by `keysTick` while the host holds it, and is not typed a second time.
+func hostType(text)
+    if text <> " " or not hostHolds("space") then
+        typeText(text)
+    end
+end
+
 ## Once a frame (without a keyboard, as in the tests, only the typed characters): the held keys follow the host, and the typed characters go down and up in turn.
 func keysTick()
     followHost(HELD, true, true)
+    followHost(["space"], true, true)
+    if heldKeys["space"] == true and #typedQueue > 0 then
+        pressKey("space", false)
+        heldKeys["space"] = "queued"
+    end
     var ctrlChord = hostHolds("ctrl") and not hostHolds("alt")
     followHost(HELD_WITH_CTRL, ctrlChord, false)
     var withKey = anyHeld(HELD)
     followHost(["shift", "alt"], withKey, false)
-    followHost(["ctrl"], withKey or (ctrlChord and anyHeld(HELD_WITH_CTRL)), false)
+    followHost(["ctrl"], withKey or (ctrlChord and (anyHeld(HELD_WITH_CTRL) or anyHeld(["space"]))), false)
     pulseTick(pressPulse)
 end
 

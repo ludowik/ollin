@@ -64,6 +64,12 @@ The owner of the repository chose to have them.
 | `oric/games/3d_fongus.tap` | 3D Fongus, Loriciels (1985) | the TOSEC set for the Oric-1 and Atmos, archive.org | no permission |
 | `oric/games/diamant_ile_maudite.tap` | Le Diamant de l'Ile Maudite, Loriciels (1984) | the same set | no permission |
 | `oric/games/manic_miner.tap` | Manic Miner, converted for the Oric by N. Haworth | the same set | marked public domain by TOSEC |
+| `oric/games/petscii_robots.tap` | Attack of the PETSCII Robots, David Murray; Oric version by Dusan Strakl and Simon Luce (2023), 8-Bit Productions | www.the8bitguy.com | given away by its authors; nothing says that it may be redistributed |
+| `oric/games/impossible_mission.tap` | Impossible Mission, Oric version by Twilighte (2010), after the game of Epyx (1984) | github.com/Oric-Software-Development-Kit/Oric-Software | given away by its author; no licence stated |
+| `oric/games/oricium.tap` | Oricium 1.2, Chema (2014) | the same repository | to be given with its readme and its manual, which the repository does not have |
+| `oric/games/stormlord.tap` | Stormlord, Oric version by Twilighte (2010), after the game of Raffaele Cecco, Hewson (1989) | the same repository | given away by its author; no licence stated |
+| `oric/games/rush_hour_4k.tap` | Rush Hour 4K, Fabrice Frances (2003) | the TOSEC set for the Oric-1 and Atmos, archive.org | marked public domain by TOSEC |
+| `oric/games/boulder_dash.tap` | Boulder Dash for the Oric, raspberrypioneer (2025), after the game of First Star | github.com/raspberrypioneer/OricBoulderDash | MIT for this version |
 | `vectrex/roms/bios.rom` | the Vectrex's system ROM, with Mine Storm | github.com/jhawthorn/vecx | free non-commercial distribution allowed by Smith Engineering in 1992, as RetroPie reports; not checked at the source |
 | `vectrex/games/vexpawn.bin` | Vexpawn, by Kokovec | github.com/Kokovec/Vexpawn, which has the sources | **GNU GPL 3** ([text](#gnu-general-public-license-version-3)) |
 | `vectrex/games/` (Berzerk, Scramble, Star Trek, Web Wars, Fortress of Narzod) | GCE, Milton Bradley and their authors (1982, 1983) | archive.org, single-game items and the GoodVect set | no permission |
