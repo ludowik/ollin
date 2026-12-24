@@ -100,18 +100,35 @@ export function installTextInput(canvas) {
   const turnOf = () => orientation() + ' ' + window.innerWidth
   let turn = turnOf()
   let settledAt = 0         // after a turn or another width the page is laid out over several frames: until then covered() keeps no share
-  const GONE = 0.4          // of the largest share: a keyboard that covers less than this of what it covered has gone
+  // The least share of the canvas a keyboard covers. With a hardware keyboard an iPad shows a floating bar of shortcuts instead, and
+  // takes up to a quarter of the height for it (seen on a 13-inch one held sideways). lib/touchkeys.ol of the samples has the same limit.
+  const KEYBOARD_LEAST = 0.27
+  let cameUp = false        // a keyboard has been seen since the sink took the focus
+  let goneTimer = 0
   const SETTLE = 1200       // ms, the pace of pg-viewport.js
   const onResize = () => {
     const now = turnOf()
     if (now !== turn) {
       turn = now
       settledAt = performance.now() + SETTLE
+      cameUp = false
       thaw()
     }
     noteViewport('resize')
   }
-  const onVisualResize = () => noteViewport('visual resize')
+  // With a hardware keyboard, the key that puts an iPad's own away leaves the focus where it is, and the bar of shortcuts over the
+  // picture. The user has done with the keyboard all the same: the focus goes too, as it does by itself without a hardware one. Not at
+  // once: during a turn the visible area may change before the window does.
+  const onVisualResize = () => {
+    noteViewport('visual resize')
+    clearTimeout(goneTimer)
+    goneTimer = setTimeout(() => {
+      if (cameUp && focused() && api.covered() < KEYBOARD_LEAST) {
+        note('the keyboard has gone: the focus goes too')
+        sink.blur()
+      }
+    }, 250)
+  }
   window.addEventListener('resize', onResize)
   if (vv) vv.addEventListener('resize', onVisualResize)
 
@@ -151,10 +168,12 @@ export function installTextInput(canvas) {
       const hidden = box.bottom - (vv.offsetTop + vv.height)
       const share = hidden > 1 ? Math.min(1, hidden / box.height) : 0
       // A phone moves the visible area a little while one types (the bar over the keyboard, a scroll): a picture fitted to it would
-      // breathe with every key. The largest share seen since the keyboard came is kept until it goes or the phone turns. It can go
-      // while the sink keeps the focus: with a hardware keyboard, an iPad puts its own away and leaves a bar of shortcuts at most.
+      // breathe with every key. The largest share seen since the keyboard came is kept until it goes or the phone turns. What
+      // covers less than a keyboard (the bar of shortcuts) is told as it is.
       const settling = performance.now() < settledAt
-      peak = settling ? 0 : share < peak * GONE ? share : Math.max(peak, share)
+      const up = share >= KEYBOARD_LEAST
+      if (up && !settling) cameUp = true
+      peak = settling ? 0 : up ? Math.max(peak, share) : share
       if (Math.abs(share - lastShare) > 0.005) {
         lastShare = share
         note('covered ' + share.toFixed(3) + ' (kept ' + peak.toFixed(3) + ') visual ' + Math.round(vv.height) + ' top ' + Math.round(vv.offsetTop) +
@@ -244,6 +263,7 @@ export function installTextInput(canvas) {
     note('sink blur' + (closing ? ' (engine)' : '') + (shown ? ' while shown' : ''))
     if (!closing && shown) dismissed = true
     shown = false
+    cameUp = false
     composing = false
     thaw()
   })
@@ -270,6 +290,7 @@ export function installTextInput(canvas) {
     if (window.__ollinTextInput === api) delete window.__ollinTextInput
     window.removeEventListener('resize', onResize)
     if (vv) vv.removeEventListener('resize', onVisualResize)
+    clearTimeout(goneTimer)
     thaw()
     sink.remove()
   }

@@ -6,7 +6,7 @@ import "area.ol"
 import "gamekit.ol"
 import "touchscreen.ol"
 
-const KEYBOARD_LEAST = 0.15     ## what covers less of the area is not a keyboard: the bar of shortcuts that a tablet with a hardware one shows
+const KEYBOARD_LEAST = 0.27     ## what covers less of the area is not a keyboard but the bar of shortcuts of a tablet that has a hardware one, which takes up to a quarter of it
 
 ## The share of the area, from its foot, that the system covers with its keyboard or its bar.
 func coveredShare()

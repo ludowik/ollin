@@ -394,17 +394,19 @@ server.listen(0, '127.0.0.1', async () => {
       await pg.waitForTimeout(150)
       await sess.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
       await pg.waitForTimeout(400)
-      const shares = []
-      for (const taken of [350, 320, 350, 70, 0, 350]) {
-        shares.push(await pg.evaluate((px) => {
-          window.__taken = px
-          window.visualViewport.dispatchEvent(new Event('resize'))
-          return Math.round(window.__ollinTextInput.covered() * 100)
-        }, taken))
-      }
-      const expectedShares = '50,50,50,10,0,50'     // the small move while typing is not followed, the departure is
-      const goneOk = shares.join(',') === expectedShares
-      console.log(goneOk ? 'OK   covered() follows a keyboard that goes and leaves the focus' : `FAIL covered() of a keyboard that goes: got ${shares}, expected ${expectedShares}`)
+      const take = (px, wait) => pg.evaluate(async ([taken, ms]) => {
+        window.__taken = taken
+        window.visualViewport.dispatchEvent(new Event('resize'))
+        const share = Math.round(window.__ollinTextInput.covered() * 100)
+        await new Promise((done) => setTimeout(done, ms))
+        return share + (document.activeElement && document.activeElement.isContentEditable ? ' focused' : ' free')
+      }, [px, wait])
+      const seen = []
+      // The bar alone, the keyboard, a small move while typing (not followed), then the keyboard gone and the bar that takes its place.
+      for (const [px, wait] of [[170, 400], [350, 400], [320, 400], [0, 100], [170, 400]]) seen.push(await take(px, wait))
+      const expectedSeen = '24 focused, 50 focused, 50 focused, 0 focused, 24 free'
+      const goneOk = seen.join(', ') === expectedSeen
+      console.log(goneOk ? 'OK   a keyboard that goes gives the focus back, the bar of shortcuts alone does not' : `FAIL a keyboard that goes: got ${seen.join(', ')}, expected ${expectedSeen}`)
       if (!goneOk) failed = true
     }
 

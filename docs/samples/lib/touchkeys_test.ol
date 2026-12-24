@@ -87,9 +87,9 @@ H = 1000
 touchSeen = false
 keyboard = {covered: func() return 0.45 end}
 assert(keyboardUp() and visibleH() == 550, "the keyboard is up, and the picture has what it leaves")
-keyboard = {covered: func() return 0.07 end}
+keyboard = {covered: func() return 0.25 end}
 assert(not keyboardUp(), "a bar at the foot is not a keyboard")
-assert(math.abs(visibleH() - 930) < 0.001, "and what is on the screen ends above it")
+assert(math.abs(visibleH() - 750) < 0.001, "and what is on the screen ends above it")
 keyboard = {covered: func() return 0 end}
 window = {safeBottom: 21}
 assert(not keyboardUp() and visibleH() == 979, "with neither, it ends above the home bar")
