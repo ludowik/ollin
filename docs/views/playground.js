@@ -563,59 +563,16 @@ function toggleLineComment(v, add) {
   return true
 }
 
-// Backspace and navigation once the graphics runtime is armed.
-//
-// As soon as a graphics project runs, the raylib runtime (Emscripten's GLFW layer) installs a
-// GLOBAL keydown listener (on window, in the capture phase) that calls preventDefault ONLY on
-// Backspace and Tab (checked in wasm/ollin.js, GLFW.onKeydown), to stop the browser going back or
-// scrolling. That listener stays for as long as the graphics context lives — a plain Stop does not
-// remove it. But CodeMirror IGNORES any keydown already defaultPrevented, so in the editor
-// Backspace and Tab "no longer do anything".
-//
-// The counter-measure is a listener registered HERE in the capture phase. As long as the runtime
-// has been armed (a graphics program has run) and the editor has focus, Backspace and Tab are
-// executed through the REAL CodeMirror commands — the very `editKeymap` the editor uses, hence
-// deleteCharBackward, deleteGroupBackward, indentMore and indentLess, acceptCompletion… — and the
-// event is then stopped so GLFW never sees it. ONLY those two keys are touched: every other one
-// reaches CodeMirror as usual (GLFW does not block them), so no editing behaviour regresses.
-// Anywhere else on the page (the search panel, a dialog's field) the browser's own action is the
-// right one, and stopping the event is enough. A running program keeps both keys, unless one is
-// typing in a field.
-//
-// The "armed" flag lives at PAGE level (on window), not at view level: the GLFW listener is global
-// and is NEVER removed on a change of view (the WASM runtime is shared, there is no CloseWindow).
-// A per-view flag would start again at false on every remount, so after a run and a round trip
-// between views GLFW would still eat Backspace and Tab while the counter-measure was off — an
-// intermittent bug.
-const isRuntimeArmed = () => !!window.__ollinGfxKbdArmed
-// Runs, for the event `e`, the first binding of `editKeymap` that matches, with the same priority
-// semantics as CodeMirror. It handles the Mod and Alt modifiers and the bindings' `shift` variant.
-// Returns true when a command acted.
-function runEditKeymap(e) {
-  for (const b of editKeymap) {
-    if (!b.key) continue
-    const parts = b.key.split('-')
-    if (parts[parts.length - 1] !== e.key) continue
-    if ((parts.includes('Mod') || parts.includes('Ctrl') || parts.includes('Cmd')) !== (e.ctrlKey || e.metaKey)) continue
-    if (parts.includes('Alt') !== e.altKey) continue
-    // CM's semantics: with Shift down we run ONLY b.shift, never b.run; otherwise a binding with
-    // no Shift variant (softTab, say) would fire wrongly on Shift+Tab.
-    const cmd = e.shiftKey ? b.shift : b.run
-    if (cmd && cmd(view)) return true
-  }
-  return false
-}
 // Tab goes from Find straight to Replace, then through the buttons and boxes, which the panel lays out between the two.
 // Returns false at either end, where the browser's own Tab leaves the panel.
 function tabInSearch(e) {
   const panel = e.target.closest('.cm-search')
   if (!panel) return false
-  const fields = [...panel.querySelectorAll('.cm-textfield')]
-  const stops = [...fields, ...[...panel.querySelectorAll('input, button')].filter(el => !fields.includes(el))]
+  const stops = [...new Set([...panel.querySelectorAll('.cm-textfield'), ...panel.querySelectorAll('input, button')])]
   const next = stops[stops.indexOf(e.target) + (e.shiftKey ? -1 : 1)]
   if (!next) return false
   next.focus()
-  if (fields.includes(next)) next.select()
+  if (next.select) next.select()
   return true
 }
 // The Cmd/Ctrl+K then C or U chord is handled by physical code (e.code), because some browsers or
@@ -696,18 +653,8 @@ const onGlobalKeydown = e => {
     e.stopImmediatePropagation()
     return
   }
-  if (!isRuntimeArmed()) return
-  if (e.key !== 'Backspace' && e.key !== 'Tab') return   // the only keys GLFW eats
-  if (!view.hasFocus) {
-    if (!isRunning || e.target.closest('input, .cm-panel')) e.stopImmediatePropagation()
-    return
-  }
-  if (runEditKeymap(e)) {
-    e.preventDefault()
-    e.stopImmediatePropagation()
-  }
 }
-window.addEventListener('keydown', onGlobalKeydown, true)   // in capture, and before GLFW's listener
+window.addEventListener('keydown', onGlobalKeydown, true)
 disposers.push(() => window.removeEventListener('keydown', onGlobalKeydown, true))
 
 // GLFW's keyboard listener is global, on window, so without a guard typing or navigating in the
@@ -2230,7 +2177,7 @@ async function launch() {
     onRunning: () => {
       outputPane.style.overflow = 'hidden'
       if (outputHdr) outputHdr.style.display = 'none'
-      setRunning(true)   // the __ollinGfxKbdArmed flag is set by runProgram (pg-run.js)
+      setRunning(true)
       // A project with no thumbnail gets one a few seconds into the run (never an example).
       const proj = currentProject
       cancelThumb = Thumb.scheduleAutoThumbnail({
@@ -2513,13 +2460,10 @@ disposers.push(() => {
 })
 
 // Leaving the view during a graphics run: pause the raylib loop, which would otherwise keep
-// running on a detached canvas, disarm the keyboard interception, DESTROY the CM6 editor (which
-// removes its global observers and listeners, so nothing leaks on every revisit) and release the
-// debug reference.
+// running on a detached canvas, DESTROY the CM6 editor (which removes its global observers and
+// listeners, so nothing leaks on every revisit) and release the debug reference.
 disposers.push(() => {
   try { ollin && ollin.pauseMainLoop() } catch (_) {}
-  // __ollinGfxKbdArmed is NOT set back to false: the GLFW listener stays on window after the
-  // unmount, so the counter-measure must remain armed page-wide.
   clearTimeout(autoexecTimer)   // no ghost restart after the view is unmounted
   try { view.destroy() } catch (_) {}
   if (window.__ollinView === view) window.__ollinView = undefined

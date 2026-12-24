@@ -7,28 +7,23 @@ func showScreen(name)
     game.screenTick = game.tick
 end
 
-## Flips a switch. A tap arrives twice in the same frame (touch, then the mouse the system emulates from it), and
-## a switch is the one press that is not idempotent: the gesture is marked as handled, as a change of screen does.
-func flipSwitch(entry)
+## A tap arrives twice in the same frame (touch, then the mouse the system emulates from it), and a switch is the one
+## press that is not idempotent: the gesture is marked as handled, as a change of screen does.
+func toggleSound()
     game.screenTick = game.tick
-    if entry.flip() then
+    if switchSound() then
         sounds.confirm.play()
     end
 end
 
-## The buttons of a menu screen, top to bottom: {label, primary, and what a press does: lead somewhere (goes), pick a language (lang) or flip a switch}.
 func optionEntries()
-    var entries = []
-    for entry in config.menu do
-        var key = entry.text
-        var toggle = nil
-        if entry.state <> nil then
-            key = entry.state.on and entry.textOn or entry.textOff
-            toggle = func() flipSwitch(entry) end
-        end
-        entries.push({label: tr(key), goes: entry.goes, toggle: toggle, primary: entry.primary})
-    end
-    return entries
+    return [
+        {label: tr("menuHelp"), goes: "help"},
+        {label: tr("menuPieces"), goes: "pieces"},
+        {label: tr("menuLanguage"), goes: "language"},
+        {label: soundSwitch.on and tr("menuSoundOn") or tr("menuSoundOff"), toggle: toggleSound},
+        {label: tr("menuBack"), goes: "game", primary: true}
+    ]
 end
 
 ## The screens that replace the game, by name: how each is drawn and what a press on it does.

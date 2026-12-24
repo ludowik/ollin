@@ -178,7 +178,7 @@ tapColumn(5)
 while not session.won do
     advanceCardGame(0.05)
 end
-tapAt(endLayout().buttons.new)
+tapAt(endLayout().entries[1].rect)
 cardGameKey("return")
 assert(session.won and #session.view.glides > 0, "the panel cannot be pressed before it is seen")
 settle()
@@ -192,7 +192,7 @@ var moves = moveCount()
 tapAt(buttons.undo)
 cardGameKey("u")
 assert(session.won and moveCount() == moves, "a game that is won is not undone")
-tapAt(endLayout().buttons.new)
+tapAt(endLayout().entries[1].rect)
 settle()
 assert(not session.won and moveCount() == 0 and stats().wins == 1 and stats().losses == 0, "a new game after a win loses nothing")
 tapColumn(1)
@@ -273,7 +273,7 @@ time = session.time
 advanceCardGame(1)
 assert(session.time == time, "the clock stops")
 number = session.number
-tapAt(endLayout().buttons.again)
+tapAt(endLayout().entries[2].rect)
 settle()
 assert(session.number == number and not session.stuck and #table().piles[5].cards == 13, "the same deal is dealt again")
 

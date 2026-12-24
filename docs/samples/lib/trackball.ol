@@ -20,19 +20,13 @@
 class Trackball
     ## `camera` is the one the object is seen by: the drag turns around the horizontal and the vertical of ITS
     ## screen. Without one they are the axes x and y of the world.
-    func init(camera, sensitivity)
+    func init(camera)
         self.camera = camera
         self.q = gfx.quat()
         self.dragging = false
         self.lastx = 0
         self.lasty = 0
-        ## Degrees of rotation per pixel dragged. The default only applies in the ABSENCE
-        ## of an argument: `or` would also override 0, which deliberately freezes the
-        ## rotation (zero is false in Ollin).
-        self.sensitivity = 0.5
-        if sensitivity <> nil then
-            self.sensitivity = sensitivity
-        end
+        self.sensitivity = 0.5      ## degrees per pixel dragged
     end
 
     func orient()

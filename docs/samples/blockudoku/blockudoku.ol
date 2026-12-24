@@ -48,13 +48,6 @@ global config = {
     onButton: [1, 1, 1, 1],             ## the label of a button, whose fill is dark
     cellLight: 0.91,                    ## the empty cells, in two greys that alternate by 3x3 box
     cellDark: 0.83,
-    menu: [                             ## the options screen, top to bottom: the key of its text, where it leads, and whether it is the main button
-        {text: "menuHelp", goes: "help"},
-        {text: "menuPieces", goes: "pieces"},
-        {text: "menuLanguage", goes: "language"},
-        {state: soundSwitch, textOn: "menuSoundOn", textOff: "menuSoundOff", flip: switchSound},    ## a switch: shown on or off, a press flips it
-        {text: "menuBack", goes: "game", primary: true}
-    ],
     margin: 0.04,                       ## fractions of SIZE: the margin of a screen, the band its title takes, the margin of a text
     titleBand: 0.14,
     textMargin: 0.06,

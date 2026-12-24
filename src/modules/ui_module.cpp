@@ -831,6 +831,10 @@ void draw_text_at(const std::string& text, float x, const Rectangle& rect, const
 
 } // namespace
 
+static void draw_outline(Rectangle rect, float thick, Color color) {
+    draw_round_rect_stroke(rect, STYLE.round * std::min(rect.width, rect.height) * 0.5f, thick, color, 8);
+}
+
 void ui_draw() {
     if (s_nodes.empty())
         return;
@@ -911,7 +915,7 @@ void ui_draw() {
             float vw = text_width(shown, m.font);
             draw_text_at(shown, right_edge - vw, rect, m, placeheld ? STYLE.text_dim : STYLE.text);
             if (editing) {
-                DrawRectangleRoundedLinesEx(rect, STYLE.round, 8, STYLE.border_thick * 2.0f, STYLE.accent);
+                draw_outline(rect, STYLE.border_thick * 2.0f, STYLE.accent);
                 if (std::fmod(GetTime() - s_edit_blink, 1.0) < 0.6) {
                     float ch = m.font * 1.1f;
                     DrawRectangleRec({right_edge + m.pad * 0.25f, rect.y + (rect.height - ch) * 0.5f, cursor_w, ch}, STYLE.text);
@@ -924,7 +928,7 @@ void ui_draw() {
             // one single reading order for the whole stack. Every square being the same size, their
             // left edges line up on their own, without a column having to be computed.
             Rectangle box = {rect.x + rect.width - m.pad - m.box, rect.y + (m.row - m.box) * 0.5f, m.box, m.box};
-            DrawRectangleRoundedLinesEx(box, STYLE.round, 6, STYLE.border_thick, STYLE.border);
+            draw_outline(box, STYLE.border_thick, STYLE.border);
             if (checked) {
                 float inset = m.box * STYLE.check_inset;
                 Rectangle fill = {box.x + inset, box.y + inset, m.box - 2 * inset, m.box - 2 * inset};

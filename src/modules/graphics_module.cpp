@@ -407,6 +407,24 @@ static int gfx_redraw(CallCtx& ctx) {
     return ctx.ret(Value{});
 }
 
+#ifdef __EMSCRIPTEN__
+// GLFW listens to the keyboard of the whole WINDOW for as long as the page lives, and takes Backspace and Tab from the browser
+// on every key press: they no longer did anything in the editor, in a field or on another view once a program had opened a
+// canvas. They are the program's only while it runs, and while one is not typing in the page.
+static void give_page_its_keys() {
+    EM_ASM({
+        window.removeEventListener('keydown', GLFW.onKeydown, true);
+        GLFW.onKeydown = function(event) {
+            GLFW.onKeyChanged(event.keyCode, 1);
+            var typing = window.__ollinKbdBlocked || event.target.closest('input, textarea');
+            if ((event.key == 'Backspace' || event.key == 'Tab') && MainLoop.scheduler && !typing)
+                event.preventDefault();
+        };
+        window.addEventListener('keydown', GLFW.onKeydown, true);
+    });
+}
+#endif
+
 static int gfx_canvas(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     // The size is CHECKED, as gfx.viewport's is: a window of zero pixels is a mistake, and so
@@ -463,6 +481,7 @@ static int gfx_canvas(CallCtx& ctx) {
         SetConfigFlags(FLAG_MSAA_4X_HINT);
         InitWindow(w, h, title.c_str());
         SetTargetFPS(0);
+        give_page_its_keys();
     }
     size_canvas_element(w, h);
 #else
@@ -1044,12 +1063,29 @@ static int gfx_line(CallCtx& ctx) {
     return ctx.ret(Value{});
 }
 
+// A step of a band, between two points of its outer edge and two of its inner edge, in this order of the corners: the other
+// winding is culled, hence invisible. One quad and not two DrawTriangle, which raylib sends as a quad each.
+static void draw_band_quad(Vector2 o0, Vector2 o1, Vector2 i0, Vector2 i1, Color color) {
+    Texture2D shapes = GetShapesTexture();
+    Rectangle white = GetShapesTextureRectangle();
+    rlSetTexture(shapes.id);
+    rlBegin(RL_QUADS);
+    rlNormal3f(0.0f, 0.0f, 1.0f);
+    rlColor4ub(color.r, color.g, color.b, color.a);
+    rlTexCoord2f((white.x + white.width * 0.5f) / shapes.width, (white.y + white.height * 0.5f) / shapes.height);
+    for (Vector2 p : {o0, i0, i1, o1})
+        rlVertex2f(p.x, p.y);
+    rlEnd();
+    rlSetTexture(0);
+}
+
 // The outline of a rounded rectangle, a band of `thick` WITHIN the rectangle as on the square-cornered
 // path, whose outer edge is the edge of the fill. raylib's DrawRectangleRoundedLinesEx is half a unit off,
 // and up to 1 thick it draws a line of one PIXEL of the screen: on a dense screen the fill shows outside it.
-static void draw_round_rect_stroke(Rectangle rec, float r, float thick, Color color, int segs) {
+void draw_round_rect_stroke(Rectangle rec, float r, float thick, Color color, int segs) {
     segs = std::max(4, segs);
     float ri = std::max(0.0f, r - thick);
+    float inset = std::max(r, thick);
     Vector2 outer[2];
     Vector2 inner[2];
     int n = 4 * (segs + 1);
@@ -1058,17 +1094,16 @@ static void draw_round_rect_stroke(Rectangle rec, float r, float thick, Color co
         float a = ((float)corner + (float)(i % (segs + 1)) / segs) * 0.5f * PI;
         bool right = corner == 0 || corner == 3;
         bool bottom = corner < 2;
-        float ex = right ? rec.x + rec.width : rec.x;
-        float ey = bottom ? rec.y + rec.height : rec.y;
-        float sx = right ? -1.0f : 1.0f;
-        float sy = bottom ? -1.0f : 1.0f;
-        outer[1] = {ex + sx * r + r * cosf(a), ey + sy * r + r * sinf(a)};
-        float in = std::max(r, thick);
-        inner[1] = {ex + sx * in + ri * cosf(a), ey + sy * in + ri * sinf(a)};
-        if (i > 0) {
-            DrawTriangle(outer[0], inner[1], outer[1], color);
-            DrawTriangle(outer[0], inner[0], inner[1], color);
-        }
+        // The point at the angle a of the circle of radius `rad` whose centre is `in` inside this corner.
+        auto at = [&](float in, float rad) {
+            float x = right ? rec.x + rec.width - in : rec.x + in;
+            float y = bottom ? rec.y + rec.height - in : rec.y + in;
+            return Vector2{x + rad * cosf(a), y + rad * sinf(a)};
+        };
+        outer[1] = at(r, r);
+        inner[1] = at(inset, ri);
+        if (i > 0)
+            draw_band_quad(outer[0], outer[1], inner[0], inner[1], color);
         outer[0] = outer[1];
         inner[0] = inner[1];
     }
@@ -1107,7 +1142,7 @@ static int gfx_rect(CallCtx& ctx) {
         if (s_has_stroke) {
             StrokeWC s = stroke_params();
             if ((float)side > 2.0f * s.w) {
-                draw_round_rect_stroke(rec, roundness * (float)side * 0.5f, s.w, s.c, s_segments);
+                draw_round_rect_stroke(rec, std::min((float)r, (float)side * 0.5f), s.w, s.c, s_segments);
             } else {
                 // A stroke thicker than half the shorter side covers the whole shape. The
                 // square-cornered path then fills it — measured: a 20x20 square with a 12 stroke lights
@@ -1391,9 +1426,7 @@ static void draw_ellipse_stroke(float cx, float cy, float rx, float ry, float th
         Vector2 o1 = {cx + rxo * c1, cy + ryo * s1};
         Vector2 i0 = {cx + rxi * c0, cy + ryi * s0};
         Vector2 i1 = {cx + rxi * c1, cy + ryi * s1};
-        // The quad (o0,o1,i1,i0) becomes two triangles, wound like draw_ellipse_fill.
-        DrawTriangle(o0, i1, o1, color);
-        DrawTriangle(o0, i0, i1, color);
+        draw_band_quad(o0, o1, i0, i1, color);
     }
 }
 
@@ -1481,9 +1514,7 @@ static void draw_arc_stroke(float cx, float cy, float rx, float ry, float start,
         Vector2 o1 = {cx + rxo * c1, cy + ryo * s1};
         Vector2 i0 = {cx + rxi * c0, cy + ryi * s0};
         Vector2 i1 = {cx + rxi * c1, cy + ryi * s1};
-        // Winding matches draw_arc_fill (front-facing), otherwise it would be culled and invisible.
-        DrawTriangle(o0, i1, o1, color);
-        DrawTriangle(o0, i0, i1, color);
+        draw_band_quad(o0, o1, i0, i1, color);
     }
 }
 

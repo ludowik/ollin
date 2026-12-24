@@ -69,7 +69,7 @@ static bool negated_literal(const UnaryExpr& e, Value& out) {
     auto* n = dynamic_cast<const NumberExpr*>(e.operand.get());
     if (!n)
         return false;
-    out = n->is_integer ? Value((int64_t)(0 - (uint64_t)n->ival)) : num_value(-n->value);
+    out = n->is_integer ? Value(wrap_sub(0, n->ival)) : num_value(-n->value);
     return true;
 }
 

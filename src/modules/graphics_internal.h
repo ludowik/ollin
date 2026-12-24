@@ -108,6 +108,7 @@ bool gfx_has_stroke();
 Color gfx_stroke_color();
 float gfx_stroke_size();
 int gfx_segments();
+void draw_round_rect_stroke(Rectangle rec, float r, float thick, Color color, int segs);
 
 // Invalidation of the 3D mesh cache, defined in graphics3d.cpp.
 void reset3d_shape_cache();

@@ -88,28 +88,36 @@ func endShown()
     return (session.won or session.stuck) and #session.view.glides == 0
 end
 
-## Where the panel is, and `u`, the size of what it holds: 1, or less in an area that is not high enough. A game with no move left can be tried again.
+## The buttons of the panel, top to bottom. A game with no move left can be tried again.
+func endEntries()
+    var entries = [{label: tr("newGame"), toggle: newGame, primary: true}]
+    if session.stuck then
+        entries.push({label: tr("again"), toggle: func() newDeal(session.number) end})
+    end
+    return entries
+end
+
+## Where the panel is, and `u`, the size of what it holds: 1, or less in an area that is not high enough.
 func endLayout()
-    var names = session.stuck and ["new", "again"] or ["new"]
-    var h = 146 + 64 * #names
+    var entries = endEntries()
+    var h = 146 + 64 * #entries
     var top = safeTop()
     var room = session.view.layout.bar.y - top
     var u = math.min(1, room / (h + 10))
     var w = math.min(320, W - 40)
     var panel = rectOf(CX - w / 2, top + (room - h * u) / 2, w, h * u)
-    var buttons = {}
-    for i, name in names do
-        buttons[name] = rectOf(panel.x + 20, panel.y + (76 + 64 * i) * u, w - 40, 52 * u)
+    for i, entry in entries do
+        entry.rect = rectOf(panel.x + 20, panel.y + (76 + 64 * i) * u, w - 40, 52 * u)
     end
-    return {panel: panel, u: u, buttons: buttons}
+    return {panel: panel, u: u, entries: entries}
 end
 
 func pressEnd(x, y)
-    var name = rectIndexAt(endLayout().buttons, x, y)
-    if name == "new" then
-        newGame()
-    elseif name == "again" then
-        newDeal(session.number)
+    for entry in endLayout().entries do
+        if inRect(x, y, entry.rect) then
+            entry.toggle()
+            return
+        end
     end
 end
 
@@ -125,9 +133,8 @@ func drawEnd()
     label(title, CX, p.y + 45 * u, 34 * u, GOLD, "center")
     label(second, CX, p.y + 84 * u, fitSize(second, 17 * u, p.w - 24), INK, "center")
     label(progressText(), CX, p.y + 110 * u, 17 * u, INK, "center")
-    drawMenuButton(tr("newGame"), lay.buttons.new, MENU_PRIMARY, 20 * u)
-    if session.stuck then
-        drawMenuButton(tr("again"), lay.buttons.again, MENU_BUTTON, 20 * u)
+    for entry in lay.entries do
+        drawMenuButton(entry.label, entry.rect, entry.primary and MENU_PRIMARY or MENU_BUTTON, 20 * u)
     end
 end
 

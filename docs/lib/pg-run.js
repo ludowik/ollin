@@ -166,11 +166,6 @@ export function runProgram(m, code, canvasEl, hooks) {
     return
   }
   if (canvasEl && canvasEl.style.display === 'block') {
-    // A canvas has opened, so GLFW (the Emscripten glue) has installed its GLOBAL keydown
-    // listener on window, which eats Backspace and Tab. It is never removed afterwards, the
-    // runtime being shared. We flag it at PAGE level so that the editor's keyboard counter-
-    // measure (in the playground) stays armed even when the run happened in the #/run view.
-    window.__ollinGfxKbdArmed = true
     hooks.onRunning()
   } else {
     hooks.onOutput(out)

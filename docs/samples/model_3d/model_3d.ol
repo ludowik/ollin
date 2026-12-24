@@ -16,7 +16,6 @@ import "../lib/trackball.ol"
 import "../lib/hint.ol"
 global ball = Trackball()
 global cam = gfx.camera(0, 0, 10,  0, 0, 0)
-const MENU_WIDTH = 150      ## what the menu of the models covers at the top right
 
 ## One entry per model: everything that differs from one object to the next lives here, and the
 ## rest of the program does not depend on it.
@@ -173,5 +172,6 @@ func draw()
     gfx.end3d()
 
     drawText(current.name, 12, 12, 20, "left", "top", [1, 1, 1, 1])
-    drawHint(["Drag or arrows: turn", "Wheel or pinch: zoom", "Double-click or Return: reset", "Space: drift on/off"], 40, MENU_WIDTH)
+    ## The right half is the menu's.
+    drawHint(["Drag or arrows: turn", "Wheel or pinch: zoom", "Double-click or Return: reset", "Space: drift on/off"], 40, W / 2)
 end

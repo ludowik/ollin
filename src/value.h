@@ -18,6 +18,20 @@ inline bool double_fits_int64(double d) {
     return d >= lo && d < -lo;                                                      // -lo == 2^63, excluded
 }
 
+// An int64 that overflows wraps (docs/grammar.ebnf). C++ leaves the overflow of a signed integer undefined and guarantees that of an
+// unsigned one, hence the detour. Not -fwrapv, which would say it once for the whole engine: +8 % of instructions on the loop benchmark.
+inline int64_t wrap_add(int64_t a, int64_t b) {
+    return (int64_t)((uint64_t)a + (uint64_t)b);
+}
+
+inline int64_t wrap_sub(int64_t a, int64_t b) {
+    return (int64_t)((uint64_t)a - (uint64_t)b);
+}
+
+inline int64_t wrap_mul(int64_t a, int64_t b) {
+    return (int64_t)((uint64_t)a * (uint64_t)b);
+}
+
 // Tagged union, 16 bytes: tag(1) + _pad(3) + str_hash(4) + union(8).
 //
 //   NIL     : tag == T_NIL

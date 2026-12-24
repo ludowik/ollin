@@ -9,6 +9,6 @@ const HINT_SIZE = 14
 func drawHint(gestures, y = 12, right = 0)
     for line in wrapText(gestures.join("   "), HINT_SIZE, W - 24 - right, "   ") do
         drawText(line, 12, y, HINT_SIZE, "left", "top", [1, 1, 1, 0.75])
-        y += HINT_SIZE * 1.4
+        y += HINT_SIZE * LINE_SPACING
     end
 end
