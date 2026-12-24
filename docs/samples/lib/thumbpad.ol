@@ -7,15 +7,17 @@ import "touchkeys.ol"
 import "gamekit.ol"
 
 const STICK_DEAD = 0.3          ## a joystick reads nothing inside this part of its radius
+const BESIDE = 8               ## the room left between the picture and the controls beside it
+const BESIDE_LEAST = 0.65      ## to fit beside the picture the joystick may shrink to this part of its size, no further
 const STICK_SIDE = 0.38         ## a direction is held from this part of the way across (the sine of 22.5 degrees: eight sectors)
 
 global fingers = {}             ## finger -> what it holds: ["stick", dx, dy] for the joystick, anything the program puts there for its buttons
 
 ## Where the shared parts go, for the area as it is: upright, the picture is at the top at the full width (less, when the controls need `zoneLeast` pixels under it) and the
-## controls fill what is under it; held sideways, the picture is as large as the height allows, in the middle, and the controls sit over its lower corners. Either way the row of
+## controls fill what is under it; held sideways, the picture is as large as the height allows, in the middle, and the controls go beside it, or over its lower corners where the sides are too narrow. Either way the row of
 ## `stripCount` buttons is at the foot, above the home bar, and a program that has more buttons than one row holds asks for a second row, `upperCount` buttons, right above it.
 ## Gives the picture (x, y, w, h and the scale of a pixel), the joystick (centre and radius), the cells of the foot row (`cells`) and of the upper one (`upper`, nil when none was
-## asked for), the radius `r` of a round button and the margins `left` and `right`, `cy` being the height the controls are centred on.
+## asked for), the width `side` that the controls have beside the picture (nil when they do not go there), the radius `r` of a round button and the margins `left` and `right`, `cy` being the height the controls are centred on.
 func thumbLayout(picW, picH, stripCount, zoneLeast, upperCount = nil)
     var room = visibleH()
     var sh = math.clamp(math.min(W, room) * 0.09, 32, 46)
@@ -41,8 +43,14 @@ func thumbLayout(picW, picH, stripCount, zoneLeast, upperCount = nil)
     var zoneH = stripTop - zoneTop
     var R = 0
     var cy = 0
+    var side = nil
     if landscape then
         R = math.clamp(stripTop * 0.2, 30, 90)
+        var beside = (W - pw) / 2 - math.max(safeLeft(), safeRight()) - 8 - BESIDE
+        if beside / 2.1 >= R * BESIDE_LEAST then
+            side = beside
+            R = math.min(R, side / 2.1)
+        end
         cy = stripTop - R * 1.2 - 6
     else
         R = math.clamp(math.min(zoneH * 0.42, W * 0.2), 24, 110)
@@ -53,7 +61,7 @@ func thumbLayout(picW, picH, stripCount, zoneLeast, upperCount = nil)
     if upperCount <> nil then
         upper = rowOf(safeLeft() + 4, stripTop + 2, rowW, sh - 4, upperCount, 6)
     end
-    return {landscape: landscape, pic: {x: (W - pw) / 2, y: py, w: pw, h: ph, s: s}, stick: {x: left + R * 1.1, y: cy, r: R}, r: R * 0.62, left: left, right: right, cy: cy,
+    return {landscape: landscape, pic: {x: (W - pw) / 2, y: py, w: pw, h: ph, s: s}, stick: {x: left + R * 1.1, y: cy, r: R}, r: R * 0.62, side: side, left: left, right: right, cy: cy,
         cells: rowOf(safeLeft() + 4, stripTop + sh * (rows - 1) + 2, rowW, sh - 4, stripCount, 6), upper: upper}
 end
 

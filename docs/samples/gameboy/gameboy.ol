@@ -52,21 +52,9 @@ func togglePause()
     paused = not paused
 end
 
-## The keys of the program that are not a button of the console, once the machine runs: whether `key` was one of them.
-func gameKey(key)
-    if key == "p" then
-        togglePause()
-    elseif key == "r" then
-        restart()
-    else
-        return false
-    end
-    return true
-end
-
 ## The buttons of the screen that are not the console's: the shell's (menu, snapshots) and the program's own.
 func programButton(name)
-    if shellButton(name) then
+    if not firstThisFrame(name) or shellButton(name) then
         return
     end
     if name == "PAUSE" then
@@ -74,6 +62,17 @@ func programButton(name)
     elseif name == "RESET" then
         restart()
     end
+end
+
+## Once the machine runs, the first letter of a button of the program's row acts as the button does; whether `key` was one of them. Fast forward is not: it is held (buttonsTick).
+func buttonKey(key)
+    for name in UPPER do
+        if name <> "FAST" and name.lower().startsWith(key) then
+            programButton(name)
+            return true
+        end
+    end
+    return false
 end
 
 ## F9, and the start of a cartridge that has a snapshot: the snapshot is put back.
@@ -149,14 +148,14 @@ func update()
         speedReset()
         return
     end
+    if paused then
+        return
+    end
     if bootShowing() then
         bootTick(math.min(deltaTime, BOOT_MAX_DT), audioOut)
         if not bootShowing() then
             ignoreHeldKeys()
         end
-        return
-    end
-    if paused then
         return
     end
     buttonsTick()
@@ -193,12 +192,12 @@ func draw()
         image.draw(vidImage, x, y, w, h)
     end
     if paused then
-        label("PAUSED", x + w / 2, y + h / 2, 22, Color(1, 1, 1, 0.85), "center")
+        labelOnGround("PAUSED", x + w / 2, y + h / 2, 22, Color(1), "center")
     end
     drawPad()
     drawOverPicture(y)
     if not touchSeen then
-        drawHelp("arrows move; c is A; x is B; return is start; backspace is select; tab is the menu; p pauses; r starts over; f held goes fast; F8 keeps a snapshot; F9 goes back to it")
+        drawHelp("arrows move; c is A; x is B; return is start; backspace is select; m is the menu; s keeps a snapshot; l goes back to it; p pauses; r starts over; f held goes fast")
     end
 end
 
@@ -231,12 +230,15 @@ func release(id)
     padRelease(id)
 end
 
+global lettersForMenu = true    ## the last key went down on the menu: the letter that has just brought it up, and goes on repeating while it is held, does not choose a title
+
 func keyboard.pressed(key)
-    if bootShowing() and playing() and key <> "tab" and key <> "f8" and key <> "f9" then
-        skipBoot()
+    lettersForMenu = choosing()
+    if playing() and buttonKey(key) then
         return
     end
-    if playing() and gameKey(key) then
+    if bootShowing() and playing() and key <> "tab" and key <> "f8" and key <> "f9" then
+        skipBoot()
         return
     end
     if not menuKey(key, ["tab"]) then
@@ -246,7 +248,7 @@ end
 
 ## On the menu a letter or a digit goes to the first title that begins with it.
 func keyboard.typed(text)
-    if choosing() then
+    if choosing() and lettersForMenu then
         typeAhead(text)
     end
 end

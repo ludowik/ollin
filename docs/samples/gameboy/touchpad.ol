@@ -2,7 +2,7 @@
 ## Several fingers work at once, and a finger that slides from A to B lets go of one and holds the other. What the fingers hold is `touchMask`, in the bits of `machineButtons`.
 ##
 ## The layout follows the shape of the area: upright, the picture is at the top at the full width and the controls fill what is under it; held sideways, the picture is as large as
-## the height allows, in the middle, and the controls sit over its lower corners. Either way the row of the program's buttons is at the foot, above the home bar, and the pills are right above it.
+## the height allows, in the middle, and the controls go beside it (over its lower corners where the sides are too narrow). Either way the row of the program's buttons is at the foot, above the home bar, and the pills are right above it.
 
 import "machine.ol"
 import "video.ol"
@@ -35,11 +35,26 @@ func pillRects(row)
     return [rectOf(x, row.y, w, row.h), rectOf(x + w + gap, row.y, w, row.h)]
 end
 
+## The A and B buttons, B lower than A and to its left as on the console. Beside a picture that leaves little room they stand more under one another, as far apart.
+func roundButtons(g)
+    var r = g.r
+    var dx = r * 2.2
+    var dy = r * 0.9
+    if g.side <> nil and g.side - r * 2.1 < dx then
+        var apart = math.sqrt(dx * dx + dy * dy)
+        dx = g.side - r * 2.1
+        dy = math.sqrt(apart * apart - dx * dx)
+    end
+    var cy = math.min(g.cy, g.upper[1].y - dy / 2 - r)
+    var ax = g.right - r * 1.1
+    return {x: ax, y: cy - dy / 2, r: r}, {x: ax - dx, y: cy + dy / 2, r: r}
+end
+
 ## Where everything is, for the area as it is: the picture (x, y, w, h and the scale of a pixel), the direction pad (centre and radius), the A and B buttons (centre and
 ## radius) and the buttons, the pills first and then the program's row at the foot.
 func padLayout()
     var g = thumbLayout(PIC_W, PIC_H, #UPPER, ZONE_LEAST, #STRIP)
-    var r = g.r
+    var a, b = roundButtons(g)
     var strip = []
     var pills = pillRects(g.upper[1])
     for i = 1, #STRIP do
@@ -48,7 +63,7 @@ func padLayout()
     for i = 1, #UPPER do
         strip.push({name: UPPER[i], rect: g.cells[i]})
     end
-    return {landscape: g.landscape, pic: g.pic, stick: g.stick, a: {x: g.right - r * 1.1, y: g.cy - r * 0.45, r: r}, b: {x: g.right - r * 3.3, y: g.cy + r * 0.45, r: r}, strip: strip}
+    return {landscape: g.landscape, pic: g.pic, stick: g.stick, a: a, b: b, strip: strip}
 end
 
 ## What is at the point: ["stick"], ["button", mask] for A or B, ["strip", name] or nil.
