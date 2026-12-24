@@ -284,7 +284,11 @@ func syncTo(t)
 end
 
 func machineSync()
+    var f = frames
     syncTo(clockT + cpuT)
+    if frames <> f then
+        nextEvt = 0             ## the frame ended in the middle of an instruction: `runLoop` has to look
+    end
 end
 
 ## ── Power on ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -321,18 +325,10 @@ end
 
 ## ── Running ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-## How far the clock can go with nothing to do: the next event of a chip, or the end of what `runLoop` was asked to run.
-func idleUntil(limit, stopAtFrame, start)
-    if stopAtFrame and not ppuOn then
-        limit = math.min(limit, start + FRAME_T)
-    end
-    return math.min(limit, nextEvt)
-end
-
 ## A game that waits without HALT turns in a loop until an interrupt changes a byte or a chip a register. A turn that began and ended with the same registers, wrote nothing, read
-## nothing that moves by itself and met no event will be followed by the same turn until the next event: the clock is moved by as many whole turns as fit before it. A request
+## nothing that moves by itself and met no event will be followed by the same turn until the next event: the clock is moved by as many whole turns as fit before it and before `stop`. A request
 ## already there, or a transfer into sprite memory, may change the next turn: no watch then.
-func skipWait(limit, stopAtFrame, start)
+func skipWait(stop)
     if dmaUntil <> 0 or (regIF & regIE & 0x1F) <> 0 then
         waitPC = -1
         return
@@ -340,7 +336,7 @@ func skipWait(limit, stopAtFrame, start)
     var regs = packedRegs()
     if waitPC == regPC and waitRegs == regs and waitSP == regSP and waitEvt == nextEvt then
         var turn = clockT - waitT
-        var turns = (idleUntil(limit, stopAtFrame, start) - clockT) // turn
+        var turns = (math.min(stop, nextEvt) - clockT) // turn
         if turns > 0 then
             clockT += turns * turn
         end
@@ -357,21 +353,27 @@ end
 func runLoop(limit, stopAtFrame)
     var f = frames
     var start = clockT
+    var stop = limit
     waitPC = -1
-    while clockT < limit do
+    nextEvt = 0
+    while clockT < stop do
+        ## A frame ends, and the screen goes off or on, at an event or at a write to a register, which both lead here before the next instruction.
         if clockT >= nextEvt then
             syncTo(clockT)
-        end
-        if stopAtFrame and (frames <> f or (not ppuOn and clockT - start >= FRAME_T)) then
-            break
+            if stopAtFrame then
+                if frames <> f then
+                    break
+                end
+                stop = ppuOn and limit or math.min(limit, start + FRAME_T)
+            end
         end
         clockT += step()
         if jumpedBack then
             jumpedBack = false
-            skipWait(limit, stopAtFrame, start)
+            skipWait(stop)
         end
         if haltedFlag and (regIF & regIE & 0x1F) == 0 and nextEvt - clockT > 4 then
-            var jump = ((idleUntil(limit, stopAtFrame, start) - clockT + 3) >> 2) << 2
+            var jump = ((math.min(stop, nextEvt) - clockT + 3) >> 2) << 2
             if jump > 0 then
                 clockT += jump
             end

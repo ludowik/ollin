@@ -29,6 +29,7 @@ global eiApply = 0              ## the delay the instruction being run started w
 global haltedFlag = false
 global haltBug = false          ## a HALT that did not halt: the next opcode is read twice
 global crashed = false          ## an opcode that does not exist locks the processor
+global unusual = false           ## an EI, a halt, its bug or a lock may be at work: `step` looks at each of them then, and at none when it is false
 global regIF = 0                ## the interrupt requests, the low 5 bits
 global regIE = 0                ## the interrupts that are allowed
 global cpuT = 0                 ## the T-states run so far in the instruction being run
@@ -54,6 +55,7 @@ func cpuReset()
     haltedFlag = false
     haltBug = false
     crashed = false
+    unusual = false
     regIF = 0
     regIE = 0
     cpuT = 0
@@ -78,6 +80,7 @@ func cpuRestore(s)
     haltedFlag = s.halted
     haltBug = s.bug
     crashed = s.crashed
+    unusual = true
     regIF = s.iflag
     regIE = s.ie
 end
@@ -357,6 +360,7 @@ end
 ## HALT. With a request pending and the switch off it does not halt and the next byte is read twice (the bug). Right after an EI the switch is as good as on: the
 ## interrupt is taken at once, and the program counter steps back so that it returns to the HALT.
 func doHalt()
+    unusual = true
     if (regIF & regIE & 0x1F) == 0 then
         haltedFlag = true
     elseif eiApply == 1 then
@@ -366,6 +370,11 @@ func doHalt()
     else
         haltedFlag = true
     end
+end
+
+func lockUp()
+    crashed = true
+    unusual = true
 end
 
 func execMain(op)
@@ -571,8 +580,9 @@ func execMain(op)
             eiApply = 0
         case 7
             eiDelay = 1
+            unusual = true
         else
-            crashed = true
+            lockUp()
         end
     case 4
         if y < 4 then
@@ -583,7 +593,7 @@ func execMain(op)
                 regPC = a
             end
         else
-            crashed = true
+            lockUp()
         end
     case 5
         if y == 1 then
@@ -604,7 +614,7 @@ func execMain(op)
                 push16((rg[8] << 8) | rg[7])
             end
         else
-            crashed = true
+            lockUp()
         end
     case 6
         alu(y, fetch8())
@@ -641,6 +651,19 @@ end
 
 ## Runs one instruction (or the interrupt that comes before it) and returns the T-states it took. A halted processor takes 4.
 func step()
+    if unusual or (regIF & regIE & 0x1F) <> 0 then
+        var t = unusualStep()
+        unusual = eiDelay == 1 or haltedFlag or haltBug or crashed
+        return t
+    end
+    cpuT = 4
+    var pc = regPC
+    regPC = (pc + 1) & 0xFFFF
+    execMain(read8(pc))
+    return cpuT
+end
+
+func unusualStep()
     cpuT = 0
     eiApply = eiDelay
     eiDelay = 0

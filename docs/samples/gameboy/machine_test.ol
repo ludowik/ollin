@@ -327,6 +327,15 @@ check("five frames", frames, 5)
 check("the handler has run once for each, the one waiting at power-on included", hram[1], 5)
 check("a halted processor does not spend its time: it goes to the next event", clockT < 5 * FRAME_T, true)
 
+## A frame that ends in the middle of an instruction stops the machine after that instruction.
+for nops = 0, 5 do
+    var poll = blankRom()
+    put(poll, 0x100 + nops, [0xF0, 0x44, 0x18, 0xFC])       ## NOPs; LDH A,(44); JR -4
+    machineReset(poll)
+    ran = machineFrame()
+    check("the machine stops at the end of the frame, {nops} NOPs before the loop", ran >= 65664 and ran < 65664 + 24, true)
+end
+
 ## The same program, run in budgets of time, is on the same clock.
 machineReset(counterRom())
 var total = 0
@@ -344,6 +353,8 @@ machineReset(off)
 ran = machineFrame()
 check("with the screen off no vertical blank comes: a frame is its time", ran >= FRAME_T and ran < FRAME_T + 24, true)
 check("and no frame is counted", frames, 0)
+ran = machineFrame()
+check("the next one too", ran >= FRAME_T and ran < FRAME_T + 24, true)
 check("the screen is off", read8(0xFF41) & 3, 0)
 
 ## With the screen off and the processor halted a frame is still one frame's time.

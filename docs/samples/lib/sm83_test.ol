@@ -265,6 +265,51 @@ step()
 checkHex("undefined opcode: nothing runs after it", rg[8], 0x01)
 checkHex("undefined opcode: PC", regPC, 0x101)
 
+## An ordinary instruction before each of them: `step` then no longer looks for what is out of the ordinary, and has to be told.
+boot([0x00, 0xFB, 0x3C])
+step()
+step()
+check("NOP, EI: the switch is not yet on", ime, 0)
+step()
+check("NOP, EI: on after the next instruction", ime, 1)
+
+boot([0x00, 0x76, 0x3C])
+step()
+step()
+check("NOP, HALT: waiting", step(), 4)
+checkHex("NOP, HALT: nothing runs after it", rg[8], 0x01)
+var halted = cpuState()
+
+boot([0x00, 0xD3, 0x3C])
+for i = 1, 4 do
+    step()
+end
+checkHex("NOP, undefined opcode: nothing runs after it", rg[8], 0x01)
+
+boot([0x00, 0x00, 0x3C])
+step()
+cpuRestore(halted)
+step()
+checkHex("a halted processor put back is halted", rg[8], 0x01)
+
+boot([0xFB, 0xFB, 0xF3, 0x00])
+for i = 1, 3 do
+    step()
+end
+regIE = 0x01
+regIF = 0x01
+step()
+check("EI, EI, DI: no delay is left", ime, 0)
+
+boot([0x76, 0x3C, 0x00])
+regIE = 0x01
+regIF = 0x01
+step()
+regIF = 0
+step()
+step()
+checkHex("HALT bug, the request gone: the instruction after it runs twice all the same", rg[8], 0x03)
+
 ## Writing IE during the push of the interrupt takes the request away: the jump goes to 0000.
 boot([0x00])
 regPC = 0x0000
