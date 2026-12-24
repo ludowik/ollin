@@ -2,6 +2,8 @@
 ## rotation of a vector. It needs the raylib build (the headless one has no `gfx`) but no window,
 ## so it runs without a display, like tests/gfx_ui_test.ol.
 
+import "../docs/samples/lib/trackball.ol"
+
 func refusal(f)
     var msg = ""
     try
@@ -86,3 +88,22 @@ assert(vec_is(Quat.euler(90, 0, 0).rotateVec(0, 1, 0), 0, 0, 1))
 assert(instanceOf(Quat.euler(1, 2, 3), Quat))
 assert(refusal(func() Quat.axis(1, 2) end) == "Quat.axis: missing argument")
 assert(refusal(func() Quat.euler(1) end) == "Quat.euler: missing argument")
+
+## The trackball of the 3D samples turns around the axes of the SCREEN, wherever the camera looks from: what faces the
+## viewer follows the drag, down then to the right, and the axis across the drag does not move.
+func dot(v, axis)
+    return v[1] * axis.x + v[2] * axis.y + v[3] * axis.z
+end
+
+for eye in [[0, 0, 10], [12, 12, 12], [0, 14, 34], [-5, 3, -8]] do
+    var cam = gfx.camera(eye[1], eye[2], eye[3], 0, 0, 0)
+    var ahead = cam.getViewDir()
+    for drag in [{x: 0, y: 60, along: cam.getUp(), way: -1, across: cam.getRight()}, {x: 60, y: 0, along: cam.getRight(), way: 1, across: cam.getUp()}] do
+        var ball = Trackball(cam)
+        ball.press(100, 100)
+        ball.move(100 + drag.x, 100 + drag.y)
+        var facing = ball.orient().rotateVec(-ahead.x, -ahead.y, -ahead.z)
+        assert(near(dot(facing, drag.along), drag.way * 0.5) and near(dot(facing, drag.across), 0), "{eye}")
+        assert(vec_is(ball.orient().rotateVec(drag.across.x, drag.across.y, drag.across.z), drag.across.x, drag.across.y, drag.across.z), "{eye}")
+    end
+end

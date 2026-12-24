@@ -3,8 +3,8 @@
 ## The mouse rotation lives in trackball.ol, a library shared by the 3D examples: the host
 ## relays the three mouse callbacks to it.
 import "../lib/trackball.ol"
-global ball = Trackball()
 global cam = gfx.cameraOrtho(12, 12, 12,  0, 0, 0,  16)
+global ball = Trackball(cam)
 
 ## A grid cell (col, row) to world XZ coordinates, for the isometric camera looking from
 ## (12,12,12) at the origin, where screen_x = (wx - wz) / √2 and screen_y = (-wx - wz) / √6

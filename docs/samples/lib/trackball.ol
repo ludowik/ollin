@@ -11,14 +11,17 @@
 ## object to the engine — so an instance needs three relays:
 ##
 ##   import "../lib/trackball.ol"   ## from a sample kept in its own directory
-##   global ball = Trackball()
+##   global ball = Trackball()      ## Trackball(cam) for a camera that does not look straight along -z
 ##   func mouse.pressed(x, y)  ball.press(x, y) end
 ##   func mouse.moved(x, y)    ball.move(x, y)  end
 ##   func mouse.released(x, y) ball.release()   end
 ##   ## in draw(): gfx.rotateQuat(ball.orient())
 
 class Trackball
-    func init(sensitivity)
+    ## `camera` is the one the object is seen by: the drag turns around the horizontal and the vertical of ITS
+    ## screen. Without one they are the axes x and y of the world.
+    func init(camera, sensitivity)
+        self.camera = camera
         self.q = gfx.quat()
         self.dragging = false
         self.lastx = 0
@@ -65,11 +68,17 @@ class Trackball
     end
 
     ## Turns it by an amount given in DEGREES, whatever the source: a drag converts pixels into
-    ## degrees and calls this, the arrow keys give a speed times the time step. dx turns around Y
-    ## and dy around X, composed on the LEFT — hence in the SCREEN's frame, so the rotation follows
-    ## the gesture whatever the orientation already reached.
+    ## degrees and calls this, the arrow keys give a speed times the time step. dx turns around the
+    ## vertical of the screen and dy around its horizontal, composed on the LEFT, so the rotation
+    ## follows the gesture whatever the orientation already reached.
     func spin(dx, dy)
-        var turn = gfx.quatAxis(0, 1, 0, dx).mul(gfx.quatAxis(1, 0, 0, dy))
+        var up = {x: 0, y: 1, z: 0}
+        var right = {x: 1, y: 0, z: 0}
+        if self.camera <> nil then
+            up = self.camera.getUp()
+            right = self.camera.getRight()
+        end
+        var turn = gfx.quatAxis(up.x, up.y, up.z, dx).mul(gfx.quatAxis(right.x, right.y, right.z, dy))
         self.q = turn.mul(self.q)
     end
 
