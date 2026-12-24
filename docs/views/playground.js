@@ -605,6 +605,19 @@ function runEditKeymap(e) {
   }
   return false
 }
+// Tab goes from Find straight to Replace, then through the buttons and boxes, which the panel lays out between the two.
+// Returns false at either end, where the browser's own Tab leaves the panel.
+function tabInSearch(e) {
+  const panel = e.target.closest('.cm-search')
+  if (!panel) return false
+  const fields = [...panel.querySelectorAll('.cm-textfield')]
+  const stops = [...fields, ...[...panel.querySelectorAll('input, button')].filter(el => !fields.includes(el))]
+  const next = stops[stops.indexOf(e.target) + (e.shiftKey ? -1 : 1)]
+  if (!next) return false
+  next.focus()
+  if (fields.includes(next)) next.select()
+  return true
+}
 // The Cmd/Ctrl+K then C or U chord is handled by physical code (e.code), because some browsers or
 // layouts may substitute the character (Safari on macOS, for one).
 let chordAltKPending = false
@@ -677,6 +690,11 @@ const onGlobalKeydown = e => {
       toggleLineComment(view, e.code === 'KeyC')
       return
     }
+  }
+  if (e.key === 'Tab' && tabInSearch(e)) {
+    e.preventDefault()
+    e.stopImmediatePropagation()
+    return
   }
   if (!isRuntimeArmed()) return
   if (e.key !== 'Backspace' && e.key !== 'Tab') return   // the only keys GLFW eats
