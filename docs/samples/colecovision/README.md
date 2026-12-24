@@ -41,8 +41,8 @@ three and a half megabytes. `file.read` of a name the page has not been given as
 
 ## The ROMs
 
-`bios.rom` is the 8 KB OS 7 ROM of the ColecoVision, `games/` holds the 200 cartridges of a No-Intro set. `tools/fetch_colecovision.py` downloads them again and
-writes `bios.rom`, the files of `games/` and `library.ol`. `games/README.md` has the rest.
+`roms/bios.rom` is the 8 KB OS 7 ROM of the ColecoVision, `games/` holds the 200 cartridges of a No-Intro set. `tools/fetch_colecovision.py` downloads them again and
+writes `roms/bios.rom`, the files of `games/` and `library.ol`. `games/README.md` has the rest.
 
 ## What is verified, and what is not
 

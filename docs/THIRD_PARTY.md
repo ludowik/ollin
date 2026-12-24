@@ -48,26 +48,26 @@ The owner of the repository chose to have them.
 
 | File (under `samples/`) | Work | Source | Terms |
 |---|---|---|---|
-| `zx81/zx81.rom` | the ZX81's ROM, second edition (1981) | github.com/hammingweight/zx81-javascript-emulator | not checked |
+| `zx81/roms/zx81.rom` | the ZX81's ROM, second edition (1981) | github.com/hammingweight/zx81-javascript-emulator | not checked |
 | `zx81/games/monstermaze.p` | 3D Monster Maze, Malcolm Evans, J.K. Greye Software (1981) | www.zx81.nl | no permission |
 | `zx81/games/zxchess.p` | ZX Chess II, Artic Computing (1981) | www.zx81.nl | no permission |
 | `zx81/games/mazogs.p` | Mazogs, Don Priestley, Bug-Byte (1982) | www.zx81.nl | no permission |
 | `zx81/games/flight.p` | Flight Simulation, Psion (1982) | www.zx81.nl | no permission |
-| `spectrum/spectrum.rom` | the 48K Spectrum's ROM, Sinclair Research (1982) | github.com/chernandezba/zesarux | not checked |
+| `spectrum/roms/spectrum.rom` | the 48K Spectrum's ROM, Sinclair Research (1982) | github.com/chernandezba/zesarux | not checked |
 | `spectrum/games/manicminer.tap` | Manic Miner, Matthew Smith, Bug-Byte then Software Projects (1983) | World of Spectrum | no permission |
 | `spectrum/games/jetsetwilly.tap` | Jet Set Willy, Software Projects (1984) | World of Spectrum | no permission |
 | `spectrum/games/brucelee.tap` | Bruce Lee, Datasoft (1984) | World of Spectrum | no permission |
 | `spectrum/games/cauldron.tap` | Cauldron, Palace Software (1985) | World of Spectrum | no permission |
 | `spectrum/games/lordsofmidnight.tap` | The Lords of Midnight, Beyond (1984) | World of Spectrum | no permission |
-| `oric/atmos.rom` | the Atmos's BASIC 1.1 ROM | github.com/jedeoric/basic | not checked |
+| `oric/roms/atmos.rom` | the Atmos's BASIC 1.1 ROM | github.com/jedeoric/basic | not checked |
 | `oric/games/aigle_dor.tap` | L'Aigle d'Or, Louis Marie Rocques, Loriciels (1984) | supplied by the owner of the repository | no permission |
 | `oric/games/3d_fongus.tap` | 3D Fongus, Loriciels (1985) | the TOSEC set for the Oric-1 and Atmos, archive.org | no permission |
 | `oric/games/diamant_ile_maudite.tap` | Le Diamant de l'Ile Maudite, Loriciels (1984) | the same set | no permission |
 | `oric/games/manic_miner.tap` | Manic Miner, converted for the Oric by N. Haworth | the same set | marked public domain by TOSEC |
-| `vectrex/bios.bin` | the Vectrex's system ROM, with Mine Storm | github.com/jhawthorn/vecx | free non-commercial distribution allowed by Smith Engineering in 1992, as RetroPie reports; not checked at the source |
-| `vectrex/game.bin` | Vexpawn, by Kokovec | github.com/Kokovec/Vexpawn, which has the sources | **GNU GPL 3** ([text](#gnu-general-public-license-version-3)) |
+| `vectrex/roms/bios.bin` | the Vectrex's system ROM, with Mine Storm | github.com/jhawthorn/vecx | free non-commercial distribution allowed by Smith Engineering in 1992, as RetroPie reports; not checked at the source |
+| `vectrex/games/game.bin` | Vexpawn, by Kokovec | github.com/Kokovec/Vexpawn, which has the sources | **GNU GPL 3** ([text](#gnu-general-public-license-version-3)) |
 | `vectrex/games/` (Berzerk, Scramble, Star Trek, Web Wars, Fortress of Narzod) | GCE, Milton Bradley and their authors (1982, 1983) | archive.org, single-game items and the GoodVect set | no permission |
-| `colecovision/bios.rom` | the ColecoVision's OS 7, Coleco | archive.org, item `ef_coleco_no-intro_2024-03-17` | no permission |
+| `colecovision/roms/bios.rom` | the ColecoVision's OS 7, Coleco | archive.org, item `ef_coleco_no-intro_2024-03-17` | no permission |
 | `colecovision/games/` (200 cartridges) | their publishers | the same item | no permission |
 | `gameboy/games/` (115 cartridges) | their publishers | archive.org, item `ef_Nintendo_Gameboy_No-Intro_2024-04-23` | no permission |
 

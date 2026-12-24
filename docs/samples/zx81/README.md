@@ -1,6 +1,6 @@
 # Sinclair ZX81
 
-A ZX81 with 1, 16, 32 or 48 KB of RAM (16 by default) written entirely in Ollin, running the machine's own 8 KB ROM (`zx81.rom`, the second edition). The files:
+A ZX81 with 1, 16, 32 or 48 KB of RAM (16 by default) written entirely in Ollin, running the machine's own 8 KB ROM (`roms/zx81.rom`, the second edition). The files:
 
 - `../lib/z80.ol`: the Z80, complete: the main page and the CB, DD, FD, ED, DDCB and FDCB pages, the undocumented opcodes and flag bits (3 and 5), the
   hidden MEMPTR register and the Q latch that some flags depend on, the block instructions with their repeat-time flags, DAA, the three interrupt modes,

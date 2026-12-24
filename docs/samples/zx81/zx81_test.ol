@@ -6,7 +6,7 @@ import "session.ol"
 import "programs.ol"
 import "../lib/emu_testlib.ol"
 
-var rom = file.read("zx81.rom")
+var rom = file.read("roms/zx81.rom")
 
 const FRAME = 65000
 

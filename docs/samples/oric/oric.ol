@@ -8,7 +8,7 @@ import "../lib/emushell.ol"
 import "../lib/area.ol"
 import "../lib/touchkeys.ol"
 
-const ROM_FILE = "atmos.rom"
+const ROM_FILE = "roms/atmos.rom"
 const MAX_CYCLES_PER_FRAME = 100000 ## what one frame of the host may run: a slower machine plays in slow motion
 
 const COLORS = [Color(0, 0, 0), Color(1, 0, 0), Color(0, 1, 0), Color(1, 1, 0), Color(0, 0, 1), Color(1, 0, 1), Color(0, 1, 1), Color(1, 1, 1)]

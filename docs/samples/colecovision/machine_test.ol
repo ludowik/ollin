@@ -6,7 +6,7 @@ import "session.ol"
 import "programs.ol"
 import "../lib/emu_testlib.ol"
 
-const BIOS = file.read("bios.rom")
+const BIOS = file.read("roms/bios.rom")
 const ZAXXON = file.read("games/zaxxon-usa-europe.col")
 
 check("the BIOS is 8 KB", #BIOS, 8192)

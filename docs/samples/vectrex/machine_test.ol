@@ -76,8 +76,8 @@ end
 
 func session(fast)
     fastCpu = fast
-    loadBios(file.read("bios.bin"))
-    loadCartridge(file.read("game.bin"))
+    loadBios(file.read("roms/bios.bin"))
+    loadCartridge(file.read("games/game.bin"))
     machineReset()
     busWrites = 0
     for i = 1, 80 do

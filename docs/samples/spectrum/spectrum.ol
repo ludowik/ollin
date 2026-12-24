@@ -7,7 +7,7 @@ import "../lib/emushell.ol"
 import "../lib/area.ol"
 import "../lib/touchkeys.ol"
 
-const ROM_FILE = "spectrum.rom"
+const ROM_FILE = "roms/spectrum.rom"
 const MAX_CYCLES_PER_FRAME = 140000     ## what one frame of the host may run: a slower machine plays in slow motion
 const BOOT_CYCLES = 500000              ## while the machine boots, which takes 3 million T-states, it runs faster than it would
 

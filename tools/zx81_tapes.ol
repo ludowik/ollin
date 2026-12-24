@@ -32,7 +32,7 @@ const STOP_LINE = 9980
 const SAVE_LINE = 9990
 const WAIT_AFTER_KEY = 150      ## frames the ROM needs after a line, before the next key is seen
 
-var rom = file.read("../docs/samples/zx81/zx81.rom")
+var rom = file.read("../docs/samples/zx81/roms/zx81.rom")
 
 func frames(n)
     for i = 1, n do

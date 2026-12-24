@@ -52,7 +52,7 @@ def main():
     print(len(zips), "zips in the item")
     got = nointro.fetch_roms(ITEM, zips, sorted(zips), MAX_ROM)
     bios = got.pop(BIOS_ENTRY)
-    with open(sample_path("bios.rom", "colecovision"), "wb") as f:
+    with open(sample_path("roms/bios.rom", "colecovision"), "wb") as f:
         f.write(bios)
 
     rows = []

@@ -35,7 +35,7 @@ tape's pulses itself (the speed-loaders of most commercial games from 1984), can
 
 ## The ROM
 
-`spectrum.rom` is the 16 KB ROM of the 48K Spectrum. Other dumps of it, in the TOSEC set, differ in 272 to 2,516 bytes: this one is the dump the other emulators use.
+`roms/spectrum.rom` is the 16 KB ROM of the 48K Spectrum. Other dumps of it, in the TOSEC set, differ in 272 to 2,516 bytes: this one is the dump the other emulators use.
 
 ## The programs
 

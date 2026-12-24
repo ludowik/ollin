@@ -1,6 +1,6 @@
 # Oric Atmos
 
-An Oric Atmos with 48 KB written entirely in Ollin, running the machine's own BASIC 1.1 ROM (`atmos.rom`, 16 KB). The files:
+An Oric Atmos with 48 KB written entirely in Ollin, running the machine's own BASIC 1.1 ROM (`roms/atmos.rom`, 16 KB). The files:
 
 - `cpu6502.ol`: the MOS 6502, the undocumented opcodes included (they are emulated, not refused; the twelve that halt the processor stop the
   emulation with an error, except the one used by the tape, below), NMOS decimal arithmetic, cycles with page crossings. `execute` does any instruction

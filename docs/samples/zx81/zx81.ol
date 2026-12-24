@@ -8,7 +8,7 @@ import "../lib/area.ol"
 import "../lib/touchkeys.ol"
 import "../lib/bitruns.ol"
 
-const ROM_FILE = "zx81.rom"
+const ROM_FILE = "roms/zx81.rom"
 const MAX_CYCLES_PER_FRAME = 130000     ## what one frame of the host may run: a slower machine plays in slow motion
 const BOOT_CYCLES = 400000              ## while the machine boots, which takes 2 million T-states, it runs faster than it would
 

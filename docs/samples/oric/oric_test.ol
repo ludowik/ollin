@@ -6,7 +6,7 @@ import "session.ol"
 import "programs.ol"
 import "../lib/emu_testlib.ol"
 
-var rom = file.read("atmos.rom")
+var rom = file.read("roms/atmos.rom")
 
 ## Power-on, with the tape of that file in the drive (nil for none).
 func boot(tapeFile)

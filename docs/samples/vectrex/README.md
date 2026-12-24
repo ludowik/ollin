@@ -7,11 +7,11 @@ bottom right; they appear at the first touch, and a keyboard axis wins over the 
 
 ## The cartridge
 
-The menu lists Mine Storm (what the system ROM, `bios.bin`, 8 KB, runs with nothing in the slot) and every file of the `CARTRIDGES` list of `cartridges.ol` that is there. To
-add a cartridge of your own (32 KB at most, no banking), put its `.bin` file beside the program, in the browser as a resource of the project, and add a line to that
+The menu lists Mine Storm (what the system ROM, `roms/bios.bin`, 8 KB, runs with nothing in the slot) and every file of the `CARTRIDGES` list of `cartridges.ol` that is there. To
+add a cartridge of your own (32 KB at most, no banking), put its `.bin` file in `games/`, in the browser as a resource of the project, and add a line to that
 list. M (or the MENU button that shows once the screen has been touched) goes back to the menu.
 
-`game.bin` is **Vexpawn**, a game of Hexpawn (pawns on a 3x3 board, the Vectrex learns from its games).
+`games/game.bin` is **Vexpawn**, a game of Hexpawn (pawns on a 3x3 board, the Vectrex learns from its games).
 Any other cartridge of up to 32 KB can replace it.
 
 ## The picture, and the flicker of some games
@@ -188,7 +188,7 @@ time of a run is mostly not the processor's: of a run of the system ROM and Vexp
     ./build/ollin docs/samples/vectrex/machine_test.ol
     ./build/ollin docs/samples/vectrex/cartridges_test.ol
 
-## The cartridges of `games/`
+## The commercial cartridges
 
-Five commercial cartridges: `berzerk.bin`, `scramble.bin`, `startrek.bin`, `webwars.bin` and `narzod.bin` (Fortress of Narzod). Each is a dump of the cartridge's ROM, 4 or 8 KB, which begins with the copyright line `g GCE` that the system ROM reads (`cartridges_test.ol` checks it). They were started from the menu and
+Five of the cartridges of `games/`: `berzerk.bin`, `scramble.bin`, `startrek.bin`, `webwars.bin` and `narzod.bin` (Fortress of Narzod). Each is a dump of the cartridge's ROM, 4 or 8 KB, which begins with the copyright line `g GCE` that the system ROM reads (`cartridges_test.ol` checks it). They were started from the menu and
 looked at in the browser, each on its first screen with the game drawn and moving; **none was played through**.

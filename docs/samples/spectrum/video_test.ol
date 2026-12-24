@@ -3,7 +3,7 @@
 import "video.ol"
 import "../lib/emu_testlib.ol"
 
-loadRom(file.read("spectrum.rom"))
+loadRom(file.read("roms/spectrum.rom"))
 busClearRam()
 
 ## ── Where a cell's lines are ─────────────────────────────────────────────────────────────────────────────────────────────────

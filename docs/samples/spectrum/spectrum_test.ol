@@ -7,7 +7,7 @@ import "session.ol"
 import "programs.ol"
 import "../lib/emu_testlib.ol"
 
-var rom = file.read("spectrum.rom")
+var rom = file.read("roms/spectrum.rom")
 
 func runImages(n)
     for i = 1, n do

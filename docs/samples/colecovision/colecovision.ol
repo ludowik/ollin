@@ -10,7 +10,7 @@ import "../lib/emushell.ol"
 import "../lib/area.ol"
 import "../lib/touchkeys.ol"
 
-const ROM_FILE = "bios.rom"
+const ROM_FILE = "roms/bios.rom"
 const MAX_CYCLES_PER_FRAME = 120000     ## what one frame of the host may run: a slower machine plays in slow motion
 
 global biosBytes = nil

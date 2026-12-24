@@ -4,7 +4,7 @@
 import "session.ol"
 import "../lib/emu_testlib.ol"
 
-loadBios(file.read("bios.bin"))
+loadBios(file.read("roms/bios.bin"))
 
 ## ── Power-on and machineRun ──────────────────────────────────────────────────────────────────────────────────────────────────
 powerOn(CARTRIDGES[1])
@@ -36,9 +36,9 @@ for line in beamLines do
 end
 
 ## ── The cartridge in the slot is the one that runs ──────────────────────────────────────────────────────────────────────────
-if file.exists("game.bin") then
+if file.exists("games/game.bin") then
     powerOn(CARTRIDGES[2])
-    check("a cartridge of the list is in the slot after power-on", mem[1], file.read("game.bin")[1])
+    check("a cartridge of the list is in the slot after power-on", mem[1], file.read("games/game.bin")[1])
 end
 
 ## ── A snapshot at any moment ─────────────────────────────────────────────────────────────────────────────────────────────────────

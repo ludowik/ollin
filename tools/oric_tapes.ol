@@ -38,7 +38,7 @@ const PROGRAMS = [
         "70 NEXT N",
         "80 PLAY 0,0,0,0"]]
 ]
-var rom = file.read("../docs/samples/oric/atmos.rom")
+var rom = file.read("../docs/samples/oric/roms/atmos.rom")
 
 func extract()
     var a = 0x501
