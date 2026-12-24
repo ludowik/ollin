@@ -1,0 +1,10 @@
+#!/bin/bash
+# Refuses a commit whose author, committer or message credits an AI assistant (project rule): its tooling sets both by itself.
+if printf '%s\n%s\n' "$(git var GIT_AUTHOR_IDENT)" "$(git var GIT_COMMITTER_IDENT)" | grep -qiE "claude|anthropic"; then
+    echo "commit-msg: the author is the assistant — commit refused (set user.name and user.email to the owner's)."
+    exit 1
+fi
+if grep -iE "^(co-authored-by|claude-session):|claude\.ai/code|generated with .*claude" "$1"; then
+    echo "commit-msg: the message credits the assistant — commit refused."
+    exit 1
+fi

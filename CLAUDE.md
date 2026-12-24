@@ -210,4 +210,4 @@ invisible, un résultat négatif. **Une à trois lignes par entrée.** Le compor
 module ou d'un exemple n'y est PAS documenté, même quand l'utilisateur l'a choisi : ce choix s'écrit en commentaire à
 côté du code qui l'applique. L'explication va elle aussi à côté du code, la mesure dans le message de commit, le détail
 d'un exemple dans son dossier. Retirer ce qui est périmé.
-La version longue d'avant le 23/12/2026, avec ses mesures, se lit par `git show a39ef32f:CLAUDE.md`.
+La version longue d'avant le 23/12/2026, avec ses mesures, se lit par `git show d5adb203:CLAUDE.md`.

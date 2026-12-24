@@ -27,7 +27,7 @@
   "milestones": [
     {
       "date": "2026-06-20",
-      "commit": "fe99827",
+      "commit": "8035b73",
       "fib": 121470752,
       "loop": 112555011,
       "map": 101653234,
@@ -36,7 +36,7 @@
     },
     {
       "date": "2026-06-21",
-      "commit": "08c87d0",
+      "commit": "8607e0d",
       "fib": 116969297,
       "loop": 109555006,
       "map": 100813220,
@@ -45,7 +45,7 @@
     },
     {
       "date": "2026-06-22",
-      "commit": "04cf60c",
+      "commit": "cd38b87",
       "fib": 127988198,
       "loop": 114719860,
       "map": 65479409,
@@ -54,7 +54,7 @@
     },
     {
       "date": "2026-06-24",
-      "commit": "155b941",
+      "commit": "1a9d5a5",
       "fib": 127614898,
       "loop": 114422086,
       "map": 65462229,
@@ -63,7 +63,7 @@
     },
     {
       "date": "2026-06-25",
-      "commit": "a8eb6f4",
+      "commit": "9391c76",
       "fib": null,
       "loop": null,
       "map": null,
@@ -72,7 +72,7 @@
     },
     {
       "date": "2026-06-26",
-      "commit": "e28e017",
+      "commit": "722a9f2",
       "fib": 117114988,
       "loop": 97625698,
       "map": 63244665,
@@ -81,7 +81,7 @@
     },
     {
       "date": "2026-06-27",
-      "commit": "03e00e0",
+      "commit": "21e8766",
       "fib": 119215825,
       "loop": 98826364,
       "map": 63596080,
@@ -90,7 +90,7 @@
     },
     {
       "date": "2026-06-28",
-      "commit": "2b426c7",
+      "commit": "89e2ade",
       "fib": 92055658,
       "loop": 32828616,
       "map": 50982385,
@@ -99,7 +99,7 @@
     },
     {
       "date": "2026-06-29",
-      "commit": "bc4c42d",
+      "commit": "600c0f5",
       "fib": 92135813,
       "loop": 32534357,
       "map": 51009570,
@@ -108,7 +108,7 @@
     },
     {
       "date": "2026-06-30",
-      "commit": "0bdb391",
+      "commit": "68b39c5",
       "fib": 91590639,
       "loop": 32219165,
       "map": 50960250,
@@ -117,7 +117,7 @@
     },
     {
       "date": "2026-07-01",
-      "commit": "9e9013f",
+      "commit": "89b713d",
       "fib": 91517197,
       "loop": 32820950,
       "map": 50983112,
@@ -126,7 +126,7 @@
     },
     {
       "date": "2026-07-02",
-      "commit": "92ef981",
+      "commit": "39ec78f",
       "fib": 94444726,
       "loop": 34322350,
       "map": 51304398,
@@ -135,7 +135,7 @@
     },
     {
       "date": "2026-07-06",
-      "commit": "712bb5f",
+      "commit": "27bc011",
       "fib": 93841744,
       "loop": 33422745,
       "map": 52970313,
@@ -144,7 +144,7 @@
     },
     {
       "date": "2026-07-07",
-      "commit": "11f2cb2",
+      "commit": "cd19e00",
       "fib": 93991978,
       "loop": 33122562,
       "map": 54148838,
@@ -153,7 +153,7 @@
     },
     {
       "date": "2026-07-08",
-      "commit": "53d3161",
+      "commit": "b815796",
       "fib": 94219106,
       "loop": 33124765,
       "map": 52594853,
@@ -162,7 +162,7 @@
     },
     {
       "date": "2026-07-09",
-      "commit": "2c552b5",
+      "commit": "2c7bda2",
       "fib": 93772146,
       "loop": 33727908,
       "map": 52515647,
@@ -171,7 +171,7 @@
     },
     {
       "date": "2026-07-10",
-      "commit": "fa4b43d",
+      "commit": "89a9e1b",
       "fib": 95423400,
       "loop": 34028645,
       "map": 52576254,
@@ -180,7 +180,7 @@
     },
     {
       "date": "2026-07-14",
-      "commit": "03da9f6",
+      "commit": "54a38f4",
       "fib": 95948958,
       "loop": 34328856,
       "map": 52537082,
@@ -189,7 +189,7 @@
     },
     {
       "date": "2026-07-16",
-      "commit": "a6962e9",
+      "commit": "8b851da",
       "fib": 93998322,
       "loop": 34628852,
       "map": 52497073,
@@ -198,7 +198,7 @@
     },
     {
       "date": "2026-07-18",
-      "commit": "559297e",
+      "commit": "5e81b11",
       "fib": 93475534,
       "loop": 34031634,
       "map": 52521234,
@@ -207,7 +207,7 @@
     },
     {
       "date": "2026-07-19",
-      "commit": "f57f7d0",
+      "commit": "369445c",
       "fib": 93792050,
       "loop": 33748188,
       "map": 52558254,
@@ -216,7 +216,7 @@
     },
     {
       "date": "2026-07-20",
-      "commit": "38ba6a3",
+      "commit": "a221ff1",
       "fib": 101002219,
       "loop": 32854390,
       "map": 53806284,
@@ -225,7 +225,7 @@
     },
     {
       "date": "2026-07-21",
-      "commit": "932a184",
+      "commit": "6980672",
       "fib": 100264587,
       "loop": 32865100,
       "map": 53804570,
@@ -234,7 +234,7 @@
     },
     {
       "date": "2026-07-22",
-      "commit": "cfaf679",
+      "commit": "67fac4c",
       "fib": 100264668,
       "loop": 32865291,
       "map": 53804781,
@@ -243,7 +243,7 @@
     },
     {
       "date": "2026-07-24",
-      "commit": "015d69a",
+      "commit": "a131e5f",
       "fib": 101616180,
       "loop": 33466264,
       "map": 54424440,
@@ -252,7 +252,7 @@
     },
     {
       "date": "2026-07-24",
-      "commit": "4b4dae5",
+      "commit": "ee1b791",
       "fib": 103424087,
       "loop": 32270233,
       "map": 53849547,
@@ -261,7 +261,7 @@
     },
     {
       "date": "2026-08-01",
-      "commit": "41c24d6",
+      "commit": "8868280",
       "fib": 104030277,
       "loop": 32575101,
       "map": 53895226,
@@ -270,7 +270,7 @@
     },
     {
       "date": "2026-08-01",
-      "commit": "42ebaf9",
+      "commit": "315f962",
       "fib": 98343300,
       "loop": 32589979,
       "map": 53166888,
@@ -279,7 +279,7 @@
     },
     {
       "date": "2026-08-04",
-      "commit": "20b457d",
+      "commit": "5fe6f41",
       "fib": 98197762,
       "loop": 32594366,
       "map": 53211117,
@@ -288,7 +288,7 @@
     },
     {
       "date": "2026-08-04",
-      "commit": "2f98a0a",
+      "commit": "f98a245",
       "fib": 98573738,
       "loop": 32295119,
       "map": 53112175,
@@ -297,7 +297,7 @@
     },
     {
       "date": "2026-08-07",
-      "commit": "005bcef",
+      "commit": "164ece1",
       "fib": 99175795,
       "loop": 32299996,
       "map": 53092539,
@@ -306,7 +306,7 @@
     },
     {
       "date": "2026-08-14",
-      "commit": "046fd62",
+      "commit": "39bb3e7",
       "fib": 99178462,
       "loop": 32302639,
       "map": 53094644,
@@ -315,7 +315,7 @@
     },
     {
       "date": "2026-08-18",
-      "commit": "1590046",
+      "commit": "26e65f5",
       "fib": 98878598,
       "loop": 32303057,
       "map": 53017250,
@@ -324,7 +324,7 @@
     },
     {
       "date": "2026-08-18",
-      "commit": "f0de161",
+      "commit": "f18b220",
       "fib": 97753231,
       "loop": 32603058,
       "map": 52997247,
@@ -333,7 +333,7 @@
     },
     {
       "date": "2026-08-18",
-      "commit": "2c900b6",
+      "commit": "cb81b63",
       "fib": 97753231,
       "loop": 32603058,
       "map": 52997247,
@@ -342,7 +342,7 @@
     },
     {
       "date": "2026-08-19",
-      "commit": "9d28f7f",
+      "commit": "c89d2cb",
       "subject": "typeof answers \"bool\" for a boolean",
       "fib": 97761605,
       "loop": 32610820,
@@ -351,7 +351,7 @@
     },
     {
       "date": "2026-08-20",
-      "commit": "d9512b0",
+      "commit": "46d9912",
       "subject": "vm: equality by identity for arrays, ranges, closures and functions",
       "fib": 97915543,
       "loop": 32014285,
@@ -360,7 +360,7 @@
     },
     {
       "date": "2026-08-21",
-      "commit": "4e41819",
+      "commit": "171d461",
       "subject": "comments: english in the sound, audio and input modules",
       "fib": 97915653,
       "loop": 32014549,
@@ -369,7 +369,7 @@
     },
     {
       "date": "2026-08-22",
-      "commit": "885713c",
+      "commit": "64032f5",
       "subject": "engine, tests and tooling: english everywhere",
       "fib": 97915653,
       "loop": 32014549,
@@ -378,7 +378,7 @@
     },
     {
       "date": "2026-08-26",
-      "commit": "ec10d90",
+      "commit": "e58a29b",
       "subject": "refuse a break that cannot mean what it reads",
       "fib": 97390901,
       "loop": 32315035,
@@ -387,7 +387,7 @@
     },
     {
       "date": "2026-08-27",
-      "commit": "8f22c9a",
+      "commit": "a270aaa",
       "subject": "sweep the French out of the repository",
       "fib": 97391282,
       "loop": 32315032,
@@ -396,7 +396,7 @@
     },
     {
       "date": "2026-08-29",
-      "commit": "0bb3f2a",
+      "commit": "bb90a03",
       "subject": "engine globals: CW and CH become CX and CY",
       "fib": 97393885,
       "loop": 32317629,
@@ -405,7 +405,7 @@
     },
     {
       "date": "2026-08-30",
-      "commit": "780bd9d",
+      "commit": "efc6c08",
       "subject": "modules: a builder for the map, and one construction per program run",
       "fib": 101071298,
       "loop": 32019428,
@@ -414,7 +414,7 @@
     },
     {
       "date": "2026-09-04",
-      "commit": "1999318",
+      "commit": "2a34394",
       "subject": "try/catch: a handler lives as long as its block, and only its own loop unwinds it",
       "fib": 77806560,
       "loop": 32006797,
@@ -423,7 +423,7 @@
     },
     {
       "date": "2026-09-05",
-      "commit": "1915542",
+      "commit": "517cbc1",
       "subject": "a constructor returns the object, decided at compile time",
       "fib": 75480813,
       "loop": 31706795,
@@ -432,7 +432,7 @@
     },
     {
       "date": "2026-09-06",
-      "commit": "a66594e",
+      "commit": "2fc49a0",
       "subject": "the function being compiled is the last frame of one stack",
       "fib": 75176289,
       "loop": 31701661,
@@ -441,7 +441,7 @@
     },
     {
       "date": "2026-09-10",
-      "commit": "4518d6d",
+      "commit": "aad6ec8",
       "subject": "State the varargs invariant as it now holds, not as it did",
       "fib": 74878921,
       "loop": 31104402,
@@ -450,7 +450,7 @@
     },
     {
       "date": "2026-09-13",
-      "commit": "b9811b6",
+      "commit": "e3b3d7d",
       "subject": "array.join: put the pieces back together",
       "fib": 74879734,
       "loop": 31105119,
@@ -459,7 +459,7 @@
     },
     {
       "date": "2026-09-14",
-      "commit": "db0af02",
+      "commit": "38acb40",
       "subject": "keep the last code address out of reach, so an unpatched jump stays distinguishable",
       "fib": 74587220,
       "loop": 31112517,
@@ -468,7 +468,7 @@
     },
     {
       "date": "2026-09-14",
-      "commit": "01885b1",
+      "commit": "e8ac2f5",
       "subject": "array: an indexed write at the end appends instead of resizing then assigning",
       "fib": 74887315,
       "loop": 31112516,
@@ -477,7 +477,7 @@
     },
     {
       "date": "2026-09-14",
-      "commit": "4ad8494",
+      "commit": "d63a353",
       "subject": "array: reuse push for the append path; GET_INDEX asks only the half it needs",
       "fib": 75787608,
       "loop": 31112531,
@@ -486,7 +486,7 @@
     },
     {
       "date": "2026-09-18",
-      "commit": "d21ca86",
+      "commit": "3253a4a",
       "fib": 78196356,
       "loop": 32020073,
       "map": 56333781,
@@ -495,7 +495,7 @@
     },
     {
       "date": "2026-09-19",
-      "commit": "df56841",
+      "commit": "7ad44da",
       "fib": 77597486,
       "loop": 31121439,
       "map": 56154935,
@@ -504,7 +504,7 @@
     },
     {
       "date": "2026-09-22",
-      "commit": "547c970",
+      "commit": "64d733f",
       "fib": 75365261,
       "loop": 31139850,
       "map": 56052596,
@@ -513,7 +513,7 @@
     },
     {
       "date": "2026-09-23",
-      "commit": "c99ad47",
+      "commit": "03171e1",
       "fib": 75290354,
       "loop": 31139963,
       "map": 56052715,
@@ -522,7 +522,7 @@
     },
     {
       "date": "2026-09-25",
-      "commit": "6a97853",
+      "commit": "9f841ef",
       "fib": 75290812,
       "loop": 31140438,
       "map": 56053234,
@@ -531,7 +531,7 @@
     },
     {
       "date": "2026-10-16",
-      "commit": "30538d6",
+      "commit": "ce8887a",
       "fib": 59913857,
       "loop": 30543166,
       "map": 55456095,
@@ -540,7 +540,7 @@
     },
     {
       "date": "2026-10-23",
-      "commit": "31d12a8",
+      "commit": "19e635c",
       "fib": 59923781,
       "loop": 30553545,
       "map": 55466995,
@@ -549,7 +549,7 @@
     },
     {
       "date": "2026-10-25",
-      "commit": "15ccaa7",
+      "commit": "3c1d34e",
       "fib": 59923832,
       "loop": 30553532,
       "map": 55466982,
@@ -558,7 +558,7 @@
     },
     {
       "date": "2026-10-27",
-      "commit": "acbca8c",
+      "commit": "496e352",
       "fib": 59923832,
       "loop": 30553532,
       "map": 55466982,
@@ -567,7 +567,7 @@
     },
     {
       "date": "2026-10-30",
-      "commit": "bab54af",
+      "commit": "448a971",
       "fib": 51358682,
       "loop": 25739958,
       "map": 46842690,
@@ -576,7 +576,7 @@
     },
     {
       "date": "2026-11-01",
-      "commit": "43a7c86",
+      "commit": "6628e91",
       "fib": 51374192,
       "loop": 25756267,
       "map": 46796485,
@@ -585,7 +585,7 @@
     },
     {
       "date": "2026-11-05",
-      "commit": "f8e0fe3",
+      "commit": "33d1b69",
       "fib": 51521733,
       "loop": 25753481,
       "map": 46695500,
@@ -594,7 +594,7 @@
     },
     {
       "date": "2026-11-06",
-      "commit": "037d87e",
+      "commit": "5802b1b",
       "fib": 51520597,
       "loop": 25752352,
       "map": 46294898,
@@ -603,7 +603,7 @@
     },
     {
       "date": "2026-11-07",
-      "commit": "9a163de",
+      "commit": "61fb8be",
       "fib": 51301436,
       "loop": 25455700,
       "map": 46280652,
@@ -612,7 +612,7 @@
     },
     {
       "date": "2026-11-16",
-      "commit": "a17a280",
+      "commit": "a84fe56",
       "fib": 51319475,
       "loop": 25473542,
       "map": 46297942,
@@ -621,7 +621,7 @@
     },
     {
       "date": "2026-11-17",
-      "commit": "4efa121",
+      "commit": "c2223bc",
       "fib": 51316934,
       "loop": 25471132,
       "map": 46295365,
@@ -630,7 +630,7 @@
     },
     {
       "date": "2026-11-22",
-      "commit": "63136ad",
+      "commit": "58d4ec3",
       "fib": 51178393,
       "loop": 25482310,
       "map": 46436175,
@@ -639,7 +639,7 @@
     },
     {
       "date": "2026-12-05",
-      "commit": "2b1126d",
+      "commit": "e221a71",
       "fib": 41511747,
       "loop": 25567889,
       "map": 46412848,
@@ -648,7 +648,7 @@
     },
     {
       "date": "2026-12-06",
-      "commit": "f82e8b1",
+      "commit": "5a91913",
       "fib": 39411046,
       "loop": 24967865,
       "map": 46212817,
@@ -657,7 +657,7 @@
     },
     {
       "date": "2026-12-18",
-      "commit": "15b2b22",
+      "commit": "0219c7f",
       "fib": 39420983,
       "loop": 24978897,
       "map": 46221965,
@@ -666,7 +666,7 @@
     },
     {
       "date": "2026-12-19",
-      "commit": "fb38348",
+      "commit": "b90e30f",
       "fib": 38929251,
       "loop": 21712837,
       "map": 44295423,
@@ -675,7 +675,7 @@
     },
     {
       "date": "2026-12-20",
-      "commit": "c726d43",
+      "commit": "d5665f6",
       "fib": 35103307,
       "loop": 22312942,
       "map": 44315469,

@@ -34,6 +34,9 @@ fi
 # ainsi tenue par git, pas par la mémoire.
 if [ -d "$CLAUDE_PROJECT_DIR/tools/git-hooks" ]; then
   chmod +x "$CLAUDE_PROJECT_DIR"/tools/git-hooks/* 2>/dev/null || true
+  # L'outillage règle git au nom de Claude : les commits portent celui du propriétaire du dépôt.
+  git -C "$CLAUDE_PROJECT_DIR" config user.name "$(git -C "$CLAUDE_PROJECT_DIR" log -1 --author=Ludowik --format=%an)"
+  git -C "$CLAUDE_PROJECT_DIR" config user.email "$(git -C "$CLAUDE_PROJECT_DIR" log -1 --author=Ludowik --format=%ae)"
   git -C "$CLAUDE_PROJECT_DIR" config core.hooksPath tools/git-hooks 2>/dev/null \
     && echo "hook git pre-commit actif (tests avant chaque commit)"
 fi

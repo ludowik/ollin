@@ -57,7 +57,7 @@ Deux fichiers, deux natures opposées, ne pas les confondre :
   construit chaque commit dans une copie jetable — le jalon d'une journée est son DERNIER commit
   moteur.
   ⚠ Et **calibrer avant de mêler des mesures de sessions différentes** : remesurer le dernier
-  jalon déjà enregistré et comparer à sa valeur stockée. Mesuré le 04/09 sur `f0de161` : écart de
+  jalon déjà enregistré et comparer à sa valeur stockée. Mesuré le 04/09 sur `f18b220` : écart de
   **0,02 %** (fib +8 799 sur 97,8 M), donc la série est comparable d'une session à l'autre. Sans
   cette calibration, un écart de bibliothèque C ou de version de compilateur passerait pour un
   changement du moteur.
