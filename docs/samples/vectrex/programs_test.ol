@@ -1,7 +1,7 @@
-## The cartridge list and the slot (docs/samples/vectrex/cartridges.ol): what the menu offers, what a cartridge puts on the bus, and that the
+## The cartridge list and the slot (docs/samples/vectrex/programs.ol): what the menu offers, what a cartridge puts on the bus, and that the
 ## system ROM runs with and without one.
 
-import "cartridges.ol"
+import "programs.ol"
 import "machine.ol"
 import "../lib/choices.ol"
 import "../lib/emu_testlib.ol"
@@ -25,7 +25,7 @@ end
 ## ── The slot ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 busReset()
 insertCartridge(entries[2])
-var game = file.read("games/game.bin")
+var game = file.read("games/vexpawn.bin")
 check("the cartridge is on the bus", read8(0), game[1])
 check("up to its last byte", read8(#game - 1), game[#game])
 check("and the rest of the slot is 0xFF", read8(#game), 0xFF)
@@ -41,7 +41,7 @@ check("a file of more than 32 KB is refused", failure(func() loadCartridge([0].r
 ## cartridge that was started runs from its own, below 0x8000, once the logo is shown. The processor is looked at every 20 000 cycles.
 func lowestPc(entry)
     busReset()
-    loadBios(file.read("roms/bios.bin"))
+    loadBios(file.read("roms/bios.rom"))
     insertCartridge(entry)
     machineReset()
     var done = 0
@@ -57,4 +57,4 @@ end
 check("with no cartridge the system ROM stays in its own addresses", lowestPc(entries[1]) >= BIOS_BASE, true)
 check("with Vexpawn the cartridge runs", lowestPc(entries[2]) < CART_END, true)
 
-print("vectrex cartridges: ALL GREEN")
+print("vectrex programs: ALL GREEN")

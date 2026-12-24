@@ -2,7 +2,7 @@
 ## to image. vectrex.ol puts a screen and the controls on top of this; the tests run it as it is. The system ROM has to be loaded (loadBios) first.
 
 import "machine.ol"
-import "cartridges.ol"
+import "programs.ol"
 import "../lib/quicksave.ol"
 
 const PERSISTENCE = 30000       ## cycles a line stays lit: one frame of the console's 50 Hz

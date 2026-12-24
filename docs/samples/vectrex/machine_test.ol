@@ -76,8 +76,8 @@ end
 
 func session(fast)
     fastCpu = fast
-    loadBios(file.read("roms/bios.bin"))
-    loadCartridge(file.read("games/game.bin"))
+    loadBios(file.read("roms/bios.rom"))
+    loadCartridge(file.read("games/vexpawn.bin"))
     machineReset()
     busWrites = 0
     for i = 1, 80 do

@@ -6,7 +6,7 @@ import "bus.ol"
 
 const CARTRIDGES = [
     ["Mine Storm", ""],
-    ["Vexpawn", "games/game.bin"],
+    ["Vexpawn", "games/vexpawn.bin"],
     ["Berzerk", "games/berzerk.bin"],
     ["Scramble", "games/scramble.bin"],
     ["Star Trek: The Motion Picture", "games/startrek.bin"],

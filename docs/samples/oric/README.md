@@ -16,13 +16,13 @@ An Oric Atmos with 48 KB written entirely in Ollin, running the machine's own BA
 
 ## The tapes
 
-A program menu starts the BASIC prompt or one of the tapes, which it lists in groups: the demos (`tapes/`, ours), the games (`games/`) and the programs saved from the BASIC. A `.tap` file is the stream of bytes a tape carries (SYNC, a header, the name, the
+A program menu starts the BASIC prompt or one of the tapes, which it lists in groups: the demos (`programs/`, ours), the games (`games/`) and the programs saved from the BASIC. A `.tap` file is the stream of bytes a tape carries (SYNC, a header, the name, the
 data), without the pulses. The tape routines of the ROM wait for pulses on the VIA, which this machine does not make; so, as the other emulators do
 ("turbo tape"), a halting opcode is planted at the start of the two routines (the one that looks for the sync, E735, and the one that reads a
 byte, E6C9) and `tape.ol` does what they would have done, from the bytes. The ROM's own `CLOAD""` does the rest: the messages, the name, the
 load. Starting a tape types `CLOAD""` once the machine is at its prompt; all four tapes have the auto-run flag, so the ROM runs the program itself.
 
-`tapes/colours.tap`, `tapes/circles.tap` and `tapes/music.tap` are ours. Their BASIC programs were typed into the emulated machine by `tools/oric_tapes.ol` and the
+`programs/colours.tap`, `programs/circles.tap` and `programs/music.tap` are ours. Their BASIC programs were typed into the emulated machine by `tools/oric_tapes.ol` and the
 bytes the BASIC made of them were read back from its memory and wrapped in a tape by `tools/gen_oric_tapes.py` (run it from the repository root
 after building `build/ollin`; it writes the same three files). The listings:
 

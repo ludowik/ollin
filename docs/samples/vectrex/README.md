@@ -3,15 +3,15 @@
 A Vectrex console written entirely in Ollin. So far: the memory bus (`bus.ol`), the Motorola 6809 (`cpu.ol`), the 6522 VIA
 (`../lib/via6522.ol`, shared with the Oric), the beam that draws the vectors (`beam.ol`), the controls (`controls.ol`: joysticks and buttons), the sound chip itself (`../lib/psg.ol`, shared with the Oric, with the protocol of its bus) and `machine.ol`, which resets them together, wires the VIA's two hooks to the beam and the controls and runs the console and the sound chip (`machineRun`). `session.ol` is what the program does at power-on and for each image (`powerOn`, `runSession`), under the same names as the Oric's and the ZX81's. `vectrex.ol` shows the screen and reads the keyboard (the arrows are
 joystick 1, A S D F its four buttons) and the touch screen (`touchpad.ol`: an analogue stick on the left half, four buttons at the
-bottom right; they appear at the first touch, and a keyboard axis wins over the stick). The chip's samples go to the engine's `sound.stream`; a menu (`cartridges.ol`) starts either the console's built-in game, Mine Storm, or a cartridge from a short list.
+bottom right; they appear at the first touch, and a keyboard axis wins over the stick). The chip's samples go to the engine's `sound.stream`; a menu (`programs.ol`) starts either the console's built-in game, Mine Storm, or a cartridge from a short list.
 
 ## The cartridge
 
-The menu lists Mine Storm (what the system ROM, `roms/bios.bin`, 8 KB, runs with nothing in the slot) and every file of the `CARTRIDGES` list of `cartridges.ol` that is there. To
+The menu lists Mine Storm (what the system ROM, `roms/bios.rom`, 8 KB, runs with nothing in the slot) and every file of the `CARTRIDGES` list of `programs.ol` that is there. To
 add a cartridge of your own (32 KB at most, no banking), put its `.bin` file in `games/`, in the browser as a resource of the project, and add a line to that
 list. M (or the MENU button that shows once the screen has been touched) goes back to the menu.
 
-`games/game.bin` is **Vexpawn**, a game of Hexpawn (pawns on a 3x3 board, the Vectrex learns from its games).
+`games/vexpawn.bin` is **Vexpawn**, a game of Hexpawn (pawns on a 3x3 board, the Vectrex learns from its games).
 Any other cartridge of up to 32 KB can replace it.
 
 ## The picture, and the flicker of some games
@@ -186,9 +186,9 @@ time of a run is mostly not the processor's: of a run of the system ROM and Vexp
     ./build/ollin docs/samples/vectrex/controls_test.ol
     ./build/ollin docs/samples/vectrex/touchpad_test.ol
     ./build/ollin docs/samples/vectrex/machine_test.ol
-    ./build/ollin docs/samples/vectrex/cartridges_test.ol
+    ./build/ollin docs/samples/vectrex/programs_test.ol
 
 ## The commercial cartridges
 
-Five of the cartridges of `games/`: `berzerk.bin`, `scramble.bin`, `startrek.bin`, `webwars.bin` and `narzod.bin` (Fortress of Narzod). Each is a dump of the cartridge's ROM, 4 or 8 KB, which begins with the copyright line `g GCE` that the system ROM reads (`cartridges_test.ol` checks it). They were started from the menu and
+Five of the cartridges of `games/`: `berzerk.bin`, `scramble.bin`, `startrek.bin`, `webwars.bin` and `narzod.bin` (Fortress of Narzod). Each is a dump of the cartridge's ROM, 4 or 8 KB, which begins with the copyright line `g GCE` that the system ROM reads (`programs_test.ol` checks it). They were started from the menu and
 looked at in the browser, each on its first screen with the game drawn and moving; **none was played through**.

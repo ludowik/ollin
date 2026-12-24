@@ -2,7 +2,7 @@
 ## program (in the browser, a resource of the project); to add one, add a line to the list. Starting a tape types CLOAD"" and, if the tape holds
 ## a BASIC program that does not run by itself, RUN once it is loaded (oric.ol).
 ##
-## The tapes of tapes/ were typed into the emulated BASIC and read back from its memory (tools/gen_oric_tapes.py); their listings are in README.md. The
+## The tapes of programs/ were typed into the emulated BASIC and read back from its memory (tools/gen_oric_tapes.py); their listings are in README.md. The
 ## tapes of games/ are described in games/README.md; credits: docs/THIRD_PARTY.md.
 
 import "saves.ol"
@@ -12,9 +12,9 @@ const MAX_SAVED_IN_MENU = 5         ## the menu has room for a few: the others a
 
 const PROGRAMS = [
     ["BASIC", "", ""],
-    ["Colours", "tapes/colours.tap", "Demos"],
-    ["Circles", "tapes/circles.tap", "Demos"],
-    ["Music", "tapes/music.tap", "Demos"],
+    ["Colours", "programs/colours.tap", "Demos"],
+    ["Circles", "programs/circles.tap", "Demos"],
+    ["Music", "programs/music.tap", "Demos"],
     ["L'Aigle d'Or", "games/aigle_dor.tap", "Games"],
     ["Manic Miner", "games/manic_miner.tap", "Games"],
     ["3D Fongus", "games/3d_fongus.tap", "Games"],

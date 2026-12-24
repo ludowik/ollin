@@ -64,8 +64,8 @@ The owner of the repository chose to have them.
 | `oric/games/3d_fongus.tap` | 3D Fongus, Loriciels (1985) | the TOSEC set for the Oric-1 and Atmos, archive.org | no permission |
 | `oric/games/diamant_ile_maudite.tap` | Le Diamant de l'Ile Maudite, Loriciels (1984) | the same set | no permission |
 | `oric/games/manic_miner.tap` | Manic Miner, converted for the Oric by N. Haworth | the same set | marked public domain by TOSEC |
-| `vectrex/roms/bios.bin` | the Vectrex's system ROM, with Mine Storm | github.com/jhawthorn/vecx | free non-commercial distribution allowed by Smith Engineering in 1992, as RetroPie reports; not checked at the source |
-| `vectrex/games/game.bin` | Vexpawn, by Kokovec | github.com/Kokovec/Vexpawn, which has the sources | **GNU GPL 3** ([text](#gnu-general-public-license-version-3)) |
+| `vectrex/roms/bios.rom` | the Vectrex's system ROM, with Mine Storm | github.com/jhawthorn/vecx | free non-commercial distribution allowed by Smith Engineering in 1992, as RetroPie reports; not checked at the source |
+| `vectrex/games/vexpawn.bin` | Vexpawn, by Kokovec | github.com/Kokovec/Vexpawn, which has the sources | **GNU GPL 3** ([text](#gnu-general-public-license-version-3)) |
 | `vectrex/games/` (Berzerk, Scramble, Star Trek, Web Wars, Fortress of Narzod) | GCE, Milton Bradley and their authors (1982, 1983) | archive.org, single-game items and the GoodVect set | no permission |
 | `colecovision/roms/bios.rom` | the ColecoVision's OS 7, Coleco | archive.org, item `ef_coleco_no-intro_2024-03-17` | no permission |
 | `colecovision/games/` (200 cartridges) | their publishers | the same item | no permission |

@@ -10,7 +10,7 @@ import "session.ol"
 import "../lib/emushell.ol"
 import "../lib/area.ol"
 
-const BIOS_FILE = "roms/bios.bin"
+const BIOS_FILE = "roms/bios.rom"
 
 global audioOut = nil          ## the stream the chip's samples go to
 global biosLoaded = false
