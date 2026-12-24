@@ -37,7 +37,7 @@
     }
     @media (max-width: 600px) { .bar-label { display: none; } }
 
-    .home-wrap { max-width: 1100px; margin: 0 auto; padding: 8px 18px 64px; }
+    .home-wrap { padding: 8px 18px 64px; }
     /* A section is a native <details>: folding, the keyboard and the accessibility state come with it. The
        whole heading row is the target, as a finger needs. */
     .home-section > summary {
@@ -74,10 +74,13 @@
       text-transform: uppercase;
       color: inherit;
     }
+    /* As many tiles as the width holds, 120px or a little more each, and never fewer than three in a row: on a phone they
+       shrink for that. */
     .tiles {
+      --gap: 12px;
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 16px 12px;
+      grid-template-columns: repeat(auto-fill, minmax(min(120px, (100% - 2 * var(--gap)) / 3), 1fr));
+      gap: 16px var(--gap);
     }
     .tile {
       display: flex;
@@ -117,7 +120,7 @@
       -webkit-line-clamp: 2;
       -webkit-box-orient: vertical;
       overflow: hidden;
-      overflow-wrap: anywhere;
+      text-overflow: ellipsis;
     }
     .tile:hover .icon { transform: scale(1.05); }
     .tile:hover .name { color: #fff; }
