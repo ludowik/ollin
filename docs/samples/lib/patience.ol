@@ -12,6 +12,7 @@
 ##   goal       the game is won when every card is on such a pile
 ##   faceDown   its cards are face down (a stock); in the other piles the top card is always turned up
 ##   turn       for a stock, `turn(table)`: the step (a list of moves) that turning it plays, or nil
+##   shows      how many of its last cards show, when the layout spreads them (1 without it)
 ##   want       for a kind that takes cards, how much a card sent without a place wants it, [when it has cards, when it is empty]: the smallest goes first
 ##
 ## Imported with a path relative to the importing file, "../lib/patience.ol".

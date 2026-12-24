@@ -1,53 +1,20 @@
-## The base of the patience games (docs/samples/lib/patience.ol), on a Klondike described here, whose stock gives three cards at a time. The games have their own tests.
+## The base of the patience games (docs/samples/lib/patience.ol), on Klondike (klondike/rules.ol) with a stock that gives three cards at a time.
 
-import "patience.ol"
-import "patience_testlib.ol"
+## The files of this directory are named by the path the rules of Klondike use, or they would be read twice.
+import "../lib/patience.ol"
+import "../lib/patience_testlib.ol"
+import "../klondike/rules.ol"
 
 const STOCK = 1
 const WASTE = 2
 const GOAL = 3              ## to 6
 const COLUMN = 7            ## to 13
 
-func turnStock(table)
-    var left = #table.piles[STOCK].cards
-    var turned = #table.piles[WASTE].cards
-    if left > 0 then
-        return [{from: STOCK, to: WASTE, n: math.min(3, left)}]
-    elseif turned > 0 then
-        return [{from: WASTE, to: STOCK, n: turned}]
-    end
-    return nil
+func newKlondike3(number)
+    return newKlondike(number, 2)
 end
 
-const KLONDIKE = {
-    decks: 1,
-    piles: [["stock", 1], ["waste", 1], ["goal", 4], ["column", 7]],
-    kinds: {
-        stock: {faceDown: true, turn: turnStock},
-        waste: {gives: true},
-        goal: {first: 1, step: 1, suits: Follow.SAME_SUIT, goal: true, gives: true, want: [1, 1]},
-        column: {first: 13, step: -1, suits: Follow.OTHER_COLOUR, run: Follow.OTHER_COLOUR, gives: true, want: [2, 3]}
-    },
-    deal: func(table, order)
-        var next = 1
-        for column = 1, 7 do
-            for i = 1, column do
-                table.put(COLUMN + column - 1, order[next], i < column)
-                next += 1
-            end
-        end
-        for i = next, #order do
-            table.put(STOCK, order[i])
-        end
-    end,
-    safe: safeByColours
-}
-
-func newKlondike(seed)
-    return Patience(KLONDIKE, newDeck().shuffle(Random(seed)))
-end
-
-var table = newKlondike(1)
+var table = newKlondike3(1)
 assert(#table.piles == 13 and table.first("stock") == STOCK and table.first("waste") == WASTE and table.first("goal") == GOAL and table.first("column") == COLUMN)
 assert( #table.piles[STOCK].cards == 24 and table.piles[STOCK].down == 24, "the stock is face down")
 assert(#table.piles[COLUMN + 6].cards == 7 and table.piles[COLUMN + 6].down == 6, "a column shows its last card")
@@ -93,7 +60,7 @@ assert(safeByColours(table, cardsOf("3H")[1]) and not safeByColours(table, cards
 layOut(table, {[3]: "AS 2S", [4]: "AC", [7]: "3H", [8]: "2D", [9]: "AD"})
 assert(not safeByColours(table, cardsOf("3H")[1]), "the two of clubs may need the three of hearts")
 assert(safeByColours(table, cardsOf("2D")[1]) and safeByColours(table, cardsOf("AD")[1]), "nothing needs an ace, nor a two")
-assert(safeByColours(newKlondike(1), cardsOf("2D")[1]), "even when the black aces are not out")
+assert(safeByColours(newKlondike3(1), cardsOf("2D")[1]), "even when the black aces are not out")
 var safe = table.safeMove()
 assert(safe.from == 9 and safe.to == 5, "a safe card goes to its goal")
 table.play([safe])
@@ -140,14 +107,14 @@ assert(startsWith(turn, turn) and not startsWith([], turn), "a step shorter than
 layOut(table, {[7]: "9C", [8]: "9S"})
 assert(not table.hasMoves(), "two nines have nowhere to go")
 
-checkRandomGames("klondike", newKlondike, 40)
+checkRandomGames("klondike 3", newKlondike3, 40)
 
 for kept in [nil, 3, {}, {past: []}, {past: 1, future: []}, {past: [[]], future: []}, {past: [[[1, 2]]], future: []}, {past: [[[1, 99, 1]]], future: []}, {past: [[["1", 2, 1]]], future: []}] do
-    assert(not newKlondike(1).replay(kept), "not a game")
+    assert(not newKlondike3(1).replay(kept), "not a game")
 end
-assert(not newKlondike(1).replay({past: [[[1, 2, 2]]], future: []}), "a stock turned otherwise than the rules say")
-assert(not newKlondike(1).replay({past: [[[1, 2, 3], [1, 7, 1]]], future: []}), "nor with something more")
-assert(not newKlondike(1).replay({past: [[[1, 7, 1]]], future: []}), "a card taken from the stock to a column")
-assert(newKlondike(1).replay({past: [], future: []}), "a game that has not started is one")
+assert(not newKlondike3(1).replay({past: [[[1, 2, 2]]], future: []}), "a stock turned otherwise than the rules say")
+assert(not newKlondike3(1).replay({past: [[[1, 2, 3], [1, 7, 1]]], future: []}), "nor with something more")
+assert(not newKlondike3(1).replay({past: [[[1, 7, 1]]], future: []}), "a card taken from the stock to a column")
+assert(newKlondike3(1).replay({past: [], future: []}), "a game that has not started is one")
 
 print("patience: ALL GREEN")

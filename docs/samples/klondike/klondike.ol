@@ -7,7 +7,7 @@ import "texts.ol"
 import "../lib/cardgame.ol"
 
 func setup()
-    startCardGame({name: "Klondike", key: "klondike", deals: 32000, deal: newKlondike, layout: klondikeLayout, texts: KLONDIKE_TEXTS})
+    startCardGame({name: "Klondike", key: "klondike", deals: 32000, variants: #TURNED, deal: newKlondike, layout: klondikeLayout, texts: KLONDIKE_TEXTS})
 end
 
 func update(dt)

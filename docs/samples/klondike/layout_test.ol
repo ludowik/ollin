@@ -4,7 +4,15 @@ import "layout.ol"
 import "../lib/cardlayout_testlib.ol"
 
 for area in TEST_AREAS do
-    checkCardLayout(klondikeLayout(area[1], area[2]), area[1], area[2], STOCKS + GOALS + COLUMNS, STOCKS + GOALS + 1, ROWS_SHOWN)
+    var lay = klondikeLayout(area[1], area[2])
+    checkCardLayout(lay, area[1], area[2], STOCKS + GOALS + COLUMNS, STOCKS + GOALS + 1, ROWS_SHOWN)
+    var waste = lay.spots[2]
+    var cardH = lay.w * CARD_RATIO
+    var shown = rectOf(waste.x, waste.y, lay.w + 2 * waste.spread.x, cardH + 2 * waste.spread.y)
+    for i, spot in lay.spots do
+        assert(i == 2 or not overlap(shown, rectOf(spot.x, spot.y, lay.w, cardH)), "{area}: the three cards of the waste leave the pile {i} alone")
+    end
+    assert(shown.y + shown.h <= lay.reach, "{area}: and stay above the bar")
 end
 
 var phone = klondikeLayout(390, 844)

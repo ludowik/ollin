@@ -2,7 +2,7 @@
 ## that glide to their place. What may be played is patience.ol's to say. Only draw() needs a screen. Imported with "../lib/cardtable.ol".
 ##
 ## A game gives a layout (cardlayout.ol makes them), a map {w, spots, reach}: the width of a card; for each pile {x, y, fan}, the corner of its first card and how far down
-## each card shows over the next (0 for cards that hide one another); and the height no pile goes past, its cards closing up to stay above it.
+## each card shows over the next (0 for cards that hide one another), and `spread`, {x, y}, how far apart are the last cards of a pile that shows several; and the height no pile goes past, its cards closing up to stay above it.
 ##
 ## Everything that moves does so in one way: `change` runs what changes the table, and every card whose place is not the same any more glides from where it is SEEN, be it in
 ## the hand, or on its way already. A game is told what happened by `told(what)`: "play", "follow" (a card went to a goal by itself), "undo", "redo", "refused" (nothing takes the
@@ -65,13 +65,25 @@ class CardTable
         return rows
     end
 
+    ## The place of each card of the pile `p`, as {x, y}.
+    func placesOf(p)
+        var spot = self.layout.spots[p]
+        var rows = self.rowsOf(p)
+        var spread = spot.spread or {x: 0, y: 0}
+        var hidden = math.max(0, #rows - (self.table.piles[p].kind.shows or 1))         ## the cards that lie under the first of those that show
+        return rows.map(func(y, i)
+            var k = math.max(0, i - 1 - hidden)
+            return {x: spot.x + k * spread.x, y: y + k * spread.y}
+        end)
+    end
+
     ## The place of every card, as a map from the card to {x, y}.
     func homes()
         var places = {}
         for p, pile in self.table.piles do
-            var rows = self.rowsOf(p)
+            var own = self.placesOf(p)
             for i, card in pile.cards do
-                places[card] = {x: self.layout.spots[p].x, y: rows[i]}
+                places[card] = own[i]
             end
         end
         return places
@@ -93,13 +105,13 @@ class CardTable
         var h = self.cardHeight()
         for p, pile in self.table.piles do
             var spot = self.layout.spots[p]
-            var rows = self.rowsOf(p)
-            for i = #rows, 1, -1 do
-                if inRect(x, y, rectOf(spot.x, rows[i], w, h)) then
-                    return {p: p, n: #rows - i + 1}
+            var places = self.placesOf(p)
+            for i = #places, 1, -1 do
+                if inRect(x, y, rectOf(places[i].x, places[i].y, w, h)) then
+                    return {p: p, n: #places - i + 1}
                 end
             end
-            if #rows == 0 and inRect(x, y, rectOf(spot.x, spot.y, w, h)) then
+            if #places == 0 and inRect(x, y, rectOf(spot.x, spot.y, w, h)) then
                 return {p: p, n: 0}
             end
         end
@@ -216,16 +228,16 @@ class CardTable
         if hit.n == 0 or hit.n > self.table.runLength(hit.p) then
             return false
         end
-        var rows = self.rowsOf(hit.p)
-        var first = #rows - hit.n + 1
-        var left = self.layout.spots[hit.p].x
-        var top = rows[first]
+        var places = self.placesOf(hit.p)
+        var first = #places - hit.n + 1
+        var left = places[first].x
+        var top = places[first].y
         var cards = []
         var offsets = []
-        for i = first, #rows do
+        for i = first, #places do
             var card = self.table.piles[hit.p].cards[i]
             cards.push(card)
-            offsets.push(rows[i] - top)
+            offsets.push(places[i].y - top)
             self.glides[card] = nil
         end
         self.held = {from: hit.p, cards: cards, rows: offsets, x: left, y: top, dx: x - left, dy: y - top, moving: false, moves: self.table.movesFrom(hit.p, hit.n)}
@@ -312,14 +324,16 @@ class CardTable
                     drawRoundArrow(spot.x + w / 2, spot.y + self.cardHeight() / 2, w * 0.22, look.place, true)          ## what was turned can come back
                 end
             end
+            var hidden = #pile.cards - (pile.kind.shows or 1)
+            var aside = spot.spread <> nil and spot.spread.x > 0          ## a card shows its side, and not its top
             for i, card in pile.cards do
                 if inHand[card] then
                     continue
                 end
                 if self.glides[card] <> nil then
                     flying.push({card: card, down: i <= pile.down})
-                elseif spot.fan > 0 or card == lying.last() then
-                    self.drawCard(card, homes[card], i <= pile.down, card <> lying.last())
+                elseif spot.fan > 0 or i > hidden or card == lying.last() then
+                    self.drawCard(card, homes[card], i <= pile.down, card <> lying.last() and not aside)
                 end
             end
         end

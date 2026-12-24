@@ -23,6 +23,8 @@ const PATIENCE_TEXTS = {
         fewest: "Le moins de coups",
         fastest: "Le plus rapide",
         none: "aucun",
+        setting: func(name, value) return "{name} : {value}" end,
+        nextDeal: func(text) return "{text} (prochaine donne)" end,
         tableHelp: "Faites glisser une carte, ou touchez-la : elle va là où elle est le plus utile. Chaque coup peut être annulé, et la partie est gardée."
     },
     en: {
@@ -43,12 +45,14 @@ const PATIENCE_TEXTS = {
         fewest: "Fewest moves",
         fastest: "Fastest",
         none: "none",
+        setting: func(name, value) return "{name}: {value}" end,
+        nextDeal: func(text) return "{text} (next deal)" end,
         tableHelp: "Drag a card, or tap it: it goes where it is most useful. Every move can be undone, and the game is kept."
     }
 }
 
 ## The shared words and those of the game, `texts` being a map from the code of each language to {help}, the paragraphs of its rules; what a player does on any table is added
-## to them. `key` is where the choice of the language is kept.
+## to them. A game with variants also has `variantName`, what the choice is about, and `variants`, the name of each. `key` is where the choice of the language is kept.
 func usePatienceTexts(texts, key)
     var all = mergeTexts(mergeTexts(MENU_TEXTS, PATIENCE_TEXTS), texts)
     for _, words in all do

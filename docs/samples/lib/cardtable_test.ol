@@ -201,4 +201,17 @@ view.undo()
 settle(view)
 assert(pileText(view.table, 3) == "" and #view.table.history.future == 1, "after an undo, the safe cards wait")
 
+## A pile that shows its last cards, spread by the layout: the top one alone is taken.
+view = newView({[2]: "2C 9H 4C 5D KS"})
+view.table.piles[2].kind = {gives: true, shows: 3}
+view.layout.spots[2].spread = {x: 45, y: 0}
+assert(view.placesOf(2).map(func(place) return place.x end).join() == [200, 200, 200, 245, 290].join(), "the last three are side by side, the others under the first")
+assert(view.at(295, 50).n == 1 and view.at(250, 50).n == 2 and view.at(205, 50).n == 3, "each is found where it shows")
+assert(not view.press(250, 50) and view.press(380, 50) and view.held.x == 290, "only the last can be taken, from where it is")
+view.letGo()
+layOut(view.table, {[2]: "4C 5D"})
+assert(view.placesOf(2).map(func(place) return place.x end).join() == [200, 245].join(), "with fewer cards, the first is in its place")
+view.layout.spots[2].spread = {x: 0, y: 30}
+assert(view.placesOf(2)[2].y == 40 and view.placesOf(2)[2].x == 200, "or one under the other")
+
 print("cardtable: ALL GREEN")

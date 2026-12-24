@@ -80,7 +80,7 @@ end
 func endEntries()
     var entries = [{label: tr("newGame"), toggle: newGame, primary: true}]
     if session.stuck then
-        entries.push({label: tr("again"), toggle: func() newDeal(session.number) end})
+        entries.push({label: tr("again"), toggle: func() newDeal(session.number, session.variant) end})
     end
     return entries
 end
@@ -136,8 +136,14 @@ func useCardMenu(soundKey)
         width: 0.7, height: 0.11, soundKey: soundKey, drawButton: drawMenuButton, showScreen: showScreen})
 end
 
+## The choice of a variant, which waits for the next deal when a game is in progress.
+func variantLabel()
+    var text = tr("setting")(tr("variantName"), tr("variants")[session.chosen])
+    return session.chosen == session.variant and text or tr("nextDeal")(text)
+end
+
 func optionEntries()
-    return [
+    var entries = [
         {label: tr("newGame"), toggle: newGame, primary: true},
         {label: tr("chooseDeal"), goes: "deals"},
         {label: tr("statistics"), goes: "statistics"},
@@ -146,12 +152,16 @@ func optionEntries()
         {label: soundSwitch.on and tr("menuSoundOn") or tr("menuSoundOff"), toggle: switchSound},
         {label: tr("menuBack"), goes: "game"}
     ]
+    if variantCount() > 1 then
+        entries.insert(3, {label: variantLabel(), toggle: switchVariant})
+    end
+    return entries
 end
 
 func statisticLines()
     var s = book.entries[1]
     var played = gamesPlayed(book, 1)
-    return [
+    var lines = [
         [tr("played"), "{played}"],
         [tr("wins"), played > 0 and "{s.wins} ({math.round(100 * s.wins / played)} %)" or "0"],
         [tr("streak"), "{s.streak}"],
@@ -159,14 +169,19 @@ func statisticLines()
         [tr("fewest"), s.fewest > 0 and "{s.fewest}" or tr("none")],
         [tr("fastest"), s.fastest > 0 and clockText(s.fastest) or tr("none")]
     ]
+    if variantCount() > 1 then
+        lines.insert(1, [tr("variantName"), tr("variants")[session.variant]])
+    end
+    return lines
 end
 
 func drawStatistics()
     drawScreenTitle(tr("statistics"))
     var w = math.min(W - 40, 420)
-    var step = math.min(52, (H - SIZE * 0.25) / 6)
-    var y = H / 2 - 2.5 * step
-    for line in statisticLines() do
+    var lines = statisticLines()
+    var step = math.min(52, (H - SIZE * 0.25) / #lines)
+    var y = H / 2 - (#lines - 1) / 2 * step
+    for line in lines do
         label(line[1], CX - w / 2, y, step * 0.4, INK, "left")
         label(line[2], CX + w / 2, y, step * 0.4, GOLD, "right")
         y += step

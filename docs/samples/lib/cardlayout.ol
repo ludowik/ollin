@@ -53,7 +53,7 @@ func columnHeight(rows)
 end
 
 ## The layout of a game of `columns` columns with `left` piles on one side and `right` on the other, in this order: those piles above the columns when the area is tall, on
-## either side of them when it is wide, whichever gives the larger cards. `rows` is how many cards of a column must hold without closing up.
+## either side of them when it is wide (`beside` then says so), whichever gives the larger cards. `rows` is how many cards of a column must hold without closing up.
 func columnsLayout(w, h, columns, left, right, rows)
     var area = tableArea(w, h)
     var column = columnHeight(rows)
@@ -63,7 +63,8 @@ func columnsLayout(w, h, columns, left, right, rows)
     var cardW = math.floor(math.max(tall, wide, 8))
     var cardH = cardW * CARD_RATIO
     var lay = newLayout(area, cardW)
-    if tall >= wide then
+    lay.beside = wide > tall
+    if not lay.beside then
         var gap = math.min((area.w - columns * cardW) / (columns - 1), cardW * 0.4)
         var x = area.x + (area.w - columns * cardW - (columns - 1) * gap) / 2
         for side in [[0, left], [columns - right, right]] do

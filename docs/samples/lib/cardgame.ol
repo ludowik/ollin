@@ -2,9 +2,9 @@
 ## is its rules (patience.ol), its layout (cardlayout.ol) and its words. Imported with "../lib/cardgame.ol" by the entry file, which calls startCardGame in setup() and relays
 ## update, draw and keyboard.pressed to updateCardGame, drawCardGame and cardGameKey (freecell/freecell.ol is an example).
 ##
-## The game is described by a map: `name`, the title of the window; `key`, what the names of its stores start with; `deals`, how many numbered deals it has; `deal(number)`, which
-## always gives the same table (Patience) for the same one; `layout(w, h)`, for an area; and `texts`, {help} for each language, as
-## cardtexts.ol says.
+## The game is described by a map: `name`, the title of the window; `key`, what the names of its stores start with; `deals`, how many numbered deals it has; `deal(number, variant)`, which
+## always gives the same table (Patience) for the same ones; `layout(w, h)`, for an area; and `texts`, {help} for each language, as
+## cardtexts.ol says. A game that can be played in several ways has `variants`, how many there are; the player chooses one in the options, and each has its statistics.
 ##
 ## A still table is not drawn again: the engine's loop is stopped, and `repaint` asks for a picture when something changed.
 
@@ -54,12 +54,12 @@ end
 func openCardGame(game)
     session.game = game
     session.view = nil
-    openBook()
+    readChosenVariant()
     var kept = keptSession()
     if kept == nil then
         newDeal(math.randInt(1, game.deals))
     else
-        setTable(kept.number, kept.table)
+        setTable(kept.number, kept.variant, kept.table)
         session.time = kept.time
     end
 end
@@ -88,8 +88,10 @@ func tableTold(what)
     playSound(cardSounds[name])
 end
 
-func setTable(number, played)
+func setTable(number, variant, played)
     session.number = number
+    session.variant = variant
+    openBook()
     session.view = CardTable(played, tableTold)
     session.time = 0.0
     session.won = false
@@ -109,15 +111,16 @@ func finishFollowing()
     end
 end
 
-## Deals the game `number`. The one it replaces is lost when it had begun, unless it is dealt again.
-func newDeal(number)
+## Deals the game `number`, by the variant that is chosen. The one it replaces is lost when it had begun, unless it is dealt again.
+func newDeal(number, variant = nil)
+    variant = variant or session.chosen
     if session.view <> nil and not session.won then
         finishFollowing()
-        if not session.won and number <> session.number and moveCount() > 0 then
+        if not session.won and (number <> session.number or variant <> session.variant) and moveCount() > 0 then
             countLoss()
         end
     end
-    setTable(number, session.game.deal(number))
+    setTable(number, variant, session.game.deal(number, variant))
     session.view.dealFrom(CX - session.view.layout.w / 2, H, DEAL_STAGGER)
     saveSession()
     showScreen("game")
@@ -125,6 +128,14 @@ end
 
 func newGame()
     newDeal(math.randInt(1, session.game.deals))
+end
+
+## The next variant is chosen. A game in progress ends by the one it began with; a deal that nobody has touched is dealt again by the new one.
+func switchVariant()
+    chooseVariant(session.chosen % variantCount() + 1)
+    if not hasStarted() then
+        setTable(session.number, session.chosen, session.game.deal(session.number, session.chosen))
+    end
 end
 
 ## What a button of the bar does, and its key. A game that is won is not taken back.

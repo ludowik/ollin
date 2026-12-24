@@ -279,4 +279,58 @@ assert(session.number == number and not session.stuck and #table().piles[5].card
 
 data.delete("cardgame_test.game")
 data.delete("cardgame_test.scores")
+## A game with two variants: the choice waits for the next deal, and each has its statistics.
+const TWO_WAYS = GAME.copy()
+TWO_WAYS.key = "cardgame_test_2"
+TWO_WAYS.variants = 2
+TWO_WAYS.texts = {
+    fr: {help: ["Un"], variantName: "Pioche", variants: ["une", "deux"]},
+    en: {help: ["One"], variantName: "Stock", variants: ["one", "two"]}
+}
+global dealtBy = nil
+TWO_WAYS.deal = func(number, variant)
+    dealtBy = variant
+    return easyDeal(number)
+end
+for name in ["game", "scores", "scores.2", "variant"] do
+    data.delete("cardgame_test_2.{name}")
+end
+
+assert(#optionEntries() == 7 and #statisticLines() == 6, "a game with one way to play offers no choice")
+usePatienceTexts(TWO_WAYS.texts, "cardgame_test.language")
+setLanguage("en")
+climbing = false
+openCardGame(TWO_WAYS)
+settle()
+var same = session.number
+assert(session.variant == 1 and dealtBy == 1 and optionEntries()[3].label == "Stock: one", "the first way is the default")
+showScreen("options")
+optionEntries()[3].toggle()
+assert(session.variant == 2 and dealtBy == 2 and session.number == same and session.screen == "options", "a deal nobody has touched is dealt again by the new way")
+session.view.play([{from: 5, to: 9, n: 1}])
+optionEntries()[3].toggle()
+assert(session.variant == 2 and session.chosen == 1 and optionEntries()[3].label == "Stock: one (next deal)", "a game in progress goes on as it began")
+openCardGame(TWO_WAYS)
+assert(session.number == same and session.variant == 2 and dealtBy == 2 and session.chosen == 1 and moveCount() == 1, "also when the program starts again")
+newDeal(same)
+assert(session.variant == 1 and stats().losses == 0, "the same number by another way is another game")
+session.variant = 2
+openBook()
+assert(stats().losses == 1 and statisticLines()[1][2] == "two", "and the one that was left is lost, in its own statistics")
+data.set("cardgame_test_2.variant", 3)
+data.delete("cardgame_test_2.game")
+openCardGame(TWO_WAYS)
+assert(session.chosen == 1, "a choice that does not exist is not trusted")
+session.view.play([{from: 5, to: 9, n: 1}])
+var old = data.get("cardgame_test_2.game")
+old.variant = nil
+data.set("cardgame_test_2.game", old)
+assert(keptSession().variant == 1, "a game kept before there was a choice is one of the first way")
+old.variant = 3
+data.set("cardgame_test_2.game", old)
+assert(keptSession() == nil, "and one of a way that does not exist is not trusted")
+for name in ["game", "scores", "scores.2", "variant"] do
+    data.delete("cardgame_test_2.{name}")
+end
+
 print("cardgame: ALL GREEN")

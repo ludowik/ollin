@@ -1,13 +1,8 @@
-## The words of Klondike in both languages, with those every patience game has.
+## The words of Klondike (docs/samples/klondike/texts.ol).
 
 import "texts.ol"
-import "../lib/cardtexts.ol"
-import "../lib/i18n_testlib.ol"
+import "rules.ol"
+import "../lib/cardtexts_testlib.ol"
 
-usePatienceTexts(KLONDIKE_TEXTS, "klondike_test.language")
-checkLanguages()
-for code in i18n.languages do
-    assert(#i18n.texts[code].help == #KLONDIKE_TEXTS[code].help + 1, "{code}: how a table is played follows the rules")
-    checkParagraphList(code, i18n.texts[code].help, i18n.texts.fr.help)
-end
+checkPatienceTexts(KLONDIKE_TEXTS, "klondike_test.language", #TURNED)
 print("klondike texts: ALL GREEN")
