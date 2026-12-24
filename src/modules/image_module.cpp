@@ -277,6 +277,7 @@ static void pixels_open(TexHandle& h) {
 // here: any future write path that goes through this one is correct without having to think about it.
 static void upload_cpu(TexHandle& h) {
     Texture2D tex = h.gpu_tex();
+    rlDrawRenderBatchActive(); // what this frame already drew with the texture must keep the pixels it had
     UpdateTexture(tex, h.cpu.data);
     if (h.mipmapped)
         GenTextureMipmaps(&tex);   // the smaller levels would keep showing the old pixels
@@ -516,6 +517,14 @@ static int img_begin(CallCtx& ctx) {
     if (!h.is_render)
         throw std::runtime_error(std::string(FN) + ": not a render texture — use image.create()");
     pixels_close(h);
+    if (!h.gpu_flipped) {
+        // The pixels were written from the CPU shadow, top-down, and what is about to be drawn over them is
+        // bottom-up: they are turned over first, or they would end up upside down under it.
+        Image rows = ImageCopy(h.cpu);
+        ImageFlipVertical(&rows);
+        UpdateTexture(h.rtt.texture, rows.data);
+        UnloadImage(rows);
+    }
     h.gpu_dirty = true;   // the GPU drawing will diverge from the CPU shadow, so it resyncs on the next pixel access
     h.gpu_flipped = true;
     // Called inside draw(), the render texture is a block nested in the frame's own: remember how to come back to it.
@@ -693,6 +702,92 @@ static int img_set_pixel(CallCtx& ctx) {
     return ctx.ret(Value{});
 }
 
+// What a value of image.setPixels stands for: the Color it is, or the one the palette holds under it. The palette is
+// indexed as the language indexes it, so an array counts from 1 and a map takes any key.
+class PixelColors {
+  public:
+    explicit PixelColors(const Value* palette) : palette_(palette) {
+    }
+
+    // False when the value stands for no colour.
+    bool find(const Value& v, Color* out) {
+        if (!palette_)
+            return convert(v, out);
+        int64_t slot = v.is_integer() ? v.as_int() : -1;
+        if (slot < 0 || slot >= CACHED)
+            return convert(entry(v), out);
+        if (!known_[slot]) {
+            if (!convert(entry(v), &colors_[slot]))
+                return false;
+            known_[slot] = true;
+        }
+        *out = colors_[slot];
+        return true;
+    }
+
+  private:
+    // Reading a Color costs four map lookups: each entry of the palettes in use (256 colours at most, nearly always)
+    // is read once per call instead of once per pixel.
+    static constexpr int64_t CACHED = 256;
+    const Value* palette_;
+    Color colors_[CACHED];
+    bool known_[CACHED] = {};
+
+    Value entry(const Value& key) const {
+        if (palette_->is_map())
+            return key.is_nil() ? Value{} : palette_->map_get(key);
+        bool inside = key.is_integer() && key.as_int() >= 1 && key.as_int() <= palette_->array_size();
+        return inside ? palette_->array_get(key.as_int()) : Value{};
+    }
+
+    static bool convert(const Value& v, Color* out) {
+        if (!v.is_map())
+            return false;
+        *out = to_color(v);
+        return true;
+    }
+};
+
+// Replaces every pixel at once, row by row from the top left. Nothing is written when a value is refused.
+static int img_set_pixels(CallCtx& ctx) {
+    Value* args = ctx.args;
+    int argc = ctx.argc;
+    static constexpr const char* FN = "image.setPixels";
+    if (argc < 2)
+        throw std::runtime_error(std::string(FN) + ": expected img, values");
+    TexHandle& h = handle_ptr(args[0], FN);
+    if (!args[1].is_array())
+        throw std::runtime_error(std::string(FN) + ": the values must be an array, one per pixel");
+    const Value* palette = argc >= 3 && !args[2].is_nil() ? &args[2] : nullptr;
+    if (palette && !palette->is_array() && !palette->is_map())
+        throw std::runtime_error(std::string(FN) + ": the palette must be an array or a map of Colors");
+    const int w = h.gpu_tex().width;
+    const int hgt = h.gpu_tex().height;
+    const std::vector<Value>& values = args[1].aptr->items;
+    if (values.size() != (size_t)w * (size_t)hgt)
+        throw std::runtime_error(std::string(FN) + ": expected " + std::to_string((size_t)w * (size_t)hgt) +
+                                 " values (" + std::to_string(w) + " x " + std::to_string(hgt) + "), got " +
+                                 std::to_string(values.size()));
+    std::vector<Color> pixels(values.size());
+    PixelColors colors(palette);
+    for (size_t i = 0; i < values.size(); i++)
+        if (!colors.find(values[i], &pixels[i]))
+            throw std::runtime_error(std::string(FN) + ": value " + std::to_string(i + 1) + " " +
+                                     (palette ? "has no Color in the palette" : "is not a Color"));
+    h.gpu_dirty = false; // what was drawn there is replaced: nothing to read back
+    bool was_open = h.pixels_open;
+    pixels_open(h);
+    if (h.cpu.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8A8) {
+        std::memcpy(h.cpu.data, pixels.data(), pixels.size() * sizeof(Color));
+    } else {
+        for (int y = 0; y < hgt; y++)
+            for (int x = 0; x < w; x++)
+                ImageDrawPixel(&h.cpu, x, y, pixels[(size_t)y * (size_t)w + (size_t)x]);
+    }
+    if (!was_open)
+        pixels_close(h);
+    return ctx.ret(Value{});
+}
 
 // Applies f(x, y, r, g, b, a) -> r, g, b, a to every pixel, with x and y 0-based integers and the
 // channels in [0,1]. beginPixels and endPixels are handled internally. A missing or non-numeric
@@ -833,6 +928,7 @@ Value make_image_module() {
         .fn("endPixels", with_area<img_end_pixels>)
         .fn("getPixel", with_area<img_get_pixel>)
         .fn("setPixel", with_area<img_set_pixel>)
+        .fn("setPixels", with_area<img_set_pixels>)
         .fn("mapPixel", with_area<img_map_pixel>)
         .done();
 }

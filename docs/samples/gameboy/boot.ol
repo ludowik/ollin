@@ -81,7 +81,7 @@ func drawBoot(x, y, scale)
     var rest = PIC_H / 2 - 12
     var at = top + (rest - top) * bootSlide(bootT)
     gfx.noStroke()
-    gfx.fill(shadeColour(0))
+    gfx.fill(SHADES[0])
     gfx.rect(x, y, PIC_W * scale, PIC_H * scale)
-    label("Ollin", x + PIC_W * scale / 2, y + at * scale, 22 * scale, shadeColour(3), "center")
+    label("Ollin", x + PIC_W * scale / 2, y + at * scale, 22 * scale, SHADES[3], "center")
 end

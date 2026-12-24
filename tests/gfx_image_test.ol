@@ -140,6 +140,72 @@ func check_pixels()
     image.free(loaded)
 end
 
+## ── every pixel at once ───────────────────────────────────────────────────
+func check_set_pixels()
+    const RED = Color(1, 0, 0)
+    const HALF_BLUE = Color(0, 0, 1, 0.5)
+    var img = image.create(3, 2)
+
+    ## Row by row from the top left; Colors, then the keys of a palette: an array counts from 1, a map takes any key.
+    image.setPixels(img, [RED, HALF_BLUE, HALF_BLUE, HALF_BLUE, HALF_BLUE, RED])
+    assert(pixel_is(img, 0, 0, 1, 0, 0, 1) and pixel_is(img, 1, 0, 0, 0, 1, 0.5))
+    assert(pixel_is(img, 2, 1, 1, 0, 0, 1) and pixel_is(img, 0, 1, 0, 0, 1, 0.5))
+    image.setPixels(img, [2, 1, 1, 1, 1, 1], [RED, HALF_BLUE])
+    assert(pixel_is(img, 0, 0, 0, 0, 1, 0.5) and pixel_is(img, 1, 0, 1, 0, 0, 1))
+    image.setPixels(img, [0, -7, 1000, "x", 1.5, 0], {[0]: RED, [-7]: HALF_BLUE, [1000]: Color(0, 1, 0), x: Color(1, 1, 1), [1.5]: Color(0, 0, 0)})
+    assert(pixel_is(img, 0, 0, 1, 0, 0, 1) and pixel_is(img, 1, 0, 0, 0, 1, 0.5) and pixel_is(img, 2, 0, 0, 1, 0, 1))
+    assert(pixel_is(img, 0, 1, 1, 1, 1, 1) and pixel_is(img, 1, 1, 0, 0, 0, 1) and pixel_is(img, 2, 1, 1, 0, 0, 1))
+    var many = [HALF_BLUE].repeat(300)
+    many[299] = RED
+    image.setPixels(img, [299, 300, 255, 256, 257, 299], many)
+    assert(pixel_is(img, 0, 0, 1, 0, 0, 1) and pixel_is(img, 1, 0, 0, 0, 1, 0.5) and pixel_is(img, 2, 1, 1, 0, 0, 1))
+    image.setPixels(img, [RED].repeat(6), nil)
+
+    ## A refusal writes nothing.
+    const FN = "image.setPixels: "
+    assert(refusal(func() image.setPixels(img) end) == FN + "expected img, values")
+    assert(refusal(func() image.setPixels({}, []) end) == FN + "expected image handle")
+    assert(refusal(func() image.setPixels(img, "abcdef") end) == FN + "the values must be an array, one per pixel")
+    assert(refusal(func() image.setPixels(img, [1, 1, 1, 1, 1, 1], 5) end) == FN + "the palette must be an array or a map of Colors")
+    assert(refusal(func() image.setPixels(img, [RED]) end) == FN + "expected 6 values (3 x 2), got 1")
+    assert(refusal(func() image.setPixels(img, [HALF_BLUE].repeat(7)) end) == FN + "expected 6 values (3 x 2), got 7")
+    assert(refusal(func() image.setPixels(img, [HALF_BLUE, 4, RED, RED, RED, RED]) end) == FN + "value 2 is not a Color")
+    for bad in [0, 2, -1, 1.5, "1", true] do
+        assert(refusal(func() image.setPixels(img, [1, 1, 1, 1, 1, bad], [HALF_BLUE]) end) == FN + "value 6 has no Color in the palette")
+    end
+    assert(refusal(func() image.setPixels(img, [1, 1, 1, 1, nil, 1], {[1]: HALF_BLUE}) end) == FN + "value 5 has no Color in the palette")
+    assert(refusal(func() image.setPixels(img, [1, 1, 1, 1, 1, 2], {[1]: HALF_BLUE, [2]: "red"}) end) == FN + "value 6 has no Color in the palette")
+    for i = 0, 5 do
+        assert(pixel_is(img, i % 3, i // 3, 1, 0, 0, 1))
+    end
+
+    ## Between beginPixels and endPixels, and over what was drawn into the target.
+    image.beginPixels(img)
+    image.setPixels(img, [HALF_BLUE].repeat(6))
+    image.setPixel(img, 1, 1, RED)
+    image.endPixels(img)
+    assert(pixel_is(img, 1, 1, 1, 0, 0, 1) and pixel_is(img, 0, 0, 0, 0, 1, 0.5))
+    image.beginDraw(img)
+    gfx.clear(0, 1, 0)
+    image.endDraw()
+    image.setPixels(img, [1, 1, 1, 2, 2, 2], [RED, HALF_BLUE])
+    assert(pixel_is(img, 0, 0, 1, 0, 0, 1) and pixel_is(img, 0, 1, 0, 0, 1, 0.5))
+
+    ## Drawing over pixels that were written leaves the others where they are.
+    image.beginDraw(img)
+    gfx.noStroke()
+    gfx.fill(1, 1, 1)
+    gfx.rect(2, 0, 1, 1)
+    image.endDraw()
+    assert(pixel_is(img, 0, 0, 1, 0, 0, 1) and pixel_is(img, 0, 1, 0, 0, 1, 0.5) and pixel_is(img, 2, 0, 1, 1, 1, 1))
+    image.free(img)
+
+    var loaded = image.loadData("png", PNG_2X2)
+    image.setPixels(loaded, [2, 1, 1, 1], [RED, HALF_BLUE])
+    assert(pixel_is(loaded, 0, 0, 0, 0, 1, 0.5) and pixel_is(loaded, 1, 1, 1, 0, 0, 1))
+    image.free(loaded)
+end
+
 ## ── sprites from a pattern ────────────────────────────────────────────────
 func check_patterns()
     var plain = image.fromPattern(["#.", ".#"])
@@ -173,6 +239,7 @@ global ramp = nil
 global blended = nil
 global mipped = nil
 global target = nil
+global repainted = nil
 
 func prepare_images()
     stamp = image.fromPattern(["##", "##"], {"#": Color(1, 0, 0)})
@@ -205,6 +272,10 @@ func draw_images()
     image.draw(ramp, 0, 34, 40, 4)                       ## nearest: two flat halves
     image.draw(blended, 0, 39, 40, 4)                    ## linear: a ramp from red to blue between the pixel centres
     image.draw(mipped, 0, 44, 40, 3)                     ## mipmap: the same, seen bigger than it is
+    image.setPixels(repainted, [Color(1, 0, 0)])
+    image.draw(repainted, 24, 20, 4, 4)                  ## the same image twice in a frame, each time with the pixels it had
+    image.setPixels(repainted, [Color(0, 0, 1)])
+    image.draw(repainted, 30, 20, 4, 4)
     gfx.screenshot(SHOT)
 end
 
@@ -213,6 +284,8 @@ func draw()
     if frames == 1 then
         check_loading()
         check_pixels()
+        check_set_pixels()
+        repainted = image.create(1, 1)
         check_patterns()
         prepare_images()
     end
@@ -228,6 +301,7 @@ func draw()
         assert(pixel_is(shot, 44, 10, 1, 0, 0, 1))
         assert(pixel_is(shot, 5, 23, 0, 1, 0, 1))
         assert(pixel_is(shot, 15, 21, 1, 0, 0, 1))
+        assert(pixel_is(shot, 25, 21, 1, 0, 0, 1) and pixel_is(shot, 31, 21, 0, 0, 1, 1))
         assert(pixel_is(shot, 60, 44, 0, 0, 0, 1))
         assert(pixel_is(shot, 18, 35, 1, 0, 0, 1) and pixel_is(shot, 22, 35, 0, 0, 1, 1))
         var mr, mg, mb, ma = image.getPixel(shot, 20, 40)

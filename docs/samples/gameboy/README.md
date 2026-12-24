@@ -10,7 +10,7 @@ A Game Boy (the original, DMG) written entirely in Ollin: the processor, the pic
 - `bus.ol`: the memory map, and the transfer into sprite memory (OAM DMA), which holds the bus while it goes.
 - `machine.ol`: the console as a whole: the clock, the timers, the serial port, the buttons, the interrupts, `machineRun` and `machineRunShowing`, which runs the machine and shows each picture the moment it is complete.
 - `session.ol`: power-on with a cartridge, the picture drawn at the end of each frame, the cartridge's RAM kept in the store, and the snapshots.
-- `video.ol`: the picture on the host's screen: the shades of `lcd` drawn into an image as runs of one shade.
+- `video.ol`: the picture on the host's screen: the shades of `lcd` put into an image at once.
 - `boot.ol`: the boot picture and its chime.
 - `touchpad.ol`: the controls on a touch screen, several fingers at once.
 - `programs.ol` and `library.ol`: the menu. `library.ol` is written by `tools/fetch_gameboy.py` and is not edited; `games/README.md` describes the choice of cartridges.

@@ -277,6 +277,7 @@ const MODULE_MEMBERS = {
     fn('image.getPixel','getPixel(img, x, y) → r, g, b, a'),
     fn('image.beginPixels','beginPixels(img)'),
     fn('image.endPixels','endPixels(img)'),
+    fn('image.setPixels','setPixels(img, values [, palette])'),
     fn('image.mapPixel','mapPixel(img, f(x,y,r,g,b,a) → r,g,b,a)'),
   ],
   palette: [
