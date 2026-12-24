@@ -1,5 +1,5 @@
 ## The machine as a whole (docs/samples/oric): the ROM boots to its prompt, the keyboard types into it through the VIA and the sound chip's register
-## 14, the tapes load with the ROM's own CLOAD and run, and the tape traps put the two routines of the ROM back when the tape goes out. Nothing here
+## 14, and the tapes load with the ROM's own CLOAD and run. Nothing here
 ## needs a screen: the ULA is only read for the text it holds, and the sound chip for the registers a program wrote.
 
 import "programs.ol"
@@ -54,7 +54,7 @@ func loadTape(tapeFile)
     runFrames(100)
 end
 
-## ── The tape file ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## The tape file
 var header = [0x16, 0x16, 0x16, 0x24, 0xFF, 0xFF, 0x00, 0x00, 0x05, 0x00, 0x04, 0x00, 0x00, 0x41, 0x42, 0x00, 1, 2, 3]
 var info = tapeInfo(header)
 check("a tape's type", info[1], TYPE_BASIC)
@@ -90,7 +90,7 @@ for p in PROGRAMS do
     end
 end
 
-## ── The ROM boots ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## The ROM boots
 boot(nil)
 check("the machine starts at the reset vector of the ROM", regPC, read16(0xFFFC))
 check("the video is not asked for lines before anything is written", ulaDirty(), true)
@@ -98,7 +98,7 @@ check("the machine reaches its prompt", runUntil("Ready", 200), true)
 check("and says how much memory it has", onScreen("37631 BYTES FREE"), true)
 check("which is the BASIC 1.1 of the Atmos", onScreen("ORIC EXTENDED BASIC V1.1"), true)
 
-## ── The keyboard ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## The keyboard
 enter("PRINT 6*7", 60)
 check("a typed line is run by the BASIC", onScreen(" 42"), true)
 
@@ -125,7 +125,7 @@ check("with it on, letters are capitals", onScreen("  BB"), true)
 
 check("no key stays down", keyRows.join(","), "0,0,0,0,0,0,0,0")
 
-## ── The tapes ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## The tapes
 boot("programs/colours.tap")
 check("the traps are planted in the ROM", mem[GETSYNC + 1], HALT)
 check("the tape is read to its end", runUntilTapeRead(3000), true)
@@ -257,14 +257,14 @@ holdKey("space", 10)
 runFrames(300)
 check("then the caves of the version that was chosen, the last of the tape here", lastRead("BBCAVES"), true)
 
-## ── The tape goes out ────────────────────────────────────────────────────────────────────────────────────────────────────────
+## The tape goes out
 tapeEject()
 check("the machine has no tape", tapeBytes, nil)
 check("the read routines stay trapped: a CLOAD with nothing to read waits, as it does without a tape", mem[GETSYNC + 1], HALT)
 tapeEject()
 check("ejecting twice does nothing", tapeBytes, nil)
 
-## ── Saving ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## Saving
 var library = {}
 var written = []
 tapeLibrary = func(name) return library[name] end
@@ -333,21 +333,18 @@ regPC = 0x0200
 mem[0x0201] = 0x02
 check("a halting opcode that is not a tape routine is refused with a tape in", failure(step), "illegal opcode 02 at 0200")
 
-## ── The fast paths ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+## The fast paths
 ## The machine skips the ROM's key-wait loop in bulk. It must be exact: the same session run with and without the skip ends in the same cycle, the
 ## same registers, the same memory and the same screen, even though keys are typed while the loop waits.
 
 ## Everything that could tell two runs of the same session apart.
 func fingerprint()
-    var h = 0
-    for i = 1, 0xC000 do
-        h = (h * 31 + mem[i]) & 0xFFFFFFF
-    end
+    var h = hashOf(mem, 1, 0xC000)
     return "{totalCycles} {regA} {regX} {regY} {regS} {regPC} {fN}{fV}{fD}{fI}{fZ}{fC} {h} {vidFrames} {screenRows().join("|")}"
 end
 
 func fastSession(fast)
-    fastPaths = fast
+    fastCpu = fast
     boot(nil)
     runFrames(60)
     enter("PRINT 7*6", 5)
@@ -355,7 +352,7 @@ func fastSession(fast)
     enter("10 FOR I=1 TO 300:A=A+I:NEXT", 3)
     enter("RUN", 30)
     var f = fingerprint()
-    fastPaths = true
+    fastCpu = true
     return f
 end
 
@@ -364,7 +361,34 @@ var skipping = fastSession(true)
 check("the key-wait skip changes nothing the machine can tell", skipping, slow)
 check("the session printed the product", onScreen("42"), true)
 
-## ── A snapshot at any moment ─────────────────────────────────────────────────────────────────────────────────────────────────────
+## The wait of a game for its interrupt, a load of the zero page and a branch back to it, is skipped in the same way. The interrupts are 10,001 cycles apart, which is no whole number
+## of rounds, so that they fall everywhere in one. The second loop is entered by its branch, with a Z that its first load changes: it is not a wait.
+func waitSession(fast)
+    fastCpu = fast
+    boot(nil)
+    runFrames(60)
+    mem.overwrite(0x0401, [
+        0xA9, 0x0F, 0x8D, 0x06, 0x03,       ## LDA #0F, STA 0306
+        0xA9, 0x00, 0x85, 0x50,             ## 0405: LDA #0, STA 50
+        0xA5, 0x50, 0xF0, 0xFC,             ## 0409: LDA 50, BEQ 0409
+        0xE6, 0x51, 0xA2, 0x00, 0xF0, 0x02, ## INC 51, LDX #0, BEQ 0415
+        0xA5, 0x51, 0xF0, 0xFC,             ## 0413: LDA 51; 0415: BEQ 0413
+        0x4C, 0x05, 0x04])                  ## JMP 0405
+    mem.overwrite(0x0421, [0xE6, 0x50, 0x48, 0xAD, 0x04, 0x03, 0x68, 0x40])      ## INC 50, PHA, LDA 0304, PLA, RTI
+    mem.overwrite(0x0245, [0x4C, 0x20, 0x04])
+    mem[0x52] = 0
+    regPC = 0x0400
+    fI = 0
+    runFrames(20)
+    var f = fingerprint()
+    fastCpu = true
+    return f
+end
+var waited = waitSession(false)
+check("the interrupt came at each hundredth of a second", mem[0x52] >= 39, true)
+check("the skip of a wait for the interrupt changes nothing either", waitSession(true), waited)
+
+## A snapshot at any moment
 ## A program that is running when the snapshot is taken goes on exactly as it did, and what happened after the snapshot is gone: the VIA, the sound chip, the processor,
 ## the RAM and the video are all as they were.
 func snapshotRun()
@@ -430,7 +454,7 @@ quickForget()
 check("forgetting it empties the store", data.get(quickKey()), nil)
 quickOpen("")
 
-## ── Port A with nothing on it ─────────────────────────────────────────────────────────────────────────────────────────────────
+## Port A with nothing on it
 write8(0x030C, 0xDD)
 write8(0x0303, 0xC0)
 check("port A reads 1 where nothing drives it: there is no joystick", read8(0x0301) & 0x3F, 0x3F)
@@ -444,7 +468,7 @@ check("and what the sound chip puts there while it is read", read8(0x0301), psgR
 write8(0x030C, 0xDD)
 check("which it lets go afterwards", read8(0x0301), 0xFF)
 
-## ── The page of the chips: the VIA is at 0300-030F and the rest is the open bus ──────────────────────────────────────────────────
+## The page of the chips: the VIA is at 0300-030F and the rest is the open bus
 boot(nil)
 runFrames(60)
 viaWrite(REG_IER, 0xC0)
@@ -453,7 +477,7 @@ ioWrite(0x33E, 0x7F)
 check("a write to the rest of the page does not reach the VIA's registers", viaIer, ierBefore)
 check("a read there gives the open bus", ioRead(0x314), OPEN_BUS)
 
-## ── A write to the video RAM that changes nothing does not tell the video ───────────────────────────────────────────────────────
+## A write to the video RAM that changes nothing does not tell the video
 var told = 0
 videoWrite = func(a) told += 1 end
 write8(0xA010, 7)
@@ -463,7 +487,7 @@ write8(0xA010, 8)
 check("a different byte does", told, 2)
 videoWrite = ulaWrite
 
-## ── The ROM's byte routine leaves the flags it leaves: N follows bit 7 of the byte ──────────────────────────────────────────────
+## The ROM's byte routine leaves the flags it leaves: N follows bit 7 of the byte
 tapeBytes = [0x80, 0x01]
 tapePos = 1
 fN = 0

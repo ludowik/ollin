@@ -12,19 +12,16 @@ const INDEX_KEY = "tapes"
 const TAPE_KEY = "tape."
 const DISK_KEY = "disk."
 const MAX_SAVED = 24
-const HEX_DIGITS = "0123456789ABCDEF"
 
-## The value of each hexadecimal digit, capital or small.
+## The value of each hexadecimal digit, capital or small, and the two digits of each byte.
 const HEX_VALUE = {}
 for i = 0, 15 do
-    HEX_VALUE[HEX_DIGITS.substr(i + 1, 1)] = i
-    HEX_VALUE[HEX_DIGITS.substr(i + 1, 1).lower()] = i
+    HEX_VALUE["{i:X}"] = i
+    HEX_VALUE["{i:x}"] = i
 end
-
-## The two digits of each byte.
 const HEX_PAIR = []
 for b = 0, 255 do
-    HEX_PAIR.push(HEX_DIGITS.substr((b >> 4) + 1, 1) + HEX_DIGITS.substr((b & 15) + 1, 1))
+    HEX_PAIR.push("{b:02X}")
 end
 
 func bytesToHex(bytes)
@@ -60,15 +57,10 @@ end
 ## The names of the programs that were saved, oldest first.
 func savedNames()
     var names = data.get(INDEX_KEY)
-    var found = []
-    if typeof(names) == "array" then
-        for name in names do
-            if typeof(name) == "string" then
-                found.push(name)
-            end
-        end
+    if typeof(names) <> "array" then
+        return []
     end
-    return found
+    return names.filter(func(name) return typeof(name) == "string" end)
 end
 
 ## The name of the line of the menu for the saved program `name`, which is also the name its snapshot is kept under.
@@ -85,12 +77,7 @@ end
 
 func forgetTape(name)
     dropTape(name)
-    var kept = []
-    for n in savedNames() do
-        if n <> name then
-            kept.push(n)
-        end
-    end
+    var kept = savedNames().filter(func(n) return n <> name end)
     if #kept == 0 then
         data.delete(INDEX_KEY)
     else
@@ -118,8 +105,9 @@ func savedTape(name)
     end
     return bytes
 end
+tapeLibrary = savedTape
 
-## ── What was written on a disk ───────────────────────────────────────────────────────────────────────────────────────────────
+## What was written on a disk
 
 ## Only the sectors that are not as in the file are kept, under "disk." and the name of the file: how many times they were (`count`), and [place, hexadecimal text] for each.
 func saveDisk(name, written)

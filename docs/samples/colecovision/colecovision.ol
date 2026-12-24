@@ -120,12 +120,7 @@ end
 
 func draw()
     gfx.clear(palette.BLACK)
-    if problem <> nil then
-        drawProblem("OLLIN COLECOVISION")
-        return
-    end
-    if inMenu then
-        drawMenu("OLLIN COLECOVISION")
+    if drawFront("OLLIN COLECOVISION") then
         return
     end
     gfx.noStroke()

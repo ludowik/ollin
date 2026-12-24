@@ -11,6 +11,9 @@
 ##
 ## The drive waits for the program: the next byte comes BYTE_CYCLES after the last one was taken, so none is ever lost, and the head moves at once.
 
+import "cpu6502.ol"
+import "../lib/keep.ol"
+
 const DISK_MARK = "MFM_DISK"
 const DISK_HEADER = 256
 const TRACK_BYTES = 6400
@@ -34,7 +37,6 @@ const DISK_REQUEST = 0x0318
 global diskBytes = nil          ## the image in the drive, or nil: there is no drive then
 global diskTracks = 0
 global diskSides = 0
-global diskHook = nil           ## function(basic, drive), when the program changes which ROM is shown
 
 global fdStatus = 0             ## what the status is once the command has ended; until then it is busy
 global fdTrack = 0
@@ -53,6 +55,7 @@ global fdByteDue = NEVER        ## when the next byte is there, and when the com
 global fdStart = 0              ## where the sector being read or written begins
 global diskChanges = {}         ## place of a sector in the image -> its size, for every sector that is not as in the file
 global diskChanged = nil        ## when the last one was written (totalCycles), nil once it is kept
+global keptRam = nil            ## what the RAM of the program held before the start that is going on, nil outside one
 global fdSectors = {}           ## track of the image -> its sectors: number -> [place of the header, place of the data, size]
 
 func isDisk(bytes)
@@ -80,6 +83,7 @@ func diskEject()
     diskBytes = nil
     fdSectors = {}
     banks = nil
+    keptRam = nil
 end
 
 func controllerIdle(ended)
@@ -286,7 +290,7 @@ end
 
 func controlWrite(v)
     fdControl = v
-    diskHook((v & 2) <> 0, (v & 0x80) == 0)
+    showBanks((v & 2) <> 0, (v & 0x80) == 0)
 end
 
 func diskWrite(a, v)
@@ -359,6 +363,28 @@ func diskRestore(s)
     fdByteDue = s.byteDue
     extraDue = s.due
     controlWrite(s.control)
+    keptRam = nil
+end
+
+const KEPT_FROM = 0x0600         ## the RAM of a program, between the start of a BASIC program and the characters of the screen
+const KEPT_TO = 0xB3FF
+
+## BASIC runs first, to get the machine ready for the disk. It tests the memory, and so writes over it, which the drive's ROM does not do: a program can leave a word there for its next
+## start. What was there is kept, and `diskBoot` puts it back.
+func keepRam()
+    keptRam = memCopy(KEPT_FROM, KEPT_TO - KEPT_FROM + 1)
+end
+
+## The program jumped to the entry of the drive's ROM: the machine starts again from the BASIC ROM, its RAM being kept.
+func diskRestart()
+    keepRam()
+    diskReset()
+    showBanks(true, false)
+    fI = 1
+    regPC = read16(0xFFFC)
+    for a = 0xBB80, 0xBFDF do       ## the text screen: its "Ready" would pass for the one the boot ends with
+        write8(a, 0x20)
+    end
 end
 
 const BOOT_SECTOR = 2
@@ -376,6 +402,10 @@ func diskBoot()
     var s = sectorsOf(0, 0)[BOOT_SECTOR]
     if s == nil then
         throw "this disk does not start by itself"
+    end
+    if keptRam <> nil then
+        mem.overwrite(KEPT_FROM + 1, keptRam)
+        keptRam = nil
     end
     mem.overwrite(BOOT_AT + 1, diskBytes, s[2] + BOOT_HEADER, s[3] - BOOT_HEADER)
     write8(PRINT_COUNT, 0)

@@ -22,14 +22,10 @@ end
 
 ## Puts a cartridge in the slot and starts the console from power-on.
 func startProgram(i)
-    try
+    startGuarded(func()
         powerOn(entries[i])
         quickOpen(entries[i][1])
-        inMenu = false
-    catch e
-        problem = e
-    end
-    changedAt = elapsedTime
+    end)
 end
 
 const MAX_CYCLES_PER_FRAME = 100000

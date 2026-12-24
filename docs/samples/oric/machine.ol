@@ -73,6 +73,9 @@ func ioWriteVia(a, v)
     if a >= VIA_END then
         if diskBytes <> nil then
             diskWrite(a, v)
+            if a == DISK_CONTROL then
+                watchBanks()
+            end
             updateIrq()
         end
         return
@@ -98,27 +101,19 @@ func machineReset()
         makeBanks(driveRom())
     end
     diskReset()
-    diskHook = func(basic, drive)
-        showBanks(basic, drive)
-        watchBanks()
-    end
     busClearRam()
     ioRead = ioReadVia
     ioWrite = ioWriteVia
     viaReset()
     viaInA = BUS_FREE
     viaInB = 0
-    viaTickHook = nil
-    viaWriteHook = nil
     psgSetClock(CPU_HZ, AY_CUT_HZ)
     psgReset()
     cpuReset()
-    clearKeys()
-    fastCpu = fastPaths
     findKeyWait()
 end
 
-## ── The wait for a key ──────────────────────────────────────────────────────────────────────────────────────────────────────
+## The wait for a key
 
 ## At the BASIC prompt, and in any program that asks the ROM for a key, the processor spends its time in one loop of the ROM: JSR to the vector in page 2 (which
 ## is a JMP to the routine at EB78), which loads the key flag at 02DF and returns when it is clear, and a BPL that goes round again. Nothing in it changes anything
@@ -129,30 +124,14 @@ const KEY_WAIT_PC = 0xC5E8
 const KEY_WAIT_ROUND = 25       ## cycles of a round: JSR 6, JMP 3, LDA 4, BPL 3, RTS 6, BPL 3
 const KEY_FLAG = 0x02DF
 
-global fastPaths = true         ## the wait for a key is done in one go and `cpuRun` does the common instructions itself; false runs every instruction by `execute`, which the tests compare with
-
 func findKeyWait()
     watchPc = -1
-    if not fastPaths then
+    if not fastCpu then
         return
     end
-    var at = KEY_WAIT_PC
-    var code = [0x20, 0x3B, 0x02, 0x10, 0xFB]
-    for i = 1, #code do
-        if mem[at + i] <> code[i] then
-            return
-        end
+    if memHolds(KEY_WAIT_PC, [0x20, 0x3B, 0x02, 0x10, 0xFB]) and memHolds(0xEB78, [0xAD, 0xDF, 0x02, 0x10, 0x0B]) and memHolds(0xEB88, [0x60]) then
+        watchPc = KEY_WAIT_PC
     end
-    var routine = [0xAD, 0xDF, 0x02, 0x10, 0x0B]
-    for i = 1, #routine do
-        if mem[0xEB78 + i] <> routine[i] then
-            return
-        end
-    end
-    if mem[0xEB88 + 1] <> 0x60 then
-        return
-    end
-    watchPc = KEY_WAIT_PC
 end
 
 ## The cycles of the rounds of the wait that can be done before `limit` or the next event of the VIA, and what they leave behind (what the last of them would have
@@ -208,7 +187,7 @@ func machineRun(budget)
     return totalCycles - start
 end
 
-## ── The state, for a snapshot of the machine ─────────────────────────────────────────────────────────────────────────────────────
+## The state, for a snapshot of the machine
 
 ## The machine as it is: the processor, the VIA (with the clock), the sound chip and the RAM. With a drive, its controller and the RAM under the
 ## ROM too. The ROM is not part of it, and neither are the keys, which are read again.
@@ -237,6 +216,5 @@ func machineRestore(s)
     viaRestore(s.via)
     psgRestore(s.psg)
     updateIrq()
-    clearKeys()
     watchBanks()
 end

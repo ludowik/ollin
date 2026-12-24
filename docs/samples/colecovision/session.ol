@@ -3,6 +3,7 @@
 
 import "machine.ol"
 import "../lib/quicksave.ol"
+import "../lib/textscreen.ol"
 
 ## The console as it is at power-on, with the 8 KB BIOS `bios` and the cartridge `cart` (nil for none: the BIOS then says to turn the power off).
 func powerOn(bios, cart)
@@ -19,26 +20,7 @@ end
 ## The text on the screen, a row to a string, read from the video chip's name table as the BIOS writes it (an ASCII code to a cell): the tests read it to know that the
 ## machine has got somewhere.
 func screenRows()
-    var rows = []
-    for r = 0, 23 do
-        var text = ""
-        for c = 0, 31 do
-            var code = vdpRam[vdpNameBase + r * 32 + c + 1]
-            text += (code >= 32 and code < 127) and string.fromCode(code) or " "
-        end
-        rows.push(text)
-    end
-    return rows
-end
-
-## Whether `text` is on the screen, on one row.
-func onScreen(text)
-    for row in screenRows() do
-        if row.find(text) <> nil then
-            return true
-        end
-    end
-    return false
+    return asciiRows(vdpRam, vdpNameBase + 1, 24, 32, 0xFF)
 end
 
 ## ── A snapshot at any moment ─────────────────────────────────────────────────────────────────────────────────────────────────────

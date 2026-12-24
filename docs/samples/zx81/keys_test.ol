@@ -6,12 +6,6 @@ import "keys.ol"
 
 import "../lib/emu_testlib.ol"
 
-## Whether the key of that name is down on the matrix.
-func down(name)
-    var key = KEY_AT[name]
-    return (keyRows[key[1] + 1] & (1 << key[2])) <> 0
-end
-
 ## The queue as text: "row,column" for a key, with a "+" when SHIFT goes with it.
 func queued()
     var parts = []
@@ -73,12 +67,12 @@ check("a reset forgets a half-typed word", hostWord, "")
 
 keysReset()
 pressKey("left", true)
-check("the left arrow is SHIFT and 5", down("shift") and down("5"), true)
+check("the left arrow is SHIFT and 5", keyDown("shift") and keyDown("5"), true)
 pressKey("left", false)
 check("and lets go of both", keyRows.join(","), "0,0,0,0,0,0,0,0")
 for pair in [["backspace", "0"], ["down", "6"], ["up", "7"], ["right", "8"], ["escape", "space"]] do
     pressKey(pair[1], true)
-    check("{pair[1]} is SHIFT and {pair[2]}", down("shift") and down(pair[2]), true)
+    check("{pair[1]} is SHIFT and {pair[2]}", keyDown("shift") and keyDown(pair[2]), true)
     pressKey(pair[1], false)
 end
 check("nothing is left down", keyRows.join(","), "0,0,0,0,0,0,0,0")
@@ -87,7 +81,7 @@ var held = {}
 hostDown = func(name) return held[name] == true end
 held["left"] = true
 keysTick()
-check("a key the host holds is down on the matrix", down("5") and down("shift"), true)
+check("a key the host holds is down on the matrix", keyDown("5") and keyDown("shift"), true)
 held["left"] = false
 keysTick()
 check("and goes up with it", keyRows.join(","), "0,0,0,0,0,0,0,0")
@@ -97,7 +91,7 @@ keysReset()
 typeText("ab")
 held["return"] = true
 keysTick()
-check("a Return the host holds does not overtake the characters waiting", down("return"), false)
+check("a Return the host holds does not overtake the characters waiting", keyDown("return"), false)
 check("it queues behind them", queued(), "7,4 6,0")
 held["return"] = false
 for i = 1, 40 do
@@ -109,11 +103,11 @@ keysReset()
 keysReset()
 typeText("a")
 keysTick()
-check("a typed character goes down on the next frame", down("a"), true)
+check("a typed character goes down on the next frame", keyDown("a"), true)
 for i = 1, pressFrames do
     keysTick()
 end
-check("and up after its time", down("a"), false)
+check("and up after its time", keyDown("a"), false)
 check("the queue is empty again", keysBusy(), true)
 for i = 1, releaseFrames + 2 do
     keysTick()

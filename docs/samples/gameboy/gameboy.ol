@@ -177,12 +177,7 @@ end
 
 func draw()
     gfx.clear(palette.BLACK)
-    if problem <> nil then
-        drawProblem("OLLIN GAME BOY")
-        return
-    end
-    if inMenu then
-        drawMenu("OLLIN GAME BOY")
+    if drawFront("OLLIN GAME BOY") then
         return
     end
     var x, y, w, h, s = pictureRect()

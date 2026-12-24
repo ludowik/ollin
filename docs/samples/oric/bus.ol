@@ -112,6 +112,16 @@ func memCopy(a, size)
     return blockOf(mem, a + 1, size)
 end
 
+## Whether the memory holds `bytes` from the address `a`.
+func memHolds(a, bytes)
+    for i, b in bytes do
+        if mem[a + i] <> b then
+            return false
+        end
+    end
+    return true
+end
+
 func busClearRam()
     for i = 1, ROM_BASE do
         mem[i] = 0

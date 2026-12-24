@@ -29,7 +29,6 @@ const CLOAD_TEXT = "CLOAD" + QUOTE + QUOTE + NEWLINE      ## what is typed to lo
 
 global tapeBytes = nil          ## the tape in the drive, or nil
 global tapePos = 1              ## the next byte (1-based)
-global trapped = {}             ## address -> the byte of ROM that the halting opcode replaced
 global tapeLibrary = nil        ## function(name) -> the bytes of a .tap file, or nil: the programs that were saved
 global tapeWritten = nil        ## function(name, bytes), called when a CSAVE is complete
 global recBytes = []            ## what the ROM has written so far
@@ -88,13 +87,6 @@ func tapeFind(bytes, name, from)
     return before
 end
 
-func plantTrap(address)
-    if trapped[address] == nil then
-        trapped[address] = mem[address + 1]
-        mem[address + 1] = HALT
-    end
-end
-
 ## A CLOAD of a name that was saved reads that program; any other reads what is in the drive. A game in several files asks for them in the order it needs them, which is not
 ## that of the tape (the levels of Attack of the PETSCII Robots): the tape is wound to the one it asks for, as a player would do.
 func chooseTape()
@@ -112,11 +104,15 @@ func chooseTape()
     end
 end
 
-func finishRecording()
-    var bytes = [SYNC_BYTE, SYNC_BYTE, SYNC_BYTE].concat(blockOf(recBytes, recMark, #recBytes - recMark + 1))
+func forgetRecording()
     recBytes = []
     recMark = nil
     recTotal = nil
+end
+
+func finishRecording()
+    var bytes = [SYNC_BYTE, SYNC_BYTE, SYNC_BYTE].concat(blockOf(recBytes, recMark, #recBytes - recMark + 1))
+    forgetRecording()
     if tapeWritten <> nil then
         tapeWritten(tapeInfo(bytes)[3], bytes)
     end
@@ -125,9 +121,7 @@ end
 ## A byte the ROM writes. The file is complete when its header has said how long it is and that many bytes have come.
 func recordByte(b)
     if totalCycles - recLast > WRITE_GAP then
-        recBytes = []
-        recMark = nil
-        recTotal = nil
+        forgetRecording()
     end
     recLast = totalCycles
     recBytes.push(b)
@@ -193,13 +187,10 @@ end
 ## The three routines are replaced from power-on: a CSAVE writes whether or not there is a tape, and a CLOAD may ask for a program that was saved.
 ## The ROM must be in place.
 func tapeTraps()
-    trapped = {}
-    plantTrap(GETSYNC)
-    plantTrap(READBYTE)
-    plantTrap(PUTBYTE)
-    recBytes = []
-    recMark = nil
-    recTotal = nil
+    for at in [GETSYNC, READBYTE, PUTBYTE] do
+        mem[at + 1] = HALT
+    end
+    forgetRecording()
 end
 
 ## Puts a tape in the drive, at its start.

@@ -409,6 +409,16 @@ func drawMenu(title, hint = nil)
     drawChoices(title, choiceLabels(entries), choice, hint, choiceGroups(entries))
 end
 
+## What is drawn in place of the machine when there is something to say or to choose: the problem, or the menu. Returns whether it was.
+func drawFront(title, hint = nil)
+    if problem <> nil then
+        drawProblem(title)
+    elseif inMenu then
+        drawMenu(title, hint)
+    end
+    return problem <> nil or inMenu
+end
+
 func drawProblem(title)
     label(title, CX, 90, 32, palette.WHITE, "center")
     label("{problem}", CX, 230, 14, palette.RED, "center")

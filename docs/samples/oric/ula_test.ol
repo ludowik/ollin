@@ -71,7 +71,7 @@ func setGlyphA(base)
     mem[base + 0x41 * 8 + 1] = 0b101010
 end
 
-## ── Text ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## Text
 clearScreen()
 check("every line is drawn the first time", render(), SCREEN_H)
 check("and none when nothing changed", render(), 0)
@@ -147,7 +147,6 @@ setGlyphA(CHARSET_STD)
 mem[TEXT_SCREEN + 1] = 0x0C
 mem[TEXT_SCREEN + 2] = 0x41
 vidFrames = 0
-vidFlashPhase = 0
 render()
 same("flashing text is hidden when bit 4 of the frame count is 0", cell(0, 1), 0)
 for i = 1, 16 do
@@ -157,7 +156,7 @@ check("and the lines that flash are drawn again when it changes", vidDirty[1], t
 render()
 cells("flashing text shows when it is 1", cell(0, 1), [7, 0, 7, 0, 7, 0])
 
-## ── Hires ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## Hires
 ## A frame starts in the mode the previous one ended in, as on the machine: the ROM puts the mode attribute at the start of every hires line,
 ## and the first of them is only read once the ULA is already in hires.
 clearScreen()
@@ -200,14 +199,33 @@ cells("and the next frame draws its first line from the hires screen", cell(0, 0
 clearScreen()
 render()
 ulaWrite(HIRES_SCREEN + 40 * 7 + 3)
-check("a write to a hires line marks that line", vidDirty[8], true)
-check("and only it, in the hires area below the text screen", vidDirty[9], false)
-render()
 ulaWrite(0x9812)
-check("a write to the hires character set marks every line", render(), SCREEN_H)
+check("a write to the hires screen, or to its character set, marks nothing in a picture of text", ulaDirty(), false)
 ulaWrite(CHARSET_STD + 5)
 check("a write to the character set marks every line", render(), SCREEN_H)
 ulaWrite(TEXT_SCREEN + 27 * 40 + 39)
 check("the last text row is lines 216 to 223", vidDirty[217] and vidDirty[224] and not vidDirty[216], true)
+mem[TEXT_SCREEN + 27 * 40 + 39 + 1] = 0x1E
+ulaWrite(TEXT_SCREEN + 27 * 40 + 39)
+render()
+render()
+ulaWrite(HIRES_SCREEN + 40 * 7 + 3)
+check("a write to a hires line marks that line", vidDirty[8], true)
+check("and only it", render(), 1)
+ulaWrite(CHARSET_STD + 5)
+check("the standard set is lines of the bitmap then", [vidDirty[129], render()].join(","), "true,1")
+ulaWrite(TEXT_SCREEN + 5)
+check("and so is the top of the text screen", [vidDirty[177], render()].join(","), "true,1")
+mem[HIRES_SCREEN + 40 * 9 + 10 + 1] = 0x1A
+ulaWrite(HIRES_SCREEN + 40 * 9 + 10)
+render()
+ulaWrite(HIRES_SCREEN + 40 * 9 + 3)
+check("a line that goes from the bitmap to the text half-way is marked by both", vidDirty[10], true)
+mem[HIRES_SCREEN + 40 * 9 + 10 + 1] = 0
+ulaWrite(HIRES_SCREEN + 40 * 9 + 10)
+render()
+render()
+ulaWrite(0x9812)
+check("a write to the hires character set marks the lines of text under the bitmap", [render(), vidDirty[1]].join(","), "24,false")
 
 print("oric ula: ALL GREEN")

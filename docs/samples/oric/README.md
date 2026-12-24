@@ -21,25 +21,13 @@ An Oric Atmos with 48 KB written entirely in Ollin, running the machine's own BA
 
 A program menu starts the BASIC prompt or one of the tapes, which it lists in groups: the demos (`programs/`, ours), the games (`games/`) and the programs saved from the BASIC. A `.tap` file is the stream of bytes a tape carries (SYNC, a header, the name, the
 data), without the pulses. The tape routines of the ROM wait for pulses on the VIA, which this machine does not make; so, as the other emulators do
-("turbo tape"), a halting opcode is planted at the start of the two routines (the one that looks for the sync, E735, and the one that reads a
-byte, E6C9) and `tape.ol` does what they would have done, from the bytes. The ROM's own `CLOAD""` does the rest: the messages, the name, the
+("turbo tape"), a halting opcode is planted at the start of three routines (the one that looks for the sync, E735, the one that reads a
+byte, E6C9, and the one that writes one, E65E) and `tape.ol` does what they would have done, from the bytes. The ROM's own `CLOAD""` does the rest: the messages, the name, the
 load. Starting a tape types `CLOAD""` once the machine is at its prompt; our three have the auto-run flag, so the ROM runs the program itself.
 
 `programs/colours.tap`, `programs/circles.tap` and `programs/music.tap` are ours. Their BASIC programs were typed into the emulated machine by `tools/oric_tapes.ol` and the
 bytes the BASIC made of them were read back from its memory and wrapped in a tape by `tools/gen_oric_tapes.py` (run it from the repository root
-after building `build/ollin`; it writes the same three files). The listings:
-
-```
-COLOURS                                         CIRCLES                        MUSIC
-10 PAPER 0:INK 7:CLS                            10 HIRES                       10 PAPER 0:INK 7:CLS
-20 FOR I=1 TO 7                                 20 CURSET 120,100,3            20 PRINT "MUSIC"
-30 PRINT CHR$(27);CHR$(64+I);"COLOUR ";I        30 FOR R=4 TO 96 STEP 4        30 FOR N=1 TO 7
-40 NEXT I                                       40 CIRCLE R,1                  40 MUSIC 1,4,N,10
-                                                50 NEXT R                      50 PLAY 1,0,1,500
-                                                                               60 WAIT 40
-                                                                               70 NEXT N
-                                                                               80 PLAY 0,0,0,0
-```
+after building `build/ollin`; it writes the same three files). The listings are at the head of `tools/oric_tapes.ol`.
 
 (`INK` alone would not do for the colours: on the Oric it recolours the whole text screen, so each line writes its own attribute with an ESC sequence.)
 
@@ -83,16 +71,13 @@ and again after a second return), and that what the BASIC held (a variable) is b
 
 ## Speed
 
-The machine is run by `cpuRun` (`cpu6502.ol`) and `machineRun` (`machine.ol`). What costs time in Ollin is a function call, a global variable and every copy of a
-value, so the loop keeps the registers, the flags, the arrays and its constants in local variables, does the common instructions itself, and hands the rest
-(the undocumented opcodes, the decimal mode, `PHP`, `PLP`, `RTI`, `BRK`, the pointer jump) to `execute`, which does every instruction from the globals. The ROM's
-wait for a key (the loop the BASIC prompt spends its time in) is run in bulk up to the next event of the VIA, which leaves the machine exactly as the rounds would have.
-Measured on one machine, in the native interpreter, against the same code before (the same program, run alternately): a BASIC loop of arithmetic is 1.7 times faster
-(about 11 million cycles a second, eleven times the Atmos's clock), the typing session and the tape loading about 2 to 2.5 times, and the whole benchmark 2.1 times.
+The machine is run by `cpuRun` (`cpu6502.ol`, whose header says how it is written) and `machineRun` (`machine.ol`). Two waits are not run round by round but up to the next
+event of the VIA or of the drive, which leaves the machine exactly as the rounds would have: the ROM's wait for a key (the loop the BASIC prompt spends its time in), and the wait of a game
+for its interrupt, a load of the zero page and a branch back to it. The picture draws again only the lines made from what was written (`ulaWrite`).
 
-Both shortcuts have to leave no trace: `fastPaths` false (which also turns `fastCpu` off) runs every instruction by `execute`, and `oric_test.ol` runs the same session both ways
-(boot, typing during the wait, a BASIC program) and compares the cycle, the registers, the memory, the screen and the frame count; `cpu6502_test.ol` runs the 1,952 cases
-of the independent set through both, then 6,720 random states (operands at the edges: zero, the sign, equal operands, decimal mode) through both and compares everything.
+The shortcuts have to leave no trace: `fastCpu` false runs every instruction by `execute` and skips no wait, and `oric_test.ol` runs the same sessions both ways and compares the
+cycle, the registers, the memory, the screen and the frame count; `cpu6502_test.ol` runs the 1,952 cases of the independent set through both, then 6,720 random states (operands at
+the edges: zero, the sign, equal operands, decimal mode) through both and compares everything.
 
 ## What is verified, and what is not
 
@@ -104,8 +89,6 @@ A case is the registers and memory touched before and after and the number of cy
 and zero page wrap all turn up. The same core passed 400 cases per opcode (97,600) and Klaus Dormann's functional test
 (64 KB, 96 million cycles; not kept here). What it does not check: the dummy reads and writes of the bus, which the cases list cycle by cycle and this
 core does not make (a dummy read of a VIA register could clear a flag on a real machine; nothing here was checked for it), the interrupt timing to the cycle, and the halting opcodes. The interrupts, BRK, the reset and the halts have hand-made tests.
-Writing the decode table, the cases found a wrong addressing mode for JSR, a wrong cycle table for BRK and the stack operations, and a `0 and`
-(zero is false in Ollin) that made SHY write to a wrong address.
 
 **The memory and the ROM.** The ROM boots to the Atmos screen ("ORIC EXTENDED BASIC V1.1", "37631 BYTES FREE", "Ready"): the text of the real ROM comes out
 right, which shows the processor, the VIA's timer interrupt, the keyboard scan and the memory fit together. `oric_test.ol` types BASIC into it (a
@@ -127,7 +110,7 @@ timing of an attribute inside a line, and the colours (pure 0/1 levels of red, g
 the visible area of the ULA's 50 Hz frame, without borders. A frame is 20,000 cycles, which this emulation counts and does not time to the line.
 
 **The tape** is checked end to end, in both directions: a typed program is saved, forgotten by `NEW`, loaded back by name and run; the file the ROM writes is the length its header says, and holds the program's bytes as the BASIC keeps them. Reading: each of the three tapes is loaded with `CLOAD""` in `oric_test.ol` and does its work (the colour lines, circles in
-the hires memory, a note on the chip). Not checked: the game beyond its entrance hall, its sound by ear, and the pulses of a real cassette (there are none here).
+the hires memory, a note on the chip). Not checked: any game to its end, their sound by ear, and the pulses of a real cassette (there are none here).
 
 `cpu6502_test.ol`, `disk_test.ol`, `ula_test.ol`, `keys_test.ol`, `oric_test.ol`, `../lib/via6522_test.ol` and `../lib/psg_test.ol` check that the code does what
 those beliefs say. They cannot tell a wrong belief: an error of understanding sits in the code and in the test alike.

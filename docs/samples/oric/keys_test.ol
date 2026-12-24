@@ -4,11 +4,6 @@
 import "keys.ol"
 import "../lib/emu_testlib.ol"
 
-func down(name)
-    var key = KEY_AT[name]
-    return (keyRows[key[1] + 1] & (1 << key[2])) <> 0
-end
-
 ## Runs the queue of typed characters and records, one string per character, the keys that were down at its peak.
 func pressedWhileTyping(text)
     keysReset()
@@ -20,7 +15,7 @@ func pressedWhileTyping(text)
         keysTick()
         var now = ""
         for name in ["a", "1", "space", "return", "shift", "-", "'", "7"] do
-            if down(name) then
+            if keyDown(name) then
                 now += name + "+"
             end
         end
@@ -77,9 +72,9 @@ typeText("a")
 for i = 1, 30 do
     keysTick()
 end
-check("the key is still down after the character is typed", down("a"), true)
+check("the key is still down after the character is typed", keyDown("a"), true)
 setKey(a[1], a[2], false)
-check("and up when the host lets go", down("a"), false)
+check("and up when the host lets go", keyDown("a"), false)
 
 ## What the host holds. A key that makes text is left to the typed character, so a real keystroke is pressed once, not twice.
 var held = {}
@@ -93,19 +88,19 @@ func hold(names)
     keysTick()
 end
 hold(["8"])
-check("a digit held on the host is not pressed: its character is typed", down("8"), false)
+check("a digit held on the host is not pressed: its character is typed", keyDown("8"), false)
 hold(["space"])
-check("the space bar is: it is the fire of the games", down("space"), true)
+check("the space bar is: it is the fire of the games", keyDown("space"), true)
 hostType(" ")
 check("and the character it makes is not typed as well", keysBusy(), false)
 typeText("a")
 keysTick()
-check("another character ends it", down("space"), false)
+check("another character ends it", keyDown("space"), false)
 while keysBusy() do
     keysTick()
 end
 keysTick()
-check("and it does not come back until it is let go", down("space"), false)
+check("and it does not come back until it is let go", keyDown("space"), false)
 held = {}
 keysTick()
 hostType(" ")
@@ -113,23 +108,23 @@ check("a space the host does not hold (a phone's keyboard) is typed", keysBusy()
 keysReset()
 held = {ctrl: true, space: true}
 keysTick()
-check("CTRL goes with the space bar", down("ctrl") and down("space"), true)
+check("CTRL goes with the space bar", keyDown("ctrl") and keyDown("space"), true)
 hold(["shift", "8"])
-check("nor is the shift held with it", down("shift"), false)
+check("nor is the shift held with it", keyDown("shift"), false)
 hold(["shift"])
-check("a shift alone is not pressed", down("shift"), false)
+check("a shift alone is not pressed", keyDown("shift"), false)
 hold(["shift", "left"])
-check("a shift held with an arrow is", down("shift") and down("left"), true)
+check("a shift held with an arrow is", keyDown("shift") and keyDown("left"), true)
 hold(["ctrl", "c"])
-check("with CTRL down, a letter held on the host is pressed", down("c"), true)
-check("and CTRL with it", down("ctrl"), true)
+check("with CTRL down, a letter held on the host is pressed", keyDown("c"), true)
+check("and CTRL with it", keyDown("ctrl"), true)
 hold(["ctrl"])
-check("a CTRL alone is not pressed", down("ctrl"), false)
+check("a CTRL alone is not pressed", keyDown("ctrl"), false)
 hold(["ctrl", "alt", "2"])
-check("AltGr (CTRL and ALT) makes a character, not a CTRL combination", down("ctrl") or down("alt") or down("2"), false)
+check("AltGr (CTRL and ALT) makes a character, not a CTRL combination", keyDown("ctrl") or keyDown("alt") or keyDown("2"), false)
 for name in ["return", "left", "escape", "backspace", "up"] do
     hold([name])
-    check("{name} follows the host", down(name), true)
+    check("{name} follows the host", keyDown(name), true)
 end
 
 ## The shift of the host does not change the character that is typed: on a keyboard where a digit is typed with shift, the Oric still gets the
@@ -145,7 +140,7 @@ held["return"] = true
 var order = []
 for i = 1, 30 do
     keysTick()
-    var now = (down("a") and "a" or "") + (down("return") and "return" or "")
+    var now = (keyDown("a") and "a" or "") + (keyDown("return") and "return" or "")
     if now <> "" and (#order == 0 or order[#order] <> now) then
         order.push(now)
     end
@@ -155,7 +150,7 @@ held["return"] = false
 for i = 1, 10 do
     keysTick()
 end
-check("and is let go with the host's", down("return"), false)
+check("and is let go with the host's", keyDown("return"), false)
 held = {}
 
 ## CTRL+T, which switches the CAPS lock of the machine: both keys go down together, then up.
@@ -164,7 +159,7 @@ toggleCaps()
 var seenBoth = false
 for i = 1, 20 do
     keysTick()
-    if down("ctrl") and (keyRows[2] & 2) <> 0 then
+    if keyDown("ctrl") and (keyRows[2] & 2) <> 0 then
         seenBoth = true
     end
 end

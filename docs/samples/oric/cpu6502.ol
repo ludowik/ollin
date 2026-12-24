@@ -27,10 +27,9 @@ global fC = 0
 
 global irqLine = false        ## the lines the outside world raises and lowers: IRQ is level, NMI an edge taken once
 global nmiPending = false
-global instrPC = 0            ## where the instruction being run began, for the error messages
 global extraDue = NEVER         ## the time of the next event of what the machine has beside the VIA, which `cpuRun` watches too
 global watchPc = -1           ## an address at which `cpuRun` hands back control, for a machine that does something of its own when the program gets there (-1: none)
-global fastCpu = true         ## false makes `cpuRun` hand every instruction to `execute`, which does them all from the globals: the tests compare the two
+global fastCpu = true         ## false makes `cpuRun` hand every instruction to `execute`, which does them all from the globals, and the machine skip no wait: the tests compare the two
 global trapHook = nil         ## function(address) -> cycles, or nil when the halting opcode there is not its own: called when one is run (see execute)
 
 ## Addressing modes.
@@ -187,7 +186,7 @@ func decode(op)
             return Op.NOP, Mode.IMP, Cls.OTHER
         end
         var o = GROUP2[aaa + 1]
-        var mode = [Mode.IMM, Mode.ZP, Mode.ACC, Mode.ABS, Mode.IMP, Mode.ZPX, Mode.IMP, Mode.ABX][bbb + 1]
+        var mode = MODES1[bbb + 1]
         if bbb == 5 and (aaa == 4 or aaa == 5) then
             mode = Mode.ZPY
         end
@@ -241,7 +240,7 @@ func decode(op)
         return [Op.ANC, Op.ANC, Op.ALR, Op.ARR, Op.XAA, Op.LXA, Op.AXS, Op.SBC][aaa + 1], Mode.IMM, Cls.READ
     end
     var o = GROUP3[aaa + 1]
-    var mode = [Mode.IZX, Mode.ZP, Mode.IMM, Mode.ABS, Mode.IZY, Mode.ZPX, Mode.ABY, Mode.ABX][bbb + 1]
+    var mode = MODES1[bbb + 1]
     if o == Op.SAX then
         if bbb == 4 then
             return Op.SHA, Mode.IZY, Cls.STORE
@@ -324,7 +323,7 @@ for op = 0, 255 do
     decoded[op + 1] = word
 end
 
-## ── Registers and flags ──────────────────────────────────────────────────────────────────────────────────────────────────────
+## Registers and flags
 
 func cpuReset()
     regA = 0
@@ -342,7 +341,7 @@ func cpuReset()
     regPC = read16(0xFFFC)
 end
 
-## ── The state, for a snapshot of the machine ─────────────────────────────────────────────────────────────────────────────────
+## The state, for a snapshot of the machine
 
 ## The processor as it is: its registers, its flags and the lines it is waiting on.
 func cpuState()
@@ -400,7 +399,7 @@ func setNZ(v)
     fZ = v == 0 and 1 or 0
 end
 
-## ── Arithmetic ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## Arithmetic
 
 func adc(m)
     var a = regA
@@ -484,7 +483,7 @@ func ror(v)
     return r
 end
 
-## ── An instruction ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+## An instruction
 
 ## What the processor does for an IRQ, an NMI or a BRK: pushes the return address and the flags (B as given), masks IRQ and takes the vector.
 func interrupt(vector, returnTo, b)
@@ -517,7 +516,6 @@ const MAGIC = 0xEE
 
 func execute()
     var pc = regPC
-    instrPC = pc
     var op = mem[pc + 1]
     pc = (pc + 1) & 0xFFFF
     var word = decoded[op + 1]
@@ -850,16 +848,27 @@ func execute()
     case Op.JAM
         ## A halting opcode stops a real processor. A machine may plant one at an address to stand for a routine it does itself (the tape's):
         ## `trapHook` is then called with the address, does the work, sets the PC and returns the cycles; nil says it is not its own.
+        var at = (regPC - 1) & 0xFFFF
         var taken = nil
         if trapHook <> nil then
-            taken = trapHook(instrPC)
+            taken = trapHook(at)
         end
         if taken == nil then
-            throw "illegal opcode {op:02X} at {instrPC:04X}"
+            throw "illegal opcode {op:02X} at {at:04X}"
         end
         cycles = taken
     end
     return cycles
+end
+
+## A program that waits for its interrupt goes round `LDA zp` and a branch back to it: when a load leaves N and Z as they were, so does every one
+## until something else happens. The cycles of the rounds that end before `room` cycles, of `round` each; 0 when this is not a wait. One load at least is left to do, which sets A.
+func waitRounds(cell, round, room, n, z)
+    var m = mem[cell + 1]
+    if n <> m >> 7 or z <> zeroFlag[m + 1] or room <= round then
+        return 0
+    end
+    return (room - 1) // round * round
 end
 
 ## Runs instructions, at least one, until the clock `totalCycles` reaches `bound` or the next event of the VIA or of the drive, until an interrupt can be taken, or until the PC is
@@ -901,10 +910,9 @@ func cpuRun(bound)
     var zF = fZ
     var cF = fC
     var t = totalCycles
-    var irq = false
-    var nmi = false
     var watch = watchPc
     var stop = -1
+    var reads = READS
     var gate = 0
     if fastCpu then
         gate = dF == 1 and FASTBIN or FAST
@@ -988,7 +996,7 @@ func cpuRun(bound)
                 cycles += 1
             end
             var m = 0
-            if (word & READS) <> 0 then
+            if (word & reads) <> 0 then
                 if kinds[(ea >> s8) + 1] == kindIo then
                     totalCycles = t
                     m = ioRead(ea)
@@ -1130,11 +1138,17 @@ func cpuRun(bound)
                         off -= 0x100
                     end
                     var target = (pc + off) & m16
+                    if target == watch then
+                        stop = -1
+                    end
                     cycles += 1
                     if (target & mHi) <> (pc & mHi) then
                         cycles += 1
                     end
                     pc = target
+                    if off == -4 and ram[pc + 1] == 0xA5 then
+                        cycles += waitRounds(ram[((pc + 1) & m16) + 1], cycles + 3, stop - t - cycles, nF, zF)
+                    end
                 end
             case Op.JMP
                 pc = ea
@@ -1216,10 +1230,8 @@ func cpuRun(bound)
             end
         end
         t += cycles
-        if t >= stop or pc == watch then
+        if t >= stop then
             if stop < 0 then
-                irq = irqLine
-                nmi = nmiPending
                 stop = bound
                 if viaDue < stop then
                     stop = viaDue
@@ -1227,7 +1239,7 @@ func cpuRun(bound)
                 if extraDue < stop then
                     stop = extraDue
                 end
-                if nmi or (irq and iF == 0) then
+                if nmiPending or (irqLine and iF == 0) then
                     stop = 0
                 end
                 if t < stop and pc <> watch then

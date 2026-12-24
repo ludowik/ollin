@@ -102,10 +102,7 @@ check("and a screen that is not one tile", tiles.len() > 5, true)
 ## ── The two ways of running agree ────────────────────────────────────────────────────────────────────────────────────────────
 ## Plain instructions in bursts and a halt gone through at once, against one instruction at a time: the video RAM, the registers and the clock must be the same.
 func fingerprint()
-    var h = 0
-    for i = 1, VDP_RAM_SIZE do
-        h = (h * 31 + vdpRam[i]) & 0xFFFFFFF
-    end
+    var h = hashOf(vdpRam, 1, VDP_RAM_SIZE)
     return "{totalCycles}:{regPC}:{frameCount}:{vdpReg.join(",")}:{h}:{rg.join(",")}"
 end
 

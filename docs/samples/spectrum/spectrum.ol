@@ -25,7 +25,7 @@ end
 
 ## Starts the entry `i` of the menu from power-on: a .sna file is a snapshot, any other a tape.
 func startProgram(i)
-    try
+    startGuarded(func()
         var file_name = entries[i][2]
         var tape = nil
         var snapshot = nil
@@ -37,13 +37,9 @@ func startProgram(i)
         powerOn(romBytes, tape, snapshot)
         plainArrows = file_name <> ""
         quickOpen(file_name == "" and "basic" or file_name)
-        inMenu = false
         capsLatched = false
         symLatched = false
-    catch e
-        problem = e
-    end
-    changedAt = elapsedTime
+    end)
 end
 
 func setup()
@@ -176,12 +172,7 @@ end
 
 func draw()
     gfx.clear(Color(0.12))
-    if problem <> nil then
-        drawProblem("OLLIN SPECTRUM")
-        return
-    end
-    if inMenu then
-        drawMenu("OLLIN SPECTRUM")
+    if drawFront("OLLIN SPECTRUM") then
         return
     end
     renderPicture()
@@ -205,18 +196,8 @@ end
 ## A press on the machine's screen: a key holds its key while it is down (with the shifts that were touched first), the shifts latch, the buttons act; anything else
 ## raises the system keyboard.
 func press(id, x, y)
-    if menuTap(x, y) then
-        return
-    end
-    if hideKeysAt(x, y) then
-        hideKeysToggle()
-        return
-    end
-    var hit = keysOut() and keyAt(KEYS, BUTTONS, x, y) or nil
+    var hit = keyPressed(x, y, func(px, py) return keyAt(KEYS, BUTTONS, px, py) end)
     if hit == nil then
-        if keyboard.show then
-            keyboard.show()
-        end
         return
     end
     var k = hit[2]

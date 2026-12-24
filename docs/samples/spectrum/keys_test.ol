@@ -6,12 +6,6 @@ import "machine.ol"
 import "keys.ol"
 import "../lib/emu_testlib.ol"
 
-## Whether the key of that name is down on the matrix.
-func down(name)
-    var key = KEY_AT[name]
-    return (keyRows[key[1] + 1] & (1 << key[2])) <> 0
-end
-
 ## The queue as text: "row,column" for a key, with "c" when CAPS SHIFT goes with it and "s" when SYMBOL SHIFT does.
 func queued()
     var parts = []
@@ -75,43 +69,43 @@ hostDown = func(name) return held[name] == true end
 keysReset()
 held["o"] = true
 keysTick()
-check("a held key goes down on the matrix", down("o"), true)
+check("a held key goes down on the matrix", keyDown("o"), true)
 held["o"] = false
 keysTick()
-check("and up with the host's", down("o"), false)
+check("and up with the host's", keyDown("o"), false)
 held["left"] = true
 keysTick()
-check("the left arrow is CAPS SHIFT and 5", down("shift") and down("5"), true)
+check("the left arrow is CAPS SHIFT and 5", keyDown("shift") and keyDown("5"), true)
 held["left"] = false
 keysTick()
 plainArrows = true
 held["left"] = true
 keysTick()
-check("for a game the left arrow is the key 5 alone: CAPS SHIFT with it is a key of the bottom row, a jump", down("5") and not down("shift"), true)
+check("for a game the left arrow is the key 5 alone: CAPS SHIFT with it is a key of the bottom row, a jump", keyDown("5") and not keyDown("shift"), true)
 held["left"] = false
 keysTick()
 plainArrows = false
 held["escape"] = true
 keysTick()
-check("escape is BREAK: CAPS SHIFT and space", down("shift") and down("space"), true)
+check("escape is BREAK: CAPS SHIFT and space", keyDown("shift") and keyDown("space"), true)
 held["escape"] = false
 keysTick()
-check("and everything is up again", down("shift") or down("space") or down("5"), false)
+check("and everything is up again", keyDown("shift") or keyDown("space") or keyDown("5"), false)
 held["shift"] = true
 keysTick()
-check("the host's shift alone is not CAPS SHIFT: it may belong to a character", down("shift"), false)
+check("the host's shift alone is not CAPS SHIFT: it may belong to a character", keyDown("shift"), false)
 held["a"] = true
 keysTick()
-check("with a letter it is", down("shift") and down("a"), true)
+check("with a letter it is", keyDown("shift") and keyDown("a"), true)
 held["a"] = false
 held["shift"] = false
 keysTick()
 held["ctrl"] = true
 keysTick()
-check("ctrl is SYMBOL SHIFT", down("symbol"), true)
+check("ctrl is SYMBOL SHIFT", keyDown("symbol"), true)
 held["ctrl"] = false
 keysTick()
-check("and lets go", down("symbol"), false)
+check("and lets go", keyDown("symbol"), false)
 
 ## ── Characters typed on the host ─────────────────────────────────────────────────────────────────────────────────────────────
 keysReset()
@@ -129,7 +123,7 @@ keysReset()
 typeText("a")
 held["return"] = true
 keysTick()
-check("a held ENTER takes its turn behind the characters already waiting: the first of them is down, ENTER is not", down("a") and not down("return"), true)
+check("a held ENTER takes its turn behind the characters already waiting: the first of them is down, ENTER is not", keyDown("a") and not keyDown("return"), true)
 check("and is queued after them", queued(), "6,0")
 held["return"] = false
 keysReset()

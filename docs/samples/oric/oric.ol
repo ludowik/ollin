@@ -25,23 +25,10 @@ end
 
 ## Starts the entry `i` of the menu from power-on.
 func startProgram(i)
-    try
-        var tape = nil
-        if entries[i][4] <> nil then
-            tape = savedTape(entries[i][4])
-            if tape == nil then
-                throw "the program {entries[i][4]} cannot be read"
-            end
-        elseif entries[i][2] <> "" then
-            tape = file.read(entries[i][2])
-        end
-        powerOn(romBytes, tape, entries[i][2])
+    startGuarded(func()
+        powerOn(romBytes, entryBytes(entries[i]), entries[i][2])
         quickOpen(entries[i][1])
-        inMenu = false
-    catch e
-        problem = e
-    end
-    changedAt = elapsedTime
+    end)
 end
 
 ## A CSAVE of the machine is complete: the program is kept, and the menu lists it from now on. A failure to keep it (a full storage) is told, not fatal.
@@ -55,14 +42,9 @@ func programSaved(name, bytes)
     end
 end
 
-## The program has written on its disk: what it wrote is kept, and put back the next time the disk is started.
-func diskSaved(name, written)
-    try
-        saveDisk(name, written)
-        showNotice("game saved")
-    catch e
-        showNotice("could not keep the saved game")
-    end
+## The program has written on its disk (session.ol).
+func diskSaved(ok)
+    showNotice(ok and "game saved" or "could not keep the saved game")
 end
 
 func setup()
@@ -76,7 +58,6 @@ func setup()
     snapshotOutdated = savedSinceQuick
     diskKept = diskSaved
     entries = menuEntries()
-    tapeLibrary = savedTape
     tapeWritten = programSaved
     machineReset()
     audioOut = sound.stream(psgRate)
@@ -93,7 +74,7 @@ func update()
     runMachine(frameBudget(MAX_CYCLES_PER_FRAME))
 end
 
-## ── The picture ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## The picture
 
 func paintLine(x, y, w, h, colour)
     gfx.fill(COLORS[colour + 1])
@@ -110,39 +91,28 @@ func stripHeight()
     return math.clamp(SIZE * 0.1, 40, 56)
 end
 
-## The rectangle of button `n` of row `row` (1 or 2): the row shares the width.
-func buttonRect(row, n)
-    var left = safeLeft()
-    var cell = (W - left - safeRight()) / #ROWS[row]
+## The rectangles of the buttons of row `row` (1 or 2), which share the width.
+func stripRow(row)
     var h = stripHeight()
-    return left + (n - 1) * cell + 2, visibleH() - (3 - row) * h - 4, cell - 4, h - 4
+    return rowOf(safeLeft() + 2, visibleH() - (3 - row) * h - 4, W - safeLeft() - safeRight() - 4, h - 4, #ROWS[row], 4)
 end
 
 func buttonAt(x, y)
-    if keyboardUp() or keysCollapsed() then
-        return nil
-    end
     for row = 1, 2 do
-        for n = 1, #ROWS[row] do
-            if inRect(x, y, rectOf(buttonRect(row, n))) then
-                return ROWS[row][n]
-            end
+        var n = rectIndexAt(stripRow(row), x, y)
+        if n <> nil then
+            return ROWS[row][n]
         end
     end
     return nil
 end
 
 func drawStrip()
+    var held = holding.values()
     for row = 1, 2 do
-        for n = 1, #ROWS[row] do
-            var bx, by, bw, bh = buttonRect(row, n)
-            var down = ROWS[row][n][2] <> "" and holding.values().has(ROWS[row][n][2])
-            gfx.strokeSize(1)
-            gfx.fill(down and Color(0.3) or Color(0.1))
-            gfx.stroke(Color(0.5))
-            gfx.rect(bx, by, bw, bh, 8)
-            gfx.noStroke()
-            label(ROWS[row][n][1], bx + bw / 2, by + bh / 2, 15, Color(0.85), "center")
+        for n, r in stripRow(row) do
+            var key = ROWS[row][n]
+            drawTouchKey(r.x, r.y, r.w, r.h, key[1], "", "", key[2] <> "" and held.has(key[2]), nil)
         end
     end
 end
@@ -158,18 +128,7 @@ end
 
 func draw()
     gfx.clear(palette.BLACK)
-    if problem <> nil then
-        drawProblem("OLLIN ORIC")
-        return
-    end
-    if inMenu then
-        var hint = nil
-        if entries[choice][4] <> nil then
-            hint = "delete forgets the saved program"
-        elseif diskWritten(entries[choice][2]) then
-            hint = "delete forgets what the game has saved"
-        end
-        drawMenu("OLLIN ORIC", hint)
+    if drawFront("OLLIN ORIC", inMenu and entryHint(entries[choice]) or nil) then
         return
     end
     if ulaDirty() then
@@ -181,32 +140,20 @@ func draw()
     var x, y, w, h = pictureRect()
     image.draw(vidImage, x, y, w, h)
     drawOverPicture(y)
-    if touchSeen and not keyboardUp() then
-        drawHideKeys()
-        if not keysCollapsed() then
-            drawStrip()
-        end
+    drawHideKeys()
+    if keysOut() then
+        drawStrip()
     else
         drawHelp("type on the keyboard; F2 is the caps lock; F8 and F9 keep and go back to a snapshot; tab is the program menu")
     end
 end
 
-## ── The inputs ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## The inputs
 
 ## A press on the machine's screen: a button of the strip holds its key while it is down, the others act; anything else raises the system keyboard.
 func press(id, x, y)
-    if menuTap(x, y) then
-        return
-    end
-    if hideKeysAt(x, y) then
-        hideKeysToggle()
-        return
-    end
-    var b = touchSeen and buttonAt(x, y) or nil
+    var b = keyPressed(x, y, buttonAt)
     if b == nil then
-        if keyboard.show then
-            keyboard.show()
-        end
         return
     end
     if b[1] == "KBD" then
@@ -231,13 +178,9 @@ end
 
 func keyboard.pressed(key)
     if choosing() and (key == "delete" or key == "backspace") then
-        if entries[choice][4] <> nil then
-            forgetTape(entries[choice][4])
-            entries = menuEntries()
-            choice = math.min(choice, #entries)
-        else
-            forgetDisk(entries[choice][2])
-        end
+        forgetEntry(entries[choice])
+        entries = menuEntries()
+        choice = math.min(choice, #entries)
     elseif not menuKey(key, ["tab"]) then
         if key == "f2" then
             toggleCaps()

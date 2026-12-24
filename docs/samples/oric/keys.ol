@@ -52,8 +52,7 @@ keyTable = KEY_AT
 
 ## Whether the Oric's CAPS lock is on: "CAPS" is written at the end of the first row of its screen.
 func capsOn()
-    var at = TEXT_SCREEN + 36 + 1
-    return mem[at] == 0x43 and mem[at + 1] == 0x41 and mem[at + 2] == 0x50 and mem[at + 3] == 0x53
+    return memHolds(TEXT_SCREEN + 36, [0x43, 0x41, 0x50, 0x53])
 end
 
 ## Switches the CAPS lock, as the machine does for CTRL+T, once the characters already typed are through.
@@ -69,19 +68,10 @@ func typeText(text)
     for i = 1, n do
         var ch = text.substr(i, 1)
         var capital = ch <> ch.lower()
-        var shift = false
-        if ch == " " then
-            ch = "space"
-        elseif ch == NEWLINE then
-            ch = "return"
-        end
-        if SHIFTED[ch] <> nil then
-            ch = SHIFTED[ch]
-            shift = true
-        end
-        var key = KEY_AT[ch.lower()]
-        if key <> nil then
-            typedQueue.push([key[1], key[2], shift, false, capital])
+        var made = keyOfChar(ch, SHIFTED)
+        if made <> nil then
+            var key = KEY_AT[made[1]]
+            typedQueue.push([key[1], key[2], made[2], false, capital])
         end
     end
 end

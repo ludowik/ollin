@@ -100,14 +100,9 @@ end
 
 ## Queues the key that makes the character `ch`, with the shift it needs; a character the Spectrum cannot make is dropped.
 func typeChar(ch)
-    if ch == " " then
-        pushKey("space", false, false)
-    elseif ch == NEWLINE then
-        pushKey("return", false, false)
-    elseif SHIFTED[ch] <> nil then
-        pushKey(SHIFTED[ch], false, true)
-    elseif KEY_AT[ch.lower()] <> nil then
-        pushKey(ch.lower(), ch <> ch.lower(), false)
+    var made = keyOfChar(ch, SHIFTED)
+    if made <> nil then
+        pushKey(made[1], ch <> ch.lower(), made[2])
     end
 end
 

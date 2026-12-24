@@ -111,6 +111,26 @@ func pulseTick(press)
     end
 end
 
+## Whether the key of that name is down on the matrix.
+func keyDown(name)
+    var key = keyTable[name]
+    return (keyRows[key[1] + 1] & (1 << key[2])) <> 0
+end
+
+## The character `ch` as [name of its key, whether it needs the shift], from the machine's table `shifted` (character -> key); nil when the machine cannot make it.
+func keyOfChar(ch, shifted)
+    if ch == " " then
+        return ["space", false]
+    elseif ch == NEWLINE then
+        return ["return", false]
+    elseif shifted[ch] <> nil then
+        return [shifted[ch], true]
+    elseif keyTable[ch.lower()] <> nil then
+        return [ch.lower(), false]
+    end
+    return nil
+end
+
 func keysResetState()
     typedQueue = []
     pulse = nil

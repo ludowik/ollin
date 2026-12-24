@@ -94,7 +94,7 @@ check("the image is known", isDisk(disk), true)
 powerOn(TEST_ROM, disk)
 check("the drive takes it", [diskSides, diskTracks].join(","), "2,3")
 
-## ── The head ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## The head
 seek(2)
 check("a seek moves the head", fdHead, 2)
 check("the track register follows it", ioRead(0x0311), 2)
@@ -119,7 +119,7 @@ command(0x08)
 waitFor(ended)
 check("a restore goes back to track 0", [fdHead, fdTrack].join(","), "0,0")
 
-## ── Reading ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## Reading
 func expected(track, side, sector)
     var b = []
     for i = 0, 255 do
@@ -155,7 +155,7 @@ command(0xC0)
 var id = takeAll()
 check("the address of a sector has six bytes, the track first", [#id, id[1], id[2], id[4]].join(","), "6,1,0,1")
 
-## ── Writing ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## Writing
 func writeSector(number)
     ioWrite(0x0312, number)
     command(0xA8)
@@ -177,11 +177,10 @@ ioWrite(0x0312, 3)
 command(0x88)
 check("and the next sector is as it was", takeAll().join(","), expected(1, 0, 3))
 
-## ── What was written is kept ────────────────────────────────────────────────────────────────────────────────────────────────
+## What was written is kept
 var kept = nil
-diskKept = func(name, w)
-    kept = w
-    saveDisk(name, w)
+diskKept = func(ok)
+    kept = savedDisk("test")
 end
 diskName = "test"
 writeSector(2)
@@ -221,7 +220,7 @@ check("and it can be forgotten", [savedDisk("test") == nil, diskWritten("test")]
 diskKept = nil
 powerOn(TEST_ROM, disk)
 
-## ── The interrupt ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+## The interrupt
 command(0x88)
 command(0xD0)
 check("a command can be stopped without a word", [fdOp == "", ended()].join(","), "true,false")
@@ -246,7 +245,7 @@ command(0x08)
 machineRun(200)
 check("and it is not raised when it is not asked for", irqLine, false)
 
-## ── The RAM under the ROM ───────────────────────────────────────────────────────────────────────────────────────────────────
+## The RAM under the ROM
 var romByte = read8(0xC000)
 var romTop = read8(0xFFFC)
 write8(0xC000, romByte ^ 0xFF)
@@ -255,14 +254,16 @@ ioWrite(0x0314, 0x84)
 write8(0xC000, 0x5A)
 write8(0xFFFC, 0xA5)
 check("the RAM is", [read8(0xC000), read8(0xFFFC)].join(","), "90,165")
+check("with the RAM there, the wait for a key of the ROM is not looked for", watchPc, -1)
 ioWrite(0x0314, 0x86)
+check("it is again with the ROM", watchPc, KEY_WAIT_PC)
 check("the ROM comes back", [read8(0xC000), read8(0xFFFC)].join(","), "{romByte},{romTop}")
 ioWrite(0x0314, 0x04)
 check("the drive's ROM covers the upper half only", [read8(0xC000), read16(0xFFFC)].join(","), "90,{0xEB7E}")
 ioWrite(0x0314, 0x84)
 check("and the RAM is found as it was left", [read8(0xC000), read8(0xFFFC)].join(","), "90,165")
 
-## ── A disk that starts ──────────────────────────────────────────────────────────────────────────────────────────────────────
+## A disk that starts
 ## It counts its starts at 9FFF, keeps what it finds in the variables of the drive, writes over them, and restarts the machine through the ROM of the drive the first time.
 const STARTS = 0x9FFF
 var program = [
@@ -293,7 +294,7 @@ mem[0x9002] = 0xEE
 check("it starts again through the ROM of the drive, and the memory of the program is kept", runUntilStarts(2), true)
 check("the variables of the drive are made again", [mem[0x9001], mem[0x9002], mem[0x9003]].join(","), "0,1,0")
 
-## ── A snapshot ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## A snapshot
 quickOpen("disk test")
 ioWrite(0x0314, 0x84)
 write8(0xD000, 0x11)
@@ -344,7 +345,7 @@ check("a tape afterwards finds no drive", ioRead(0x0311), 0xFF)
 quickSave()
 check("nor has its snapshot", [quick.machine.disk == nil, quickValid(quick), savedSinceQuick()].join(","), "true,true,false")
 check("and the ROM in its place", [basicShown(), read8(0xC000)].join(","), "true,{romByte}")
-## ── The disks of the menu start ─────────────────────────────────────────────────────────────────────────────────────────────
+## The disks of the menu start
 const START_IMAGES = 400
 for entry in PROGRAMS do
     if entry[2].endsWith(".dsk") then

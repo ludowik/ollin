@@ -17,6 +17,7 @@
 
 import "bus.ol"
 import "../lib/bitruns.ol"
+import "../lib/textscreen.ol"
 
 const SCREEN_W = 240
 const SCREEN_H = 224
@@ -34,7 +35,13 @@ global vidFrames = 0
 global vidDirty = [true].repeat(SCREEN_H)       ## line y + 1 must be drawn again
 global vidModeOut = [2].repeat(SCREEN_H)        ## the mode in force after line y + 1
 global vidFlash = [false].repeat(SCREEN_H)      ## line y + 1 has flashing text
-global vidFlashPhase = 0
+global vidUses = [0].repeat(SCREEN_H)           ## what line y + 1 was made from when it was last drawn, bits of USES_
+global vidSetsWritten = 0                       ## the character sets written since the last picture, the same bits
+
+const USES_STD = 1              ## the characters at CHARSET_STD
+const USES_HIRES_SET = 2        ## the characters at CHARSET_HIRES
+const USES_TEXT = USES_STD | USES_HIRES_SET
+const USES_BITMAP = 4
 
 ## For each value of the 6 pixels of a cell, the runs of ink: x1, w1, x2, w2... (0-based, from the left).
 const RUNS = bitRuns(6)
@@ -54,39 +61,61 @@ func ulaRedrawAll()
     end
 end
 
-func ulaReset()
-    vidFrames = 0
-    vidFlashPhase = 0
+## The picture from nothing, `frames` images after power-on.
+func ulaResume(frames)
+    vidFrames = frames
     ulaRedrawAll()
 end
 
-## A write at `a`, in the RAM the video reads (bus.ol): the lines that show that byte are drawn again. A byte of a character set (or of the
-## hires set under the screens) changes lines everywhere; a byte of the screens changes its own line in hires and its own 8 in text.
+func ulaReset()
+    ulaResume(0)
+end
+
+## A write at `a`, in the RAM the video reads (bus.ol): the lines that show that byte are drawn again. The places overlap (the standard set and the text
+## screen are in the hires bitmap), so what a line was made from says whether the byte is in it. The lines of a character set are looked for once a picture (`markSets`).
 func ulaWrite(a)
-    if a < HIRES_SCREEN or (a >= CHARSET_STD and a < TEXT_SCREEN) then
-        markAll()
+    if a < HIRES_SCREEN then
+        vidSetsWritten = vidSetsWritten | USES_HIRES_SET
         return
     end
+    if a >= CHARSET_STD and a < TEXT_SCREEN then
+        vidSetsWritten = vidSetsWritten | USES_STD
+    end
     if a < HIRES_SCREEN + SCREEN_H_HIRES * 40 then
-        vidDirty[(a - HIRES_SCREEN) // 40 + 1] = true
+        var line = (a - HIRES_SCREEN) // 40 + 1
+        if (vidUses[line] & USES_BITMAP) <> 0 then
+            vidDirty[line] = true
+        end
     end
     if a >= TEXT_SCREEN then
         var row = (a - TEXT_SCREEN) // 40
         if row < 28 then
             var y = row * 8
             for k = 1, 8 do
-                vidDirty[y + k] = true
+                if (vidUses[y + k] & USES_TEXT) <> 0 then
+                    vidDirty[y + k] = true
+                end
             end
         end
     end
 end
 
+func markSets()
+    if vidSetsWritten == 0 then
+        return
+    end
+    for i = 1, SCREEN_H do
+        if (vidUses[i] & vidSetsWritten) <> 0 then
+            vidDirty[i] = true
+        end
+    end
+    vidSetsWritten = 0
+end
+
 ## One frame has gone by (20 ms): the flashing text shows for 16 frames and hides for 16.
 func ulaFrame()
     vidFrames += 1
-    var phase = vidFrames & 0x10
-    if phase <> vidFlashPhase then
-        vidFlashPhase = phase
+    if (vidFrames & 0xF) == 0 then
         for i = 1, SCREEN_H do
             if vidFlash[i] then
                 vidDirty[i] = true
@@ -95,18 +124,22 @@ func ulaFrame()
     end
 end
 
-## Where line y reads its cells and its characters from, in the video mode `mode`: whether it is hires, the address of its first cell and the character set.
+## Where line y reads its cells and its characters from, in the video mode `mode`: whether it is hires, the address of its first cell, the character set and which
+## of USES_ that is.
 func lineSource(y, mode)
     var hires = y < SCREEN_H_HIRES and (mode & 4) <> 0
     var rptr = TEXT_SCREEN + (y >> 3) * 40
-    if hires then
-        rptr = HIRES_SCREEN + y * 40
-    end
+    var uses = USES_STD
     var chBase = CHARSET_STD
     if (mode & 4) <> 0 then
+        uses = USES_HIRES_SET
         chBase = CHARSET_HIRES
     end
-    return hires, rptr, chBase
+    if hires then
+        uses = USES_BITMAP
+        rptr = HIRES_SCREEN + y * 40
+    end
+    return hires, rptr, chBase, uses
 end
 
 ## Draws line y (0-223) with the video mode `mode` it starts in; `paint(x, y, w, h, colour)` draws a rectangle. Returns the mode it ends in.
@@ -114,16 +147,18 @@ func renderLine(y, mode, paint)
     var fg = 7
     var bg = 0
     var alt = 0
-    var blinkMask = 0x3F
     var chline = y & 7
-    var hires, rptr, chBase = lineSource(y, mode)
+    var hires, rptr, chBase, uses = lineSource(y, mode)
+    var usesAll = uses
     var shown = (vidFrames & 0x10) <> 0         ## the flashing text is in its visible half
-    var maskNow = shown and 0x3F or blinkMask
+    var mask = 0x3F
     var flashes = false
-    var bgRuns = []
+    var runStart = 0
+    var runColour = 0
     var fgRuns = []
+    var ram = mem
     for b = 0, CELLS - 1 do
-        var c = mem[rptr + b + 1]
+        var c = ram[rptr + b + 1]
         var x = b * CELL_W
         var inv = (c & 0x80) <> 0
         var data = 0
@@ -134,10 +169,12 @@ func renderLine(y, mode, paint)
                 fg = v
             case 0x08
                 alt = v & 1
-                blinkMask = 0x3F
+                mask = 0x3F
                 if (v & 4) <> 0 then
-                    blinkMask = 0
                     flashes = true
+                    if not shown then
+                        mask = 0
+                    end
                 end
                 chline = y & 7
                 if (v & 2) <> 0 then
@@ -147,13 +184,13 @@ func renderLine(y, mode, paint)
                 bg = v
             else
                 mode = v
-                hires, rptr, chBase = lineSource(y, mode)
+                hires, rptr, chBase, uses = lineSource(y, mode)
+                usesAll = usesAll | uses
             end
-            maskNow = shown and 0x3F or blinkMask
         elseif hires then
-            data = c & maskNow
+            data = c & mask
         else
-            data = mem[chBase + (alt == 1 and 1024 or 0) + (c & 0x7F) * 8 + chline + 1] & maskNow
+            data = ram[chBase + (alt == 1 and 1024 or 0) + (c & 0x7F) * 8 + chline + 1] & mask
         end
         var ink = fg
         var paper = bg
@@ -161,8 +198,13 @@ func renderLine(y, mode, paint)
             ink = fg ~ 7
             paper = bg ~ 7
         end
-        bgRuns.push(x)
-        bgRuns.push(paper)
+        if paper <> runColour then
+            if x > runStart then
+                paint(runStart, y, x - runStart, 1, runColour)
+            end
+            runStart = x
+            runColour = paper
+        end
         if data <> 0 then
             var runs = RUNS[data + 1]
             var i = 1
@@ -174,30 +216,20 @@ func renderLine(y, mode, paint)
             end
         end
     end
-    ## The paper first, merged into runs of one colour, then the ink over it.
-    var runStart = 0
-    var runColour = bgRuns[2]
-    var i = 3
-    while i <= #bgRuns do
-        if bgRuns[i + 1] <> runColour then
-            paint(runStart, y, bgRuns[i] - runStart, 1, runColour)
-            runStart = bgRuns[i]
-            runColour = bgRuns[i + 1]
-        end
-        i += 2
-    end
     paint(runStart, y, SCREEN_W - runStart, 1, runColour)
-    i = 1
+    var i = 1
     while i <= #fgRuns do
         paint(fgRuns[i], y, fgRuns[i + 1], 1, fgRuns[i + 2])
         i += 3
     end
     vidFlash[y + 1] = flashes
+    vidUses[y + 1] = usesAll
     return mode
 end
 
 ## Whether any line needs drawing.
 func ulaDirty()
+    markSets()
     return vidDirty.has(true)
 end
 
@@ -205,6 +237,7 @@ end
 ## after it need drawing again, since where they read from depends on it; and a frame that ends in another mode than it started in makes the
 ## next one start from there, so every line is drawn again.
 func ulaRender(paint)
+    markSets()
     var startMode = vidModeOut[SCREEN_H]
     var mode = startMode
     var drawn = 0
@@ -230,26 +263,7 @@ func ulaRender(paint)
     return drawn
 end
 
-## The 27 rows of the text screen as strings of 40 characters: an attribute, or a code that is not ASCII, is a blank.
+## The 27 rows of the text screen as strings of 40 characters.
 func screenRows()
-    var rows = []
-    for r = 0, 26 do
-        var row = ""
-        for c = 0, 39 do
-            var ch = mem[TEXT_SCREEN + r * 40 + c + 1] & 0x7F
-            row += (ch >= 32 and ch < 127) and string.fromCode(ch) or " "
-        end
-        rows.push(row)
-    end
-    return rows
-end
-
-## Whether `text` is on the text screen.
-func onScreen(text)
-    for row in screenRows() do
-        if row.find(text) <> nil then
-            return true
-        end
-    end
-    return false
+    return asciiRows(mem, TEXT_SCREEN + 1, 27, 40, 0x7F)
 end

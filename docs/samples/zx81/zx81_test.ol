@@ -236,13 +236,8 @@ end
 ## and the byte, as running every instruction. The same session (boot, a line of BASIC, a program that runs) is run both ways and everything the machine keeps
 ## is compared: the clock, the registers, the memory, the picture and what is marked changed in it.
 func everything()
-    var h = 0
-    for i = 1, 0x10000 do
-        h = (h * 31 + mem[i]) & 0xFFFFFFF
-    end
-    for i = 1, #shown do
-        h = (h * 31 + shown[i]) & 0xFFFFFFF
-    end
+    var h = hashOf(mem, 1, 0x10000)
+    h = hashOf(shown, 1, #shown, h)
     var parts = [totalCycles, lineT, frameCount, regPC, regSP, regR, regI, regWZ, regQ, iff1, rg[7], rg[8], rg[1], rg[2], rg[3], rg[4], rg[5], rg[6], h]
     return parts.join(" ") + " | " + dirtyLines.join(",") + " | " + shownEnds.join(",") + " | " + curEnds.join(",") + " | " + changing.join(",")
 end

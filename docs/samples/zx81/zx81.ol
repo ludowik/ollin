@@ -57,19 +57,15 @@ end
 
 ## Starts the entry `i` of the menu from power-on.
 func startProgram(i)
-    try
+    startGuarded(func()
         var tape = nil
         if entries[i][2] <> "" then
             tape = file.read(entries[i][2])
         end
         powerOn(romBytes, tape, entries[i][4])
         quickOpen("{entries[i][1]} {ramKb}K")
-        inMenu = false
         shiftLatched = false
-    catch e
-        problem = e
-    end
-    changedAt = elapsedTime
+    end)
 end
 
 func setup()
@@ -191,16 +187,7 @@ end
 
 func draw()
     gfx.clear(Color(0.12))
-    if problem <> nil then
-        drawProblem("OLLIN ZX81")
-        return
-    end
-    if inMenu then
-        var hint = nil
-        if isMemoryEntry(choice) then
-            hint = "return or a touch: the next size; left and right: either way"
-        end
-        drawMenu("OLLIN ZX81", hint)
+    if drawFront("OLLIN ZX81", isMemoryEntry(choice) and "return or a touch: the next size; left and right: either way" or nil) then
         return
     end
     renderPicture()
@@ -220,18 +207,8 @@ end
 ## A press on the machine's screen: a key holds its key while it is down (with SHIFT if that was touched first), SHIFT latches, the buttons act; anything
 ## else raises the system keyboard.
 func press(id, x, y)
-    if menuTap(x, y) then
-        return
-    end
-    if hideKeysAt(x, y) then
-        hideKeysToggle()
-        return
-    end
-    var hit = keysOut() and keyAt(KEYS, BUTTONS, x, y) or nil
+    var hit = keyPressed(x, y, func(px, py) return keyAt(KEYS, BUTTONS, px, py) end)
     if hit == nil then
-        if keyboard.show then
-            keyboard.show()
-        end
         return
     end
     var k = hit[2]

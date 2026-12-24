@@ -75,18 +75,10 @@ end
 
 ## Queues the key that makes the character `ch`, with SHIFT when it needs it; a character the ZX81 cannot make is dropped.
 func typeChar(ch)
-    var shift = false
-    if ch == " " then
-        ch = "space"
-    elseif ch == NEWLINE then
-        ch = "return"
-    elseif SHIFTED[ch] <> nil then
-        ch = SHIFTED[ch]
-        shift = true
-    end
-    var key = KEY_AT[ch.lower()]
-    if key <> nil then
-        typedQueue.push([key[1], key[2], shift])
+    var made = keyOfChar(ch, SHIFTED)
+    if made <> nil then
+        var key = KEY_AT[made[1]]
+        typedQueue.push([key[1], key[2], made[2]])
     end
 end
 

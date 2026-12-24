@@ -63,10 +63,7 @@ check("and not above 100", viaRead(REG_ORB) & 0x20, 0)
 ## general one (fastCpu off): the registers, the clock, the memory, the VIA, the beam and the skipped cycles must be the same, which also
 ## checks the waiting loops it skips and the writes to the VIA it makes.
 func fingerprint()
-    var h = 0
-    for i = 1, 0x10000 do
-        h = (h * 31 + mem[i]) & 0xFFFFFFF
-    end
+    var h = hashOf(mem, 1, 0x10000)
     var lines = 0
     for l in beamLines do
         lines = (lines * 7 + l[1] + l[2] * 3 + l[5] * 5 + l[6]) & 0xFFFFFFF

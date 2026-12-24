@@ -41,25 +41,7 @@ const PROGRAMS = [
 var rom = file.read("../docs/samples/oric/roms/atmos.rom")
 
 func extract()
-    var a = 0x501
-    var bytes = []
-    while true do
-        var link = mem[a + 1] | (mem[a + 2] << 8)
-        if link == 0 then
-            break
-        end
-        for k = a, link - 1 do
-            bytes.push(mem[k + 1])
-        end
-        a = link
-    end
-    bytes.push(0)
-    bytes.push(0)
-    var s = ""
-    for b in bytes do
-        s += "{b:02X}"
-    end
-    return s
+    return bytesToHex(memCopy(0x501, word16(mem, 0x9C + 1) - 0x501))
 end
 for p in PROGRAMS do
     powerOn(rom, nil)

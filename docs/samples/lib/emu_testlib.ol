@@ -8,6 +8,14 @@ func checkHex(name, got, want)
     assert(got == want, "{name}: got 0x{got:X}, expected 0x{want:X}")
 end
 
+## A number that tells the elements `from` to `last` of `list` from others; `h` is that of what comes before them.
+func hashOf(list, from, last, h = 0)
+    for i = from, last do
+        h = (h * 31 + list[i]) & 0xFFFFFFF
+    end
+    return h
+end
+
 ## Two numbers are the same to a millionth: the levels of a sound, the output of a filter.
 func near(a, b)
     return math.abs(a - b) < 0.000001

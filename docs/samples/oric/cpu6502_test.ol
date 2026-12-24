@@ -10,7 +10,7 @@ import "cpu6502.ol"
 
 import "../lib/emu_testlib.ol"
 
-## ── The cases ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## The cases
 
 var data = file.read("cpu6502_cases.bin")
 var pos = 1
@@ -95,16 +95,13 @@ end
 fastCpu = true
 check("every opcode but the twelve that halt was run, by `cpuRun` and by `execute`", cases, 2 * 244 * 8)
 
-## ── The two ways of running agree ────────────────────────────────────────────────────────────────────────────────────────────
+## The two ways of running agree
 
 ## `cpuRun` does the common instructions itself and `execute` does all of them: from the same random state, with operands chosen to touch the edges (zero, the
 ## sign, the carry of a sum, the equal operands of a subtraction, the decimal mode), they must end in the same registers, flags, memory and cycles. The cases
 ## above have too few of each opcode to reach the edges. The pointer modes are left out, since their address can fall anywhere in the 64 KB, outside what is compared.
-var seed = 1
-
 func rnd(n)
-    seed = (seed * 1103515245 + 12345) & 0x7FFFFFFF
-    return (seed >> 8) % n
+    return math.randInt(0, n - 1)
 end
 
 const EDGES = [0, 1, 0x7F, 0x80, 0xFF, 0x0F, 0xF0, 0x40, 0xC0]
@@ -118,7 +115,7 @@ func edgeByte()
 end
 
 func randomState(op, caseSeed)
-    seed = caseSeed
+    math.seed(caseSeed)
     busMapFlat()
     for i = 1, COMPARED do
         mem[i] = edgeByte()
@@ -138,10 +135,7 @@ func randomState(op, caseSeed)
 end
 
 func finalState()
-    var h = 0
-    for i = 1, COMPARED do
-        h = (h * 31 + mem[i]) & 0xFFFFFFF
-    end
+    var h = hashOf(mem, 1, COMPARED)
     return "{regA} {regX} {regY} {regS} {regPC} {packFlags(0)} {h}"
 end
 
@@ -171,7 +165,7 @@ for op = 0, 255 do
 end
 check("every opcode without a pointer mode (32 of them) was compared", compared, (256 - 32) * 30)
 
-## ── What the cases do not reach ──────────────────────────────────────────────────────────────────────────────────────────────
+## What the cases do not reach
 
 func boot(at, bytes)
     busMapFlat()
@@ -232,6 +226,14 @@ checkHex("and the address after the padding byte", mem[0x100 + 0xFC + 1] | (mem[
 check("RTI takes 6 cycles", step(), 6)
 checkHex("RTI returns after the padding byte", regPC, 0x0202)
 check("and restores the carry", fC, 1)
+
+## `cpuRun` hands back control when a branch goes back to `watchPc`, with time left.
+boot(0x0200, [0xA2, 0x03, 0xCA, 0xD0, 0xFD, 0xF0, 0xF9])     ## LDX #3, DEX, BNE to the DEX, BEQ to 0200
+totalCycles = 0
+watchPc = 0x0200
+cpuRun(1000)
+check("the run stops at the address that is watched", [regPC, totalCycles < 1000].join(","), "512,true")
+watchPc = -1
 
 ## A JAM opcode halts a real processor: here it stops with an error that names the address.
 boot(0x0200, [0x02])

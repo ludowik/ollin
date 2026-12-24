@@ -71,10 +71,7 @@ check("a string is printed as it was typed, capitals and all", onScreen("Hello")
 
 ## ── A HALT is run in one go, and the machine cannot tell ─────────────────────────────────────────────────────────────────────
 func fingerprint()
-    var h = 0
-    for i = 1, 0x10000 do
-        h = (h * 31 + mem[i]) & 0xFFFFFFF
-    end
+    var h = hashOf(mem, 1, 0x10000)
     return "{totalCycles} {frameCount} {frameT} {regPC} {regSP} {rg.join(",")} {regI} {regR} {iff1} {border} {h} {screenRows().join("|")}"
 end
 

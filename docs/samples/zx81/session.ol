@@ -5,6 +5,7 @@ import "machine.ol"
 import "keys.ol"
 import "tape.ol"
 import "../lib/quicksave.ol"
+import "../lib/textscreen.ol"
 
 
 
@@ -61,16 +62,6 @@ func screenRows()
         end
     end
     return rows
-end
-
-## Whether `text` is on the screen.
-func onScreen(text)
-    for row in screenRows() do
-        if row.find(text) <> nil then
-            return true
-        end
-    end
-    return false
 end
 
 ## The machine has booted: the bottom line of the screen holds the cursor of the line being typed (a K, since the keys give keywords) and nothing else.

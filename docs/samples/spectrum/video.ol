@@ -7,6 +7,7 @@
 
 import "bus.ol"
 import "../lib/bitruns.ol"
+import "../lib/textscreen.ol"
 
 const CELL_COLS = 32
 const CELL_ROWS = 24
@@ -74,14 +75,4 @@ func screenRows()
         rows.push(row)
     end
     return rows
-end
-
-## Whether `text` is on the screen.
-func onScreen(text)
-    for row in screenRows() do
-        if row.find(text) <> nil then
-            return true
-        end
-    end
-    return false
 end
