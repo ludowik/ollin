@@ -83,7 +83,7 @@
 
   { "group": "3D", "name": "Primitives 3D", "file": "primitives_3d/primitives_3d.ol", "icon": "icons/primitives_3d.png",
     "description": "The 3D primitives: cube, sphere, cylinder, plane, line, point, cone and torus.",
-    "controls": "Drag to spin each primitive on itself." },
+    "controls": "Drag to spin each primitive on itself, double-click to put them back." },
   { "group": "3D", "name": "3D transforms and instancing", "file": "transforms_3d/transforms_3d.ol", "icon": "icons/transforms_3d.png",
     "description": "Placing objects in 3D with translate, rotate and scale, and what drawing thousands of cubes costs.",
     "controls": "Drag to turn the scene." },

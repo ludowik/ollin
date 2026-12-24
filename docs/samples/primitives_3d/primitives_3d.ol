@@ -41,6 +41,10 @@ func mouse.released(x, y)
     ball.release()
 end
 
+func mouse.doubleClicked(x, y)
+    ball.reset()
+end
+
 func draw()
     gfx.clear(Color(0.08, 0.08, 0.12))
 
@@ -176,5 +180,5 @@ func draw()
 
     gfx.stroke(Color(1, 1, 1, 0.5))
     gfx.fontSize(16)
-    gfx.text("Drag to turn", 12, 12)
+    gfx.text("Drag to turn, double-click to reset", 12, 12)
 end
