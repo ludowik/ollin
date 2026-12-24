@@ -164,6 +164,9 @@ func recordByte(b)
 end
 
 func tapeTrap(pc)
+    if not basicShown() then
+        return nil
+    end
     if pc == PUTBYTE then
         recordByte(regA)
         var lo = pull8()

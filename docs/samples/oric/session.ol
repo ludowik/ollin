@@ -14,16 +14,69 @@ const LOAD_DELAY = 40               ## images between the end of a tape and the 
 
 global frameClock = 0               ## emulated cycles since the last image
 global booting = false
+global keptRam = nil
+global bootEnd = 0                  ## when a boot that never comes to its prompt is given up
 global autoText = nil               ## what is typed once the machine is at its prompt
 global runAfter = false             ## a BASIC program that does not start by itself: RUN when the tape is loaded
 global runDelay = 0
 
-## The machine as it is at power-on, with `tape` in the drive (nil for none). The ROM is the 16 KB of `rom`.
+func romTrap(pc)
+    if bankSeen[2] == BANK_DRIVE then
+        return driveTrap(pc)
+    end
+    return tapeTrap(pc)
+end
+
+const KEPT_FROM = 0x0600             ## the RAM of a program, between the start of a BASIC program and the characters of the screen
+const KEPT_TO = 0xB3FF
+
+## BASIC runs first, to get the machine ready for the disk. It tests the memory, and so writes over it, which the drive's ROM does not do: a program can leave a word there for its next
+## start. What was there is kept, and `startDisk` puts it back.
+func keepRam()
+    keptRam = []
+    for a = KEPT_FROM, KEPT_TO do
+        keptRam.push(mem[a + 1])
+    end
+end
+
+func restartOnDisk()
+    keepRam()
+    diskReset()
+    showBanks(true, false)
+    fI = 1
+    regPC = read16(0xFFFC)
+    for a = 0xBB80, 0xBFDF do
+        write8(a, 0x20)
+    end
+    bootEnd = totalCycles + BOOT_LIMIT
+    booting = true
+end
+
+func startDisk()
+    for i = 1, #keptRam do
+        mem[KEPT_FROM + i] = keptRam[i]
+    end
+    keptRam = nil
+    ulaRedrawAll()
+    diskBoot()
+end
+
+## The machine as it is at power-on, with `tape` (nil for none), which can also be the image of a disk, in the drive. The ROM is the 16 KB of `rom`.
 func powerOn(rom, tape)
     tapeEject()
+    diskEject()
     loadRom(rom)
+    if tape <> nil and isDisk(tape) then
+        diskInsert(tape)
+        tape = nil
+    end
     tapeTraps()
+    trapHook = romTrap
     machineReset()
+    diskRestart = restartOnDisk
+    if diskBytes <> nil then
+        keepRam()
+    end
     videoWrite = ulaWrite
     ulaReset()
     keysReset()
@@ -31,6 +84,7 @@ func powerOn(rom, tape)
     autoText = nil
     runAfter = false
     runDelay = 0
+    bootEnd = BOOT_LIMIT
     booting = true
     if tape <> nil then
         var info = tapeInfo(tape)
@@ -56,8 +110,11 @@ func runSession(budget)
         frameClock -= FRAME_CYCLES
         ulaFrame()
     end
-    if booting and (atPrompt() or totalCycles > BOOT_LIMIT) then
+    if booting and (atPrompt() or totalCycles > bootEnd) then
         booting = false
+        if diskBytes <> nil then
+            startDisk()
+        end
         if autoText <> nil then
             typeText(autoText)
             autoText = nil

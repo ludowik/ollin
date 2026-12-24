@@ -39,6 +39,62 @@ func busMapFlat()
     end
 end
 
+## What a disk drive changes: from C000 the processor sees the BASIC ROM, or the RAM that is under it, the upper half being also the drive's own ROM. `mem` holds what is seen, so that a
+## read costs nothing more, and what is not seen waits in `banks`.
+const BANK_BASIC = 1
+const BANK_RAM = 2
+const BANK_DRIVE = 3
+const HALF = 0x2000
+
+global banks = nil              ## nil without a drive
+global bankSeen = [BANK_BASIC, BANK_BASIC]
+
+func showHalf(half, bank)
+    var from = bankSeen[half]
+    if from == bank then
+        return
+    end
+    var base = ROM_BASE + (half - 1) * HALF
+    var at = (half - 1) * HALF
+    if from == BANK_RAM then
+        var kept = banks[BANK_RAM]
+        for i = 1, HALF do
+            kept[at + i] = mem[base + i]
+        end
+    end
+    var shown = banks[bank]
+    for i = 1, HALF do
+        mem[base + i] = shown[at + i]
+    end
+    bankSeen[half] = bank
+    var kind = PAGE_ROM
+    if bank == BANK_RAM then
+        kind = PAGE_RAM
+    end
+    for p = (base >> 8) + 1, (base + HALF) >> 8 do
+        pageKind[p] = kind
+    end
+end
+
+func basicShown()
+    return bankSeen[1] == BANK_BASIC
+end
+
+func showBanks(basic, drive)
+    showHalf(1, basic and BANK_BASIC or BANK_RAM)
+    showHalf(2, basic and BANK_BASIC or (drive and BANK_DRIVE or BANK_RAM))
+end
+
+## The banks of a machine that has a drive, whose ROM is `drive` (its upper half only is seen); the BASIC ROM is in place. The RAM is not all zeros: the boot sector would take the system
+## for loaded already.
+func makeBanks(drive)
+    var basic = []
+    for i = 1, 2 * HALF do
+        basic.push(mem[ROM_BASE + i])
+    end
+    banks = [basic, [0xFF].repeat(2 * HALF), drive]
+end
+
 func busClearRam()
     for i = 1, ROM_BASE do
         mem[i] = 0
@@ -52,6 +108,7 @@ func loadRom(bytes)
     for i = 1, 0x4000 do
         mem[ROM_BASE + i] = bytes[i]
     end
+    bankSeen = [BANK_BASIC, BANK_BASIC]
 end
 
 func read8(a)

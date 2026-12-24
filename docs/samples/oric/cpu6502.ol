@@ -28,6 +28,7 @@ global fC = 0
 global irqLine = false        ## the lines the outside world raises and lowers: IRQ is level, NMI an edge taken once
 global nmiPending = false
 global instrPC = 0            ## where the instruction being run began, for the error messages
+global extraDue = NEVER         ## the time of the next event of what the machine has beside the VIA, which `cpuRun` watches too
 global watchPc = -1           ## an address at which `cpuRun` hands back control, for a machine that does something of its own when the program gets there (-1: none)
 global fastCpu = true         ## false makes `cpuRun` hand every instruction to `execute`, which does them all from the globals: the tests compare the two
 global trapHook = nil         ## function(address) -> cycles, or nil when the halting opcode there is not its own: called when one is run (see execute)
@@ -1222,6 +1223,9 @@ func cpuRun(bound)
                 stop = bound
                 if viaDue < stop then
                     stop = viaDue
+                end
+                if extraDue < stop then
+                    stop = extraDue
                 end
                 if nmi or (irq and iF == 0) then
                     stop = 0

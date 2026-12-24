@@ -13,6 +13,7 @@
 import "../lib/via6522.ol"
 import "../lib/psg.ol"
 import "cpu6502.ol"
+import "disk.ol"
 import "../lib/keymatrix.ol"
 
 const CPU_HZ = 1000000
@@ -47,30 +48,55 @@ end
 const VIA_END = 0x0310
 const OPEN_BUS = 0xFF
 
+func updateIrq()
+    irqLine = viaIrq() or diskIrq
+end
+
 func ioReadVia(a)
     if a >= VIA_END then
-        return OPEN_BUS
+        if diskBytes == nil then
+            return OPEN_BUS
+        end
+        var got = diskRead(a)
+        updateIrq()
+        return got
     end
     if (a & 0xF) == 0 then
         updateKeyLine()
     end
     var v = viaRead(a & 0xF)
-    irqLine = viaIrq()
+    updateIrq()
     return v
 end
 
 func ioWriteVia(a, v)
     if a >= VIA_END then
+        if diskBytes <> nil then
+            diskWrite(a, v)
+            updateIrq()
+        end
         return
     end
     viaWrite(a & 0xF, v)
     portsChanged()
-    irqLine = viaIrq()
+    updateIrq()
 end
 
 ## The machine as it is at power-on, with the ROM and the sound chip's clock. The RAM is cleared.
 func machineReset()
     busMapAtmos()
+    if diskBytes <> nil then
+        makeBanks(driveRom())
+    end
+    diskReset()
+    diskHook = func(basic, drive)
+        showBanks(basic, drive)
+        if basic then
+            findKeyWait()
+        else
+            watchPc = -1
+        end
+    end
     busClearRam()
     ioRead = ioReadVia
     ioWrite = ioWriteVia
@@ -148,7 +174,7 @@ end
 
 func catchUpVia()
     viaSync()
-    irqLine = viaIrq()
+    updateIrq()
 end
 
 ## Runs instructions until at least `budget` cycles have gone by; returns the cycles actually run.
@@ -163,6 +189,10 @@ func machineRun(budget)
                 totalCycles += keyWaitRun(limit)
             end
             cpuRun(limit)
+        end
+        if totalCycles >= extraDue then
+            diskSync()
+            updateIrq()
         end
         if totalCycles >= viaDue then
             catchUpVia()
@@ -198,7 +228,7 @@ func machineRestore(s)
     cpuRestore(s.cpu)
     viaRestore(s.via)
     psgRestore(s.psg)
-    irqLine = viaIrq()
+    updateIrq()
     clearKeys()
     findKeyWait()
 end

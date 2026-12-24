@@ -8,6 +8,9 @@ An Oric Atmos with 48 KB written entirely in Ollin, running the machine's own BA
 - `bus.ol`: the memory map (RAM 0000-BFFF, the I/O page at 0300, ROM at C000) and the hook the video uses to know which lines changed.
 - `machine.ol`: the 6522 VIA (`../lib/via6522.ol`, shared with the Vectrex), the AY-3-8912 on its port A (`../lib/psg.ol`, shared with the Vectrex), the
   keyboard matrix, the IRQ line.
+- `disk.ol`: the Microdisc drive (its WD1793 controller, one drive, the .dsk images) and, in `bus.ol`, the 16 KB of RAM under the ROM that it frees. The machine starts on an image given to
+  `powerOn`; the menu does not offer any yet. The drive's own ROM is not here: what it does at power-on is written in Ollin (`diskBoot`), and a program that calls anything else in it is stopped with
+  a message. Formatting is not done, and a snapshot does not hold the drive.
 - `ula.ol`: the video chip, as a function from the screen memory to runs of colour.
 - `keys.ol`: the host's keyboard onto the matrix. A key that makes text comes in as the character typed (which a phone gives too), pressed with the shift the Oric needs for it; the keys without text (arrows, return, escape, backspace) are held as long as the host holds them.
 - `tape.ol`, `saves.ol` and `programs.ol`: the .tap files (read and written), the programs saved from the BASIC, and the list of programs.
@@ -126,5 +129,5 @@ the visible area of the ULA's 50 Hz frame, without borders. A frame is 20,000 cy
 **The tape** is checked end to end, in both directions: a typed program is saved, forgotten by `NEW`, loaded back by name and run; the file the ROM writes is the length its header says, and holds the program's bytes as the BASIC keeps them. Reading: each of the three tapes is loaded with `CLOAD""` in `oric_test.ol` and does its work (the colour lines, circles in
 the hires memory, a note on the chip). Not checked: the game beyond its entrance hall, its sound by ear, and the pulses of a real cassette (there are none here).
 
-`cpu6502_test.ol`, `ula_test.ol`, `keys_test.ol`, `oric_test.ol`, `../lib/via6522_test.ol` and `../lib/psg_test.ol` check that the code does what
+`cpu6502_test.ol`, `disk_test.ol`, `ula_test.ol`, `keys_test.ol`, `oric_test.ol`, `../lib/via6522_test.ol` and `../lib/psg_test.ol` check that the code does what
 those beliefs say. They cannot tell a wrong belief: an error of understanding sits in the code and in the test alike.
