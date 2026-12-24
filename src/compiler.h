@@ -107,7 +107,9 @@ class Compiler : public StmtVisitor, public ExprVisitor {
     NameMap<NameMap<Value>> enum_consts_;
     // `Name.MEMBER` of a foldable enum, when the name is not shadowed here: gives its value.
     bool fold_enum_member(const Expr& e, Value& out);
-    // A value known at compile time: a literal, or such an enum member.
+    // The number a `const` name stands for here, or null. Captures nothing.
+    const Value* known_const(const std::string& name) const;
+    // A value known at compile time: a literal, such an enum member, or such a constant.
     bool const_value(const Expr& e, Value& out);
     // True when `right` can be read from the pool: `op` then becomes its K form and `index` the constant's.
     // Neither is touched otherwise.

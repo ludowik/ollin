@@ -608,3 +608,73 @@ func catchMakeLoop()
     return g()
 end
 assert(catchMakeLoop() == 44, "in a function that holds a loop")
+
+## A `const` holding a number is replaced by its value, inside functions too: the value must be the one of the binding the name
+## means at that place, never the one of another variable of the same name.
+const KN = 5
+const KN_NEG = -2
+const KN_ALIAS = KN
+func knRead()
+    return KN + KN_ALIAS * KN_NEG
+end
+assert(knRead() == -5, "constants read in a function")
+func knParam(KN)
+    return KN + 1
+end
+assert(knParam(10) == 11, "a parameter of the same name")
+func knLocal()
+    var before = KN
+    var KN = 20
+    KN_LOCAL_SEEN = (func() return KN end)()
+    return before + KN
+end
+global KN_LOCAL_SEEN = nil
+assert(knLocal() == 25 and KN_LOCAL_SEEN == 20, "a local of the same name, from its own line on")
+func knLoop()
+    var sum = 0
+    for KN = 1, 3 do
+        sum += KN
+    end
+    return sum * 100 + KN
+end
+assert(knLoop() == 605, "a loop variable of the same name, and the constant again after the loop")
+func knCatch()
+    try
+        throw 7
+    catch KN
+        return KN
+    end
+end
+assert(knCatch() == 7, "a caught value of the same name")
+func knInner()
+    const KN, KN_NEXT = 30, KN
+    return KN + KN_NEXT
+end
+assert(knInner() == 35, "an inner constant, whose neighbour still reads the outer one")
+func knBlock(deep)
+    if deep then
+        const KN = 40
+        return (func() return KN end)()
+    end
+    return KN
+end
+assert(knBlock(true) == 40 and knBlock(false) == 5, "a constant of a block ends with it")
+var knMade = []
+for i = 1, 3 do
+    const KN_TURN = i
+    knMade.push(func() return KN_TURN end)
+end
+assert(knMade[1]() == 1 and knMade[3]() == 3, "a constant computed at each turn stays a variable")
+func knSameFunction()
+    const K = 100
+    var sum = 0
+    for K = 1, 3 do
+        sum = sum + K
+    end
+    if sum == 6 then
+        var K = 10
+        sum = sum + K
+    end
+    return sum + K
+end
+assert(knSameFunction() == 116, "a loop variable and a local of a block, of the name of a constant of the same function")

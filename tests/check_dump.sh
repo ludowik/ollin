@@ -72,6 +72,16 @@ switch answer
     case 2
         answer = 3
 end
+const CASE_LOW = 5
+const CASE_HIGH = 6
+func named(k)
+    switch k
+        case CASE_LOW
+            return CASE_HIGH
+        case CASE_HIGH
+            return CASE_LOW
+    end
+end
 assert(false, "the dump must not run the program")
 EOF
 if ! "$OLLIN" --dump "$work/sample.ol" >"$work/sample.txt" 2>&1; then
@@ -91,6 +101,9 @@ expect "recursion after a top-level var" 'CALL_FUNC .*; function [0-9]+ down$'
 expect "class of a NEW_CLASS" 'NEW_CLASS .*; class "Point"$'
 expect "function defined on a field" '^function [0-9]+ handlers\.key  \(1 parameter, '
 expect "jump over a body" 'JUMP .*; skips function [0-9]+ twice$'
+# Constants are values, not variables to capture: the switch gets its table and the function no upvalue.
+expect "constants of an enclosing scope" '^function [0-9]+ named  \(1 parameter, .* 0 upvalues\)'
+expect "switch table on constants" 'SWITCH .*: 5\.\.6 -> '
 expect "switch table" 'SWITCH .*; table 0: 1\.\.2 -> [0-9]+ [0-9]+, else ->[0-9]+, not a number ->[0-9]+$'
 
 if [ $fails -eq 0 ]; then

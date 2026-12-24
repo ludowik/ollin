@@ -165,6 +165,32 @@ for i = 1, 6 do
 end
 assert(swAcc == 14)
 
+## The same table for cases named by a `const`, beside plain numbers; a text among them brings the comparisons back.
+const SW_ONE = 1
+const SW_NEG = -3
+const SW_TEXT = "text"
+func swConst(k)
+    switch k
+        case SW_ONE, 2
+            return "low"
+        case SW_NEG
+            return "negative"
+    end
+    return "none"
+end
+assert(swConst(1) == "low" and swConst(2) == "low" and swConst(1.0) == "low" and swConst(-3) == "negative")
+assert(swConst(0) == "none" and swConst("1") == "none" and swConst(nil) == "none")
+func swMixed(k, SW_ONE)
+    switch k
+        case SW_ONE
+            return "parameter"
+        case SW_TEXT
+            return "text"
+    end
+    return "none"
+end
+assert(swMixed(9, 9) == "parameter" and swMixed(1, 9) == "none" and swMixed("text", 9) == "text")
+
 ## A switch whose case values reach the bounds of the 64-bit integer: the span between them
 ## overflows a signed subtraction, and the wrapped value used to pass the table's size test —
 ## the compiler then tried to allocate a vector of that size. It falls back to the chain.

@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint> // uint32_t/uint64_t, required by robin_hood.h
 #include "robin_hood.h"
+#include "value.h"
 #include <string>
 #include <utility>
 #include <vector>
@@ -181,9 +182,12 @@ template <class V> using ScopeTable = ChainedTable<V>;
 template <class V> using ScopeTable = FlatTable<V>;
 #endif
 
-// A set of names is a table whose value carries nothing.
-struct NoValue {};
-using ScopeNames = ScopeTable<NoValue>;
+// A `const`, with its value when that is a number known at compile time. The register says WHICH binding of the name the value
+// belongs to: a parameter, a loop variable or a local of the same name lives in another one.
+struct ConstInfo {
+    int reg = -1; // -1: only the interdiction to assign is known
+    Value value;
+};
 
 // The four tables ENTER and LEAVE together: a name belongs to a scope, not to one table's idea
 // of a scope. Driving them one by one meant four lines at each of the four sites, and a forgotten
@@ -191,7 +195,7 @@ using ScopeNames = ScopeTable<NoValue>;
 struct ScopeTables {
     ScopeTable<int> regs;    // locals, by register
     ScopeTable<int> pending; // registers reserved for locals not yet declared
-    ScopeNames consts;
+    ScopeTable<ConstInfo> consts;
     ScopeTable<std::string> aliases; // import alias → the module it names
 
     void enter() {

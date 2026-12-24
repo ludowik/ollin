@@ -408,11 +408,31 @@ bool Compiler::fold_enum_member(const Expr& e, Value& out) {
     return true;
 }
 
-// A value known at COMPILE TIME: a literal, or a member of a frozen enum. The two are always
-// asked together — by the switch table and by a member read — so the pair is the notion, and
-// naming it leaves the door open to `const` without a second call site to find.
+// Resolves the name in the order of visit(VarExpr). The value needs no check that the declaration has run: it is only known to the
+// code compiled after it, and the name cannot be declared twice in its scope.
+const Value* Compiler::known_const(const std::string& name) const {
+    for (auto it = fn_stack_.rbegin(); it != fn_stack_.rend(); ++it) {
+        if (const int* reg = it->scopes.regs.find(name)) {
+            const ConstInfo* known = it->scopes.consts.find(name);
+            return known != nullptr && known->reg == *reg ? &known->value : nullptr;
+        }
+        if (it == fn_stack_.rbegin() && func_table.count(name) != 0)
+            return nullptr;
+    }
+    return nullptr;
+}
+
+// A value known at COMPILE TIME: a literal, a member of a frozen enum, or a constant holding a number. The three are always
+// asked together — by the switch table, by an operand and by a member read.
 bool Compiler::const_value(const Expr& e, Value& out) {
-    return literal_value(e, out) || fold_enum_member(e, out);
+    if (literal_value(e, out) || fold_enum_member(e, out))
+        return true;
+    auto* var = dynamic_cast<const VarExpr*>(&e);
+    const Value* known = var != nullptr ? known_const(var->name) : nullptr;
+    if (known == nullptr)
+        return false;
+    out = *known;
+    return true;
 }
 
 // The form of `op` that reads its RIGHT operand from the constant pool, or HALT when it has none.
@@ -454,7 +474,7 @@ bool Compiler::const_operand(Op& op, const Expr& right, PoolIdx& index) {
     return true;
 }
 
-// A value known at compile time (a literal, a field name, a frozen enum member) whose pool index fits the field:
+// A value known at compile time (a literal, a field name, a frozen enum member, a constant) whose pool index fits the field:
 // the instruction can then read it from the pool, with no LOAD_K.
 bool Compiler::const_key(const Expr& e, PoolIdx& index) {
     Value v;
@@ -492,6 +512,9 @@ void Compiler::compile_into(const Expr& e, int dest, bool dest_at_top) {
         chunk.emit(make_abx(Op::LOAD_K, dest, chunk.add_constant(Value::make_bool(b->value))));
     } else if (dynamic_cast<const NilExpr*>(&e)) {
         chunk.emit(make_abc(Op::LOAD_NIL, dest, 0, 0));
+    } else if (auto* var = dynamic_cast<const VarExpr*>(&e);
+               const Value* known = var && !scopes().regs.contains(var->name) ? known_const(var->name) : nullptr) {
+        chunk.emit(make_abx(Op::LOAD_K, dest, chunk.add_constant(*known)));
     } else if (auto* bin = dynamic_cast<const BinaryExpr*>(&e); bin && bin->op != '&' && bin->op != '|') {
         // The final op lands in dest with no MOVE; every caller has dest < reg_top_, so operand temporaries never
         // overlap it.
@@ -677,6 +700,9 @@ void Compiler::visit(const VarDeclStmt& s) {
         int dest = *reserved;
         if (i < (int)s.values.size()) {
             compile_into(*s.values[i], dest);
+            Value known;
+            if (s.is_constant && const_value(*s.values[i], known) && known.is_number())
+                sc.consts.set(s.names[i], {dest, known});
         } else {
             chunk.emit(make_abc(Op::LOAD_NIL, dest, 0, 0));
         }
@@ -915,7 +941,7 @@ void Compiler::visit(const IfStmt& s) {
 }
 
 // The integer values of every case, when they are ALL known at compile time and their span is
-// small enough for a table. An enum member counts, its value having been folded (see
+// small enough for a table. A constant counts, and so does an enum member (see known_const and
 // fold_enum_member) — which is what makes the table reach the switch one actually writes, on a
 // state or a tile kind rather than on bare numbers. An empty answer means "use the comparison
 // chain": a string, a computed value, a mixture of types, or `case 1` next to `case 1000000`,
@@ -1546,6 +1572,12 @@ void Compiler::visit(const VarExpr& e) {
         } else {
             chunk.emit(make_abx(Op::LOAD_FUNC, last_reg_, fit->second.func_idx));
         }
+        return;
+    }
+    // A constant of an enclosing function: its value, and nothing to capture.
+    if (const Value* known = known_const(e.name)) {
+        last_reg_ = alloc_reg();
+        chunk.emit(make_abx(Op::LOAD_K, last_reg_, chunk.add_constant(*known)));
         return;
     }
     // Upvalue
