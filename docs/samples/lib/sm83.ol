@@ -349,12 +349,10 @@ func jumpRelative()
     var e = fetch8()
     if e >= 0x80 then
         e -= 0x100
+        jumpedBack = true
     end
     cpuT += 4
     regPC = (regPC + e) & 0xFFFF
-    if e < 0 then
-        jumpedBack = true
-    end
 end
 
 ## HALT. With a request pending and the switch off it does not halt and the next byte is read twice (the bug). Right after an EI the switch is as good as on: the

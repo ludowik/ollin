@@ -2,18 +2,13 @@
 
 import "session.ol"
 import "programs.ol"
-import "../lib/emu_testlib.ol"
+import "roms_testlib.ol"
 
 ## A cartridge of 32 KB with 8 KB of battery RAM (MBC1) whose program writes 0x5A to the first byte of the RAM and then waits.
 func ramCart()
-    var r = [0].repeat(0x8000)
-    var code = [0x3E, 0x0A, 0xEA, 0x00, 0x00, 0x3E, 0x5A, 0xEA, 0x00, 0xA0, 0x18, 0xFE]       ## LD A,0A; LD (0000),A; LD A,5A; LD (A000),A; JR $
-    for i = 1, #code do
-        r[0x150 + i] = code[i]
-    end
-    r[0x101] = 0xC3
-    r[0x102] = 0x50
-    r[0x103] = 0x01
+    var r = blankRom()
+    put(r, 0x100, [0xC3, 0x50, 0x01])
+    put(r, 0x150, [0x3E, 0x0A, 0xEA, 0x00, 0x00, 0x3E, 0x5A, 0xEA, 0x00, 0xA0, 0x18, 0xFE])       ## LD A,0A; LD (0000),A; LD A,5A; LD (A000),A; JR $
     r[0x148] = 0x03                 ## the type, at 0147: MBC1 with RAM and a battery
     r[0x14A] = 0x02                 ## the RAM size, at 0149: 8 KB
     return r

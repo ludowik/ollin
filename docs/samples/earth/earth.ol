@@ -380,14 +380,8 @@ end
 func drawCaptions()
     var t = date.utc(daysToUnix(days))
     var lat, lon = subsolarPoint(days)
-    gfx.fill(1, 1, 1)
-    gfx.stroke(1, 1, 1)
-    gfx.fontSize(16)
-    gfx.text("{t.year}-{t.month:02d}-{t.day:02d}  {t.hour:02d}:{t.minute:02d} UTC", 12, 12)
-    gfx.fontSize(13)
-    gfx.stroke(0.75, 0.85, 1)
-    var line = gfx.fontSize() * 1.5
-    gfx.text("Sun overhead: {degrees(lat, "N", "S")}, {degrees(lon, "E", "W")}", 12, 12 + line * 1.4)
+    drawText("{t.year}-{t.month:02d}-{t.day:02d}  {t.hour:02d}:{t.minute:02d} UTC", 12, 12, 16, "left", "top", [1, 1, 1, 1])
+    drawText("Sun overhead: {degrees(lat, "N", "S")}, {degrees(lon, "E", "W")}", 12, 39, 13, "left", "top", [0.75, 0.85, 1, 1])
     drawHint(["Drag or arrows: turn", "Wheel or pinch: zoom", "Double-click or Return: reset", "Space: time on/off"], 60, W / 2)
 end
 

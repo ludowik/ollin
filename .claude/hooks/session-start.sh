@@ -27,7 +27,7 @@ if [ -d "$CLAUDE_PROJECT_DIR/.git" ]; then
   fi
 fi
 
-# ── Hook git pre-commit : tests obligatoires avant chaque commit ─────────────
+# ── Hooks git et identité : tests avant chaque commit, auteur, message, branche ──
 # Les hooks vivent dans .git/hooks, qui n'est pas versionné et disparaît donc à
 # chaque conteneur neuf. Les nôtres sont dans tools/git-hooks/ (versionnés) et
 # branchés ici par core.hooksPath — la règle « run.sh avant chaque commit » est
@@ -38,7 +38,7 @@ if [ -d "$CLAUDE_PROJECT_DIR/tools/git-hooks" ]; then
   git -C "$CLAUDE_PROJECT_DIR" config user.name "$(git -C "$CLAUDE_PROJECT_DIR" log -1 --author=Ludowik --format=%an)"
   git -C "$CLAUDE_PROJECT_DIR" config user.email "$(git -C "$CLAUDE_PROJECT_DIR" log -1 --author=Ludowik --format=%ae)"
   git -C "$CLAUDE_PROJECT_DIR" config core.hooksPath tools/git-hooks 2>/dev/null \
-    && echo "hook git pre-commit actif (tests avant chaque commit)"
+    && echo "hooks git actifs (pre-commit : auteur et tests ; commit-msg : message ; pre-push : main seulement)"
 fi
 
 # ── Dépendances système (la plupart sont déjà dans l'image) ──────────────────

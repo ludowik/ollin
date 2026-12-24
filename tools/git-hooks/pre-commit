@@ -3,7 +3,9 @@
 # EVERY commit, with no exception) or whose sample tests do not (tests/samples.sh). Versioned in the
 # repository, so present after a fresh clone; wired in through `core.hooksPath`, set at session start.
 #
-# The binary is rebuilt first: without that, an uncompiled C++ change would be validated by
+# The author comes first, before a minute of tests: the tooling of an AI assistant sets its own name, and a commit bears the owner's.
+#
+# The binary is rebuilt before the tests: without that, an uncompiled C++ change would be validated by
 # the OLD `build/ollin` — a green test saying nothing about the code committed.
 #
 # The way round it, to be kept for cases where the suite cannot run (no compiler):
@@ -12,6 +14,11 @@ set -uo pipefail
 
 root=$(git rev-parse --show-toplevel)
 cd "$root" || exit 1
+
+if printf '%s\n%s\n' "$(git var GIT_AUTHOR_IDENT)" "$(git var GIT_COMMITTER_IDENT)" | grep -qiE "claude|anthropic"; then
+    echo "pre-commit: the author is the assistant — commit refused (set user.name and user.email to the owner's)."
+    exit 1
+fi
 
 if [ ! -f tests/run.sh ]; then
     exit 0   # a partial repository (a tooling worktree): nothing to check

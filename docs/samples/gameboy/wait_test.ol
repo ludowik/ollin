@@ -2,18 +2,16 @@
 ## instruction at a time with no turn skipped, and the two must be at the same place at every stop.
 
 import "machine.ol"
-import "../lib/emu_testlib.ol"
+import "roms_testlib.ol"
 
 ## A cartridge with `code` at 0150 and the handlers of the vertical blank and of the timer adding one to C000.
 func program(code)
-    var r = [0].repeat(0x8000)
-    var parts = [[0x40, [0xC3, 0x00, 0x02]], [0x50, [0xC3, 0x00, 0x02]], [0x100, [0xC3, 0x50, 0x01]], [0x150, code],
-        [0x200, [0xF5, 0xE5, 0x21, 0x00, 0xC0, 0x34, 0xE1, 0xF1, 0xD9]]]   ## PUSH AF; PUSH HL; LD HL,C000; INC (HL); POP HL; POP AF; RETI
-    for part in parts do
-        for i, b in part[2] do
-            r[part[1] + i] = b
-        end
-    end
+    var r = blankRom()
+    put(r, 0x40, [0xC3, 0x00, 0x02])
+    put(r, 0x50, [0xC3, 0x00, 0x02])
+    put(r, 0x100, [0xC3, 0x50, 0x01])
+    put(r, 0x150, code)
+    put(r, 0x200, [0xF5, 0xE5, 0x21, 0x00, 0xC0, 0x34, 0xE1, 0xF1, 0xD9])     ## PUSH AF; PUSH HL; LD HL,C000; INC (HL); POP HL; POP AF; RETI
     return r
 end
 
@@ -47,9 +45,7 @@ func places(rom, run)
 end
 
 func machineRunTo(limit)
-    if clockT < limit then
-        machineRun(limit - clockT)
-    end
+    machineRun(limit - clockT)
 end
 
 func checkSame(name, code)
@@ -66,6 +62,8 @@ const IRQ_ON = [0x3E, 0x01, 0xE0, 0xFF, 0xFB]                     ## LD A,1; LDH
 ## The loops below end a wait by INC B and a jump back to their beginning. Three begin by turning the screen off (XOR A; LDH (40),A): no event of a chip then hides a wait that
 ## ends too late.
 checkSame("a byte the vertical blank changes", IRQ_ON.concat([0xFA, 0x00, 0xC0, 0xB8, 0x28, 0xFA, 0x47, 0x18, 0xF7]))  ## LD A,(C000); CP B; JR Z; LD B,A; JR
+checkSame("a byte nothing changes, while interrupts go by", IRQ_ON.concat([0xFA, 0x01, 0xC0, 0xB8, 0x18, 0xFA]))        ## LD A,(C001); CP B; JR
+checkSame("a HALT with the interrupts off, in a loop", [0x3E, 0x01, 0xE0, 0xFF, 0xAF, 0xE0, 0x0F, 0x76, 0x00, 0x18, 0xFC])
 checkSame("the line", [0xF0, 0x44, 0xB9, 0x28, 0xFB, 0x4F, 0x04, 0x18, 0xF7])                  ## LDH A,(44); CP C; JR Z; LD C,A
 checkSame("the mode of the video chip", [0xF0, 0x41, 0xB9, 0x28, 0xFB, 0x4F, 0x04, 0x18, 0xF7])
 checkSame("a request in IF", [0xF3, 0xF0, 0x0F, 0xE6, 0x01, 0x28, 0xFA, 0xAF, 0xE0, 0x0F, 0x04, 0x18, 0xF4])      ## LDH A,(0F); AND 1; JR Z; XOR A; LDH (0F),A

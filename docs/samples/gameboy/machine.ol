@@ -25,10 +25,13 @@ const PAD_START = 128
 
 global nextEvt = 0              ## the time of the next event of a chip (0: look again)
 
+const NO_REGS = -1              ## no registers pack into it: the low four bits of F are 0
+
 ## The loop being watched, with `waitPC` (bus.ol): what the last of its turns ended with.
 global waitT = 0
 global waitEvt = 0              ## the next event of a chip, which has not come while this has not changed
-global waitRegs = 0
+global waitChip = false         ## whether an access has brought the chips up to date since
+global waitRegs = NO_REGS
 global waitSP = 0
 
 global padSelect = 0x30         ## what the game wrote to FF00: bit 4 clear picks the directions, bit 5 the buttons
@@ -284,6 +287,7 @@ func syncTo(t)
 end
 
 func machineSync()
+    waitChip = true
     var f = frames
     syncTo(clockT + cpuT)
     if frames <> f then
@@ -326,25 +330,30 @@ end
 ## ── Running ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 ## A game that waits without HALT turns in a loop until an interrupt changes a byte or a chip a register. A turn that began and ended with the same registers, wrote nothing, read
-## nothing that moves by itself and met no event will be followed by the same turn until the next event: the clock is moved by as many whole turns as fit before it and before `stop`. A request
-## already there, or a transfer into sprite memory, may change the next turn: no watch then.
+## nothing that moves by itself and met no event (or asked nothing of a chip: only an interrupt can reach it then, and it writes) will be followed by the same turn until the next
+## event: the clock is moved by as many whole turns as fit before it and before `stop`. A transfer into sprite memory closes and opens the memory under the loop: no watch then.
 func skipWait(stop)
-    if dmaUntil <> 0 or (regIF & regIE & 0x1F) <> 0 then
+    if dmaUntil <> 0 then
         waitPC = -1
         return
     end
+    if waitPC <> regPC then
+        waitPC = regPC
+        waitRegs = NO_REGS
+        return
+    end
     var regs = packedRegs()
-    if waitPC == regPC and waitRegs == regs and waitSP == regSP and waitEvt == nextEvt then
+    if waitRegs == regs and waitSP == regSP and (waitEvt == nextEvt or not waitChip) then
         var turn = clockT - waitT
         var turns = (math.min(stop, nextEvt) - clockT) // turn
         if turns > 0 then
             clockT += turns * turn
         end
     else
-        waitPC = regPC
         waitRegs = regs
         waitSP = regSP
         waitEvt = nextEvt
+        waitChip = false
     end
     waitT = clockT
 end
@@ -372,11 +381,8 @@ func runLoop(limit, stopAtFrame)
             jumpedBack = false
             skipWait(stop)
         end
-        if haltedFlag and (regIF & regIE & 0x1F) == 0 and nextEvt - clockT > 4 then
-            var jump = ((math.min(stop, nextEvt) - clockT + 3) >> 2) << 2
-            if jump > 0 then
-                clockT += jump
-            end
+        if haltedFlag and (regIF & regIE & 0x1F) == 0 then
+            clockT += math.max(0, ((math.min(stop, nextEvt) - clockT + 3) >> 2) << 2)
         end
     end
 end
@@ -476,7 +482,6 @@ func machineRestore(s)
     dmaFrom = s.dmaFrom
     dmaUntil = s.dmaUntil
     clockT = s.clock
-    nextEvt = 0
 end
 
 ## ── The sound ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────

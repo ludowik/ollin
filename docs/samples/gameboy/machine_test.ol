@@ -2,18 +2,7 @@
 ## processor with the video chip's interrupts, from a frame to a snapshot. The chips are read through the bus, at times set by hand.
 
 import "machine.ol"
-import "../lib/emu_testlib.ol"
-
-## A blank cartridge of 32 KB with `code` put at `at`.
-func blankRom()
-    return [0].repeat(0x8000)
-end
-
-func put(r, at, bytes)
-    for i = 1, #bytes do
-        r[at + i] = bytes[i]
-    end
-end
+import "roms_testlib.ol"
 
 ## The cartridge of the program: the interrupt handler of the vertical blank counts in FF80, and the main loop waits for it with HALT.
 func counterRom()

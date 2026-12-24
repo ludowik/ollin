@@ -1,8 +1,19 @@
-## What the tests that run real test ROMs share (gameboy/testroms/, fetched by tools/fetch_gameboy_tests.py): the ROM is loaded, run frame by frame, and judged by
+## What the console's tests share: a cartridge made by hand, and the real test ROMs (gameboy/testroms/, fetched by tools/fetch_gameboy_tests.py): the ROM is loaded, run frame by frame, and judged by
 ## what it says on the serial port (Blargg's) or by the picture it leaves (dmg-acid2, Mealybug).
 
 import "machine.ol"
 import "../lib/emu_testlib.ol"
+
+## A blank cartridge of 32 KB with `code` put at `at`.
+func blankRom()
+    return [0].repeat(0x8000)
+end
+
+func put(r, at, bytes)
+    for i = 1, #bytes do
+        r[at + i] = bytes[i]
+    end
+end
 
 func loadTestRom(name)
     machineReset(file.read("testroms/{name}"))

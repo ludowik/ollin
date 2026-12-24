@@ -273,15 +273,23 @@ static void pixels_open(TexHandle& h) {
     h.pixels_open = true;
 }
 
-// The ONLY place the CPU shadow reaches the texture, which is why the orientation flag is cleared
-// here: any future write path that goes through this one is correct without having to think about it.
-static void upload_cpu(TexHandle& h) {
+// The ONLY place pixels written by the CPU reach the texture. The batch is flushed first: what this frame already drew
+// in 2D with the texture must keep the pixels it had. `bottom_up` stores the rows the way rendering does, for a target
+// about to be drawn into: the pixels would end up upside down under the drawing otherwise.
+static void upload_cpu(TexHandle& h, bool bottom_up = false) {
     Texture2D tex = h.gpu_tex();
-    rlDrawRenderBatchActive(); // what this frame already drew with the texture must keep the pixels it had
-    UpdateTexture(tex, h.cpu.data);
+    rlDrawRenderBatchActive();
+    if (bottom_up) {
+        Image rows = ImageCopy(h.cpu);
+        ImageFlipVertical(&rows);
+        UpdateTexture(tex, rows.data);
+        UnloadImage(rows);
+    } else {
+        UpdateTexture(tex, h.cpu.data);
+    }
     if (h.mipmapped)
         GenTextureMipmaps(&tex);   // the smaller levels would keep showing the old pixels
-    h.gpu_flipped = false;   // uploaded from the top-down CPU shadow
+    h.gpu_flipped = bottom_up;
 }
 
 static void pixels_close(TexHandle& h) {
@@ -516,17 +524,10 @@ static int img_begin(CallCtx& ctx) {
     TexHandle& h = handle_ptr(args[0], FN);
     if (!h.is_render)
         throw std::runtime_error(std::string(FN) + ": not a render texture — use image.create()");
-    pixels_close(h);
-    if (!h.gpu_flipped) {
-        // The pixels were written from the CPU shadow, top-down, and what is about to be drawn over them is
-        // bottom-up: they are turned over first, or they would end up upside down under it.
-        Image rows = ImageCopy(h.cpu);
-        ImageFlipVertical(&rows);
-        UpdateTexture(h.rtt.texture, rows.data);
-        UnloadImage(rows);
-    }
+    if (h.pixels_open || !h.gpu_flipped)
+        upload_cpu(h, true);
+    h.pixels_open = false;
     h.gpu_dirty = true;   // the GPU drawing will diverge from the CPU shadow, so it resyncs on the next pixel access
-    h.gpu_flipped = true;
     // Called inside draw(), the render texture is a block nested in the frame's own: remember how to come back to it.
     s_resume_frame = gfx_frame_target_bound();
     if (s_resume_frame)
@@ -735,9 +736,8 @@ class PixelColors {
 
     Value entry(const Value& key) const {
         if (palette_->is_map())
-            return key.is_nil() ? Value{} : palette_->map_get(key);
-        bool inside = key.is_integer() && key.as_int() >= 1 && key.as_int() <= palette_->array_size();
-        return inside ? palette_->array_get(key.as_int()) : Value{};
+            return palette_->map_get(key);
+        return key.is_integer() && key.as_int() >= 1 ? palette_->array_get(key.as_int()) : Value{};
     }
 
     static bool convert(const Value& v, Color* out) {
@@ -889,9 +889,8 @@ void image_push_pixels(int id, const uint8_t* rgba) {
     if (it == s_images.end())
         return;
     TexHandle& h = *it->second;
-    if (h.cpu.data)
-        memcpy(h.cpu.data, rgba, (size_t)h.tex.width * (size_t)h.tex.height * 4);
-    UpdateTexture(h.tex, rgba);
+    memcpy(h.cpu.data, rgba, (size_t)h.tex.width * (size_t)h.tex.height * 4);
+    upload_cpu(h);
 }
 
 bool image_tex_valid(int id) {

@@ -240,6 +240,7 @@ global blended = nil
 global mipped = nil
 global target = nil
 global repainted = nil
+global drawnOver = nil
 
 func prepare_images()
     stamp = image.fromPattern(["##", "##"], {"#": Color(1, 0, 0)})
@@ -276,6 +277,11 @@ func draw_images()
     image.draw(repainted, 24, 20, 4, 4)                  ## the same image twice in a frame, each time with the pixels it had
     image.setPixels(repainted, [Color(0, 0, 1)])
     image.draw(repainted, 30, 20, 4, 4)
+    image.setPixels(drawnOver, [1, 2], [Color(1, 0, 0), Color(0, 0, 1)])
+    image.draw(drawnOver, 36, 20, 4, 8)                  ## drawn, then drawn into: the first one stays the right way up
+    image.beginDraw(drawnOver)
+    image.endDraw()
+    image.draw(drawnOver, 42, 20, 4, 8)
     gfx.screenshot(SHOT)
 end
 
@@ -286,6 +292,7 @@ func draw()
         check_pixels()
         check_set_pixels()
         repainted = image.create(1, 1)
+        drawnOver = image.create(1, 2)
         check_patterns()
         prepare_images()
     end
@@ -302,6 +309,9 @@ func draw()
         assert(pixel_is(shot, 5, 23, 0, 1, 0, 1))
         assert(pixel_is(shot, 15, 21, 1, 0, 0, 1))
         assert(pixel_is(shot, 25, 21, 1, 0, 0, 1) and pixel_is(shot, 31, 21, 0, 0, 1, 1))
+        for x in [37, 43] do
+            assert(pixel_is(shot, x, 21, 1, 0, 0, 1) and pixel_is(shot, x, 26, 0, 0, 1, 1), "rows at {x}")
+        end
         assert(pixel_is(shot, 60, 44, 0, 0, 0, 1))
         assert(pixel_is(shot, 18, 35, 1, 0, 0, 1) and pixel_is(shot, 22, 35, 0, 0, 1, 1))
         var mr, mg, mb, ma = image.getPixel(shot, 20, 40)

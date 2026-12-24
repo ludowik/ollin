@@ -74,7 +74,7 @@ global nxtEnd = 0
 global nxtReady = false
 global nextFetchX = 0
 global sprLine = [0].repeat(LCD_W)    ## the sprites of the line, a pixel each: colour 1-3 | palette 4 | behind the background 8
-global sprList = []             ## [x, oam index] of the sprites of the line, in priority order
+global sprList = []             ## [x, where it begins in `oam`] of the sprites of the line, in priority order
 global penX = []                ## where the stalls are: pixel x, dots
 global penDots = []
 
@@ -281,19 +281,17 @@ end
 func scanSprites()
     var height = spriteHeight()
     sprList = []
-    var found = 0
     var line = ppuLine + 16
     for i = 1, 157, 4 do
         var row = line - oam[i]
         if row >= 0 and row < height then
-            sprList.push([oam[i + 1], i >> 2])
-            found += 1
-            if found == 10 then
+            sprList.push([oam[i + 1], i])
+            if #sprList == 10 then
                 break
             end
         end
     end
-    if found > 1 then
+    if #sprList > 1 then
         sprList.sort(func(a, b)
             if a[1] <> b[1] then
                 return a[1] < b[1]
@@ -308,10 +306,10 @@ func drawSprites()
     var height = spriteHeight()
     for k = #sprList, 1, -1 do
         var sx = sprList[k][1]
-        var base = sprList[k][2] * 4
-        var row = ppuLine - (oam[base + 1] - 16)
-        var tile = oam[base + 3]
-        var flags = oam[base + 4]
+        var at = sprList[k][2]
+        var row = ppuLine - (oam[at] - 16)
+        var tile = oam[at + 2]
+        var flags = oam[at + 3]
         if (flags & 0x40) <> 0 then
             row = height - 1 - row
         end
