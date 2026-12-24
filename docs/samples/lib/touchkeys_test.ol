@@ -80,3 +80,18 @@ W = 390
 H = 740
 fx, fy, fw, fh = fitClearOfHide(200, 150, 740)
 assert(fw == 390, "upright there is no button, and the picture has the whole width")
+
+## The system keyboard: it takes the place of the keys; the bar that a hardware keyboard leaves only pushes them up.
+W = 1366
+H = 1000
+touchSeen = false
+keyboard = {covered: func() return 0.45 end}
+assert(keyboardUp() and visibleH() == 550, "the keyboard is up, and the picture has what it leaves")
+keyboard = {covered: func() return 0.07 end}
+assert(not keyboardUp(), "a bar at the foot is not a keyboard")
+assert(math.abs(visibleH() - 930) < 0.001, "and what is on the screen ends above it")
+keyboard = {covered: func() return 0 end}
+window = {safeBottom: 21}
+assert(not keyboardUp() and visibleH() == 979, "with neither, it ends above the home bar")
+window = {}
+keyboard = nil

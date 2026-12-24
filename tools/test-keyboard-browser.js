@@ -379,6 +379,35 @@ server.listen(0, '127.0.0.1', async () => {
       if (!shrinkChecks.every((c) => c[1])) console.log('  before ' + JSON.stringify(before) + ' during ' + JSON.stringify(during) + ' narrower ' + JSON.stringify(narrower) + ' covered ' + covered + ' after ' + JSON.stringify(after))
     }
 
+    // ── the keyboard goes while the program keeps the focus: an iPad with a hardware keyboard, which leaves its bar of shortcuts ──
+    {
+      const pg = await (await browser.newContext({ viewport: { width: 1000, height: 748 }, hasTouch: true })).newPage()
+      // Chromium has no system keyboard: the height it takes from the visible area is made up.
+      await pg.addInitScript(() => {
+        const height = Object.getOwnPropertyDescriptor(VisualViewport.prototype, 'height').get
+        Object.defineProperty(VisualViewport.prototype, 'height', { get() { return height.call(this) - (window.__taken || 0) } })
+      })
+      await pg.goto(`http://127.0.0.1:${server.address().port}/index.html#/run${PROBE_TOUCH.replace('/samples/', '/sample/')}`)
+      await pg.waitForTimeout(5000)
+      const sess = await pg.context().newCDPSession(pg)
+      await sess.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 500, y: 400, id: 0 }] })
+      await pg.waitForTimeout(150)
+      await sess.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      await pg.waitForTimeout(400)
+      const shares = []
+      for (const taken of [350, 320, 350, 70, 0, 350]) {
+        shares.push(await pg.evaluate((px) => {
+          window.__taken = px
+          window.visualViewport.dispatchEvent(new Event('resize'))
+          return Math.round(window.__ollinTextInput.covered() * 100)
+        }, taken))
+      }
+      const expectedShares = '50,50,50,10,0,50'     // the small move while typing is not followed, the departure is
+      const goneOk = shares.join(',') === expectedShares
+      console.log(goneOk ? 'OK   covered() follows a keyboard that goes and leaves the focus' : `FAIL covered() of a keyboard that goes: got ${shares}, expected ${expectedShares}`)
+      if (!goneOk) failed = true
+    }
+
     // ── the window is resized after a touch, no keyboard having been asked for ───────────────────────
     {
       const pg = await (await browser.newContext({ viewport: { width: 1000, height: 700 }, hasTouch: true })).newPage()

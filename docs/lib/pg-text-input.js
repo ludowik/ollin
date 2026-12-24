@@ -100,6 +100,7 @@ export function installTextInput(canvas) {
   const turnOf = () => orientation() + ' ' + window.innerWidth
   let turn = turnOf()
   let settledAt = 0         // after a turn or another width the page is laid out over several frames: until then covered() keeps no share
+  const GONE = 0.4          // of the largest share: a keyboard that covers less than this of what it covered has gone
   const SETTLE = 1200       // ms, the pace of pg-viewport.js
   const onResize = () => {
     const now = turnOf()
@@ -150,9 +151,10 @@ export function installTextInput(canvas) {
       const hidden = box.bottom - (vv.offsetTop + vv.height)
       const share = hidden > 1 ? Math.min(1, hidden / box.height) : 0
       // A phone moves the visible area a little while one types (the bar over the keyboard, a scroll): a picture fitted to it would
-      // breathe with every key. The largest share seen since the keyboard came is kept until it goes or the phone turns.
+      // breathe with every key. The largest share seen since the keyboard came is kept until it goes or the phone turns. It can go
+      // while the sink keeps the focus: with a hardware keyboard, an iPad puts its own away and leaves a bar of shortcuts at most.
       const settling = performance.now() < settledAt
-      peak = settling ? 0 : Math.max(peak, share)
+      peak = settling ? 0 : share < peak * GONE ? share : Math.max(peak, share)
       if (Math.abs(share - lastShare) > 0.005) {
         lastShare = share
         note('covered ' + share.toFixed(3) + ' (kept ' + peak.toFixed(3) + ') visual ' + Math.round(vv.height) + ' top ' + Math.round(vv.offsetTop) +
