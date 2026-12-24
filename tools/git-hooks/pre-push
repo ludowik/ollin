@@ -1,0 +1,11 @@
+#!/bin/bash
+# Refuses a push to anything but main (project rule): the assistant's tooling asks for a branch of its own, which nobody needs.
+#
+# The way round it, for a branch the owner has agreed to:
+#   git push --no-verify
+while read -r _ local_sha remote_ref _; do
+    if [ "$remote_ref" != refs/heads/main ] && [ -n "${local_sha//0/}" ]; then
+        echo "pre-push: $remote_ref is not main — push refused."
+        exit 1
+    fi
+done

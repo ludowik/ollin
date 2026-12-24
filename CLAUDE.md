@@ -32,6 +32,9 @@ anglais et accepté en français, c'est un oubli. Les accents des tests UTF-8 et
 l'outillage impose une autre branche. **Jamais de `Co-Authored-By` ni de mention de Claude** dans l'historique.
 `bash tests/run.sh` passe avant CHAQUE commit, y compris pour un commentaire ; le hook `tools/git-hooks/pre-commit`
 recompile et l'impose.
+**Branches** : seulement pour un gros chantier qui casserait `main` en route, ou un essai qu'on risque de jeter. La proposer,
+avec un nom clair (`freecell`, `inlining`), et attendre l'accord. Ne jamais envoyer sur la branche `claude/…` de l'outillage :
+le hook `pre-push` refuse tout ce qui n'est pas `main`.
 
 **Écrire du code Ollin.** Avant tout fichier `.ol`, lire `docs/grammar.ebnf` puis `tests/syntax.ol` ; essayer ensuite avec
 `./build/ollin <script>` avant tout build WASM.
