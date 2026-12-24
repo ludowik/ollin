@@ -110,11 +110,13 @@ func draw()
         gfx.push()
             gfx.translate(p[1], 0, p[2])
             gfx.rotateQuat(ball.orient())
-            gfx.stroke(Color(1, 0.5, 0.1))
             gfx.strokeSize(4)
-            gfx.line3d(-1.8, -1.8, -1.8,   1.8,  1.8,  1.8)
-            gfx.line3d(-1.8, -1.8,  1.8,   1.8,  1.8, -1.8)
-            gfx.line3d( 1.8, -1.8, -1.8,  -1.8,  1.8,  1.8)
+            gfx.stroke(Color(0.95, 0.25, 0.25))     ## x
+            gfx.line3d(-2, 0, 0,   2, 0, 0)
+            gfx.stroke(Color(0.3, 0.85, 0.35))      ## y
+            gfx.line3d(0, -2, 0,   0, 2, 0)
+            gfx.stroke(Color(0.35, 0.55, 1))        ## z
+            gfx.line3d(0, 0, -2,   0, 0, 2)
             gfx.strokeSize(6)
             for i = 1, 40 do
                 var t = i * 2.399
