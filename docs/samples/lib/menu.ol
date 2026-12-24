@@ -30,13 +30,8 @@ end
 ## Flips the sound and keeps the choice. Says whether it is on now.
 func switchSound()
     setSound(not soundSwitch.on)
-    return keepSwitch(soundSwitch)
-end
-
-## Keeps a switch {on, key} for the next run, and says whether it is on now.
-func keepSwitch(sw)
-    data.set(sw.key, sw.on)
-    return sw.on
+    data.set(soundSwitch.key, soundSwitch.on)
+    return soundSwitch.on
 end
 
 ## The rectangle of the i-th of n entries of a menu, centred in the area. A menu of n entries is laid out once for an area.

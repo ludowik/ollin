@@ -1,4 +1,4 @@
-## The screens that replace the game (the options, the help, the catalogue of pieces, the languages) and the switches
+## The screens that replace the game (the options, the help, the catalogue of pieces, the languages) and the switch
 ## they hold.
 
 func showScreen(name)

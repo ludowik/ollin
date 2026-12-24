@@ -9,7 +9,6 @@ import "board.ol"
 import "pieces.ol"
 import "deal.ol"
 import "sounds.ol"
-import "garland.ol"
 import "texts.ol"
 import "../lib/draw.ol"
 import "../lib/area.ol"
@@ -54,7 +53,6 @@ global config = {
         {text: "menuPieces", goes: "pieces"},
         {text: "menuLanguage", goes: "language"},
         {state: soundSwitch, textOn: "menuSoundOn", textOff: "menuSoundOff", flip: switchSound},    ## a switch: shown on or off, a press flips it
-        {state: garland, textOn: "menuGarlandOn", textOff: "menuGarlandOff", flip: switchGarland},
         {text: "menuBack", goes: "game", primary: true}
     ],
     margin: 0.04,                       ## fractions of SIZE: the margin of a screen, the band its title takes, the margin of a text
@@ -68,7 +66,7 @@ config.blueStuck = config.blue.map(func(v) return math.lerp(v, 1, config.stuckLi
 ## Everything that changes while the game runs.
 global game = {
     grid: [],
-    cells: [],                  ## what is SHOWN per cell: filled, scale, flash, its garland bulb — the grid holds the rules
+    cells: [],                  ## what is SHOWN per cell: filled, scale, flash — the grid holds the rules
     slots: [],                  ## the three pieces on offer; nil once placed
     state: "play",              ## play, clearing (an animation holds the input), over
     score: 0,
@@ -102,9 +100,7 @@ func resetGame()
     game.grid = boardNew()
     game.cells = []
     for i = 1, CELLS do
-        var cell = {v: 0, s: 1, f: 0}
-        lightBulb(cell)
-        game.cells.push(cell)
+        game.cells.push({v: 0, s: 1, f: 0})
     end
     game.score = 0
     game.streak = 0
@@ -267,7 +263,6 @@ func placePiece(p, slot, r, c)
         var cell = game.cells[boardIdx(rr, cc)]
         cell.v = 1
         cell.s = 1.2
-        lightBulb(cell)
         tween.to(cell, {s: 1}, 0.2, "easeOutQuad")
         placed[boardIdx(rr, cc)] = true
         sumR += rr
@@ -275,7 +270,6 @@ func placePiece(p, slot, r, c)
     end
     var pr = sumR / p.shape.n        ## the centre of the piece: where the wave starts and the streak bonus is born
     var pc = sumC / p.shape.n
-    garlandStart()
     var cleared, zones = boardFull(game.grid)
     boardClear(game.grid, cleared)
     var n = 0
@@ -485,7 +479,6 @@ func setup()
     buildShapes()
     buildSounds()
     restoreLanguage()
-    restoreGarland()
     useMenu({ink: config.ink, muted: config.muted, button: config.button, primary: config.buttonPrimary, accent: config.blue, paper: config.paper,
              margin: config.margin, textMargin: config.textMargin, width: 0.7, height: 0.11, soundKey: "blockudoku.sound",
              drawButton: drawButton, showScreen: showScreen})
