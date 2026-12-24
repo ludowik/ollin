@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Fetches a photograph of each emulated console from Wikimedia Commons and makes, from each, the picture behind its menu and its tile on the home screen.
+The Oric is not among them: its two pictures were made from a photograph supplied by hand.
 
     python3 -I tools/fetch_console_art.py [--from DIR]
 
@@ -13,8 +14,7 @@ each photograph of Commons, under which licence and where it is, for docs/THIRD_
 A photograph on white is cut out by taking the white that is connected to the border for the background: the machine is
 never white at its edge, and the keys and the screen inside it are not connected to the border.
 
-What is checked: a photograph whose background is declared black must have black corners (the script stops otherwise); the downloaded files are only read as
-pictures with PIL and never run, and what they look like is for a person to see after a run. Commons asks automated clients to name themselves and to go slowly: the requests carry a generic name and wait between them.
+The downloaded files are only read as pictures with PIL and never run, and what they look like is for a person to see after a run. Commons asks automated clients to name themselves and to go slowly: the requests carry a generic name and wait between them.
 """
 import io
 import json
@@ -39,16 +39,11 @@ MARGIN = 0.06               # of the longer side, left black around the machine
 # emulator folder: (Commons file, what the background is, the brightness above which a pixel of a white background counts as background)
 CONSOLES = {
     "vectrex": ("GCE-Vectrex-Bare-FL.jpg", "white", 215),
-    "oric": (None, "black", 0),            # no Commons photograph in three-quarter view on a clean ground: SUPPLIED
-
     "zx81": ("Sinclair ZX81.jpg", "white", 150),
     "spectrum": ("ZXSpectrum48k.jpg", "white", 150),
     "colecovision": ("ColecoVision-wController-L.png", "transparent", 0),
     "gameboy": ("Game-Boy-FL.jpg", "white", 245),
 }
-# What a person supplied instead: the picture, kept here so that the script can redo everything, and the corner (left, top, right, bottom) painted black because it holds
-# a watermark of the picture's author, a few pixels of lettering that would pull the machine off the centre of its tile.
-SUPPLIED = {"oric": ("console_art/oric-atmos.jpg", (0, 590, 200, 635))}
 
 
 def get(url):
@@ -87,12 +82,6 @@ def machine_mask(im, background, threshold):
     if background == "transparent":
         return im.getchannel("A")
     rgb = im.convert("RGB")
-    if background == "black":
-        for corner in [(0, 0), (rgb.width - 1, 0), (0, rgb.height - 1), (rgb.width - 1, rgb.height - 1)]:
-            if max(rgb.getpixel(corner)) > 24:
-                raise SystemExit("a photograph declared black has a corner that is not")
-        # Nothing to cut out: the mask only tells where the machine is, for the crop (grown, so that no dark part of it is left out).
-        return rgb.convert("L").point(lambda v: 255 if v > 10 else 0).filter(ImageFilter.MaxFilter(9))
     # White: the pixels bright enough, and connected to the border, are the background.
     light = rgb.convert("L").point(lambda v: 255 if v >= threshold else 0)
     flooded = light.copy()
@@ -139,19 +128,10 @@ def main():
     local = None
     if "--from" in sys.argv:
         local = sys.argv[sys.argv.index("--from") + 1]
-    titles = [c[0] for c in CONSOLES.values() if c[0]]
+    titles = [c[0] for c in CONSOLES.values()]
     details = info(titles)
     for folder, (title, background, threshold) in CONSOLES.items():
-        if title is None:
-            path, corner = SUPPLIED[folder]
-            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), path), "rb") as f:
-                data = f.read()
-            supplied = Image.open(io.BytesIO(data)).convert("RGB")
-            ImageDraw.Draw(supplied).rectangle(corner, fill=(0, 0, 0))
-            blank = io.BytesIO()
-            supplied.save(blank, "PNG")
-            data = blank.getvalue()
-        elif local is None:
+        if local is None:
             time.sleep(8)
             data = get(details[title]["thumb"])
         else:
@@ -163,9 +143,8 @@ def main():
         fit(framed, MENU_SIDE).save(sample_path("menu.jpg", folder), quality=84, optimize=True)
         square(framed, ICON_SIDE).save(sample_path(folder + ".png", "icons"), optimize=True)
         print(folder, framed.size)
-        if title is not None:
-            d = details[title]
-            print("    credit: [%s](%s), %s, %s" % (title, d["page"], d["artist"], d["license"]))
+        d = details[title]
+        print("    credit: [%s](%s), %s, %s" % (title, d["page"], d["artist"], d["license"]))
 
 
 if __name__ == "__main__":
