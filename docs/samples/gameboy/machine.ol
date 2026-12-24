@@ -1,7 +1,7 @@
 ## The Game Boy: the processor, the bus and the chips put together, and the clock that runs them. The processor sets the pace; the chips (the video chip, the timers, the serial port)
 ## are lazy, that is brought up to a moment only when something needs them: an access of the processor that touches them (`busSync`, called by the bus at the exact cycle of the
 ## access) or the start of an instruction, when the interrupt requests they raised must be there to be seen (`syncTo`, when the time of the next event of any chip has been reached).
-## A halted processor goes straight to that next event.
+## A halted processor goes straight to that next event, and so does a loop that only waits (`skipWait`).
 ##
 ## Time is the T-state, 4194304 a second; `clockT` is the time at which the instruction being run began, and the machine keeps no other clock.
 
@@ -24,6 +24,12 @@ const PAD_SELECT = 64
 const PAD_START = 128
 
 global nextEvt = 0              ## the time of the next event of a chip (0: look again)
+
+## The loop being watched, with `waitPC` (bus.ol): what the last of its turns ended with.
+global waitT = 0
+global waitEvt = 0              ## the next event of a chip, which has not come while this has not changed
+global waitRegs = 0
+global waitSP = 0
 
 global padSelect = 0x30         ## what the game wrote to FF00: bit 4 clear picks the directions, bit 5 the buttons
 global padHeld = 0
@@ -160,6 +166,7 @@ end
 
 ## ── The registers FF00-FF7F ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
+## What changes between two events (DIV, TIMA, the sound chip) ends the watch of a loop: the next turn may read something else.
 func machineIoRead(a)
     if a >= 0xFF40 and a <= 0xFF4B then
         if a == 0xFF46 then
@@ -168,6 +175,7 @@ func machineIoRead(a)
         return ppuRead(a)
     end
     if a >= 0xFF10 and a < 0xFF40 then
+        waitPC = -1
         apuRun(clockT + cpuT)
         return apuRead(a)
     end
@@ -179,8 +187,10 @@ func machineIoRead(a)
     case 0xFF02
         return sc | 0x7E
     case 0xFF04
+        waitPC = -1
         return sysCnt >> 8
     case 0xFF05
+        waitPC = -1
         return tima
     case 0xFF06
         return tma
@@ -311,10 +321,43 @@ end
 
 ## ── Running ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
+## How far the clock can go with nothing to do: the next event of a chip, or the end of what `runLoop` was asked to run.
+func idleUntil(limit, stopAtFrame, start)
+    if stopAtFrame and not ppuOn then
+        limit = math.min(limit, start + FRAME_T)
+    end
+    return math.min(limit, nextEvt)
+end
+
+## A game that waits without HALT turns in a loop until an interrupt changes a byte or a chip a register. A turn that began and ended with the same registers, wrote nothing, read
+## nothing that moves by itself and met no event will be followed by the same turn until the next event: the clock is moved by as many whole turns as fit before it. A request
+## already there, or a transfer into sprite memory, may change the next turn: no watch then.
+func skipWait(limit, stopAtFrame, start)
+    if dmaUntil <> 0 or (regIF & regIE & 0x1F) <> 0 then
+        waitPC = -1
+        return
+    end
+    var regs = packedRegs()
+    if waitPC == regPC and waitRegs == regs and waitSP == regSP and waitEvt == nextEvt then
+        var turn = clockT - waitT
+        var turns = (idleUntil(limit, stopAtFrame, start) - clockT) // turn
+        if turns > 0 then
+            clockT += turns * turn
+        end
+    else
+        waitPC = regPC
+        waitRegs = regs
+        waitSP = regSP
+        waitEvt = nextEvt
+    end
+    waitT = clockT
+end
+
 ## Runs instructions until the time `limit`, or, with `stopAtFrame`, until the video chip has finished a frame (or a frame's time has passed with the screen off).
 func runLoop(limit, stopAtFrame)
     var f = frames
     var start = clockT
+    waitPC = -1
     while clockT < limit do
         if clockT >= nextEvt then
             syncTo(clockT)
@@ -323,12 +366,12 @@ func runLoop(limit, stopAtFrame)
             break
         end
         clockT += step()
+        if jumpedBack then
+            jumpedBack = false
+            skipWait(limit, stopAtFrame, start)
+        end
         if haltedFlag and (regIF & regIE & 0x1F) == 0 and nextEvt - clockT > 4 then
-            var bound = limit
-            if stopAtFrame and not ppuOn and start + FRAME_T < bound then
-                bound = start + FRAME_T
-            end
-            var jump = ((math.min(nextEvt, bound) - clockT + 3) >> 2) << 2
+            var jump = ((idleUntil(limit, stopAtFrame, start) - clockT + 3) >> 2) << 2
             if jump > 0 then
                 clockT += jump
             end

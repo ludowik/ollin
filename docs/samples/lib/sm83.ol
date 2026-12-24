@@ -21,6 +21,7 @@ const FC = 0x10
 
 global rg = [0].repeat(8)       ## B C D E H L F A
 global regSP = 0
+global jumpedBack = false        ## a relative jump went back: a loop may be turning (the machine looks at it, and clears it)
 global regPC = 0
 global ime = 0                  ## the master interrupt switch
 global eiDelay = 0              ## 1 right after an EI: the switch goes on after the NEXT instruction
@@ -103,6 +104,11 @@ func getRR(p)
     else
         return regSP
     end
+end
+
+## The eight registers in one number, to compare them all at once.
+func packedRegs()
+    return rg[1] | (rg[2] << 8) | (rg[3] << 16) | (rg[4] << 24) | (rg[5] << 32) | (rg[6] << 40) | (rg[7] << 48) | (rg[8] << 56)
 end
 
 func setRR(p, v)
@@ -343,6 +349,9 @@ func jumpRelative()
     end
     cpuT += 4
     regPC = (regPC + e) & 0xFFFF
+    if e < 0 then
+        jumpedBack = true
+    end
 end
 
 ## HALT. With a request pending and the switch off it does not halt and the next byte is read twice (the bug). Right after an EI the switch is as good as on: the

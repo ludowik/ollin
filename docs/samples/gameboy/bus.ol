@@ -30,6 +30,7 @@ global ioWrite = noWrite        ## function(address, byte)
 global dmaFrom = 0              ## the time (in T-states of the machine) at which the transfer into sprite memory begins to hold the processor off the memory it uses
 global dmaUntil = 0             ## and the time at which it ends, 0 when none runs
 global dmaReg = 0               ## the last value written to the transfer register: its source address is this times 256
+global waitPC = -1              ## where the loop being watched begins (`skipWait` in machine.ol), -1 when none is: a write ends the watch
 global clockT = 0               ## the time at which the instruction being run began: with `cpuT` it is the moment of an access
 
 ## Whether the transfer into sprite memory holds the processor off at the moment of the access being made.
@@ -152,6 +153,7 @@ func read8(a)
 end
 
 func write8(a, v)
+    waitPC = -1
     a = a & 0xFFFF
     if a >= 0xFF80 then
         if a == 0xFFFF then
