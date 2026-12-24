@@ -7,7 +7,8 @@
 //    program, and the limit counts characters. On a touch screen the same field raises the keyboard of a program that
 //    never declared typed().
 //  - The keyboard shrinks the window on some browsers: while a text field is edited the pane that holds the canvas keeps its
-//    size (the program's area and its canvas do not shrink), and follows the window again when the edit ends.
+//    size (the program's area and its canvas do not shrink), and follows the window again when the edit ends, or when the
+//    width changes, which no keyboard does. A program that was touched but asked for no keyboard follows the window all along.
 //  - On a touch screen (emulated): the first tap gives the focus to the page's invisible text element WITHOUT asking for a
 //    keyboard, the script's show() then lets the keyboard come (inputmode "text"), the text of the element reaches
 //    typed() once and not twice, the iPhone's curly apostrophe arrives straight, backspace and return stay key names,
@@ -341,7 +342,7 @@ server.listen(0, '127.0.0.1', async () => {
       const measure = () => pg.evaluate(() => {
         const pane = document.getElementById('output-pane').getBoundingClientRect()
         const cv = document.getElementById('canvas').getBoundingClientRect()
-        return { pane: Math.round(pane.height), canvas: Math.round(cv.height), area: window.__ollinRenderH }
+        return { pane: Math.round(pane.height), width: Math.round(pane.width), canvas: Math.round(cv.height), area: window.__ollinRenderH }
       })
       const pt = await fieldPoint(pg)
       const sess = await pg.context().newCDPSession(pg)
@@ -353,6 +354,12 @@ server.listen(0, '127.0.0.1', async () => {
       await pg.setViewportSize({ width: 390, height: 420 })     // what a keyboard that resizes the page does
       await pg.waitForTimeout(800)
       const during = await measure()
+      await pg.setViewportSize({ width: 360, height: 420 })     // a window made narrower: that is no keyboard
+      await pg.waitForTimeout(800)
+      const narrower = await measure()
+      await pg.setViewportSize({ width: 390, height: 320 })     // another width and a lower window at once: the page is laid out again under the measure
+      await pg.waitForTimeout(1500)
+      const covered = await pg.evaluate(() => window.__ollinTextInput.covered())
       await sess.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 })
       await sess.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 })
       await pg.waitForTimeout(800)
@@ -361,13 +368,45 @@ server.listen(0, '127.0.0.1', async () => {
         [`${label}: the pane keeps its size while the field is edited`, during.pane === before.pane],
         [`${label}: the canvas keeps its size while the field is edited`, Math.abs(during.canvas - before.canvas) <= 1],
         [`${label}: the area handed to the engine keeps its size`, during.area === before.area],
+        [`${label}: a change of width is followed, the keyboard being up or not`, narrower.width === before.width - 30],
+        [`${label}: and no keyboard is taken to cover the canvas because of it`, covered === 0],
         [`${label}: the pane follows the window again once the edit ends`, after.pane < before.pane - 50],
       ]
       for (const [name, ok4] of shrinkChecks) {
         console.log((ok4 ? 'OK   ' : 'FAIL ') + name)
         if (!ok4) failed = true
       }
-      if (!shrinkChecks.every((c) => c[1])) console.log('  before ' + JSON.stringify(before) + ' during ' + JSON.stringify(during) + ' after ' + JSON.stringify(after))
+      if (!shrinkChecks.every((c) => c[1])) console.log('  before ' + JSON.stringify(before) + ' during ' + JSON.stringify(during) + ' narrower ' + JSON.stringify(narrower) + ' covered ' + covered + ' after ' + JSON.stringify(after))
+    }
+
+    // ── the window is resized after a touch, no keyboard having been asked for ───────────────────────
+    {
+      const pg = await (await browser.newContext({ viewport: { width: 1000, height: 700 }, hasTouch: true })).newPage()
+      await pg.goto(`http://127.0.0.1:${server.address().port}/index.html#/run${PROBE.replace('/samples/', '/sample/')}`)
+      await pg.waitForTimeout(5000)
+      const measure = () => pg.evaluate(() => {
+        const pane = document.getElementById('output-pane').getBoundingClientRect()
+        const el = document.activeElement
+        return { width: Math.round(pane.width), height: Math.round(pane.height), armed: !!(el && el.isContentEditable && el.inputMode === 'none') }
+      })
+      const sess = await pg.context().newCDPSession(pg)
+      await sess.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 500, y: 400, id: 0 }] })
+      await pg.waitForTimeout(150)
+      await sess.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      await pg.waitForTimeout(400)
+      const before = await measure()
+      await pg.setViewportSize({ width: 1000, height: 500 })
+      await pg.waitForTimeout(600)
+      const lower = await measure()
+      await pg.setViewportSize({ width: 800, height: 500 })
+      await pg.waitForTimeout(600)
+      const narrower = await measure()
+      const resizeOk = before.armed && lower.height === before.height - 200 && narrower.width === before.width - 200
+      console.log((resizeOk ? 'OK   ' : 'FAIL ') + 'a touched program that asked for no keyboard follows the window')
+      if (!resizeOk) {
+        failed = true
+        console.log('  before ' + JSON.stringify(before) + ' lower ' + JSON.stringify(lower) + ' narrower ' + JSON.stringify(narrower))
+      }
     }
   } catch (e) {
     console.log('FAIL', e.message)

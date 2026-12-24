@@ -18,8 +18,9 @@
 //    sink had lost the focus and typed nothing.
 //  - the keyboard SHRINKS the window on some browsers, and the pane that holds the canvas follows it: the engine then
 //    resizes its area (gfx.fitArea) or scales the whole canvas down to fit, and a screen "shrinks" as the keyboard
-//    comes up. So while the sink has the focus the pane keeps the size it had when the focus was taken (freeze), and the
-//    keyboard simply covers the bottom of it. A real rotation (the orientation changes) lets it go. A program that wants
+//    comes up. So from the moment the keyboard is let come until it goes the pane keeps the size it had (freeze), and the
+//    keyboard simply covers the bottom of it. A rotation or another width lets it go: no keyboard changes the width. An
+//    armed sink freezes nothing, since no keyboard is there: the window may be resized or split. A program that wants
 //    to stay in view fits itself into what the keyboard leaves: covered() says how much of the canvas it hides.
 // Programs that declare neither keyboard.typed nor a ui.textField ("wanted" stays false) are not touched at all.
 //
@@ -71,7 +72,7 @@ export function installTextInput(canvas) {
   let askedAt = -Infinity   // when show() found no armed sink and left its request to the next touchend
   const ASK_LIFETIME = 1500 // ms: a request that old is no tap's, and the touchend of a later tap must not answer it
 
-  // The pane keeps the size it had at the focus: an explicit size, no flex. Nothing changes size, so the observers of the
+  // The pane keeps the size it has now: an explicit size, no flex. Nothing changes size, so the observers of the
   // host (watchRenderArea) and of the engine (the scale-to-fit of the canvas) see nothing.
   let frozen = null
   const orientation = () => (screen.orientation ? screen.orientation.type : String(window.orientation))
@@ -81,7 +82,7 @@ export function installTextInput(canvas) {
     if (!pane) return
     const box = pane.getBoundingClientRect()
     if (!(box.width > 0 && box.height > 0)) return
-    frozen = { pane, orientation: orientation(), flex: pane.style.flex, width: pane.style.width, height: pane.style.height }
+    frozen = { pane, flex: pane.style.flex, width: pane.style.width, height: pane.style.height }
     pane.style.flex = 'none'
     pane.style.width = box.width + 'px'
     pane.style.height = box.height + 'px'
@@ -96,12 +97,18 @@ export function installTextInput(canvas) {
   const vv = window.visualViewport
   const noteViewport = (what) => note(what + ' inner ' + window.innerHeight + (vv ? ' visual ' + Math.round(vv.height) : '') +
     ' sink=' + focused() + ' covered=' + api.covered().toFixed(2))
+  const turnOf = () => orientation() + ' ' + window.innerWidth
+  let turn = turnOf()
+  let settledAt = 0         // after a turn or another width the page is laid out over several frames: until then covered() keeps no share
+  const SETTLE = 1200       // ms, the pace of pg-viewport.js
   const onResize = () => {
-    noteViewport('resize')
-    if (frozen && orientation() !== frozen.orientation) {
+    const now = turnOf()
+    if (now !== turn) {
+      turn = now
+      settledAt = performance.now() + SETTLE
       thaw()
-      peak = 0
     }
+    noteViewport('resize')
   }
   const onVisualResize = () => noteViewport('visual resize')
   window.addEventListener('resize', onResize)
@@ -144,13 +151,14 @@ export function installTextInput(canvas) {
       const share = hidden > 1 ? Math.min(1, hidden / box.height) : 0
       // A phone moves the visible area a little while one types (the bar over the keyboard, a scroll): a picture fitted to it would
       // breathe with every key. The largest share seen since the keyboard came is kept until it goes or the phone turns.
-      if (share > peak) peak = share
+      const settling = performance.now() < settledAt
+      peak = settling ? 0 : Math.max(peak, share)
       if (Math.abs(share - lastShare) > 0.005) {
         lastShare = share
         note('covered ' + share.toFixed(3) + ' (kept ' + peak.toFixed(3) + ') visual ' + Math.round(vv.height) + ' top ' + Math.round(vv.offsetTop) +
           ' canvas bottom ' + Math.round(box.bottom))
       }
-      return peak
+      return settling ? share : peak
     },
 
     // The last lines of what the page saw, as one text.
@@ -164,8 +172,7 @@ export function installTextInput(canvas) {
       note('show() ' + (focused() ? 'focused: inputmode text' : 'asked, waiting for a touchend'))
       if (blocked()) return
       if (focused()) {
-        sink.inputMode = 'text'
-        shown = true
+        raise()
         return
       }
       askedAt = performance.now()
@@ -186,6 +193,13 @@ export function installTextInput(canvas) {
     },
   }
   window.__ollinTextInput = api
+
+  // Lets the keyboard come for the sink, which has the focus or is about to take it. The pane is frozen BEFORE: the keyboard shrinks it as it comes.
+  function raise() {
+    freeze()
+    sink.inputMode = 'text'
+    shown = true
+  }
 
   // Puts the keyboard away: the blur is the engine's own, which is no dismissal by the user.
   function release() {
@@ -208,8 +222,8 @@ export function installTextInput(canvas) {
     const asked = performance.now() - askedAt < ASK_LIFETIME
     note('touchend arms the sink, asked=' + asked)
     askedAt = -Infinity
-    sink.inputMode = asked ? 'text' : 'none'
-    if (asked) shown = true
+    if (asked) raise()
+    else sink.inputMode = 'none'
     if (!focused()) sink.focus({ preventScroll: true })
   }
 
@@ -222,10 +236,7 @@ export function installTextInput(canvas) {
     if (e.cancelable) e.preventDefault()
   }, { passive: false })
 
-  sink.addEventListener('focus', () => {
-    note('sink focus')
-    freeze()
-  })
+  sink.addEventListener('focus', () => note('sink focus'))
   sink.addEventListener('keydown', (e) => note('keydown ' + e.key))
   sink.addEventListener('blur', () => {
     note('sink blur' + (closing ? ' (engine)' : '') + (shown ? ' while shown' : ''))
