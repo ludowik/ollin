@@ -16,6 +16,7 @@
 
 import "astro.ol"
 import "../lib/trackball.ol"
+import "../lib/hint.ol"
 
 const GLOBE = 1.0          ## the radius of the globe: the unit of the scene
 const CLOUD_SHELL = 1.012  ## the cloud layer floats a little above the ground
@@ -376,7 +377,7 @@ func degrees(value, positive, negative)
     return "{math.abs(value):.1f}° {hemisphere}"
 end
 
-func drawText()
+func drawCaptions()
     var t = date.utc(daysToUnix(days))
     var lat, lon = subsolarPoint(days)
     gfx.fill(1, 1, 1)
@@ -386,9 +387,8 @@ func drawText()
     gfx.fontSize(13)
     gfx.stroke(0.75, 0.85, 1)
     var line = gfx.fontSize() * 1.5
-    gfx.text("The Sun is overhead at {degrees(lat, "N", "S")}, {degrees(lon, "E", "W")}", 12, 12 + line * 1.4)
-    gfx.stroke(0.6, 0.65, 0.75)
-    gfx.text("drag: move around   wheel or pinch: zoom   space: stop time   return: reset", 12, H - 22)
+    gfx.text("Sun overhead: {degrees(lat, "N", "S")}, {degrees(lon, "E", "W")}", 12, 12 + line * 1.4)
+    drawHint(["Drag or arrows: turn", "Wheel or pinch: zoom", "Double-click or Return: reset", "Space: time on/off"], 60, W / 2)
 end
 
 func draw()
@@ -401,5 +401,5 @@ func draw()
         drawHalo()
     end
     drawGlobe()
-    drawText()
+    drawCaptions()
 end

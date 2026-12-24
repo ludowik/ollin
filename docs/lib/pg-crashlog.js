@@ -80,7 +80,7 @@ function show(title, message, stack) {
     b.addEventListener('click', fn)
     return b
   }
-  bar.appendChild(mk('Copier', () => {
+  bar.appendChild(mk('Copy', () => {
     const t = el.textContent
     try { navigator.clipboard.writeText(t) } catch (_) {}
     // Fallback without the clipboard API (WebKit outside HTTPS or a gesture): select all.

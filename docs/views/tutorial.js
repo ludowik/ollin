@@ -38,7 +38,7 @@ function makeStaticEditor(parent, code) {
 function makeCopyBtn(getText) {
   const btn = document.createElement('button')
   btn.className = 'code-btn copy'
-  btn.title     = 'Copier'
+  btn.title     = 'Copy'
   btn.innerHTML = ICONS.copy
   btn.addEventListener('click', () => {
     navigator.clipboard.writeText(getText()).then(() => {

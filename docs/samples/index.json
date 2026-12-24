@@ -60,7 +60,7 @@
     "description": "A solar eclipse: the Moon passing in front of the Sun, total, annular or partial." },
   { "group": "Simulations", "name": "Earth from space", "file": "earth/earth.ol", "icon": "icons/earth.png",
     "description": "The Earth seen from space, with its clouds, its atmosphere, the lights of its cities and the Sun where it really is on the date shown.",
-    "controls": "Drag or use the arrow keys to turn the globe, wheel or pinch to zoom; the menu sets the time and the layers." },
+    "controls": "Drag or use the arrow keys to turn the globe, wheel or pinch to zoom, double-click or Return to reset, space to stop or restart the time. The menu sets the time and the layers." },
   { "group": "Language", "name": "Hello world", "file": "hello_world.ol",
     "description": "The smallest program: it prints a line." },
   { "group": "Language", "name": "Fibonacci", "file": "fibonacci.ol",

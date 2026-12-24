@@ -2274,7 +2274,7 @@ copyBtn.addEventListener('click', () => {
     copyBtn.style.color        = 'var(--green)'
     copyBtn.style.borderColor  = 'var(--green)'
     setTimeout(() => {
-      copyBtn.innerHTML = ICON_COPY + '<span class="btn-label"> Copier</span>'
+      copyBtn.innerHTML = ICON_COPY + '<span class="btn-label"> Copy</span>'
       copyBtn.style.color = ''
       copyBtn.style.borderColor = ''
     }, 1500)
