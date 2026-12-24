@@ -86,7 +86,7 @@
     "controls": "Drag to spin each primitive on itself, double-click to put them back." },
   { "group": "3D", "name": "3D transforms and instancing", "file": "transforms_3d/transforms_3d.ol", "icon": "icons/transforms_3d.png",
     "description": "Placing objects in 3D with translate, rotate and scale, and what drawing thousands of cubes costs.",
-    "controls": "Drag to turn the scene." },
+    "controls": "Drag to turn the scene, double-click to put it back." },
   { "group": "3D", "name": "3D models (.obj / .glb)", "file": "model_3d/model_3d.ol", "icon": "icons/model_3d.png",
     "description": "External models (.obj and .glb), framed automatically, with the three ways a file can carry its appearance.",
     "controls": "Drag or use the arrow keys to turn the model, space stops and restarts the drift, wheel or pinch zooms, double-click or Return resets. The Model menu switches model." },
