@@ -10,6 +10,8 @@ const BAR_BUTTONS = ["undo", "redo", "menu"]
 const TABLE_MARGIN = 6
 const FAN_LEAST = 0.34          ## how much of a card shows under the next one, in heights of a card, when the height is short
 const FAN_MOST = 0.5            ## and when it is not
+const COLUMN_GAP = 0.08         ## the least room between two columns, in widths of a card
+const SIDE_GAP = 0.2            ## and what more there is between them and the piles beside
 
 ## What an area of w x h pixels leaves to the cards: {x, y, w, h}, and `bar`, the rectangle under them.
 func tableArea(w, h)
@@ -48,4 +50,36 @@ end
 ## The height of a column of `rows` cards at its tightest, in heights of a card.
 func columnHeight(rows)
     return 1 + (rows - 1) * FAN_LEAST
+end
+
+## The layout of a game of `columns` columns with `left` piles on one side and `right` on the other, in this order: those piles above the columns when the area is tall, on
+## either side of them when it is wide, whichever gives the larger cards. `rows` is how many cards of a column must hold without closing up.
+func columnsLayout(w, h, columns, left, right, rows)
+    var area = tableArea(w, h)
+    var column = columnHeight(rows)
+    var wideWidth = columns + 2 + COLUMN_GAP * (columns + 1) + 2 * SIDE_GAP          ## what it takes across, in cards
+    var tall = math.min(area.w / (columns + COLUMN_GAP * (columns - 1)), area.h / ((1.15 + column) * CARD_RATIO))
+    var wide = math.min(area.w / wideWidth, area.h / (column * CARD_RATIO))
+    var cardW = math.floor(math.max(tall, wide, 8))
+    var cardH = cardW * CARD_RATIO
+    var lay = newLayout(area, cardW)
+    if tall >= wide then
+        var gap = math.min((area.w - columns * cardW) / (columns - 1), cardW * 0.4)
+        var x = area.x + (area.w - columns * cardW - (columns - 1) * gap) / 2
+        for side in [[0, left], [columns - right, right]] do
+            for i = 0, side[2] - 1 do
+                addSpot(lay, x + (side[1] + i) * (cardW + gap), area.y)
+            end
+        end
+        addColumns(lay, x, area.y + cardH * 1.15, gap, columns, rows)
+    else
+        var x = area.x + (area.w - wideWidth * cardW) / 2
+        for side in [[x, left], [x + (wideWidth - 1) * cardW, right]] do
+            for i = 0, side[2] - 1 do
+                addSpot(lay, side[1], area.y + i * cardH * 1.08)
+            end
+        end
+        addColumns(lay, x + cardW * (1 + COLUMN_GAP + SIDE_GAP), area.y, cardW * COLUMN_GAP, columns, rows)
+    end
+    return lay
 end

@@ -3,6 +3,7 @@
 
 import "cardsave.ol"
 import "area.ol"
+import "carddraw.ol"
 import "cardtexts.ol"
 import "menu.ol"
 import "gamekit.ol"
@@ -67,20 +68,7 @@ end
 ## The arrow that turns back on itself, for undo; the other way round for redo.
 func drawArrow(r, enabled, forward)
     buttonGround(r, MENU_BUTTON)
-    var s = r.h * 0.22
-    var side = forward and 1 or -1
-    var from = forward and 70 or -160
-    var ink = enabled and INK or INK_OFF
-    gfx.push()
-    gfx.translate(r.x + r.w / 2, r.y + r.h * 0.54)
-    gfx.noFill()
-    gfx.stroke(ink)
-    gfx.strokeSize(r.h * 0.07)
-    gfx.arc(0, 0, 2 * s, 2 * s, math.rad(from), math.rad(from + 270))
-    gfx.noStroke()
-    gfx.fill(ink)
-    gfx.polygon([side * s * 1.7, 0, side * s * 0.3, 0, side * s, -s * 1.1])
-    gfx.pop()
+    drawRoundArrow(r.x + r.w / 2, r.y + r.h * 0.54, r.h * 0.22, enabled and INK or INK_OFF, forward)
 end
 
 ## The panel of the end waits for the last card to be in its place; until then nothing on it can be pressed.

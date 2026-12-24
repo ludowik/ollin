@@ -1,5 +1,5 @@
 ## The rules of a patience game, without a screen: piles of cards, what may move where, the steps played, undone and played again, and how a game is won. A game is
-## DESCRIBED, by a map of rules, and `Patience` plays it (freecell/rules.ol is one; patience_test.ol describes a Klondike).
+## DESCRIBED, by a map of rules, and `Patience` plays it (freecell/rules.ol and klondike/rules.ol are).
 ##
 ## The rules: `decks`, the number of decks; `piles`, the piles of the table in their order, as [kind, how many]; `deal(table, order)`, which lays the cards out with `put`;
 ## `kinds`, what each kind of pile does; and, when the game has them, `atOnce(table, to)`, the most cards that move together to the pile `to`, and `safe(table, card)`,
@@ -174,8 +174,11 @@ class Patience
         return list
     end
 
-    ## The place the `n` top cards of the pile `from` want most, as a move, or nil when nothing takes them.
+    ## The place the `n` top cards of the pile `from` want most, as a move, or nil when nothing takes them. A card on a goal is where it is wanted: it is only dragged away.
     func bestMove(from, n)
+        if self.piles[from].kind.goal then
+            return nil
+        end
         var best = nil
         var bestWant = nil
         for move in self.movesFrom(from, n) do
@@ -189,9 +192,26 @@ class Patience
         return best
     end
 
-    ## Whether something can still be played.
+    ## Whether something can still be played: a move there is, or one that turning the stock brings. A stock that goes round with nothing to play is not one.
     func hasMoves()
-        return self.stockStep() <> nil or #self.allMoves() > 0
+        var turned = []
+        var seen = {}
+        var found = #self.allMoves() > 0
+        var step = self.stockStep()
+        while not found and step <> nil do
+            for move in step do
+                self.apply(move)
+                turned.push(move)
+            end
+            var now = self.piles.map(func(pile) return pile.cards.join() end).join("/")
+            found = #self.allMoves() > 0
+            step = not seen[now] and self.stockStep() or nil
+            seen[now] = true
+        end
+        for i = #turned, 1, -1 do
+            self.revert(turned[i])
+        end
+        return found
     end
 
     ## The step that turning the stock plays, or nil when there is none or when it cannot be turned.

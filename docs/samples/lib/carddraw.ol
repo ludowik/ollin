@@ -115,3 +115,19 @@ func drawPlace(x, y, w, ink, rank = nil)
         label(RANK_NAMES[rank], x + w * 0.5, y + w * CARD_RATIO * 0.5, w * 0.6, ink, "center")
     end
 end
+
+## An arrow that turns round x, y on a circle of radius `s`: clockwise when `forward` is true, the other way when it is not.
+func drawRoundArrow(x, y, s, ink, forward)
+    var side = forward and 1 or -1
+    var from = forward and 70 or -160
+    gfx.push()
+    gfx.translate(x, y)
+    gfx.noFill()
+    gfx.stroke(ink)
+    gfx.strokeSize(s * 0.32)
+    gfx.arc(0, 0, 2 * s, 2 * s, math.rad(from), math.rad(from + 270))
+    gfx.noStroke()
+    gfx.fill(ink)
+    gfx.polygon([side * s * 1.7, 0, side * s * 0.3, 0, side * s, -s * 1.1])
+    gfx.pop()
+end

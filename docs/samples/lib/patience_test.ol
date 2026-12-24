@@ -1,5 +1,4 @@
-## The base of the patience games (docs/samples/lib/patience.ol), on a Klondike described here: cards face down, a stock that is turned, a waste. FreeCell, which has none of
-## them, has its own tests.
+## The base of the patience games (docs/samples/lib/patience.ol), on a Klondike described here, whose stock gives three cards at a time. The games have their own tests.
 
 import "patience.ol"
 import "patience_testlib.ol"
@@ -83,6 +82,8 @@ assert(table.canMove(7, 3, 1) and not table.canMove(8, 3, 1), "a goal goes up by
 assert(table.canMove(9, 4, 1) and not table.canMove(8, 4, 1), "and starts from an ace")
 assert(table.canMove(3, 7, 1) == false and table.runLength(3) == 1, "its last card can be taken back")
 assert(table.bestMove(7, 1).to == 3 and table.bestMove(8, 1) == nil, "a card sent without a place goes where it is wanted most")
+layOut(table, {[3]: "AS 2S", [7]: "3H"})
+assert(table.canMove(3, 7, 1) and table.bestMove(3, 1) == nil, "a card on a goal is dragged away, not sent")
 layOut(table, {[7]: "KH 4H 3S", [8]: "2H"})
 assert(table.bestMove(8, 1).to == 7, "or where it can")
 
@@ -125,7 +126,13 @@ assert(table.piles[STOCK].down == 0 and pileText(table, WASTE) == "5C 4C 3C 2C",
 table.undo()
 table.undo()
 assert(pileText(table, STOCK) == "2C 3C 4C 5C" and table.piles[STOCK].down == 4 and pileText(table, WASTE) == "")
-assert(table.hasMoves(), "a stock that can be turned is a move")
+assert(not table.hasMoves(), "a stock that goes round with nothing to play is not a move")
+assert(pileText(table, STOCK) == "2C 3C 4C 5C" and table.piles[STOCK].down == 4 and pileText(table, WASTE) == "" and #table.history.past == 0, "and looking for one changes nothing")
+layOut(table, {[1]: "2C 3C AC 5C"})
+assert(not table.hasMoves(), "the ace is never on top of the three cards that are turned")
+layOut(table, {[1]: "2C 3C AC 5C", [2]: "9C"})
+assert(table.hasMoves(), "it is once the waste has gone back to the stock")
+layOut(table, {[1]: "2C 3C 4C 5C"})
 var turn = table.stockStep()
 table.play(turn)
 assert(turn[1].fromDown == nil, "a step belongs to the one that gave it")

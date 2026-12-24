@@ -308,6 +308,9 @@ class CardTable
             if #lying == 0 then
                 var first = pile.kind.first
                 drawPlace(spot.x, spot.y, w, look.place, first <> ANY_RANK and first or nil)
+                if pile.kind.turn <> nil and self.table.stockStep() <> nil then
+                    drawRoundArrow(spot.x + w / 2, spot.y + self.cardHeight() / 2, w * 0.22, look.place, true)          ## what was turned can come back
+                end
             end
             for i, card in pile.cards do
                 if inHand[card] then
