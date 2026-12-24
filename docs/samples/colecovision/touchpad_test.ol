@@ -19,7 +19,7 @@ func apart(a, b)
 end
 
 ## ── The layout ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-for shape in [[420, 800], [390, 844], [800, 390], [844, 390], [1024, 768]] do
+for shape in [[420, 800], [390, 844], [800, 390], [844, 390], [1024, 768], [1366, 922]] do
     W = shape[1]
     H = shape[2]
     var l = padLayout()
@@ -34,6 +34,7 @@ for shape in [[420, 800], [390, 844], [800, 390], [844, 390], [1024, 768]] do
     check("{name}: the row of buttons is in the area, at the foot", inside(strip, W, H) and strip.y > H / 2, true)
     for k in l.keys do
         check("{name}: key {k.k} is in the area", inside(k.rect, W, H), true)
+        check("{name}: and clear of the picture", k.rect.x + k.rect.w <= l.pic.x or k.rect.y >= l.pic.y + l.pic.h, true)
     end
     check("{name}: the picture does not run into the row of buttons", l.pic.y + l.pic.h <= strip.y + 0.001, true)
 end

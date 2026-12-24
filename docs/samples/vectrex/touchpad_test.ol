@@ -34,6 +34,33 @@ for size in [[390, 844], [844, 390], [480, 640]] do
     check("a finger far from them is on none", buttonAt(10, 10), nil)
 end
 
+## ── The picture ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+func clearOf(x, y, r, px, py, pw, ph)
+    return math.hypot(x - math.clamp(x, px, px + pw), y - math.clamp(y, py, py + ph)) >= r
+end
+
+area(970, 1250)
+touchSeen = false
+var x0, y0, w0, h0 = picturePlace(33, 41)
+check("with no controls the picture fills the area", math.abs(w0 - 970) < 0.001 or math.abs(h0 - 1250) < 0.001, true)
+touchSeen = true
+for size in [[970, 1250], [1366, 922], [1024, 660], [390, 740], [844, 340], [1000, 802], [700, 652]] do
+    area(size[1], size[2])
+    layoutPad()
+    var px, py, pw, ph = picturePlace(33, 41)
+    check("{W} x {H}: the picture is in the area", px >= -0.001 and py >= 0 and px + pw <= W + 0.001 and py + ph <= H + 0.001, true)
+    check("{W} x {H}: it keeps its shape", math.abs(pw / ph - 33 / 41) < 0.001, true)
+    check("{W} x {H}: the stick is clear of it", clearOf(pad.cx(), pad.cy(), pad.radius(), px, py, pw, ph), true)
+    for n = 1, 4 do
+        var bx, by = buttonCenter(n)
+        check("{W} x {H}: and button {n}", clearOf(bx, by, buttonRadius(), px, py, pw, ph), true)
+    end
+    var cx, cy, cw, ch = touchButtonRect(3)
+    check("{W} x {H}: and the corner's buttons", cx >= px + pw or cy + ch <= py, true)
+end
+fresh()
+
 area(390, 844)
 var x4, y4 = buttonCenter(4)
 var x3, y3 = buttonCenter(3)

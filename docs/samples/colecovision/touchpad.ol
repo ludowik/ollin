@@ -2,8 +2,7 @@
 ## program (the menu, the snapshots, the keypad). Several fingers work at once: one on the joystick, another on a button. What a finger holds is `touchDirs`, `touchFire`,
 ## `touchArm` and `touchKey`, which the program puts together with the host's keys (colecovision.ol).
 ##
-## The layout follows the shape of the area: upright, the picture is at the top at the full width and the controls fill what is under it; held sideways, the picture is
-## as large as the height allows, in the middle, and the controls sit over its lower corners. Either way the row of buttons is at the foot, above the home bar.
+## The layout is `thumbLayout`'s (../lib/thumbpad.ol): the controls are under the picture or beside it, never over it. Either way the row of buttons is at the foot, above the home bar.
 
 import "video.ol"
 import "../lib/area.ol"
@@ -23,10 +22,10 @@ global touchKey = nil
 ## Where everything is, for the area as it is: the picture (x, y, w, h and the scale of a pixel), the joystick (centre and radius), the fire buttons (centre and
 ## radius), the keys of the keypad, and the row of buttons.
 func padLayout()
-    var g = thumbLayout(PIC_W, PIC_H, #STRIP, nil)
-    var r = g.r
+    var g = thumbLayout(PIC_W, PIC_H, #STRIP)
+    var fire, arm = buttonPair(g, -1)
     var R = g.stick.r
-    var kw = math.min(R * 0.72, W * 0.1)
+    var kw = math.min(R * 0.66, W * 0.1)
     var keys = []
     for row = 1, 4 do
         for col = 1, 3 do
@@ -37,8 +36,7 @@ func padLayout()
     for i = 1, #STRIP do
         strip.push({name: STRIP[i], rect: g.cells[i]})
     end
-    return {landscape: g.landscape, pic: g.pic, stick: g.stick, fire: {x: g.right - r * 1.1, y: g.cy + r * 0.45, r: r}, arm: {x: g.right - r * 3.3, y: g.cy - r * 0.45, r: r}, keys: keys,
-        strip: strip}
+    return {landscape: g.landscape, pic: g.pic, stick: g.stick, fire: fire, arm: arm, keys: keys, strip: strip}
 end
 
 ## What is at the point: ["stick"], ["fire"], ["arm"], ["key", "5"], ["button", "MENU"] or nil.

@@ -7,6 +7,7 @@
 ## Wiring, on the program's side: the three touch callbacks call padPressed, padMoved and padReleased; each frame it asks stickX,
 ## stickY and buttonHeld, and draws drawPad. The controls only show once a finger has touched the screen.
 
+import "../lib/area.ol"
 import "../lib/gamekit.ol"
 import "../lib/joystick.ol"
 import "../lib/touchscreen.ol"
@@ -28,8 +29,8 @@ func buttonCenter(n)
     var step = r * 2 + r * 0.35
     var col = (n - 1) % 2
     var row = (n - 1) // 2
-    var x = W - r * 1.8 - (1 - col) * step
-    var y = H - r * 1.9 - (1 - row) * step
+    var x = W - safeRight() - r * 1.8 - (1 - col) * step
+    var y = H - safeBottom() - r * 1.9 - (1 - row) * step
     return x, y
 end
 
@@ -45,12 +46,46 @@ func buttonAt(x, y)
     return nil
 end
 
+func stickRadius()
+    return math.clamp(SIZE * 0.17, 50, 90)
+end
+
 ## Puts the stick's resting disc at the bottom left, as large as a thumb needs.
 func layoutPad()
-    var radius = math.clamp(SIZE * 0.17, 50, 90)
+    var radius = stickRadius()
     pad.radiusFrac = radius / H
-    pad.centerXFrac = (radius * 1.25) / W
-    pad.centerFrac = (H - radius * 1.2) / H
+    pad.centerXFrac = (safeLeft() + radius * 1.25) / W
+    pad.centerFrac = (H - safeBottom() - radius * 1.2) / H
+end
+
+## The small buttons of the top right corner, shown once the screen has been touched: MENU (the keyboard has M), and F9 and F8, which go back to a snapshot and keep one (the same
+## keys of the keyboard, lib/quicksave.ol).
+const TOUCH_BUTTONS = ["MENU", "F9", "F8"]
+
+func touchButtonRect(n)
+    return W - safeRight() - 78 - (n - 1) * 72, 10, 68, 32
+end
+
+const CLEAR = 8                 ## between the controls and the picture
+
+## The place of the picture, `picW` by `picH`: the largest the area holds, in the middle; once the controls show, the largest that is not under them, between the two sides or between
+## the corner's buttons and the stick.
+func picturePlace(picW, picH)
+    var s = math.min(W / picW, H / picH)
+    var y = (H - picH * s) / 2
+    if touchSeen then
+        var cornerX, cornerY, cornerW, cornerH = touchButtonRect(#TOUCH_BUTTONS)
+        var bx, by = buttonCenter(1)
+        var r = buttonRadius()
+        var side = math.max(safeLeft() + stickRadius() * 2.25, W - math.min(bx - r, cornerX)) + CLEAR
+        var top = cornerY + cornerH + CLEAR
+        var bottom = math.min(by - r, H - safeBottom() - stickRadius() * 2.2) - CLEAR
+        var beside = math.min((W - 2 * side) / picW, H / picH)
+        var above = math.min(W / picW, (bottom - top) / picH)
+        s = math.max(beside, above)
+        y = above > beside and top or (H - picH * s) / 2
+    end
+    return (W - picW * s) / 2, y, picW * s, picH * s
 end
 
 func padPressed(id, x, y)

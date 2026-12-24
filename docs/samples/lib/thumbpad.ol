@@ -7,62 +7,73 @@ import "touchkeys.ol"
 import "gamekit.ol"
 
 const STICK_DEAD = 0.3          ## a joystick reads nothing inside this part of its radius
-const BESIDE = 8               ## the room left between the picture and the controls beside it
-const BESIDE_LEAST = 0.65      ## to fit beside the picture the joystick may shrink to this part of its size, no further
+const MARGIN = 8                ## between the controls and the edge of the area, and between them and the picture beside them
+const STICK_WIDTH = 2.1         ## what the joystick takes from the margin inwards, in radii: a tenth of one is left at the edge
+const STICK_LEAST = 0.75        ## to leave a larger picture beside it the joystick may shrink to this part of its size, no further
+const ZONE_LEAST = 190          ## the room under the picture for the controls is at least this (less on a short area), even if the picture must be smaller than the width allows
 const STICK_SIDE = 0.38         ## a direction is held from this part of the way across (the sine of 22.5 degrees: eight sectors)
 
 global fingers = {}             ## finger -> what it holds: ["stick", dx, dy] for the joystick, anything the program puts there for its buttons
 
-## Where the shared parts go, for the area as it is: upright, the picture is at the top at the full width (less, when the controls need `zoneLeast` pixels under it) and the
-## controls fill what is under it; held sideways, the picture is as large as the height allows, in the middle, and the controls go beside it, or over its lower corners where the sides are too narrow. Either way the row of
-## `stripCount` buttons is at the foot, above the home bar, and a program that has more buttons than one row holds asks for a second row, `upperCount` buttons, right above it.
+## Where the shared parts go, for the area as it is. The controls are never over the picture: they are beside it (`landscape`), or under it, the picture being at the top; whichever leaves the picture larger. Either way the row of `stripCount` buttons is at the foot, above the home bar, and a program that has more buttons
+## than one row holds asks for a second row, `upperCount` buttons, right above it.
 ## Gives the picture (x, y, w, h and the scale of a pixel), the joystick (centre and radius), the cells of the foot row (`cells`) and of the upper one (`upper`, nil when none was
-## asked for), the width `side` that the controls have beside the picture (nil when they do not go there), the radius `r` of a round button and the margins `left` and `right`, `cy` being the height the controls are centred on.
-func thumbLayout(picW, picH, stripCount, zoneLeast, upperCount = nil)
+## asked for), the top of the rows (`foot`), the radius `r` of a round button, the margins `left` and `right`, the width `side` that the controls have between a margin and the picture
+## beside them (nil when they are under it), `cy` being the height they are centred on.
+func thumbLayout(picW, picH, stripCount, upperCount = nil)
     var room = visibleH()
     var sh = math.clamp(math.min(W, room) * 0.09, 32, 46)
     var rows = 1
     if upperCount <> nil then
         rows = 2
     end
-    var stripTop = room - sh * rows
-    var landscape = W >= stripTop * 1.25
-    var s = math.min(W / picW, stripTop / picH)
-    if not landscape and zoneLeast <> nil then
-        s = math.min(s, (stripTop - math.min(stripTop * 0.3, zoneLeast)) / picH)
-    end
+    var foot = room - sh * rows
+    var left = safeLeft() + MARGIN
+    var right = W - safeRight() - MARGIN
+    var R = math.clamp(foot * 0.2, 30, 90)
+    var taken = math.max(left, W - right) + MARGIN
+    var beside = math.min((W - 2 * (taken + R * STICK_LEAST * STICK_WIDTH)) / picW, foot / picH)
+    var above = math.min(W / picW, (foot - math.min(foot * 0.3, ZONE_LEAST)) / picH)
+    var landscape = beside >= above
+    var s = math.max(beside, above)
     var pw = picW * s
     var ph = picH * s
     var py = 0
-    if landscape then
-        py = (stripTop - ph) / 2
-    end
-    var left = safeLeft() + 8
-    var right = W - safeRight() - 8
-    var zoneTop = py + ph
-    var zoneH = stripTop - zoneTop
-    var R = 0
-    var cy = 0
     var side = nil
+    var cy = 0
     if landscape then
-        R = math.clamp(stripTop * 0.2, 30, 90)
-        var beside = (W - pw) / 2 - math.max(safeLeft(), safeRight()) - 8 - BESIDE
-        if beside / 2.1 >= R * BESIDE_LEAST then
-            side = beside
-            R = math.min(R, side / 2.1)
-        end
-        cy = stripTop - R * 1.2 - 6
+        py = (foot - ph) / 2
+        side = (W - pw) / 2 - taken
+        R = math.min(R, side / STICK_WIDTH)
+        cy = foot - R * 1.2 - 6
     else
+        var zoneH = foot - ph
         R = math.clamp(math.min(zoneH * 0.42, W * 0.2), 24, 110)
-        cy = zoneTop + zoneH / 2
+        cy = ph + zoneH / 2
     end
     var rowW = W - safeLeft() - safeRight() - 8
     var upper = nil
     if upperCount <> nil then
-        upper = rowOf(safeLeft() + 4, stripTop + 2, rowW, sh - 4, upperCount, 6)
+        upper = rowOf(safeLeft() + 4, foot + 2, rowW, sh - 4, upperCount, 6)
     end
-    return {landscape: landscape, pic: {x: (W - pw) / 2, y: py, w: pw, h: ph, s: s}, stick: {x: left + R * 1.1, y: cy, r: R}, r: R * 0.62, side: side, left: left, right: right, cy: cy,
-        cells: rowOf(safeLeft() + 4, stripTop + sh * (rows - 1) + 2, rowW, sh - 4, stripCount, 6), upper: upper}
+    return {landscape: landscape, pic: {x: (W - pw) / 2, y: py, w: pw, h: ph, s: s}, stick: {x: left + R * (STICK_WIDTH - 1), y: cy, r: R}, r: R * 0.62, side: side, left: left,
+        right: right, cy: cy, foot: foot, cells: rowOf(safeLeft() + 4, foot + sh * (rows - 1) + 2, rowW, sh - 4, stripCount, 6), upper: upper}
+end
+
+## The two round buttons of the layout `g`, on the right: the outer one, then the inner one, which is lower (`lean` 1) or higher (-1). Beside a picture that leaves little room they
+## stand more under one another, as far apart.
+func buttonPair(g, lean)
+    var r = g.r
+    var dx = r * 2.2
+    var dy = r * 0.9
+    if g.side <> nil and g.side - r * 2.1 < dx then
+        var apart = math.hypot(dx, dy)
+        dx = g.side - r * 2.1
+        dy = math.sqrt(apart * apart - dx * dx)
+    end
+    var cy = math.min(g.cy, g.foot - dy / 2 - r)
+    var outer = g.right - r * 1.1
+    return {x: outer, y: cy - lean * dy / 2, r: r}, {x: outer - dx, y: cy + lean * dy / 2, r: r}
 end
 
 func inCircle(x, y, c)

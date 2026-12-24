@@ -191,10 +191,7 @@ func pictureRect()
     if keysOut() then
         room -= keyboardHeight()
     end
-    var s = math.min(W / (PIC_W * 8), room / vidLines)
-    var w = PIC_W * 8 * s
-    var h = vidLines * s
-    return (W - w) / 2, (room - h) / 2, w, h
+    return fitClearOfHide(PIC_W * 8, vidLines, room)
 end
 
 func draw()

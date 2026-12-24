@@ -72,14 +72,6 @@ func readControls()
     end
 end
 
-## The menu: one button a cartridge (../lib/choices.ol); while a game runs, small buttons in a corner, shown once the screen has been touched: MENU (the keyboard has
-## M), and F9 and F8, which go back to a snapshot and keep one (the same keys of the keyboard, lib/quicksave.ol).
-const TOUCH_BUTTONS = ["MENU", "F9", "F8"]
-
-func touchButtonRect(n)
-    return W - safeRight() - 78 - (n - 1) * 72, 10, 68, 32
-end
-
 ## The button of the corner that a point is on, by its name, or nil.
 func touchButtonAt(x, y)
     if not touchSeen then
@@ -137,17 +129,6 @@ func update()
     runMachine(frameBudget(MAX_CYCLES_PER_FRAME))
 end
 
-## The picture's place: the largest 33 x 41 rectangle the area holds, centred, or at the top while the touch controls need the room below.
-func screenRect()
-    var w = math.min(W, H * SCREEN_W / SCREEN_H)
-    var h = w * SCREEN_H / SCREEN_W
-    var y = (H - h) / 2
-    if touchSeen and H - h >= 150 then
-        y = 0
-    end
-    return (W - w) / 2, y, w, h
-end
-
 ## One grey for each brightness a line can have (1 to 127), built once: a colour is an object, and a frame draws hundreds of lines.
 global lineColors = []
 for b = 0, 127 do
@@ -175,7 +156,7 @@ func drawLine(ln, level, cx, cy, k, dotRadius)
 end
 
 func drawBeam()
-    var left, top, w, h = screenRect()
+    var left, top, w, h = picturePlace(SCREEN_W, SCREEN_H)
     var k = w / SCREEN_W
     var dotRadius = math.max(1.5, w * DOT_WIDTH)
     var cx = left + w / 2
@@ -219,7 +200,7 @@ func draw()
             drawOverPicture(y + h, W - x)
             drawTouchButtons()
         else
-            var left, top = screenRect()
+            var left, top = picturePlace(SCREEN_W, SCREEN_H)
             drawOverPicture(top)
             drawHelp("arrows and A S D F, or touch the screen; M is the menu")
         end

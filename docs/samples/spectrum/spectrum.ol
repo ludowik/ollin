@@ -162,10 +162,7 @@ end
 
 ## The picture's place: as large as the area above the keys allows, with room around it for the border, the pixels all the same size, in the middle.
 func pictureRect()
-    var room = roomHeight()
-    var margin = borderMargin()
-    var s = math.min((W - 2 * margin) / 256, (room - 2 * margin) / 192)
-    return (W - 256 * s) / 2, (room - 192 * s) / 2, 256 * s, 192 * s
+    return fitClearOfHide(256, 192, roomHeight(), borderMargin())
 end
 
 ## The height the picture may use: the area, less the keys of the screen when they are out.

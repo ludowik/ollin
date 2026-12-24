@@ -141,10 +141,7 @@ func pictureRect()
     if touchSeen and not keyboardUp() and not keysCollapsed() then
         room -= 2 * stripHeight() + 10
     end
-    var s = math.min(W / SCREEN_W, room / SCREEN_H)
-    var w = SCREEN_W * s
-    var h = SCREEN_H * s
-    return (W - w) / 2, (room - h) / 2, w, h
+    return fitClearOfHide(SCREEN_W, SCREEN_H, room)
 end
 
 func draw()

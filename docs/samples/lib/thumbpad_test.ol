@@ -30,28 +30,57 @@ check("and the joystick is free", heldKnob(), nil)
 
 W = 420
 H = 800
-var up = thumbLayout(160, 144, 5, nil)
+var up = thumbLayout(160, 144, 5)
 check("upright, the picture is as wide as the area", up.pic.w, 420)
 check("and at the top", up.pic.y, 0)
 check("the joystick is under it", up.stick.y > up.pic.y + up.pic.h, true)
 check("the row has a cell for each button", #up.cells, 5)
-H = 500
-var squat = thumbLayout(160, 144, 5, nil)
-var least = thumbLayout(160, 144, 5, 190)
-check("a zone that must be taller makes the picture smaller", least.pic.w < squat.pic.w, true)
+
+## Whether the disc touches the rectangle.
+func overPicture(c, p)
+    var dx = c.x - math.clamp(c.x, p.x, p.x + p.w)
+    var dy = c.y - math.clamp(c.y, p.y, p.y + p.h)
+    return dx * dx + dy * dy < c.r * c.r - 0.001
+end
+
+func apart(a, b)
+    return math.hypot(a.x - b.x, a.y - b.y) >= a.r + b.r
+end
+
+## Tablets, phones, a fold and windows of any shape, for the pictures of the two consoles: nothing covers the picture or the rows, and nothing leaves the area.
+for picture in [[160, 144], [256, 192]] do
+    for shape in [[1366, 922], [1194, 740], [1024, 660], [1024, 1260], [820, 1100], [844, 340], [390, 740], [1000, 802], [884, 784], [900, 752], [700, 652], [600, 900], [500, 500], [480, 640]] do
+        W = shape[1]
+        H = shape[2]
+        for rows in [nil, 2] do
+            for lean in [1, -1] do
+                var l = thumbLayout(picture[1], picture[2], 6, rows)
+                var outer, inner = buttonPair(l, lean)
+                var name = "{picture[1]}x{picture[2]} in {W}x{H}, rows {rows}, lean {lean}"
+                for c in [l.stick, outer, inner] do
+                    check("{name}: a control is clear of the picture", overPicture(c, l.pic), false)
+                    check("{name}: and in the area, above the rows", c.x - c.r >= 0 and c.x + c.r <= W and c.y - c.r >= 0 and c.y + c.r <= l.foot + 0.001, true)
+                end
+                check("{name}: the controls are apart", apart(outer, inner) and apart(l.stick, inner), true)
+                check("{name}: the inner button leans the way that was asked", (inner.y - outer.y) * lean > 0, true)
+                check("{name}: the picture is in the area, above the rows", l.pic.x >= -0.001 and l.pic.y >= 0 and l.pic.y + l.pic.h <= l.foot + 0.001, true)
+            end
+        end
+    end
+end
 W = 844
 H = 390
-var side = thumbLayout(160, 144, 5, 400)
-check("sideways, the picture keeps its place in the middle whatever the zone asked", math.abs(side.pic.x + side.pic.w / 2 - W / 2) < 0.001, true)
+var side = thumbLayout(160, 144, 5)
+check("sideways, the picture is in the middle", math.abs(side.pic.x + side.pic.w / 2 - W / 2) < 0.001, true)
 check("and the joystick is on the left, the buttons' margin on the right", side.stick.x < W / 2 and side.right > W / 2, true)
 
 W = 420
 H = 800
-var two = thumbLayout(160, 144, 2, nil, 6)
+var two = thumbLayout(160, 144, 2, 6)
 check("a second row has a cell for each of its buttons", #two.upper, 6)
 check("and the foot row keeps its own", #two.cells, 2)
 check("the second row is right above the foot row", two.upper[1].y + two.upper[1].h <= two.cells[1].y, true)
 check("and both are in the area", two.upper[1].y >= 0 and two.cells[1].y + two.cells[1].h <= H, true)
-check("without it there is no second row", thumbLayout(160, 144, 2, nil).upper, nil)
+check("without it there is no second row", thumbLayout(160, 144, 2).upper, nil)
 
 print("thumbpad: ALL GREEN")

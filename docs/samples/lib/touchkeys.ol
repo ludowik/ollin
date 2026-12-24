@@ -4,6 +4,7 @@
 
 import "area.ol"
 import "gamekit.ol"
+import "touchscreen.ol"
 
 ## The system keyboard of a phone is up: it has the letters, so the keys of the screen are put away and the picture takes their room.
 func keyboardUp()
@@ -36,6 +37,27 @@ end
 ## True when a touch is on the button, which is there in landscape only.
 func hideKeysAt(x, y)
     return isLandscape() and inRect(x, y, hideKeysRect())
+end
+
+const CLEAR = 4                 ## between that button and the picture
+
+## The place of a picture of `picW` by `picH` in the room `room` high, `inset` pixels being left round it for a border: as large as it can be, in the middle, and clear of the button
+## that puts the keys away, beside it or under it, whichever leaves the picture larger. Gives x, y, width and height.
+func fitClearOfHide(picW, picH, room, inset = 0)
+    var wide = W - 2 * inset
+    var tall = room - 2 * inset
+    var top = 0
+    var s = math.min(wide / picW, tall / picH)
+    if touchSeen and not keyboardUp() and isLandscape() then
+        var r = hideKeysRect()
+        var beside = math.min((wide - 2 * (r.x + r.w + CLEAR)) / picW, tall / picH)
+        var under = math.min(wide / picW, (tall - r.y - r.h - CLEAR) / picH)
+        s = math.max(beside, under)
+        if under > beside then
+            top = r.y + r.h + CLEAR
+        end
+    end
+    return (W - picW * s) / 2, top + (room - top - picH * s) / 2, picW * s, picH * s
 end
 
 global actedAt = {}             ## name -> when it last acted (elapsedTime)

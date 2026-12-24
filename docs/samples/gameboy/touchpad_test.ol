@@ -55,14 +55,6 @@ for shape in [[420, 800], [390, 844], [800, 390], [844, 390], [1024, 768], [900,
     check("{name}: and the round buttons too", l.a.y + l.a.r <= top + 0.001 and l.b.y + l.b.r <= top + 0.001, true)
     check("{name}: the pad is big enough to use", l.stick.r >= 40 or l.landscape, true)
 end
-for shape in [[1366, 922], [1194, 740], [1024, 660], [844, 390]] do
-    W = shape[1]
-    H = shape[2]
-    var l = padLayout()
-    var clear = l.stick.x + l.stick.r <= l.pic.x and l.a.x - l.a.r >= l.pic.x + l.pic.w and l.b.x - l.b.r >= l.pic.x + l.pic.w
-    check("{W}x{H}: a tablet or a phone held sideways has its controls beside the picture", clear, true)
-    check("{W}x{H}: B is to the left of A and lower", l.b.x < l.a.x and l.b.y > l.a.y, true)
-end
 W = 420
 H = 800
 check("upright, the picture is at the top and as wide as the area", padLayout().pic.w, 420)

@@ -1,8 +1,7 @@
 ## The controls on a touch screen: a direction pad that follows a thumb, the A and B buttons, Select and Start as two slanted pills in the middle, above a row at the foot for the program (the menu, the snapshots, pause, start over, fast forward).
 ## Several fingers work at once, and a finger that slides from A to B lets go of one and holds the other. What the fingers hold is `touchMask`, in the bits of `machineButtons`.
 ##
-## The layout follows the shape of the area: upright, the picture is at the top at the full width and the controls fill what is under it; held sideways, the picture is as large as
-## the height allows, in the middle, and the controls go beside it (over its lower corners where the sides are too narrow). Either way the row of the program's buttons is at the foot, above the home bar, and the pills are right above it.
+## The layout is `thumbLayout`'s (../lib/thumbpad.ol): the controls are under the picture or beside it, never over it. Either way the row of the program's buttons is at the foot, above the home bar, and the pills are right above it.
 
 import "machine.ol"
 import "video.ol"
@@ -21,7 +20,6 @@ const DPAD_RGB = [0.3, 0.3, 0.33]
 const BUTTON_RGB = [0.7, 0.13, 0.4]       ## the magenta of the console's A and B
 const RIM_RGB = [0.38, 0.05, 0.2]
 const PILL_ANGLE = -15                    ## the two small buttons slope up to the right, as on the console
-const ZONE_LEAST = 190         ## upright, the room under the picture for the pad and the buttons is at least this (less on a short area), even if the picture must be smaller than the width allows
 
 global touchMask = 0
 global touchFast = false       ## a finger is on the fast forward button
@@ -35,26 +33,11 @@ func pillRects(row)
     return [rectOf(x, row.y, w, row.h), rectOf(x + w + gap, row.y, w, row.h)]
 end
 
-## The A and B buttons, B lower than A and to its left as on the console. Beside a picture that leaves little room they stand more under one another, as far apart.
-func roundButtons(g)
-    var r = g.r
-    var dx = r * 2.2
-    var dy = r * 0.9
-    if g.side <> nil and g.side - r * 2.1 < dx then
-        var apart = math.sqrt(dx * dx + dy * dy)
-        dx = g.side - r * 2.1
-        dy = math.sqrt(apart * apart - dx * dx)
-    end
-    var cy = math.min(g.cy, g.upper[1].y - dy / 2 - r)
-    var ax = g.right - r * 1.1
-    return {x: ax, y: cy - dy / 2, r: r}, {x: ax - dx, y: cy + dy / 2, r: r}
-end
-
 ## Where everything is, for the area as it is: the picture (x, y, w, h and the scale of a pixel), the direction pad (centre and radius), the A and B buttons (centre and
 ## radius) and the buttons, the pills first and then the program's row at the foot.
 func padLayout()
-    var g = thumbLayout(PIC_W, PIC_H, #UPPER, ZONE_LEAST, #STRIP)
-    var a, b = roundButtons(g)
+    var g = thumbLayout(PIC_W, PIC_H, #UPPER, #STRIP)
+    var a, b = buttonPair(g, 1)
     var strip = []
     var pills = pillRects(g.upper[1])
     for i = 1, #STRIP do

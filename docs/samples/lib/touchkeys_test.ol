@@ -58,3 +58,25 @@ assert(hit[1] == "button" and hit[2][2] == "escape", "the middle of the second b
 assert(kw > W / 3, "a button is wider than a key")
 assert(keyAt(TEST_KEYS, TEST_BUTTONS, 5, 5) == nil, "a point above the keys is on none")
 assert(keyboardHeight() == 5 * keyH() + 6, "five rows and a margin")
+
+## The picture beside the button that puts the keys away: with its border it is clear of it, whatever the shape of the area.
+W = 700
+H = 600
+touchSeen = false
+var fx, fy, fw, fh = fitClearOfHide(200, 150, 600)
+assert(fw == 700, "with no touch the picture takes all the room")
+touchSeen = true
+for shape in [[1366, 922], [700, 600], [700, 690], [844, 340]] do
+    W = shape[1]
+    H = shape[2]
+    for inset in [0, 20] do
+        var x, y, w, h = fitClearOfHide(200, 150, H, inset)
+        var r = hideKeysRect()
+        assert(x - inset >= r.x + r.w or y - inset >= r.y + r.h, "{W} x {H}, border {inset}: the picture is clear of the button")
+        assert(x - inset >= 0 and y - inset >= 0 and x + w + inset <= W + 0.001 and y + h + inset <= H + 0.001, "{W} x {H}, border {inset}: and in the area")
+    end
+end
+W = 390
+H = 740
+fx, fy, fw, fh = fitClearOfHide(200, 150, 740)
+assert(fw == 390, "upright there is no button, and the picture has the whole width")
