@@ -578,6 +578,9 @@ function toggleLineComment(v, add) {
 // deleteCharBackward, deleteGroupBackward, indentMore and indentLess, acceptCompletion… — and the
 // event is then stopped so GLFW never sees it. ONLY those two keys are touched: every other one
 // reaches CodeMirror as usual (GLFW does not block them), so no editing behaviour regresses.
+// Anywhere else on the page (the search panel, a dialog's field) the browser's own action is the
+// right one, and stopping the event is enough. A running program keeps both keys, unless one is
+// typing in a field.
 //
 // The "armed" flag lives at PAGE level (on window), not at view level: the GLFW listener is global
 // and is NEVER removed on a change of view (the WASM runtime is shared, there is no CloseWindow).
@@ -675,8 +678,12 @@ const onGlobalKeydown = e => {
       return
     }
   }
-  if (!isRuntimeArmed() || !view.hasFocus) return
+  if (!isRuntimeArmed()) return
   if (e.key !== 'Backspace' && e.key !== 'Tab') return   // the only keys GLFW eats
+  if (!view.hasFocus) {
+    if (!isRunning || e.target.closest('input, .cm-panel')) e.stopImmediatePropagation()
+    return
+  }
   if (runEditKeymap(e)) {
     e.preventDefault()
     e.stopImmediatePropagation()
@@ -687,8 +694,8 @@ disposers.push(() => window.removeEventListener('keydown', onGlobalKeydown, true
 
 // GLFW's keyboard listener is global, on window, so without a guard typing or navigating in the
 // editor would also drive a running graphics program (the voxel sample, say). We tell the engine
-// (keyboard_module) to ignore the keyboard for as long as the EDITOR has focus; as soon as it
-// loses focus, to the canvas or a button, the game receives the keys again.
+// (keyboard_module) to ignore the keyboard for as long as the EDITOR or its search panel has focus;
+// as soon as they lose it, to the canvas or a button, the game receives the keys again.
 //
 // Resuming editing on a PHONE: re-enabling the keyboard, by focusing the editor, during a running
 // program STOPS it, which is a clean return to edit mode, the editor taking the canvas's place —
@@ -701,12 +708,12 @@ const onEditorFocus = () => {
   if (isPhone && isRunning) clearAndStop()
 }
 const onEditorBlur  = () => { window.__ollinKbdBlocked = false }
-view.contentDOM.addEventListener('focus', onEditorFocus)
-view.contentDOM.addEventListener('blur', onEditorBlur)
-window.__ollinKbdBlocked = (document.activeElement === view.contentDOM)
+view.dom.addEventListener('focusin', onEditorFocus)
+view.dom.addEventListener('focusout', onEditorBlur)
+window.__ollinKbdBlocked = view.dom.contains(document.activeElement)
 disposers.push(() => {
-  view.contentDOM.removeEventListener('focus', onEditorFocus)
-  view.contentDOM.removeEventListener('blur', onEditorBlur)
+  view.dom.removeEventListener('focusin', onEditorFocus)
+  view.dom.removeEventListener('focusout', onEditorBlur)
   window.__ollinKbdBlocked = false   // leaving the view: do not block the standalone run
 })
 
