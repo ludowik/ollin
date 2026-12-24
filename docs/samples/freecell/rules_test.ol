@@ -44,14 +44,9 @@ layOut(table, {[1]: "9C", [2]: "9S", [3]: "8C", [4]: "8S", [9]: "7C", [10]: "7S"
 assert(not table.hasMoves() and not table.isWon(), "a blocked game")
 
 table = newFreecell(1)
-var steps = SOLUTION.split(" ").map(func(move)
-    var ends = move.split(">")
-    return [[ends[1].number(), ends[2].number(), 1]]
-end)
-assert(table.replay({past: steps, future: []}))
-assert(table.isWon() and not table.hasMoves(), "deal 1 is won")
-table.undo()
-assert(not table.isWon() and table.hasMoves(), "and not one card before")
+checkSolution(table, SOLUTION)
+table.redo()
+assert(not table.hasMoves(), "nothing is left to play once it is won")
 
 checkRandomGames("freecell", newFreecell, 40)
 

@@ -27,3 +27,21 @@ func failure(f)
     end
     return message
 end
+
+## Whether a rectangle, or a disc {x, y, r}, is in the area.
+func inside(r)
+    return r.x >= 0 and r.y >= 0 and r.x + r.w <= W + 0.001 and r.y + r.h <= H + 0.001
+end
+
+func discInside(c)
+    return inside({x: c.x - c.r, y: c.y - c.r, w: 2 * c.r, h: 2 * c.r})
+end
+
+func apart(a, b)
+    return math.hypot(a.x - b.x, a.y - b.y) >= a.r + b.r
+end
+
+## Whether a disc is clear of a rectangle.
+func discClearOf(c, r)
+    return math.hypot(c.x - math.clamp(c.x, r.x, r.x + r.w), c.y - math.clamp(c.y, r.y, r.y + r.h)) >= c.r - 0.001
+end

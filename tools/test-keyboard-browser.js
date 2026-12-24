@@ -175,14 +175,17 @@ server.listen(0, '127.0.0.1', async () => {
                wanted: !!(window.__ollinTextInput && window.__ollinTextInput.wanted) }
     })
     const before = await sinkState()
-    const box = await phone.evaluate(() => { const r = document.getElementById('canvas').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })
-    const session = await phone.context().newCDPSession(phone)
     // Held for a while: the engine polls its input once per frame, and a tap that opens and closes inside one frame is
     // never seen (page.touchscreen.tap does exactly that).
-    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x, y: box.y, id: 0 }] })
-    await phone.waitForTimeout(150)
-    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-    await phone.waitForTimeout(400)
+    const holdTouch = async (pg, sess, x, y) => {
+      await sess.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 0 }] })
+      await pg.waitForTimeout(150)
+      await sess.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      await pg.waitForTimeout(400)
+    }
+    const box = await phone.evaluate(() => { const r = document.getElementById('canvas').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })
+    const session = await phone.context().newCDPSession(phone)
+    await holdTouch(phone, session, box.x, box.y)
     const afterTap = await sinkState()
     const focusLog = await phone.evaluate(() => window.__focusLog)
     const insert = async (text) => { await session.send('Input.insertText', { text }); await phone.waitForTimeout(120) }
@@ -277,10 +280,7 @@ server.listen(0, '127.0.0.1', async () => {
     const wantedByField = await phone2.evaluate(() => !!(window.__ollinTextInput && window.__ollinTextInput.wanted))
     const fp2 = await fieldPoint(phone2)
     const session2 = await phone2.context().newCDPSession(phone2)
-    await session2.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: fp2.x, y: fp2.y, id: 0 }] })
-    await phone2.waitForTimeout(150)
-    await session2.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-    await phone2.waitForTimeout(400)
+    await holdTouch(phone2, session2, fp2.x, fp2.y)
     const raised = await phone2.evaluate(() => { const el = document.activeElement; return !!(el && el.isContentEditable) && el.getAttribute('inputmode') === 'text' })
     await session2.send('Input.insertText', { text: 'ab' })
     await phone2.waitForTimeout(150)
@@ -313,10 +313,7 @@ server.listen(0, '127.0.0.1', async () => {
       await pg.evaluate(() => { window.__message = null; window.__ollinFrameError = (m) => { window.__message = m } })
       const pt = await fieldPoint(pg)
       const sess = await pg.context().newCDPSession(pg)
-      await sess.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: pt.x, y: pt.y, id: 0 }] })
-      await pg.waitForTimeout(150)
-      await sess.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-      await pg.waitForTimeout(400)
+      await holdTouch(pg, sess, pt.x, pt.y)
       await sess.send('Input.insertText', { text: 'cd' })
       await pg.waitForTimeout(150)
       await pg.evaluate(() => document.activeElement.blur())   // what "done" does
@@ -346,10 +343,7 @@ server.listen(0, '127.0.0.1', async () => {
       })
       const pt = await fieldPoint(pg)
       const sess = await pg.context().newCDPSession(pg)
-      await sess.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: pt.x, y: pt.y, id: 0 }] })
-      await pg.waitForTimeout(150)
-      await sess.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-      await pg.waitForTimeout(500)
+      await holdTouch(pg, sess, pt.x, pt.y)
       const before = await measure()
       await pg.setViewportSize({ width: 390, height: 420 })     // what a keyboard that resizes the page does
       await pg.waitForTimeout(800)
@@ -390,10 +384,7 @@ server.listen(0, '127.0.0.1', async () => {
       await pg.goto(`http://127.0.0.1:${server.address().port}/index.html#/run${PROBE_TOUCH.replace('/samples/', '/sample/')}`)
       await pg.waitForTimeout(5000)
       const sess = await pg.context().newCDPSession(pg)
-      await sess.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 500, y: 400, id: 0 }] })
-      await pg.waitForTimeout(150)
-      await sess.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-      await pg.waitForTimeout(400)
+      await holdTouch(pg, sess, 500, 400)
       const take = (px, wait) => pg.evaluate(async ([taken, ms]) => {
         window.__taken = taken
         window.visualViewport.dispatchEvent(new Event('resize'))
@@ -421,10 +412,7 @@ server.listen(0, '127.0.0.1', async () => {
         return { width: Math.round(pane.width), height: Math.round(pane.height), armed: !!(el && el.isContentEditable && el.inputMode === 'none') }
       })
       const sess = await pg.context().newCDPSession(pg)
-      await sess.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 500, y: 400, id: 0 }] })
-      await pg.waitForTimeout(150)
-      await sess.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-      await pg.waitForTimeout(400)
+      await holdTouch(pg, sess, 500, 400)
       const before = await measure()
       await pg.setViewportSize({ width: 1000, height: 500 })
       await pg.waitForTimeout(600)

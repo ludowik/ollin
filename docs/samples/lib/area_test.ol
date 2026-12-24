@@ -25,4 +25,12 @@ assert(areaChanged(cache) and not areaChanged(cache), "a different width is one 
 assert(fitHeight(400, 400, 800, 600, 900) == 800 and fitHeight(400, 390, 844, 600, 780) == 780 and fitHeight(400, 1000, 500, 600, 780) == 600, "as tall as the shape asks, within the bounds")
 assert(fitHeight(224, 224, 300, 0, 1000) == 300 and typeof(fitHeight(400, 390, 700, 0, 1000)) == "int", "a whole number of pixels")
 assert(fitHeight(400, 0, 0, 600, 800) == 600, "no width yet: the lowest height, not a division by zero")
+## A picture goes to the room where it is the larger, whole and in the middle.
+var px, py, pw, ph, ps = fitLargest(100, 50, [rectOf(0, 0, 100, 400), rectOf(10, 20, 300, 100)])
+assert(ps == 2 and pw == 200 and ph == 100 and px == 60 and py == 20, "the second room holds it twice as large")
+px, py, pw, ph, ps = fitLargest(100, 50, [rectOf(5, 0, 100, 50), rectOf(500, 0, 100, 50)])
+assert(px == 5 and ps == 1, "of two that are as good, the first")
+px, py, pw, ph, ps = fitLargest(100, 50, [rectOf(0, 0, -20, 50), rectOf(0, 0, 50, 50)])
+assert(ps == 0.5 and py == 12.5, "a room with no width is never the one")
+
 print("area ok")

@@ -93,39 +93,18 @@ A patience game is a description; the libraries play it. `docs/samples/freecell/
 
 ### Writing one
 
-The rules are a map that `Patience` reads. A Klondike with its stock and its cards face down is described in `patience_test.ol`: copy from there what FreeCell does not have. The layout is a
-function of the area that calls `tableArea`, `newLayout`, then `addSpot` for each pile whose cards hide one another and `addColumns` once for a row of columns, **in the order of
-`piles` in the rules**. The entry file is then:
+Copy `klondike/`, which has everything a patience game may need: a stock, cards face down, and two variants. Its `rules.ol` is a map that `Patience` reads; its `layout.ol` calls
+`columnsLayout`, for a table that has a row of piles and columns under it. Another shape of table is laid out with `tableArea`, `newLayout`, then `addSpot` for each pile whose cards hide
+one another and `addColumns` once for a row of columns, **in the order of `piles` in the rules**. `klondike.ol` only describes the game to `startCardGame` and hands the callbacks on.
 
-```
-import "rules.ol"
-import "layout.ol"
-import "texts.ol"
-import "../lib/cardgame.ol"
-
-func setup()
-    startCardGame({name: "Klondike", key: "klondike", deals: 32000, deal: newKlondike, layout: klondikeLayout, texts: KLONDIKE_TEXTS})
-end
-
-func update(dt)
-    updateCardGame(dt)
-end
-
-func draw()
-    drawCardGame()
-end
-
-func keyboard.pressed(key)
-    cardGameKey(key)
-end
-```
-
-- `deal(number)` must give the same cards each time for a number: the game that is kept is the number of its deal and the moves played since. `numberedDeal(number, decks)` does it.
-- `key` starts the names under which the game, the statistics and the choices are kept. Two levels of difficulty are two descriptions with two keys: each has its own statistics.
-- `texts` is `{fr: {help: [...]}, en: {help: [...]}}`: the rules of the game only; how cards are dragged and the words of the menus are added.
+- `deal(number, variant)` must give the same cards each time for a number: the game that is kept is the number of its deal and the moves played since. `numberedDeal(number, decks)` does it.
+- `key` starts the names under which the game, the statistics and the choices are kept. A game with several ways of playing says how
+  many in `variants`: the player chooses in the options, and each has its own statistics.
+- `texts` is `{fr: {help: [...]}, en: {help: [...]}}`: the rules of the game only; how cards are dragged and the words of the menus are added. A game with variants also has `variantName` and `variants`.
 - The engine's loop is stopped while nothing moves. Code that changes the picture by itself calls `repaint()`.
 
 ### Testing one
 
 Nothing but the drawing needs a screen. `patience_testlib.ol` lays a table out by hand (`layOut`) and plays random games that check no card is lost and every undo comes back
-(`checkRandomGames`); `checkCardLayout` (`cardlayout_testlib.ol`) checks a layout, to be called for each of the `TEST_AREAS`; `i18n_testlib.ol` checks the texts.
+(`checkRandomGames`); `checkCardLayout` (`cardlayout_testlib.ol`) checks a layout, to be called for each of the `TEST_AREAS`; `checkPatienceTexts` (`cardtexts_testlib.ol`) checks the texts, and
+`checkSolution` that a deal can be won.

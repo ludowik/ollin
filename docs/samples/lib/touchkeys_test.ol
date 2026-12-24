@@ -4,10 +4,13 @@ import "touchkeys.ol"
 
 W = 800
 H = 400
-assert(isLandscape() and not keysCollapsed(), "the keys are out until the button is touched")
+touchSeen = false
+assert(not keysOut() and not hideKeysAt(10, 10), "with no touch there are no keys, and no button")
+touchSeen = true
+assert(isLandscape() and keysOut(), "the keys are out until the button is touched")
 assert(hideKeysAt(10, 10) and not hideKeysAt(200, 200), "the button is a corner of the area")
 hideKeysToggle()
-assert(keysHidden and keysCollapsed(), "touched, the keys are put away")
+assert(keysHidden and keysCollapsed() and not keysOut(), "touched, the keys are put away")
 hideKeysToggle()
 assert(keysHidden, "the click that comes with a touch, in the same frame, does not undo it")
 elapsedTime += 1
@@ -49,10 +52,10 @@ const TEST_KEYS = [
     [["Z", "z", "", ""], ["X", "x", "", ""], ["C", "c", "", ""], ["V", "v", "", ""], ["B", "b", "", ""], ["N", "n", "", ""], ["M", "m", "", ""], [".", ".", "", ""], [",", ",", "", ""], ["SPACE", "space", "", ""]]
 ]
 const TEST_BUTTONS = [["KBD", "", ""], ["BREAK", "escape", ""]]
-var kx, ky, kw, kh = keyRect(TEST_BUTTONS, 2, 3)
+var kx, ky, kw, kh = keyRect(keyGrid(), TEST_BUTTONS, 2, 3)
 var hit = keyAt(TEST_KEYS, TEST_BUTTONS, kx + kw / 2, ky + kh / 2)
 assert(hit[1] == "key" and hit[2][2] == "e", "the middle of key 3 of row 2 is E")
-kx, ky, kw, kh = keyRect(TEST_BUTTONS, 5, 2)
+kx, ky, kw, kh = keyRect(keyGrid(), TEST_BUTTONS, 5, 2)
 hit = keyAt(TEST_KEYS, TEST_BUTTONS, kx + kw / 2, ky + kh / 2)
 assert(hit[1] == "button" and hit[2][2] == "escape", "the middle of the second button is BREAK: two buttons share the row, so each is half the width")
 assert(kw > W / 3, "a button is wider than a key")
@@ -87,6 +90,8 @@ H = 1000
 touchSeen = false
 keyboard = {covered: func() return 0.45 end}
 assert(keyboardUp() and visibleH() == 550, "the keyboard is up, and the picture has what it leaves")
+touchSeen = true
+assert(not keysOut() and not hideKeysShown(), "the keys of the screen and their button are put away for it")
 keyboard = {covered: func() return 0.25 end}
 assert(not keyboardUp(), "a bar at the foot is not a keyboard")
 assert(math.abs(visibleH() - 750) < 0.001, "and what is on the screen ends above it")

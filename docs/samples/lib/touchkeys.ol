@@ -34,13 +34,22 @@ func keysCollapsed()
     return keysHidden and isLandscape()
 end
 
+## The keys of the screen are drawn: a touch screen, no system keyboard up, and the keys not put away.
+func keysOut()
+    return touchSeen and not keyboardUp() and not keysCollapsed()
+end
+
+## The button that puts them away is there.
+func hideKeysShown()
+    return touchSeen and not keyboardUp() and isLandscape()
+end
+
 func hideKeysRect()
     return rectOf(safeLeft() + 4, 4, 68, 28)
 end
 
-## True when a touch is on the button, which is there in landscape only.
 func hideKeysAt(x, y)
-    return isLandscape() and inRect(x, y, hideKeysRect())
+    return hideKeysShown() and inRect(x, y, hideKeysRect())
 end
 
 const CLEAR = 4                 ## between that button and the picture
@@ -48,20 +57,14 @@ const CLEAR = 4                 ## between that button and the picture
 ## The place of a picture of `picW` by `picH` in the room `room` high, `inset` pixels being left round it for a border: as large as it can be, in the middle, and clear of the button
 ## that puts the keys away, beside it or under it, whichever leaves the picture larger. Gives x, y, width and height.
 func fitClearOfHide(picW, picH, room, inset = 0)
-    var wide = W - 2 * inset
     var tall = room - 2 * inset
-    var top = 0
-    var s = math.min(wide / picW, tall / picH)
-    if touchSeen and not keyboardUp() and isLandscape() then
-        var r = hideKeysRect()
-        var beside = math.min((wide - 2 * (r.x + r.w + CLEAR)) / picW, tall / picH)
-        var under = math.min(wide / picW, (tall - r.y - r.h - CLEAR) / picH)
-        s = math.max(beside, under)
-        if under > beside then
-            top = r.y + r.h + CLEAR
-        end
+    if not hideKeysShown() then
+        return fitLargest(picW, picH, [rectOf(inset, inset, W - 2 * inset, tall)])
     end
-    return (W - picW * s) / 2, top + (room - top - picH * s) / 2, picW * s, picH * s
+    var r = hideKeysRect()
+    var side = inset + r.x + r.w + CLEAR
+    var top = r.y + r.h + CLEAR
+    return fitLargest(picW, picH, [rectOf(side, inset, W - 2 * side, tall), rectOf(inset, inset + top, W - 2 * inset, tall - top)])
 end
 
 global actedAt = {}             ## name -> when it last acted (elapsedTime)
@@ -84,7 +87,7 @@ func hideKeysToggle()
 end
 
 func drawHideKeys()
-    if not isLandscape() then
+    if not hideKeysShown() then
         return
     end
     var r = hideKeysRect()
@@ -112,31 +115,33 @@ func keyboardHeight()
     return 5 * keyH() + 6
 end
 
-## The rectangle of key `n` of row `row` (1 to 4, ten to a row), and of button `n` of row 5 (one of `buttons`).
-func keyRect(buttons, row, n)
-    var h = keyH()
-    var top = visibleH() - keyboardHeight()
-    var left = safeLeft()
-    var width = W - left - safeRight()
+## What the place of every key follows from, worked out once for all of them: each measure asks the page what its keyboard covers.
+func keyGrid()
+    return {h: keyH(), top: visibleH() - keyboardHeight(), left: safeLeft(), width: W - safeLeft() - safeRight()}
+end
+
+## The rectangle of key `n` of row `row` (1 to 4, ten to a row), and of button `n` of row 5 (one of `buttons`), in the grid `g`.
+func keyRect(g, buttons, row, n)
     if row == 5 then
-        var cell = width / #buttons
-        return left + (n - 1) * cell + 2, top + 4 * h + 4, cell - 4, h - 4
+        var cell = g.width / #buttons
+        return g.left + (n - 1) * cell + 2, g.top + 4 * g.h + 4, cell - 4, g.h - 4
     end
-    var cell = width / 10
-    return left + (n - 1) * cell + 2, top + (row - 1) * h + 2, cell - 4, h - 3
+    var cell = g.width / 10
+    return g.left + (n - 1) * cell + 2, g.top + (row - 1) * g.h + 2, cell - 4, g.h - 3
 end
 
 ## The key or button that a point is on: ["key" or "button", its entry]; nil for none.
 func keyAt(keys, buttons, x, y)
+    var g = keyGrid()
     for row = 1, 4 do
         for n = 1, 10 do
-            if inRect(x, y, rectOf(keyRect(buttons, row, n))) then
+            if inRect(x, y, rectOf(keyRect(g, buttons, row, n))) then
                 return ["key", keys[row][n]]
             end
         end
     end
     for n = 1, #buttons do
-        if inRect(x, y, rectOf(keyRect(buttons, 5, n))) then
+        if inRect(x, y, rectOf(keyRect(g, buttons, 5, n))) then
             return ["button", buttons[n]]
         end
     end
@@ -162,15 +167,16 @@ end
 
 ## Draws the keys and the buttons; `isLit(key)` says whether a key is latched.
 func drawKeyboard(keys, buttons, isLit, legendColour)
+    var g = keyGrid()
     for row = 1, 4 do
         for n = 1, 10 do
             var k = keys[row][n]
-            var x, y, w, h = keyRect(buttons, row, n)
+            var x, y, w, h = keyRect(g, buttons, row, n)
             drawTouchKey(x, y, w, h, k[1], k[3], k[4], isLit(k), legendColour)
         end
     end
     for n = 1, #buttons do
-        var x, y, w, h = keyRect(buttons, 5, n)
+        var x, y, w, h = keyRect(g, buttons, 5, n)
         drawTouchKey(x, y, w, h, buttons[n][1], "", buttons[n][3], false, legendColour)
     end
 end

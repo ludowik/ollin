@@ -46,7 +46,7 @@ func padLayout()
     for i = 1, #UPPER do
         strip.push({name: UPPER[i], rect: g.cells[i]})
     end
-    return {landscape: g.landscape, pic: g.pic, stick: g.stick, a: a, b: b, strip: strip}
+    return {pic: g.pic, side: g.side, stick: g.stick, a: a, b: b, strip: strip}
 end
 
 ## What is at the point: ["stick"], ["button", mask] for A or B, ["strip", name] or nil.

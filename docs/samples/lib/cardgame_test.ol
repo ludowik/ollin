@@ -97,12 +97,12 @@ assert(#session.view.glides == 52 and not areaChanged(cardArea), "the deal is an
 settle()
 session.view.play([{from: 5, to: 9, n: 1}])
 assert(moveCount() == 1 and data.get("cardgame_test.game").number == 7, "a move is kept at once")
-var before = table().piles.map(func(pile) return pile.cards.join() end).join("/")
+var before = table().text()
 session.time = 41.5
 saveSession()
 restart()
 assert(session.number == 7 and session.time >= 41.5 and moveCount() == 1, "the program goes on with the game it left")
-assert(table().piles.map(func(pile) return pile.cards.join() end).join("/") == before, "with every card in its place")
+assert(table().text() == before, "with every card in its place")
 
 var kept = data.get("cardgame_test.game")
 for damage in [{v: 9}, {number: 501}, {number: "7"}, {time: -1}, {past: "x"}] do

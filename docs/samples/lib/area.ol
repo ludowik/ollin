@@ -26,6 +26,21 @@ func safeBottom()
     return window and window.safeBottom or 0
 end
 
+## A picture of `picW` by `picH` as large as it can be in one of the `rooms`, a list of rectangles, and in the middle of it (the first of two that are as good): x, y, width, height
+## and the scale.
+func fitLargest(picW, picH, rooms)
+    var best = nil
+    var s = 0
+    for r in rooms do
+        var own = math.min(r.w / picW, r.h / picH)
+        if best == nil or own > s then
+            best = r
+            s = own
+        end
+    end
+    return best.x + (best.w - picW * s) / 2, best.y + (best.h - picH * s) / 2, picW * s, picH * s, s
+end
+
 ## `n` rectangles side by side in a row `w` wide, `gap` apart, each as high as `h`: a pair of buttons, a choice of levels.
 func rowOf(x, y, w, h, n, gap)
     var each = (w - (n - 1) * gap) // n

@@ -17,11 +17,6 @@ func pileText(table, p)
     return namesOf(table.piles[p].cards)
 end
 
-## The whole table, face-down cards counted, as one text: two tables are the same when their texts are.
-func tableText(table)
-    return table.piles.map(func(pile) return "{pile.down}:" + pile.cards.join() end).join("/")
-end
-
 ## Every card of the game once, wherever it is.
 func allCards(table)
     var list = []
@@ -48,11 +43,27 @@ func playAtRandom(table, rng, count, check)
     end
 end
 
+## Plays a solution on a table that has just been dealt: it wins, and not before its last step. Steps are separated by spaces; `7>3` takes a card from the pile 7 to the pile 3,
+## `7>3x2` takes two, and `+` joins the moves of one step.
+func checkSolution(table, solution)
+    var steps = solution.split(" ").map(func(step)
+        return step.split("+").map(func(move)
+            var ends = move.split(">")
+            var run = ends[2].split("x")
+            return [ends[1].number(), run[1].number(), #run > 1 and run[2].number() or 1]
+        end)
+    end)
+    assert(table.replay({past: steps, future: []}), "every step is allowed")
+    assert(table.isWon(), "the deal is won")
+    table.undo()
+    assert(not table.isWon() and table.hasMoves(), "and not one step before")
+end
+
 ## Random games keep every card, come back to the deal when all is undone, and to where they were when all is played again or replayed from the store. `deal(seed)` makes a table.
 func checkRandomGames(name, deal, games)
     for seed = 1, games do
         var table = deal(seed)
-        var start = tableText(table)
+        var start = table.text()
         var cards = allCards(table)
         playAtRandom(table, Random(seed), 60, func()
             assert(allCards(table) == cards, "{name} {seed}: a card was lost or doubled")
@@ -60,18 +71,18 @@ func checkRandomGames(name, deal, games)
         for i = 1, 5 do
             table.undo()
         end
-        var before = tableText(table)
+        var before = table.text()
         data.set("patience test", table.record())
         var again = deal(seed)
-        assert(again.replay(data.get("patience test")) and tableText(again) == before, "{name} {seed}: what is kept is what was played")
+        assert(again.replay(data.get("patience test")) and again.text() == before, "{name} {seed}: what is kept is what was played")
         while table.redo() <> nil do
         end
         while again.redo() <> nil do
         end
-        assert(tableText(again) == tableText(table), "{name} {seed}: with what had been undone")
+        assert(again.text() == table.text(), "{name} {seed}: with what had been undone")
         while table.undo() <> nil do
         end
-        assert(tableText(table) == start, "{name} {seed}: everything can be undone")
+        assert(table.text() == start, "{name} {seed}: everything can be undone")
     end
     data.delete("patience test")
 end

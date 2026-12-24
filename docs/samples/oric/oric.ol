@@ -138,7 +138,7 @@ end
 ## The picture's place: as large as the area above the controls allows, the pixels all the same size, in the middle.
 func pictureRect()
     var room = visibleH()
-    if touchSeen and not keyboardUp() and not keysCollapsed() then
+    if keysOut() then
         room -= 2 * stripHeight() + 10
     end
     return fitClearOfHide(SCREEN_W, SCREEN_H, room)
@@ -184,7 +184,7 @@ func press(id, x, y)
     if menuTap(x, y) then
         return
     end
-    if touchSeen and not keyboardUp() and hideKeysAt(x, y) then
+    if hideKeysAt(x, y) then
         hideKeysToggle()
         return
     end

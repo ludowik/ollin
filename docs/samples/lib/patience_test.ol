@@ -36,11 +36,11 @@ assert(not table.canMove(11, 12, 3) and not table.canMove(11, 12, 0) and not tab
 assert(table.canMove(7, 13, 3) and not table.canMove(7, 13, 1) and not table.canMove(9, 13, 1), "an empty column takes a king alone, or what a king leads")
 assert(table.isUseful(7, 13, 3) and not table.isUseful(8, 13, 1), "a king that leads its column has nothing to gain by moving")
 
-var before = tableText(table)
+var before = table.text()
 table.play([{from: 7, to: 13, n: 3}])
 assert(pileText(table, 13) == "KH QS JD" and pileText(table, 7) == "2C" and table.piles[7].down == 0, "the run keeps its order, and the card under it is turned up")
 table.undo()
-assert(tableText(table) == before, "and is face down again when the move is undone")
+assert(table.text() == before, "and is face down again when the move is undone")
 table.redo()
 assert(pileText(table, 13) == "KH QS JD" and table.redo() == nil)
 

@@ -15,7 +15,7 @@ const STICK_SIDE = 0.38         ## a direction is held from this part of the way
 
 global fingers = {}             ## finger -> what it holds: ["stick", dx, dy] for the joystick, anything the program puts there for its buttons
 
-## Where the shared parts go, for the area as it is. The controls are never over the picture: they are beside it (`landscape`), or under it, the picture being at the top; whichever leaves the picture larger. Either way the row of `stripCount` buttons is at the foot, above the home bar, and a program that has more buttons
+## Where the shared parts go, for the area as it is. The controls are never over the picture: they are beside it, or under it, the picture being at the top; whichever leaves the picture larger. Either way the row of `stripCount` buttons is at the foot, above the home bar, and a program that has more buttons
 ## than one row holds asks for a second row, `upperCount` buttons, right above it.
 ## Gives the picture (x, y, w, h and the scale of a pixel), the joystick (centre and radius), the cells of the foot row (`cells`) and of the upper one (`upper`, nil when none was
 ## asked for), the top of the rows (`foot`), the radius `r` of a round button, the margins `left` and `right`, the width `side` that the controls have between a margin and the picture
@@ -56,7 +56,7 @@ func thumbLayout(picW, picH, stripCount, upperCount = nil)
     if upperCount <> nil then
         upper = rowOf(safeLeft() + 4, foot + 2, rowW, sh - 4, upperCount, 6)
     end
-    return {landscape: landscape, pic: {x: (W - pw) / 2, y: py, w: pw, h: ph, s: s}, stick: {x: left + R * (STICK_WIDTH - 1), y: cy, r: R}, r: R * 0.62, side: side, left: left,
+    return {pic: {x: (W - pw) / 2, y: py, w: pw, h: ph, s: s}, stick: {x: left + R * (STICK_WIDTH - 1), y: cy, r: R}, r: R * 0.62, side: side, left: left,
         right: right, cy: cy, foot: foot, cells: rowOf(safeLeft() + 4, foot + sh * (rows - 1) + 2, rowW, sh - 4, stripCount, 6), upper: upper}
 end
 

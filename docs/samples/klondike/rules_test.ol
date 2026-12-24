@@ -37,24 +37,9 @@ assert(table.canMove(GOAL, 7, 1), "a card can come down from its goal")
 layOut(table, {})
 assert(table.stockStep() == nil, "with no card on either side the stock cannot be turned")
 
-## Plays the steps of a solution on a table that has just been dealt: they win it, and not before the last.
-func checkSolution(table, solution)
-    var steps = solution.split(" ").map(func(step)
-        return step.split("+").map(func(move)
-            var ends = move.split(">")
-            var run = ends[2].split("x")
-            return [ends[1].number(), run[1].number(), #run > 1 and run[2].number() or 1]
-        end)
-    end)
-    assert(table.replay({past: steps, future: []}), "every step is allowed")
-    assert(table.isWon(), "the deal is won")
-    table.undo()
-    assert(not table.isWon() and table.hasMoves(), "and not one step before")
-end
-
 checkSolution(newKlondike(3), SOLUTION)
 checkSolution(newKlondike(34, 2), SOLUTION_3)
-assert(tableText(newKlondike(3)) == tableText(newKlondike(3, 2)), "a deal has the same cards whatever the stock gives")
+assert(newKlondike(3).text() == newKlondike(3, 2).text(), "a deal has the same cards whatever the stock gives")
 
 checkRandomGames("klondike", newKlondike, 40)
 

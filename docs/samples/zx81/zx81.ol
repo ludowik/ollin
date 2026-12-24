@@ -180,11 +180,6 @@ end
 
 ## ── The layout ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-## The keys of the screen are drawn: a touch screen, no system keyboard up, and the keys not put away.
-func keysOut()
-    return touchSeen and not keyboardUp() and not keysCollapsed()
-end
-
 ## The picture's place: as large as the area above the keys allows, the pixels all the same size, in the middle.
 func pictureRect()
     var room = visibleH()
@@ -212,9 +207,7 @@ func draw()
     var x, y, w, h = pictureRect()
     image.draw(vidImage, x, y, w, h)
     drawOverPicture(y)
-    if touchSeen and not keyboardUp() then
-        drawHideKeys()
-    end
+    drawHideKeys()
     if keysOut() then
         drawKeyboard(KEYS, BUTTONS, keyLit, Color(1, 0.8, 0.4))
     else
@@ -230,7 +223,7 @@ func press(id, x, y)
     if menuTap(x, y) then
         return
     end
-    if touchSeen and not keyboardUp() and hideKeysAt(x, y) then
+    if hideKeysAt(x, y) then
         hideKeysToggle()
         return
     end

@@ -3,20 +3,6 @@
 import "touchpad.ol"
 import "../lib/emu_testlib.ol"
 
-func inside(r, w, h)
-    return r.x >= 0 and r.y >= 0 and r.x + r.w <= w + 0.001 and r.y + r.h <= h + 0.001
-end
-
-func discInside(c, w, h)
-    return c.x - c.r >= 0 and c.y - c.r >= 0 and c.x + c.r <= w + 0.001 and c.y + c.r <= h + 0.001
-end
-
-func apart(a, b)
-    var dx = a.x - b.x
-    var dy = a.y - b.y
-    return dx * dx + dy * dy >= (a.r + b.r) * (a.r + b.r)
-end
-
 ## ── The layout ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 for shape in [[420, 800], [390, 844], [800, 390], [844, 390], [1024, 768], [900, 800], [1000, 850], [884, 832], [700, 700], [1366, 922], [1194, 740], [1024, 660]] do
     W = shape[1]
@@ -24,16 +10,16 @@ for shape in [[420, 800], [390, 844], [800, 390], [844, 390], [1024, 768], [900,
     var l = padLayout()
     var name = "{W}x{H}"
     check("{name}: the picture keeps its shape", math.abs(l.pic.w / l.pic.h - 160 / 144) < 0.001, true)
-    check("{name}: the picture is in the area", inside(rectOf(l.pic.x, l.pic.y, l.pic.w, l.pic.h), W, H), true)
-    check("{name}: the direction pad is in the area", discInside(l.stick, W, H), true)
-    check("{name}: so are the two buttons", discInside(l.a, W, H) and discInside(l.b, W, H), true)
+    check("{name}: the picture is in the area", inside(l.pic), true)
+    check("{name}: the direction pad is in the area", discInside(l.stick), true)
+    check("{name}: so are the two buttons", discInside(l.a) and discInside(l.b), true)
     check("{name}: the buttons do not overlap each other", apart(l.a, l.b), true)
     check("{name}: or the pad", apart(l.stick, l.a) and apart(l.stick, l.b), true)
     check("{name}: there is a button for each of the eight names", #l.strip, #STRIP + #UPPER)
     var top = H
     var inAll = true
     for b in l.strip do
-        inAll = inAll and inside(b.rect, W, H)
+        inAll = inAll and inside(b.rect)
         top = math.min(top, b.rect.y)
     end
     var strip = l.strip[#STRIP + 1].rect
@@ -53,7 +39,7 @@ for shape in [[420, 800], [390, 844], [800, 390], [844, 390], [1024, 768], [900,
     check("{name}: the picture does not run into the buttons", l.pic.y + l.pic.h <= top + 0.001, true)
     check("{name}: the pad is clear of the buttons", l.stick.y + l.stick.r <= top + 0.001, true)
     check("{name}: and the round buttons too", l.a.y + l.a.r <= top + 0.001 and l.b.y + l.b.r <= top + 0.001, true)
-    check("{name}: the pad is big enough to use", l.stick.r >= 40 or l.landscape, true)
+    check("{name}: the pad is big enough to use", l.stick.r >= 40 or l.side <> nil, true)
 end
 W = 420
 H = 800

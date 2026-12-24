@@ -193,6 +193,24 @@ class Patience
         return best
     end
 
+    func applyAll(moves)
+        for move in moves do
+            self.apply(move)
+        end
+    end
+
+    ## The last move first.
+    func revertAll(moves)
+        for i = #moves, 1, -1 do
+            self.revert(moves[i])
+        end
+    end
+
+    ## The whole table, face-down cards counted, as one text: two tables are the same when their texts are.
+    func text()
+        return self.piles.map(func(pile) return "{pile.down}:" + pile.cards.join() end).join("/")
+    end
+
     ## Whether something can still be played: a move there is, or one that turning the stock brings. A stock that goes round with nothing to play is not one.
     func hasMoves()
         var turned = []
@@ -200,18 +218,14 @@ class Patience
         var found = #self.allMoves() > 0
         var step = self.stockStep()
         while not found and step <> nil do
-            for move in step do
-                self.apply(move)
-                turned.push(move)
-            end
-            var now = self.piles.map(func(pile) return pile.cards.join() end).join("/")
+            self.applyAll(step)
+            turned = turned.concat(step)
+            var now = self.text()
             found = #self.allMoves() > 0
             step = not seen[now] and self.stockStep() or nil
             seen[now] = true
         end
-        for i = #turned, 1, -1 do
-            self.revert(turned[i])
-        end
+        self.revertAll(turned)
         return found
     end
 
@@ -253,9 +267,7 @@ class Patience
     ## Plays a step, a list of moves that is undone as one. A move keeps what undoing it needs.
     func play(step)
         var moves = step.map(func(move) return move.copy() end)
-        for move in moves do
-            self.apply(move)
-        end
+        self.applyAll(moves)
         self.history.add(moves)
     end
 
@@ -283,9 +295,7 @@ class Patience
     func undo()
         var step = self.history.undo()
         if step <> nil then
-            for i = #step, 1, -1 do
-                self.revert(step[i])
-            end
+            self.revertAll(step)
         end
         return step
     end
@@ -293,9 +303,7 @@ class Patience
     func redo()
         var step = self.history.redo()
         if step <> nil then
-            for move in step do
-                self.apply(move)
-            end
+            self.applyAll(step)
         end
         return step
     end

@@ -4,20 +4,6 @@
 import "touchpad.ol"
 import "../lib/emu_testlib.ol"
 
-func inside(r, w, h)
-    return r.x >= 0 and r.y >= 0 and r.x + r.w <= w + 0.001 and r.y + r.h <= h + 0.001
-end
-
-func discInside(c, w, h)
-    return c.x - c.r >= 0 and c.y - c.r >= 0 and c.x + c.r <= w + 0.001 and c.y + c.r <= h + 0.001
-end
-
-func apart(a, b)
-    var dx = a.x - b.x
-    var dy = a.y - b.y
-    return dx * dx + dy * dy >= (a.r + b.r) * (a.r + b.r)
-end
-
 ## ── The layout ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 for shape in [[420, 800], [390, 844], [800, 390], [844, 390], [1024, 768], [1366, 922]] do
     W = shape[1]
@@ -25,15 +11,15 @@ for shape in [[420, 800], [390, 844], [800, 390], [844, 390], [1024, 768], [1366
     var l = padLayout()
     var name = "{W}x{H}"
     check("{name}: the picture keeps its shape", math.abs(l.pic.w / l.pic.h - 256 / 192) < 0.001, true)
-    check("{name}: the picture is in the area", inside(rectOf(l.pic.x, l.pic.y, l.pic.w, l.pic.h), W, H), true)
-    check("{name}: the joystick is in the area", discInside(l.stick, W, H), true)
-    check("{name}: so are the fire buttons", discInside(l.fire, W, H) and discInside(l.arm, W, H), true)
+    check("{name}: the picture is in the area", inside(l.pic), true)
+    check("{name}: the joystick is in the area", discInside(l.stick), true)
+    check("{name}: so are the fire buttons", discInside(l.fire) and discInside(l.arm), true)
     check("{name}: the buttons do not overlap each other", apart(l.fire, l.arm), true)
     check("{name}: or the joystick", apart(l.stick, l.fire) and apart(l.stick, l.arm), true)
     var strip = l.strip[1].rect
-    check("{name}: the row of buttons is in the area, at the foot", inside(strip, W, H) and strip.y > H / 2, true)
+    check("{name}: the row of buttons is in the area, at the foot", inside(strip) and strip.y > H / 2, true)
     for k in l.keys do
-        check("{name}: key {k.k} is in the area", inside(k.rect, W, H), true)
+        check("{name}: key {k.k} is in the area", inside(k.rect), true)
         check("{name}: and clear of the picture", k.rect.x + k.rect.w <= l.pic.x or k.rect.y >= l.pic.y + l.pic.h, true)
     end
     check("{name}: the picture does not run into the row of buttons", l.pic.y + l.pic.h <= strip.y + 0.001, true)

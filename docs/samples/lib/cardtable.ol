@@ -49,8 +49,13 @@ class CardTable
         return math.min(i - 1, pile.down) * HIDDEN_FAN + math.max(0, i - 1 - pile.down)
     end
 
-    ## The y of each card of the pile `p`.
-    func rowsOf(p)
+    ## How many cards of a pile lie under the first of those that show.
+    func hiddenCount(pile)
+        return math.max(0, #pile.cards - (pile.kind.shows or 1))
+    end
+
+    ## The place of each card of the pile `p`, as {x, y}.
+    func placesOf(p)
         var pile = self.table.piles[p]
         var spot = self.layout.spots[p]
         var last = self.rankOffset(pile, #pile.cards)
@@ -58,22 +63,11 @@ class CardTable
         if fan > 0 and last > 0 then
             fan = math.min(fan, (self.layout.reach - spot.y - self.cardHeight()) / last)
         end
-        var rows = []
-        for i = 1, #pile.cards do
-            rows.push(spot.y + fan * self.rankOffset(pile, i))
-        end
-        return rows
-    end
-
-    ## The place of each card of the pile `p`, as {x, y}.
-    func placesOf(p)
-        var spot = self.layout.spots[p]
-        var rows = self.rowsOf(p)
         var spread = spot.spread or {x: 0, y: 0}
-        var hidden = math.max(0, #rows - (self.table.piles[p].kind.shows or 1))         ## the cards that lie under the first of those that show
-        return rows.map(func(y, i)
+        var hidden = self.hiddenCount(pile)
+        return pile.cards.map(func(card, i)
             var k = math.max(0, i - 1 - hidden)
-            return {x: spot.x + k * spread.x, y: y + k * spread.y}
+            return {x: spot.x + k * spread.x, y: spot.y + fan * self.rankOffset(pile, i) + k * spread.y}
         end)
     end
 
@@ -291,8 +285,7 @@ class CardTable
         var most = 0
         for move in self.held.moves do
             var spot = self.layout.spots[move.to]
-            var rows = self.rowsOf(move.to)
-            var bottom = (rows.last() or spot.y) + self.cardHeight()
+            var bottom = (self.placesOf(move.to).last() or spot).y + self.cardHeight()
             var across = w - math.abs(self.held.x - spot.x)
             var down = math.min(self.held.y + self.cardHeight(), bottom) - math.max(self.held.y, spot.y)
             if across > 0 and down > 0 and across * down > most then
@@ -324,7 +317,7 @@ class CardTable
                     drawRoundArrow(spot.x + w / 2, spot.y + self.cardHeight() / 2, w * 0.22, look.place, true)          ## what was turned can come back
                 end
             end
-            var hidden = #pile.cards - (pile.kind.shows or 1)
+            var hidden = self.hiddenCount(pile)
             var aside = spot.spread <> nil and spot.spread.x > 0          ## a card shows its side, and not its top
             for i, card in pile.cards do
                 if inHand[card] then

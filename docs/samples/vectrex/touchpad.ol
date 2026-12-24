@@ -71,21 +71,16 @@ const CLEAR = 8                 ## between the controls and the picture
 ## The place of the picture, `picW` by `picH`: the largest the area holds, in the middle; once the controls show, the largest that is not under them, between the two sides or between
 ## the corner's buttons and the stick.
 func picturePlace(picW, picH)
-    var s = math.min(W / picW, H / picH)
-    var y = (H - picH * s) / 2
-    if touchSeen then
-        var cornerX, cornerY, cornerW, cornerH = touchButtonRect(#TOUCH_BUTTONS)
-        var bx, by = buttonCenter(1)
-        var r = buttonRadius()
-        var side = math.max(safeLeft() + stickRadius() * 2.25, W - math.min(bx - r, cornerX)) + CLEAR
-        var top = cornerY + cornerH + CLEAR
-        var bottom = math.min(by - r, H - safeBottom() - stickRadius() * 2.2) - CLEAR
-        var beside = math.min((W - 2 * side) / picW, H / picH)
-        var above = math.min(W / picW, (bottom - top) / picH)
-        s = math.max(beside, above)
-        y = above > beside and top or (H - picH * s) / 2
+    if not touchSeen then
+        return fitLargest(picW, picH, [rectOf(0, 0, W, H)])
     end
-    return (W - picW * s) / 2, y, picW * s, picH * s
+    var cornerX, cornerY, cornerW, cornerH = touchButtonRect(#TOUCH_BUTTONS)
+    var bx, by = buttonCenter(1)
+    var r = buttonRadius()
+    var side = math.max(safeLeft() + stickRadius() * 2.25, W - math.min(bx - r, cornerX)) + CLEAR
+    var top = cornerY + cornerH + CLEAR
+    var bottom = math.min(by - r, H - safeBottom() - stickRadius() * 2.2) - CLEAR
+    return fitLargest(picW, picH, [rectOf(side, 0, W - 2 * side, H), rectOf(0, top, W, bottom - top)])
 end
 
 func padPressed(id, x, y)

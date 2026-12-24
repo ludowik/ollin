@@ -43,6 +43,10 @@ func newView(cards)
     return view
 end
 
+func rowsOf(view, p)
+    return view.placesOf(p).map(func(place) return place.y end)
+end
+
 func settle(view)
     for i = 1, 60 do
         view.update(0.05)
@@ -61,11 +65,11 @@ func dragTo(view, x, y, toX, toY)
 end
 
 var view = newView({[2]: "5C 6C", [4]: "9S 8D 7S", [5]: "9C"})
-assert(view.rowsOf(2).join() == [10, 10].join() and view.rowsOf(4).join() == [10, 50, 90].join(), "piles that hide their cards, and columns that show them")
+assert(rowsOf(view, 2).join() == [10, 10].join() and rowsOf(view, 4).join() == [10, 50, 90].join(), "piles that hide their cards, and columns that show them")
 view.table.piles[4].down = 2
-assert(view.rowsOf(4).join() == [10.0, 30.0, 50.0].join(), "a card that is face down shows less")
+assert(rowsOf(view, 4).join() == [10.0, 30.0, 50.0].join(), "a card that is face down shows less")
 view = newView({[4]: "KS QD JS TD 9S 8D 7S 6D 5S 4D 3S 2D AS"})
-var rows = view.rowsOf(4)
+var rows = rowsOf(view, 4)
 assert(rows[13] + CARD_H <= 500.001 and rows[13] + CARD_H > 499 and math.abs(rows[2] - rows[1] - (rows[13] - rows[12])) < 0.001, "a long column closes up to stay above its limit")
 
 view = newView({[4]: "9S 8D 7S", [5]: "9C"})

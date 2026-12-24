@@ -36,17 +36,6 @@ check("and at the top", up.pic.y, 0)
 check("the joystick is under it", up.stick.y > up.pic.y + up.pic.h, true)
 check("the row has a cell for each button", #up.cells, 5)
 
-## Whether the disc touches the rectangle.
-func overPicture(c, p)
-    var dx = c.x - math.clamp(c.x, p.x, p.x + p.w)
-    var dy = c.y - math.clamp(c.y, p.y, p.y + p.h)
-    return dx * dx + dy * dy < c.r * c.r - 0.001
-end
-
-func apart(a, b)
-    return math.hypot(a.x - b.x, a.y - b.y) >= a.r + b.r
-end
-
 ## Tablets, phones, a fold and windows of any shape, for the pictures of the two consoles: nothing covers the picture or the rows, and nothing leaves the area.
 for picture in [[160, 144], [256, 192]] do
     for shape in [[1366, 922], [1194, 740], [1024, 660], [1024, 1260], [820, 1100], [844, 340], [390, 740], [1000, 802], [884, 784], [900, 752], [700, 652], [600, 900], [500, 500], [480, 640]] do
@@ -58,7 +47,7 @@ for picture in [[160, 144], [256, 192]] do
                 var outer, inner = buttonPair(l, lean)
                 var name = "{picture[1]}x{picture[2]} in {W}x{H}, rows {rows}, lean {lean}"
                 for c in [l.stick, outer, inner] do
-                    check("{name}: a control is clear of the picture", overPicture(c, l.pic), false)
+                    check("{name}: a control is clear of the picture", discClearOf(c, l.pic), true)
                     check("{name}: and in the area, above the rows", c.x - c.r >= 0 and c.x + c.r <= W and c.y - c.r >= 0 and c.y + c.r <= l.foot + 0.001, true)
                 end
                 check("{name}: the controls are apart", apart(outer, inner) and apart(l.stick, inner), true)

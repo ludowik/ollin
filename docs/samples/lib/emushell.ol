@@ -378,8 +378,7 @@ end
 
 ## A picture of `picW` by `picH` as large as the room `room` high (and the area wide) allows, in the middle: x, y, width, height and the scale.
 func fitPicture(picW, picH, room)
-    var s = math.min(W / picW, room / picH)
-    return (W - picW * s) / 2, (room - picH * s) / 2, picW * s, picH * s, s
+    return fitLargest(picW, picH, [rectOf(0, 0, W, room)])
 end
 
 ## A photo of the console, on black, behind the menu (the user's choice): its image, or nil for none. `loadBackdrop` reads it; the buttons and the title are drawn over it.

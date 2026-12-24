@@ -36,7 +36,7 @@ func padLayout()
     for i = 1, #STRIP do
         strip.push({name: STRIP[i], rect: g.cells[i]})
     end
-    return {landscape: g.landscape, pic: g.pic, stick: g.stick, fire: fire, arm: arm, keys: keys, strip: strip}
+    return {pic: g.pic, stick: g.stick, fire: fire, arm: arm, keys: keys, strip: strip}
 end
 
 ## What is at the point: ["stick"], ["fire"], ["arm"], ["key", "5"], ["button", "MENU"] or nil.
