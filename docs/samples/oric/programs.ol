@@ -29,11 +29,11 @@ const PROGRAMS = [
 
 ## The disks are not looked for: in the browser that would fetch them all, and they are large; each is when it is started.
 const DISKS = [
-    ["Space 1999", "games/space1999.dsk", "Games on disk"],
-    ["1337", "games/1337.dsk", "Games on disk"],
-    ["Athanor", "games/athanor.dsk", "Games on disk"],
-    ["Athanor 2", "games/athanor2.dsk", "Games on disk"],
-    ["Blake's 7", "games/blakes7.dsk", "Games on disk"]
+    ["Space 1999", "games/space1999.dsk", "Games"],
+    ["1337", "games/1337.dsk", "Games"],
+    ["Athanor", "games/athanor.dsk", "Games"],
+    ["Athanor 2", "games/athanor2.dsk", "Games"],
+    ["Blake's 7", "games/blakes7.dsk", "Games"]
 ]
 
 ## The lines of the menu: BASIC and the tapes that are there, the disks, then the programs saved from the BASIC, the newest first. An entry is

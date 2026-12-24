@@ -64,9 +64,9 @@ end
 func diskSaved(written)
     try
         saveDisk(diskName, written)
-        showNotice("saved on the disk")
+        showNotice("game saved")
     catch e
-        showNotice("could not keep what was saved on the disk")
+        showNotice("could not keep the saved game")
     end
 end
 
@@ -172,7 +172,7 @@ func draw()
         if entries[choice][4] <> nil then
             hint = "delete forgets the saved program"
         elseif diskWritten(entries[choice][2]) then
-            hint = "delete forgets what was saved on the disk"
+            hint = "delete forgets what the game has saved"
         end
         drawMenu("OLLIN ORIC", hint)
         return
