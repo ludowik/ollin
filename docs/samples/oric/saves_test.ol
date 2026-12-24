@@ -2,26 +2,13 @@
 ## name by a newer save, the oldest ones being forgotten, and what is refused when what was kept is not a tape. The test leaves no key behind.
 
 import "saves.ol"
-import "../lib/emu_testlib.ol"
+import "oric_testlib.ol"
 
 func clean()
     for name in savedNames() do
         data.delete(TAPE_KEY + name)
     end
     data.delete(INDEX_KEY)
-end
-
-## A tape the size `n` over its header: a sync, a header, the name and n bytes of data, as the ROM writes them.
-func tapeOf(name, n)
-    var bytes = [0x16, 0x16, 0x16, 0x24, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-    for i = 1, name.len() do
-        bytes.push(name.substr(i, 1).code())
-    end
-    bytes.push(0)
-    for i = 1, n do
-        bytes.push(i % 256)
-    end
-    return bytes
 end
 
 clean()
@@ -36,16 +23,16 @@ check("nor is something that is not a text", hexToBytes(12), nil)
 check("nothing is saved at first", savedNames().len(), 0)
 check("and there is no program to load", savedTape("ONE"), nil)
 
-var one = tapeOf("ONE", 300)
+var one = tapeOf("ONE", [1].repeat(300))
 saveTape("ONE", one)
 check("a saved program is in the list", savedNames().join(","), "ONE")
 check("and comes back byte for byte", savedTape("ONE").join(","), one.join(","))
 
-saveTape("TWO", tapeOf("TWO", 5))
+saveTape("TWO", tapeOf("TWO", [1].repeat(5)))
 check("the list goes from the oldest to the newest", savedNames().join(","), "ONE,TWO")
-saveTape("ONE", tapeOf("ONE", 7))
+saveTape("ONE", tapeOf("ONE", [1].repeat(7)))
 check("saving a name again replaces it, and makes it the newest", savedNames().join(","), "TWO,ONE")
-check("with the new bytes", savedTape("ONE").len(), tapeOf("ONE", 7).len())
+check("with the new bytes", savedTape("ONE").len(), tapeOf("ONE", [1].repeat(7)).len())
 
 forgetTape("TWO")
 check("a forgotten program is gone from the list", savedNames().join(","), "ONE")
@@ -69,7 +56,7 @@ data.set(INDEX_KEY, ["ONE"])
 
 clean()
 for i = 1, MAX_SAVED + 3 do
-    saveTape("P{i}", tapeOf("P{i}", 2))
+    saveTape("P{i}", tapeOf("P{i}", [1].repeat(2)))
 end
 check("only the newest are kept past the limit", savedNames().len(), MAX_SAVED)
 check("the oldest went first", savedTape("P1"), nil)
@@ -78,20 +65,20 @@ check("their keys went with them", data.get(TAPE_KEY + "P3"), nil)
 
 ## The snapshot of the machine that ran a saved program goes with the program: when it is forgotten, replaced by a new save of its name, or pushed out by the limit.
 clean()
-saveTape("KEEPS", tapeOf("KEEPS", 2))
+saveTape("KEEPS", tapeOf("KEEPS", [1].repeat(2)))
 data.set(quickKeyOf(savedLabel("KEEPS")), {any: "state"})
 forgetTape("KEEPS")
 check("forgetting a program forgets its snapshot", data.get(quickKeyOf(savedLabel("KEEPS"))), nil)
-saveTape("AGAIN", tapeOf("AGAIN", 2))
+saveTape("AGAIN", tapeOf("AGAIN", [1].repeat(2)))
 data.set(quickKeyOf(savedLabel("AGAIN")), {any: "state"})
-saveTape("AGAIN", tapeOf("AGAIN", 3))
+saveTape("AGAIN", tapeOf("AGAIN", [1].repeat(3)))
 check("a new save of the name does not inherit the snapshot of the old", data.get(quickKeyOf(savedLabel("AGAIN"))), nil)
 clean()
 for i = 1, MAX_SAVED do
-    saveTape("Q{i}", tapeOf("Q{i}", 2))
+    saveTape("Q{i}", tapeOf("Q{i}", [1].repeat(2)))
 end
 data.set(quickKeyOf(savedLabel("Q1")), {any: "state"})
-saveTape("ONE MORE", tapeOf("ONE MORE", 2))
+saveTape("ONE MORE", tapeOf("ONE MORE", [1].repeat(2)))
 check("the oldest program pushed out takes its snapshot with it", data.get(quickKeyOf(savedLabel("Q1"))), nil)
 
 clean()

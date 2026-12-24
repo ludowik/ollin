@@ -24,6 +24,16 @@ func isBool(v)
     return typeof(v) == "bool"
 end
 
+## A copy of `size` elements of `source` from the index `from`.
+func blockOf(source, from, size)
+    return [0].repeat(size).overwrite(1, source, from, size)
+end
+
+## The 16-bit number at the index `at` of an array of bytes, the low byte first.
+func word16(bytes, at)
+    return bytes[at] | (bytes[at + 1] << 8)
+end
+
 ## Whether `list` is an array of `least` to `most` entries that all pass `check`.
 func isArrayOf(list, least, most, check)
     if typeof(list) <> "array" or len(list) < least or len(list) > most then

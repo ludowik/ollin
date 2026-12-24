@@ -862,7 +862,7 @@ func execute()
     return cycles
 end
 
-## Runs instructions, at least one, until the clock `totalCycles` reaches `bound` or the next event of the VIA, until an interrupt can be taken, or until the PC is
+## Runs instructions, at least one, until the clock `totalCycles` reaches `bound` or the next event of the VIA or of the drive, until an interrupt can be taken, or until the PC is
 ## `watchPc`.
 ##
 ## This is the loop that runs the machine, and it is written for the speed of the interpreter it runs on, which charges for a call, for a global and for every copy of a

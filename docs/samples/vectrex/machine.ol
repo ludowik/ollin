@@ -40,11 +40,7 @@ end
 ## The console as it is: the processor, the VIA (with the clock), the sound chip, the beam and the RAM. The cartridge and the system ROM are not part of it,
 ## and neither is what the player holds: the controls are read again at the next image.
 func machineState()
-    var ram = []
-    for i = 1, RAM_SIZE do
-        ram.push(mem[RAM_BASE + i])
-    end
-    return {cpu: cpuState(), via: viaState(), psg: psgState(), beam: beamState(), ram: ram}
+    return {cpu: cpuState(), via: viaState(), psg: psgState(), beam: beamState(), ram: blockOf(mem, RAM_BASE + 1, RAM_SIZE)}
 end
 
 func machineStateValid(s)

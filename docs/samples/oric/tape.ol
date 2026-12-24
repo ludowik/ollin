@@ -37,6 +37,17 @@ global recMark = nil            ## where the file's START_MARK is in recBytes
 global recTotal = nil           ## how many bytes the file has, once its header says
 global recLast = 0              ## the cycle of the last byte
 
+## The text at the index `at`, which a 0 ends, of `most` characters at most.
+func textAt(bytes, at, most)
+    var text = ""
+    var last = math.min(at + most - 1, #bytes)
+    while at <= last and bytes[at] <> 0 do
+        text += string.fromCode(bytes[at])
+        at += 1
+    end
+    return text
+end
+
 ## What the file at `from` on a tape is: [type, auto-run flag, name, where the next one can begin], or nil when there is no header there.
 func tapeInfo(bytes, from = 1)
     var i = from
@@ -48,14 +59,9 @@ func tapeInfo(bytes, from = 1)
     end
     var type = bytes[i + 3]
     var auto = bytes[i + 4]
-    var name = ""
-    var k = i + 10
-    while k <= #bytes and bytes[k] <> 0 do
-        name += string.fromCode(bytes[k])
-        k += 1
-    end
+    var name = textAt(bytes, i + 10, #bytes)
     var size = ((bytes[i + 5] << 8) | bytes[i + 6]) - ((bytes[i + 7] << 8) | bytes[i + 8])
-    return [type, auto, name, k + 1 + math.max(0, size)]
+    return [type, auto, name, i + 11 + name.len() + math.max(0, size)]
 end
 
 ## Where the file called `name` begins on the tape, the first one from `from` on, else the first one from the start; nil when there is none.
@@ -89,21 +95,10 @@ func plantTrap(address)
     end
 end
 
-## The name the program has just asked CLOAD for ("" for the next one on the tape).
-func requestedName()
-    var name = ""
-    var i = 0
-    while i < 16 and mem[REQUESTED_NAME + i + 1] <> 0 do
-        name += string.fromCode(mem[REQUESTED_NAME + i + 1])
-        i += 1
-    end
-    return name
-end
-
 ## A CLOAD of a name that was saved reads that program; any other reads what is in the drive. A game in several files asks for them in the order it needs them, which is not
 ## that of the tape (the levels of Attack of the PETSCII Robots): the tape is wound to the one it asks for, as a player would do.
 func chooseTape()
-    var name = requestedName()
+    var name = textAt(mem, REQUESTED_NAME + 1, 16)      ## "" for the next one on the tape
     if name <> "" and tapeLibrary <> nil then
         var bytes = tapeLibrary(name)
         if bytes <> nil then
@@ -118,22 +113,12 @@ func chooseTape()
 end
 
 func finishRecording()
-    var nameAt = recMark + 10
-    var name = ""
-    var i = nameAt
-    while recBytes[i] <> 0 do
-        name += string.fromCode(recBytes[i])
-        i += 1
-    end
-    var bytes = [SYNC_BYTE, SYNC_BYTE, SYNC_BYTE]
-    for k = recMark, #recBytes do
-        bytes.push(recBytes[k])
-    end
+    var bytes = [SYNC_BYTE, SYNC_BYTE, SYNC_BYTE].concat(blockOf(recBytes, recMark, #recBytes - recMark + 1))
     recBytes = []
     recMark = nil
     recTotal = nil
     if tapeWritten <> nil then
-        tapeWritten(name, bytes)
+        tapeWritten(tapeInfo(bytes)[3], bytes)
     end
 end
 
@@ -164,9 +149,6 @@ func recordByte(b)
 end
 
 func tapeTrap(pc)
-    if not basicShown() then
-        return nil
-    end
     if pc == PUTBYTE then
         recordByte(regA)
         var lo = pull8()
@@ -215,7 +197,6 @@ func tapeTraps()
     plantTrap(GETSYNC)
     plantTrap(READBYTE)
     plantTrap(PUTBYTE)
-    trapHook = tapeTrap
     recBytes = []
     recMark = nil
     recTotal = nil

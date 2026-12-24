@@ -82,10 +82,8 @@ end
 
 ## Puts the processor back as `cpuState` gave it (valid: `cpuStateValid`).
 func cpuRestore(s)
-    for i = 1, 8 do
-        rg[i] = s.rg[i]
-        rg2[i] = s.rg2[i]
-    end
+    rg.overwrite(1, s.rg)
+    rg2.overwrite(1, s.rg2)
     xy[1] = s.xy[1]
     xy[2] = s.xy[2]
     regSP = s.sp

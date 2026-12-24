@@ -98,9 +98,7 @@ check("the same session with the HALT run one step at a time ends alike", steppe
 ## The ROM's BEEPER routine at 03B5, asked for middle C (261.6 Hz) for a second: DE the number of periods, HL the pitch.
 boot(nil, nil)
 var code = [0x21, 0x6A, 0x06, 0x11, 0x06, 0x01, 0xCD, 0xB5, 0x03, 0x76]
-for i = 1, #code do
-    mem[0x8000 + i] = code[i]
-end
+mem.overwrite(0x8001, code)
 regPC = 0x8000
 regSP = 0xFF00
 beeperReset(0)

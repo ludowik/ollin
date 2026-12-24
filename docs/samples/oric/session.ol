@@ -5,7 +5,7 @@
 import "machine.ol"
 import "ula.ol"
 import "keys.ol"
-import "tape.ol"
+import "saves.ol"
 import "../lib/quicksave.ol"
 
 const TURBO_CYCLES = 300000         ## while the machine boots, which takes 2.5 million cycles, it runs faster than it would
@@ -17,7 +17,8 @@ global frameClock = 0               ## emulated cycles since the last image
 global booting = false
 global keptRam = nil
 global diskCount = 0                ## how many times what the disk holds was kept: a snapshot tells by it whether the program has saved since
-global diskKept = nil               ## function({count, sectors}), called a moment after the program has written on the disk
+global diskName = ""                ## the name what the disk holds is kept under
+global diskKept = nil               ## function(name, {count, sectors}), called a moment after the program has written on the disk
 global bootEnd = 0                  ## when a boot that never comes to its prompt is given up
 global autoText = nil               ## what is typed once the machine is at its prompt
 global runAfter = false             ## a BASIC program that does not start by itself: RUN when the tape is loaded
@@ -25,7 +26,14 @@ global runDelay = 0
 
 func romTrap(pc)
     if bankSeen[2] == BANK_DRIVE then
-        return driveTrap(pc)
+        if pc <> DRIVE_ENTRY then
+            throw "this disk needs the ROM of the drive (at {pc}), which is not here"
+        end
+        restartOnDisk()
+        return 2
+    end
+    if not basicShown() then
+        return nil
     end
     return tapeTrap(pc)
 end
@@ -61,15 +69,18 @@ func startDisk()
     diskBoot()
 end
 
-## The machine as it is at power-on, with `tape` (nil for none), which can also be the image of a disk, in the drive. The ROM is the 16 KB of `rom`. `written` is
-## what was kept of the disk: {count, sectors}, nil for none.
-func powerOn(rom, tape, written = nil)
+## The machine as it is at power-on, with `tape` (nil for none), which can also be the image of a disk, in the drive. The ROM is the 16 KB of `rom`. What was
+## kept of a disk under `name` is put back in it.
+func powerOn(rom, tape, name = "")
+    keepDisk()
     tapeEject()
     diskEject()
     loadRom(rom)
     if tape <> nil and isDisk(tape) then
         diskInsert(tape)
         diskCount = 0
+        diskName = name
+        var written = savedDisk(name)
         if written <> nil then
             applySectors(written.sectors)
             diskCount = written.count
@@ -79,7 +90,6 @@ func powerOn(rom, tape, written = nil)
     tapeTraps()
     trapHook = romTrap
     machineReset()
-    diskRestart = restartOnDisk
     if diskBytes <> nil then
         keepRam()
     end
@@ -100,7 +110,7 @@ func powerOn(rom, tape, written = nil)
     end
 end
 
-## Hands over what the disk holds that is not in its file, if something was written since the last time. To be called before the machine is started again: the disk goes out.
+## Hands over what the disk holds that is not in its file, if something was written since the last time.
 func keepDisk()
     if diskBytes == nil or diskChanged == nil then
         return
@@ -108,7 +118,7 @@ func keepDisk()
     diskChanged = nil
     diskCount += 1
     if diskKept <> nil then
-        diskKept({count: diskCount, sectors: changedSectors()})
+        diskKept(diskName, {count: diskCount, sectors: changedSectors()})
     end
 end
 
@@ -166,7 +176,7 @@ end
 func quickSave()
     quickKeep({machine: machineState(), booting: booting, runAfter: runAfter, frameClock: frameClock, runDelay: runDelay, frames: vidFrames, flashPhase: vidFlashPhase,
                tapePos: tapePos, tapeLen: tapeBytes == nil and 0 or #tapeBytes, autoText: autoText,
-               diskCount: diskBytes <> nil and diskCount or nil})
+               diskCount: diskCount})
 end
 
 func hasQuick()

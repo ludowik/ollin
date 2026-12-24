@@ -33,9 +33,6 @@ func updateKeyLine()
     end
 end
 
-const PSG_READS = 1              ## the bus state in which the sound chip puts a register on port A
-const PORT_FREE = 0xFF           ## what the lines of port A read when nothing drives them: a program that looks for a joystick there takes a 0 for one
-
 ## What the ports of the VIA are driving, worked out again after every write to the chip: the sound chip's bus state from CA2 and CB2, and
 ## the keyboard on PB3.
 func portsChanged()
@@ -43,18 +40,16 @@ func portsChanged()
     var onBus = psgBusStep(state, viaPinsA(), 0, totalCycles)
     if onBus <> nil then
         viaInA = onBus
-    elseif state <> PSG_READS then
-        viaInA = PORT_FREE
     end
     updateKeyLine()
 end
 
-## The VIA is at 0300-030F and nothing else answers in the page: the rest is for expansions, and a program that probes it (for a disk controller) gets the open bus.
+## The VIA is at 0300-030F and the disk drive, when there is one, at 0310-0318. Nothing else answers in the page: a program that probes it gets the open bus.
 const VIA_END = 0x0310
 const OPEN_BUS = 0xFF
 
 func updateIrq()
-    irqLine = viaIrq() or diskIrq
+    irqLine = viaIrq() or fdEnded and (fdControl & 1) <> 0
 end
 
 func ioReadVia(a)
@@ -111,7 +106,7 @@ func machineReset()
     ioRead = ioReadVia
     ioWrite = ioWriteVia
     viaReset()
-    viaInA = PORT_FREE
+    viaInA = BUS_FREE
     viaInB = 0
     viaTickHook = nil
     viaWriteHook = nil
@@ -218,18 +213,24 @@ end
 ## The machine as it is: the processor, the VIA (with the clock), the sound chip and the RAM. With a drive, its controller and the RAM under the
 ## ROM too. The ROM is not part of it, and neither are the keys, which are read again.
 func machineState()
-    return {cpu: cpuState(), via: viaState(), psg: psgState(), ram: memCopy(0, ROM_BASE), disk: diskBytes <> nil and diskState() or nil}
+    var drive = nil
+    if diskBytes <> nil then
+        drive = diskState()
+        drive.ram = hiddenRam()
+    end
+    return {cpu: cpuState(), via: viaState(), psg: psgState(), ram: memCopy(0, ROM_BASE), disk: drive}
 end
 
 func machineStateValid(s)
     return typeof(s) == "map" and cpuStateValid(s.cpu) and viaStateValid(s.via) and psgStateValid(s.psg) and isBytes(s.ram, ROM_BASE)
-        and viaPsgInStep(s.via, s.psg) and (diskBytes == nil and s.disk == nil or diskBytes <> nil and diskStateValid(s.disk))
+        and viaPsgInStep(s.via, s.psg) and (diskBytes == nil and s.disk == nil or diskBytes <> nil and diskStateValid(s.disk) and isBytes(s.disk.ram, 2 * HALF))
 end
 
 ## Puts the machine back as `machineState` gave it (valid: `machineStateValid`), with the ROM it has.
 func machineRestore(s)
     mem.overwrite(1, s.ram)
     if diskBytes <> nil then
+        restoreHidden(s.disk.ram)
         diskRestore(s.disk)
     end
     cpuRestore(s.cpu)

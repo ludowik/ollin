@@ -188,9 +188,7 @@ func runCpm(file_name, limit)
         mem[i] = 0
     end
     var bytes = file.read(file_name)
-    for i = 1, #bytes do
-        mem[0x100 + i] = bytes[i]
-    end
+    mem.overwrite(0x101, bytes)
     mem[6] = 0xC9
     cpuReset()
     regPC = 0x100
@@ -226,9 +224,7 @@ func boot(bytes)
     for i = 1, 0x10000 do
         mem[i] = 0
     end
-    for i = 1, #bytes do
-        mem[i] = bytes[i]
-    end
+    mem.overwrite(1, bytes)
     cpuReset()
     regSP = 0x8000
 end

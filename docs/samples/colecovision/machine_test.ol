@@ -140,9 +140,7 @@ func interruptTest(fast)
         write8(0x7200 + i - 1, code[i])
     end
     var handler = [0x3E, 0x55, 0x32, 0x00, 0x71, 0xED, 0x45]
-    for i = 1, #handler do
-        mem[0x66 + i] = handler[i]
-    end
+    mem.overwrite(0x67, handler)
     vdpReset()
     vdpSetReg(1, 0x40)
     vdpStatus = 0x80

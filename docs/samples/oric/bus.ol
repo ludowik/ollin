@@ -5,6 +5,8 @@
 ## that wants 64 KB of plain RAM only fills the table and the hot path pays nothing for it. The RAM from 9800 up is where the video looks (the
 ## screens at A000 and BB80, the character sets under them): a write there is reported, so that the picture only redraws what changed.
 
+import "../lib/keep.ol"
+
 const PAGE_RAM  = 0
 const PAGE_IO   = 1
 const PAGE_ROM  = 2
@@ -95,17 +97,15 @@ end
 
 ## The RAM under the ROM, whether it is seen or not.
 func hiddenRam()
-    for half = 1, 2 do
-        if bankSeen[half] == BANK_RAM then
-            keepWritten(half)
-        end
-    end
+    keepWritten(1)
+    keepWritten(2)
     return banks[BANK_RAM].copy()
 end
 
-## A copy of `size` elements of `source` from the index `from`.
-func blockOf(source, from, size)
-    return [0].repeat(size).overwrite(1, source, from, size)
+## Puts back what `hiddenRam` gave; the BASIC ROM is seen afterwards.
+func restoreHidden(ram)
+    showBanks(true, false)
+    banks[BANK_RAM] = ram.copy()
 end
 
 func memCopy(a, size)

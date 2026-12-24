@@ -146,12 +146,8 @@ tapeEject()
 tapeTraps()
 check("both routines are the machine's", trapTab[LD_BYTES + 1] and trapTab[SA_BYTES + 1], true)
 check("and the hook is the tape's", trapHook == tapeTrap, true)
-for i = 0, 16 do
-    mem[0xB000 + i + 1] = tap[4 + i]
-end
-for i = 0, 3 do
-    mem[0xB100 + i + 1] = payload[i + 1]
-end
+mem.overwrite(0xB001, tap, 4, 17)
+mem.overwrite(0xB101, payload, 1, 4)
 call(0, true, 0xB000, 17, SA_BYTES)
 checkHex("a block is sent, and the routine returns to its caller", regPC, 0x1234)
 check("with the carry set", carry(), true)

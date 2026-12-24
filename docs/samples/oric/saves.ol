@@ -21,10 +21,16 @@ for i = 0, 15 do
     HEX_VALUE[HEX_DIGITS.substr(i + 1, 1).lower()] = i
 end
 
+## The two digits of each byte.
+const HEX_PAIR = []
+for b = 0, 255 do
+    HEX_PAIR.push(HEX_DIGITS.substr((b >> 4) + 1, 1) + HEX_DIGITS.substr((b & 15) + 1, 1))
+end
+
 func bytesToHex(bytes)
     var parts = []
     for b in bytes do
-        parts.push(HEX_DIGITS.substr((b >> 4) + 1, 1) + HEX_DIGITS.substr((b & 15) + 1, 1))
+        parts.push(HEX_PAIR[b + 1])
     end
     return parts.join("")
 end
@@ -35,13 +41,18 @@ func hexToBytes(text)
         return nil
     end
     var bytes = []
-    for i = 1, text.len(), 2 do
-        var hi = HEX_VALUE[text.substr(i, 1)]
-        var lo = HEX_VALUE[text.substr(i + 1, 1)]
-        if hi == nil or lo == nil then
+    var high = nil
+    for c in text do
+        var v = HEX_VALUE[c]
+        if v == nil then
             return nil
         end
-        bytes.push(hi * 16 + lo)
+        if high == nil then
+            high = v
+        else
+            bytes.push(high * 16 + v)
+            high = nil
+        end
     end
     return bytes
 end

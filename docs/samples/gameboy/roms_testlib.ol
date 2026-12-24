@@ -10,9 +10,7 @@ func blankRom()
 end
 
 func put(r, at, bytes)
-    for i = 1, #bytes do
-        r[at + i] = bytes[i]
-    end
+    r.overwrite(at + 1, bytes)
 end
 
 func loadTestRom(name)

@@ -376,11 +376,7 @@ end
 ## The machine as it is: the processor, the RAM that is plugged in, the video's counters and the two pictures (the one being drawn and the last whole one). The ROM is
 ## not part of it, and neither are the keys, which are read again.
 func machineState()
-    var ram = []
-    for i = ramLo + 1, ramHi + 1 do
-        ram.push(mem[i])
-    end
-    return {cpu: cpuState(), ramKb: ramKb, ram: ram, pix: pix.copy(), shown: shown.copy(), nmiOn: nmiOn, vsyncOn: vsyncOn, passEnded: passEnded, lineT: lineT,
+    return {cpu: cpuState(), ramKb: ramKb, ram: blockOf(mem, ramLo + 1, ramHi - ramLo + 1), pix: pix.copy(), shown: shown.copy(), nmiOn: nmiOn, vsyncOn: vsyncOn, passEnded: passEnded, lineT: lineT,
             total: totalCycles, lastPresent: lastPresent, frames: frameCount, dispLine: dispLine, dispCol: dispCol, shownLines: shownLines}
 end
 
@@ -396,10 +392,8 @@ end
 func machineRestore(s)
     mem.overwrite(ramLo + 1, s.ram)
     cpuRestore(s.cpu)
-    for i = 1, PIC_W * PIC_H do
-        pix[i] = s.pix[i]
-        shown[i] = s.shown[i]
-    end
+    pix.overwrite(1, s.pix)
+    shown.overwrite(1, s.shown)
     nmiOn = s.nmiOn
     vsyncOn = s.vsyncOn
     passEnded = s.passEnded

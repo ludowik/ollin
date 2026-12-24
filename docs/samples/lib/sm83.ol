@@ -70,9 +70,7 @@ func cpuStateValid(s)
 end
 
 func cpuRestore(s)
-    for i = 1, 8 do
-        rg[i] = s.rg[i]
-    end
+    rg.overwrite(1, s.rg)
     regSP = s.sp
     regPC = s.pc
     ime = s.ime

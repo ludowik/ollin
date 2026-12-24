@@ -20,7 +20,7 @@ global buttons = 0xFF
 func controlsReset()
     joyPot = [0, 0, 0, 0]
     buttons = 0xFF
-    viaInA = 0
+    viaInA = BUS_FREE
     viaInB = 0
     comparator()
 end

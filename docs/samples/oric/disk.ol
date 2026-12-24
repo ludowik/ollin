@@ -5,7 +5,7 @@
 ##  - 0318 read: bit 7 is 0 when a byte is waited for or ready.
 ##
 ## The drive's own 8 KB ROM is not here: a ROM of traps is in its place (`driveRom`). What the real one does at power-on is done by `diskBoot`, and the programs that restart the machine
-## jump to its first instruction, which `driveTrap` takes for a restart. A program that calls anything else in it is stopped with a message.
+## jump to its first instruction, which `romTrap` (session.ol) takes for a restart. A program that calls anything else in it is stopped with a message.
 ##
 ## What a program writes changes the image in memory and is noted sector by sector (`diskChanges`), for whoever keeps it; the formatting of a track is not done.
 ##
@@ -34,11 +34,9 @@ const DISK_REQUEST = 0x0318
 global diskBytes = nil          ## the image in the drive, or nil: there is no drive then
 global diskTracks = 0
 global diskSides = 0
-global diskIrq = false          ## the line to the processor
 global diskHook = nil           ## function(basic, drive), when the program changes which ROM is shown
-global diskRestart = nil        ## function(), when the program restarts the machine
 
-global fdStatus = 0
+global fdStatus = 0             ## what the status is once the command has ended; until then it is busy
 global fdTrack = 0
 global fdSector = 0
 global fdData = 0
@@ -46,12 +44,11 @@ global fdControl = 0
 global fdHead = 0               ## the track the head is on, which the track register only follows
 global fdStepIn = false
 global fdMoved = false          ## the last command moved the head: the status then has other bits
-global fdEnded = false          ## INTRQ
+global fdEnded = false          ## INTRQ, the line to the processor when bit 0 of the control register lets it through
 global fdOp = ""                ## "read", "write" or "" for none
 global fdMany = false           ## the command goes on with the sectors that follow
 global fdAt = 0                 ## where the next byte is in the image
 global fdLeft = 0
-global fdEndStatus = 0
 global fdByteDue = NEVER        ## when the next byte is there, and when the command ends
 global fdStart = 0              ## where the sector being read or written begins
 global diskChanges = {}         ## place of a sector in the image -> its size, for every sector that is not as in the file
@@ -70,14 +67,10 @@ func isDisk(bytes)
     return true
 end
 
-func diskNumber(at)
-    return diskBytes[at] | (diskBytes[at + 1] << 8)
-end
-
 func diskInsert(bytes)
     diskBytes = bytes
-    diskSides = diskNumber(9)
-    diskTracks = diskNumber(13)
+    diskSides = word16(bytes, 9)
+    diskTracks = word16(bytes, 13)
     fdSectors = {}
     diskChanges = {}
     diskChanged = nil
@@ -85,6 +78,15 @@ end
 
 func diskEject()
     diskBytes = nil
+    fdSectors = {}
+    banks = nil
+end
+
+func controllerIdle(ended)
+    fdOp = ""
+    fdEnded = ended
+    fdByteDue = NEVER
+    extraDue = NEVER
 end
 
 func diskReset()
@@ -96,11 +98,7 @@ func diskReset()
     fdHead = 0
     fdStepIn = false
     fdMoved = true
-    fdEnded = false
-    fdOp = ""
-    fdByteDue = NEVER
-    extraDue = NEVER
-    diskIrq = false
+    controllerIdle(false)
 end
 
 func markAt(at, kind)
@@ -140,37 +138,23 @@ func sideNow()
     return (fdControl >> 4) & 1
 end
 
-func updateDiskIrq()
-    diskIrq = fdEnded and (fdControl & 1) <> 0
-end
-
-func endCommand(status)
-    fdOp = ""
-    fdStatus = status
-    fdEnded = true
-    fdByteDue = NEVER
-    extraDue = NEVER
-    updateDiskIrq()
-end
-
 func endSoon(status)
     fdOp = ""
     fdByteDue = NEVER
-    fdEndStatus = status
+    fdStatus = status
     extraDue = totalCycles + END_CYCLES
 end
 
 ## The end of the command, when it is due.
 func diskSync()
     if totalCycles >= extraDue then
-        endCommand(fdEndStatus)
+        controllerIdle(true)
     end
 end
 
 func moveHead(track, command)
     fdMoved = true
     fdHead = math.clamp(track, 0, math.max(diskTracks - 1, 0))
-    fdStatus = ST_BUSY
     endSoon((command & 8) <> 0 and ST_HEAD or 0)
 end
 
@@ -186,11 +170,7 @@ func openSector()
 end
 
 func diskCommand(v)
-    fdEnded = false
-    fdOp = ""
-    fdByteDue = NEVER
-    extraDue = NEVER
-    updateDiskIrq()
+    controllerIdle(false)
     var kind = v >> 4
     if kind < 8 then
         if kind == 0 then
@@ -213,13 +193,11 @@ func diskCommand(v)
     end
     if kind == 0xD then
         fdMoved = true
-        endCommand(0)
+        fdStatus = 0
         fdEnded = (v & 0xF) <> 0
-        updateDiskIrq()
         return
     end
     fdMoved = false
-    fdStatus = ST_BUSY
     if kind < 0xC then
         fdMany = (kind & 1) <> 0
         if not openSector() then
@@ -260,7 +238,6 @@ func byteDone()
                 return
             end
         end
-        fdStatus = ST_BUSY
         endSoon(0)
     end
 end
@@ -270,7 +247,7 @@ func byteWaits()
 end
 
 func statusNow()
-    var s = fdStatus
+    var s = (fdOp <> "" or extraDue <> NEVER) and ST_BUSY or fdStatus
     if fdMoved then
         if fdHead == 0 then
             s = s | ST_TRACK0
@@ -288,7 +265,6 @@ func diskRead(a)
     diskSync()
     if a == DISK_REGS then
         fdEnded = false
-        updateDiskIrq()
         return statusNow()
     elseif a == DISK_REGS + 1 then
         return fdTrack
@@ -310,7 +286,6 @@ end
 
 func controlWrite(v)
     fdControl = v
-    updateDiskIrq()
     diskHook((v & 2) <> 0, (v & 0x80) == 0)
 end
 
@@ -355,7 +330,7 @@ end
 ## The controller, for a snapshot of the machine; the disk itself is not part of it: going back to a snapshot does not undo what was written since.
 func diskState()
     return {status: fdStatus, track: fdTrack, sector: fdSector, data: fdData, control: fdControl, head: fdHead, stepIn: fdStepIn, moved: fdMoved, ended: fdEnded, op: fdOp,
-            many: fdMany, start: fdStart, at: fdAt, left: fdLeft, endStatus: fdEndStatus, byteDue: fdByteDue, due: extraDue, ram: hiddenRam()}
+            many: fdMany, start: fdStart, at: fdAt, left: fdLeft, byteDue: fdByteDue, due: extraDue}
 end
 
 func diskStateValid(s)
@@ -363,7 +338,7 @@ func diskStateValid(s)
     var place = [0, #diskBytes + 1]
     var moment = [0, NEVER]
     return isShaped(s, ["stepIn", "moved", "ended", "many"], {status: byte, track: byte, sector: byte, data: byte, control: byte, head: byte, start: place, at: place,
-        left: [0, 0x400], endStatus: byte, byteDue: moment, due: moment}, {}) and isOneOf(s.op, ["", "read", "write"]) and isBytes(s.ram, 2 * HALF)
+        left: [0, 0x400], byteDue: moment, due: moment}, {}) and isOneOf(s.op, ["", "read", "write"])
         and (s.op == "" or s.at > DISK_HEADER and s.left > 0 and s.at + s.left <= #diskBytes + 1 and s.start <= s.at)
 end
 
@@ -381,11 +356,8 @@ func diskRestore(s)
     fdStart = s.start
     fdAt = s.at
     fdLeft = s.left
-    fdEndStatus = s.endStatus
     fdByteDue = s.byteDue
     extraDue = s.due
-    showBanks(true, false)
-    banks[BANK_RAM] = s.ram.copy()
     controlWrite(s.control)
 end
 
@@ -405,13 +377,9 @@ func diskBoot()
     if s == nil then
         throw "this disk does not start by itself"
     end
-    for i = 0, s[3] - BOOT_HEADER - 1 do
-        write8(BOOT_AT + i, diskBytes[s[2] + BOOT_HEADER + i])
-    end
+    mem.overwrite(BOOT_AT + 1, diskBytes, s[2] + BOOT_HEADER, s[3] - BOOT_HEADER)
     write8(PRINT_COUNT, 0)
-    for i = 1, DRIVE_CELLS do
-        banks[BANK_RAM][i] = 0
-    end
+    banks[BANK_RAM].overwrite(1, [0].repeat(DRIVE_CELLS))
     banks[BANK_RAM][MODEL_CELL + 1] = 1
     regPC = BOOT_START
 end
@@ -425,12 +393,4 @@ func driveRom()
     rom[0x3FFD] = DRIVE_ENTRY & 0xFF
     rom[0x3FFE] = DRIVE_ENTRY >> 8
     return rom
-end
-
-func driveTrap(pc)
-    if pc == DRIVE_ENTRY then
-        diskRestart()
-        return 2
-    end
-    throw "this disk needs the ROM of the drive (at {pc}), which is not here"
 end

@@ -8,10 +8,6 @@ import "machine.ol"
 const SNA_HEADER = 27
 const SNA_SIZE = 27 + 49152
 
-func snaWord(bytes, i)
-    return bytes[i] | (bytes[i + 1] << 8)
-end
-
 ## Puts the machine in the state of the snapshot `bytes`. The ROM is in place (loadRom), and the clock goes on from where it was.
 func loadSna(bytes)
     if #bytes <> SNA_SIZE then
@@ -32,14 +28,14 @@ func loadSna(bytes)
     rg[3] = bytes[13]
     rg[2] = bytes[14]
     rg[1] = bytes[15]
-    xy[2] = snaWord(bytes, 16)
-    xy[1] = snaWord(bytes, 18)
+    xy[2] = word16(bytes, 16)
+    xy[1] = word16(bytes, 18)
     iff2 = (bytes[20] >> 2) & 1
     iff1 = iff2
     regR = bytes[21]
     rg[7] = bytes[22]
     rg[8] = bytes[23]
-    regSP = snaWord(bytes, 24)
+    regSP = word16(bytes, 24)
     imMode = bytes[26] & 3
     border = bytes[27] & 7
     mem.overwrite(0x4001, bytes, SNA_HEADER + 1, 49152)
@@ -61,18 +57,12 @@ end
 ## The snapshot of the machine as it is: the program counter is put on the stack of the copy (the machine's own memory is not touched).
 func makeSna()
     var sp = (regSP - 2) & 0xFFFF
-    var ram = []
-    for i = 1, 49152 do
-        ram.push(mem[0x4000 + i])
-    end
+    var ram = blockOf(mem, 0x4001, 49152)
     if sp >= 0x4000 and sp < 0xFFFF then
         ram[sp - 0x4000 + 1] = regPC & 0xFF
         ram[sp - 0x4000 + 2] = regPC >> 8
     end
     var out = [regI, rg2[6], rg2[5], rg2[4], rg2[3], rg2[2], rg2[1], rg2[7], rg2[8], rg[6], rg[5], rg[4], rg[3], rg[2], rg[1],
                xy[2] & 0xFF, xy[2] >> 8, xy[1] & 0xFF, xy[1] >> 8, iff2 << 2, regR, rg[7], rg[8], sp & 0xFF, sp >> 8, imMode, border]
-    for b in ram do
-        out.push(b)
-    end
-    return out
+    return out.concat(ram)
 end

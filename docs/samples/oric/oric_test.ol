@@ -2,11 +2,8 @@
 ## 14, the tapes load with the ROM's own CLOAD and run, and the tape traps put the two routines of the ROM back when the tape goes out. Nothing here
 ## needs a screen: the ULA is only read for the text it holds, and the sound chip for the registers a program wrote.
 
-import "session.ol"
 import "programs.ol"
-import "../lib/emu_testlib.ol"
-
-var rom = file.read("roms/atmos.rom")
+import "oric_testlib.ol"
 
 ## Power-on, with the tape of that file in the drive (nil for none).
 func boot(tapeFile)
@@ -14,15 +11,7 @@ func boot(tapeFile)
     if tapeFile <> nil then
         bytes = file.read(tapeFile)
     end
-    powerOn(rom, bytes)
-end
-
-## `n` images of the machine, as the program runs them; the sound it makes is dropped.
-func runFrames(n)
-    for i = 1, n do
-        runSession(FRAME_CYCLES)
-        psgDiscard()
-    end
+    powerOn(TEST_ROM, bytes)
 end
 
 ## Types a line and lets the machine run it: until every character has gone down and up, then a while longer.
@@ -75,11 +64,8 @@ check("bytes that are no tape", tapeInfo([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
 check("a tape cut after its sync", tapeInfo([0x16, 0x16, 0x24]), nil)
 
 ## A tape of several files is wound to the one a program asks for.
-func fileOnTape(letter, data)
-    return [0x16, 0x16, 0x16, 0x24, 0xFF, 0xFF, 0x80, 0x00, 0x05, #data, 0x05, 0x00, 0x00, letter.code(), 0x00].concat(data)
-end
-var fileA = fileOnTape("A", [1, 2, 3])
-var fileB = fileOnTape("B", fileOnTape("C", [9]))       ## data that looks like a file is not one
+var fileA = tapeOf("A", [1, 2, 3])
+var fileB = tapeOf("B", tapeOf("C", [9]))       ## data that looks like a file is not one
 var reel = fileA.concat(fileB).concat(fileA)
 var secondA = #fileA + #fileB + 1
 check("a file further on the tape is found", tapeFind(reel, "B", 1), #fileA + 1)
@@ -91,8 +77,9 @@ check("nor is a name the tape does not have", tapeFind(reel, "D", 1), nil)
 ## The games whose tape begins with a file of machine code, not a BASIC program.
 const CODE_FIRST = ["games/diamant_ile_maudite.tap", "games/petscii_robots.tap", "games/boulder_dash.tap", "games/impossible_mission.tap", "games/stormlord.tap"]
 for p in PROGRAMS do
-    if p[2] <> "" then
-        var i = tapeInfo(file.read(p[2]))
+    var bytes = p[2] <> "" and file.read(p[2]) or nil
+    if bytes <> nil and not isDisk(bytes) then
+        var i = tapeInfo(bytes)
         check("{p[2]} is a tape", i <> nil, true)
         if CODE_FIRST.has(p[2]) then
             check("{p[2]} begins with a file of machine code", i[1], 0x80)
@@ -102,8 +89,6 @@ for p in PROGRAMS do
         end
     end
 end
-
-check("the menu lists BASIC and the tapes that are there", choiceLabels(availableEntries(PROGRAMS)).join(","), "BASIC,Colours,Circles,Music,L'Aigle d'Or,Manic Miner,3D Fongus,Le Diamant de l'Ile Maudite,Attack of the PETSCII Robots,Boulder Dash,Impossible Mission,Oricium,Rush Hour 4K,Stormlord")
 
 ## ── The ROM boots ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 boot(nil)
@@ -160,7 +145,7 @@ check("each line of it is in its own ink: an attribute cell before the text", se
 ## A BASIC program that does not run by itself is run once it is loaded, after a pause.
 var plain = file.read("programs/colours.tap")
 plain[8] = AUTO_NONE
-powerOn(rom, plain)
+powerOn(TEST_ROM, plain)
 check("a tape without the auto-run flag is read to its end", runUntilTapeRead(3000), true)
 check("and its program is not running yet", onScreen("COLOUR"), false)
 check("until a RUN is typed for it", runUntil("COLOUR  7", 800), true)
@@ -227,12 +212,8 @@ func inkedCells()
     end
     return n
 end
-func hiresSum()
-    var sum = 0
-    for a = HIRES_SCREEN, HIRES_SCREEN + 7999 do
-        sum = (sum * 31 + mem[a + 1]) & 0xFFFFFF
-    end
-    return sum
+func hiresBytes()
+    return memCopy(HIRES_SCREEN, 8000).join(",")
 end
 func holdKey(name, n)
     pressKey(name, true)
@@ -245,10 +226,10 @@ for name in ["impossible_mission", "oricium", "stormlord"] do
     check("{name} is read to its end", runUntilTapeRead(3000), true)
     runFrames(100)
     check("and draws its title", inkedCells() > 1000, true)
-    var title = hiresSum()
+    var title = hiresBytes()
     holdKey("space", 10)
     runFrames(100)
-    check("which the space bar leaves", hiresSum() <> title, true)
+    check("which the space bar leaves", hiresBytes() <> title, true)
 end
 boot("games/rush_hour_4k.tap")
 check("Rush Hour 4K shows its title", runUntil("GAME PROGRAMMING", 3000), true)
@@ -305,18 +286,8 @@ check("and a sync before the header", saved[1] == 0x16 and saved[2] == 0x16 and 
 var endAt = saved[4 + 5] * 256 + saved[4 + 6]
 var startAt = saved[4 + 7] * 256 + saved[4 + 8]
 check("it holds what the header says: from the start address to the end", #saved, 4 + 9 + 5 + (endAt - startAt))
-var program = []
-for k = startAt, endAt - 1 do
-    program.push(mem[k + 1])
-end
-var dataFrom = #saved - (endAt - startAt) + 1
-var same = true
-for k = 1, #program do
-    if program[k] <> saved[dataFrom + k - 1] then
-        same = false
-    end
-end
-check("and the bytes are the program as the BASIC keeps it", same, true)
+var size = endAt - startAt
+check("and the bytes are the program as the BASIC keeps it", blockOf(saved, #saved - size + 1, size).join(","), memCopy(startAt, size).join(","))
 
 enter("NEW", 40)
 enter("CLS", 40)
@@ -513,7 +484,7 @@ saveTape("NEW", file.read("programs/circles.tap"))
 var listed = menuEntries()
 check("a saved program is a line of the menu, the newest first", choiceLabels(listed).join(","), "BASIC,Colours,Circles,Music,L'Aigle d'Or,Manic Miner,3D Fongus,Le Diamant de l'Ile Maudite,Attack of the PETSCII Robots,Boulder Dash,Impossible Mission,Oricium,Rush Hour 4K,Stormlord,Space 1999,1337,Athanor,Athanor 2,Blake's 7,NEW (saved),OLD (saved)")
 check("the lines are listed in groups: the demos, the games, then the saved programs", choiceGroups(listed).join(","), ",Demos,Demos,Demos," + ["Games"].repeat(15).join(",") + ",Saved,Saved")
-var fixed = #availableEntries(PROGRAMS) + #DISKS
+var fixed = #PROGRAMS
 check("and the line says which program it is", listed[fixed + 1][4], "NEW")
 for i = 1, fixed do
     check("a program that comes with the example has no saved name", listed[i][4], nil)
@@ -524,7 +495,7 @@ end
 check("the menu shows only the newest few", menuEntries().len(), fixed + MAX_SAVED_IN_MENU)
 
 ## A saved program, started from the menu as the program does it, loads by itself.
-powerOn(rom, savedTape("EXTRA1"))
+powerOn(TEST_ROM, savedTape("EXTRA1"))
 check("a saved program is read from the drive", runUntilTapeRead(3000), true)
 check("and it is the one that was kept: it runs", runUntil("MUSIC", 1500), true)
 for name in savedNames() do

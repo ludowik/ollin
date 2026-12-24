@@ -1,9 +1,10 @@
-## The programs the machine can start: the BASIC prompt first, then every tape of the list below that exists. A tape is a .tap file, put in a folder beside the
-## program (in the browser, a resource of the project); to add one, add a line to the list. Starting a tape types CLOAD"" and, if the tape holds
-## a BASIC program that does not run by itself, RUN once it is loaded (oric.ol).
+## The programs the machine can start: the BASIC prompt first, then the tapes (.tap) and the disks (.dsk) of the list below, files in a folder beside the
+## program (in the browser, resources of the project); to add one, add a line to the list. Starting a tape types CLOAD"" and, if the tape holds
+## a BASIC program that does not run by itself, RUN once it is loaded (session.ol). Whether a file exists is not looked at: in the browser that fetches it, and
+## the disks are large.
 ##
 ## The tapes of programs/ were typed into the emulated BASIC and read back from its memory (tools/gen_oric_tapes.py); their listings are in README.md. The
-## tapes of games/ are described in games/README.md; credits: docs/THIRD_PARTY.md.
+## files of games/ are described in games/README.md; credits: docs/THIRD_PARTY.md.
 
 import "saves.ol"
 import "../lib/choices.ol"
@@ -24,11 +25,7 @@ const PROGRAMS = [
     ["Impossible Mission", "games/impossible_mission.tap", "Games"],
     ["Oricium", "games/oricium.tap", "Games"],
     ["Rush Hour 4K", "games/rush_hour_4k.tap", "Games"],
-    ["Stormlord", "games/stormlord.tap", "Games"]
-]
-
-## The disks are not looked for: in the browser that would fetch them all, and they are large; each is when it is started.
-const DISKS = [
+    ["Stormlord", "games/stormlord.tap", "Games"],
     ["Space 1999", "games/space1999.dsk", "Games"],
     ["1337", "games/1337.dsk", "Games"],
     ["Athanor", "games/athanor.dsk", "Games"],
@@ -36,11 +33,11 @@ const DISKS = [
     ["Blake's 7", "games/blakes7.dsk", "Games"]
 ]
 
-## The lines of the menu: BASIC and the tapes that are there, the disks, then the programs saved from the BASIC, the newest first. An entry is
+## The lines of the menu: the list above, then the programs saved from the BASIC, the newest first. An entry is
 ## [label, file, group, name]: the file of a tape ("" for none), the title of the group it is listed under ("" for none), and for a saved program
 ## the name it is kept under.
 func menuEntries()
-    var list = availableEntries(PROGRAMS).concat(DISKS)
+    var list = PROGRAMS.copy()
     var names = savedNames()
     var shown = 0
     for i = #names, 1, -1 do

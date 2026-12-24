@@ -172,10 +172,12 @@ func psgGet(reg, pins)
     return psgRegs[reg + 1]
 end
 
+const BUS_FREE = 0xFF           ## what lines that nothing drives read: a program that looks for a joystick there takes a 0 for one
+
 ## What the chip's bus does when the machine sets its two control lines. `state` is BDIR * 2 + BC1: 3 latches a register number from the data
 ## lines `a`, 2 writes `a` to the latched register, 1 puts that register on the data lines, 0 does nothing; `pins` is what the controllers put on
 ## register 14 and `cycle` the console cycle of the change. It acts when the state CHANGES: that is when the strobe happens on the chip. Returns
-## the byte the chip puts on the data lines, or nil when it puts none.
+## what the data lines then read, the byte of the chip or BUS_FREE when it lets them go, and nil when nothing has changed.
 func psgBusStep(state, a, pins, cycle)
     if state == psgBus then
         return nil
@@ -189,7 +191,7 @@ func psgBusStep(state, a, pins, cycle)
     case 1
         return psgGet(psgLatch, pins)
     end
-    return nil
+    return BUS_FREE
 end
 
 ## Runs `n` output samples with the registers as they are, and appends them to psgOut. The state is taken into locals and given back at

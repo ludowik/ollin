@@ -164,11 +164,7 @@ end
 ## is loaded again), nor are the controllers (what is held is what the player holds now).
 
 func machineState()
-    var ram = []
-    for i = 1, 0x400 do
-        ram.push(mem[RAM_END - 0x400 + i])
-    end
-    return {cpu: cpuState(), vdp: vdpState(), sn: snState(), ram: ram, frameT: frameT, vblanked: vblanked, nmiLine: nmiLine, total: totalCycles, frames: frameCount, entered: cartEntered}
+    return {cpu: cpuState(), vdp: vdpState(), sn: snState(), ram: blockOf(mem, RAM_START + 1, 0x400), frameT: frameT, vblanked: vblanked, nmiLine: nmiLine, total: totalCycles, frames: frameCount, entered: cartEntered}
 end
 
 func machineStateValid(s)
@@ -178,9 +174,7 @@ end
 
 ## Puts the console back as `machineState` gave it (valid: `machineStateValid`).
 func machineRestore(s)
-    for i = 1, 0x400 do
-        write8(RAM_START + i - 1, s.ram[i])
-    end
+    mem.overwrite(RAM_START + 1, s.ram.repeat(8))       ## it is seen eight times
     cpuRestore(s.cpu)
     vdpRestore(s.vdp)
     snRestore(s.sn)

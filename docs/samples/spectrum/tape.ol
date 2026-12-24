@@ -30,7 +30,7 @@ func tapeParse(bytes)
     var blocks = []
     var at = 1
     while at + 1 <= #bytes do
-        var n = bytes[at] | (bytes[at + 1] << 8)
+        var n = word16(bytes, at)
         if at + 1 + n > #bytes then
             break
         end

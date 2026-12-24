@@ -459,12 +459,8 @@ func machineRestore(s)
     cpuRestore(s.cpu)
     ppuRestore(s.ppu)
     cartRestore(s.cart)
-    for i = 1, 0x2000 do
-        wram[i] = s.wram[i]
-    end
-    for i = 1, 0x7F do
-        hram[i] = s.hram[i]
-    end
+    wram.overwrite(1, s.wram)
+    hram.overwrite(1, s.hram)
     apuRestore(s.apu)
     padSelect = s.select
     sysCnt = s.sys

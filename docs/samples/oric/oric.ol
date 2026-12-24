@@ -16,7 +16,6 @@ const COLORS = [Color(0, 0, 0), Color(1, 0, 0), Color(0, 1, 0), Color(1, 1, 0), 
 global romBytes = nil
 global audioOut = nil
 global vidImage = nil
-global diskName = ""                 ## the file of the disk in the drive
 global holding = {}                 ## finger -> the button it holds
 
 func keepRom(bytes)
@@ -28,8 +27,6 @@ end
 func startProgram(i)
     try
         var tape = nil
-        var written = nil
-        keepDisk()
         if entries[i][4] <> nil then
             tape = savedTape(entries[i][4])
             if tape == nil then
@@ -37,10 +34,8 @@ func startProgram(i)
             end
         elseif entries[i][2] <> "" then
             tape = file.read(entries[i][2])
-            written = savedDisk(entries[i][2])
         end
-        powerOn(romBytes, tape, written)
-        diskName = entries[i][2]
+        powerOn(romBytes, tape, entries[i][2])
         quickOpen(entries[i][1])
         inMenu = false
     catch e
@@ -61,9 +56,9 @@ func programSaved(name, bytes)
 end
 
 ## The program has written on its disk: what it wrote is kept, and put back the next time the disk is started.
-func diskSaved(written)
+func diskSaved(name, written)
     try
-        saveDisk(diskName, written)
+        saveDisk(name, written)
         showNotice("game saved")
     catch e
         showNotice("could not keep the saved game")

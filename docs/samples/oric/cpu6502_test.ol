@@ -178,9 +178,7 @@ func boot(at, bytes)
     for i = 0, 0xFFFF do
         mem[i + 1] = 0
     end
-    for i = 1, #bytes do
-        mem[at + i] = bytes[i]
-    end
+    mem.overwrite(at + 1, bytes)
     mem[0xFFFC + 1] = at & 0xFF
     mem[0xFFFD + 1] = at >> 8
     mem[0xFFFE + 1] = 0x00

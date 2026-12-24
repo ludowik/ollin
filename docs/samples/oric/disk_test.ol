@@ -1,8 +1,6 @@
 ## The disk drive (disk.ol) and the RAM under the ROM (bus.ol): the controller register by register, then a small disk made here that starts, reads a sector and restarts the machine.
-import "session.ol"
-import "saves.ol"
 import "programs.ol"
-import "../lib/emu_testlib.ol"
+import "oric_testlib.ol"
 
 const TRACKS = 3
 const SIDES = 2
@@ -14,28 +12,22 @@ end
 
 ## An image in the raw format of the .dsk files; `boot` is the program of the second sector.
 func makeDisk(boot)
-    var bytes = [0].repeat(256)
-    var mark = "MFM_DISK"
-    for i = 1, 8 do
-        bytes[i] = mark.code(i)
+    var bytes = [0].repeat(DISK_HEADER)
+    for i = 1, #DISK_MARK do
+        bytes[i] = DISK_MARK.code(i)
     end
     bytes[9] = SIDES
     bytes[13] = TRACKS
     bytes[17] = 1
     for side = 0, SIDES - 1 do
         for track = 0, TRACKS - 1 do
-            var raw = [0x4E].repeat(6400)
+            var raw = [0x4E].repeat(TRACK_BYTES)
             var at = 60
             for sector = 1, SECTORS do
                 var head = [0xA1, 0xA1, 0xA1, 0xFE, track, side, sector, 1, 0x12, 0x34]
-                for i = 1, #head do
-                    raw[at + i] = head[i]
-                end
+                raw.overwrite(at + 1, head)
                 at += 40
-                var mark = [0xA1, 0xA1, 0xA1, 0xFB]
-                for i = 1, 4 do
-                    raw[at + i] = mark[i]
-                end
+                raw.overwrite(at + 1, [0xA1, 0xA1, 0xA1, 0xFB])
                 for i = 0, 255 do
                     var v = dataByte(track, side, sector, i)
                     if track == 0 and side == 0 and sector == 2 then
@@ -50,8 +42,6 @@ func makeDisk(boot)
     end
     return bytes
 end
-
-const ROM = file.read("roms/atmos.rom")
 
 func waitFor(ready)
     var n = 0
@@ -94,14 +84,14 @@ end
 
 check("a tape is not a disk", isDisk(file.read("programs/colours.tap")), false)
 check("nor is a short file with the mark", isDisk([77, 70, 77, 95, 68, 73, 83, 75]), false)
-powerOn(ROM, nil)
+powerOn(TEST_ROM, nil)
 check("without a drive its registers are the open bus", ioRead(0x0314), 0xFF)
 ioWrite(0x0314, 0)
 check("and writing them shows no RAM", basicShown(), true)
 
 var disk = makeDisk([0x4C, 0x02, 0xB9])
 check("the image is known", isDisk(disk), true)
-powerOn(ROM, disk)
+powerOn(TEST_ROM, disk)
 check("the drive takes it", [diskSides, diskTracks].join(","), "2,3")
 
 ## ── The head ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -189,10 +179,11 @@ check("and the next sector is as it was", takeAll().join(","), expected(1, 0, 3)
 
 ## ── What was written is kept ────────────────────────────────────────────────────────────────────────────────────────────────
 var kept = nil
-diskKept = func(w)
+diskKept = func(name, w)
     kept = w
-    saveDisk("test", w)
+    saveDisk(name, w)
 end
+diskName = "test"
 writeSector(2)
 booting = false
 machineRun(DISK_QUIET // 2)
@@ -205,7 +196,7 @@ kept = nil
 machineRun(DISK_QUIET * 2)
 runSession(0)
 check("once", kept, nil)
-powerOn(ROM, asInFile, savedDisk("test"))
+powerOn(TEST_ROM, asInFile.copy(), "test")
 ioWrite(0x0313, 1)
 command(0x18)
 waitFor(ended)
@@ -214,15 +205,21 @@ command(0x88)
 back = takeAll()
 check("the disk that is started again holds it", [back[1], back[2], back[256], diskCount].join(","), "255,254,0,1")
 check("and it will be kept again with what is written next", #changedSectors(), 1)
+kept = nil
+writeSector(3)
+powerOn(TEST_ROM, asInFile, "test")
+check("a disk that goes out just after a write is kept first", [#kept.sectors, #changedSectors(), diskCount].join(","), "2,2,2")
 data.set("disk.test", {count: 1, sectors: [[300, "0G"]]})
 check("what is not bytes is not put back", savedDisk("test"), nil)
 data.set("disk.test", {count: 1, sectors: ["x"]})
 check("nor what is not a sector", savedDisk("test"), nil)
-powerOn(ROM, makeDisk([0x4C, 0x02, 0xB9]), {count: 1, sectors: [[#disk, [1, 2]], [9, [7]]]})
+saveDisk("test", {count: 1, sectors: [[#disk, [1, 2]], [9, [7]]]})
+powerOn(TEST_ROM, makeDisk([0x4C, 0x02, 0xB9]), "test")
 check("a place that is not in the tracks is left out", [#diskBytes, diskBytes[9], #changedSectors()].join(","), "{#disk},2,0")
 forgetDisk("test")
 check("and it can be forgotten", [savedDisk("test") == nil, diskWritten("test")].join(","), "true,false")
-powerOn(ROM, disk)
+diskKept = nil
+powerOn(TEST_ROM, disk)
 
 ## ── The interrupt ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 command(0x88)
@@ -234,9 +231,7 @@ check("no interrupt before the end", irqLine, false)
 fastCpu = true
 regPC = 0x0400
 fI = 1
-for i = 0, 200 do
-    mem[0x0400 + i + 1] = 0xEA
-end
+mem.overwrite(0x0401, [0xEA].repeat(201))
 machineRun(200)
 check("the end raises it, though the program does not look at the drive", irqLine, true)
 ioRead(0x0310)
@@ -282,11 +277,10 @@ var program = [
     0xA9, 0x04, 0x8D, 0x14, 0x03,   ## the ROM of the drive
     0x6C, 0xFC, 0xFF,           ## JMP (FFFC)
     0x4C, 0x33, 0xB9]           ## for ever
-powerOn(ROM, makeDisk(program))
+powerOn(TEST_ROM, makeDisk(program))
 func runUntilStarts(n)
     for i = 1, 60 do
-        runSession(FRAME_CYCLES)
-        psgDiscard()
+        runFrames(1)
         if mem[STARTS + 1] == n and not booting then
             return true
         end
@@ -341,15 +335,10 @@ quickForget()
 
 ioWrite(0x0314, 0x04)
 regPC = 0xE000
-var said = ""
-try
-    machineRun(10)
-catch e
-    said = "{e}"
-end
+var said = "{failure(func() machineRun(10) end)}"
 check("another call of that ROM is told", said.find("needs the ROM of the drive") <> nil, true)
 
-powerOn(ROM, file.read("programs/colours.tap"))
+powerOn(TEST_ROM, file.read("programs/colours.tap"))
 ioWrite(0x0311, 5)
 check("a tape afterwards finds no drive", ioRead(0x0311), 0xFF)
 quickSave()
@@ -357,14 +346,13 @@ check("nor has its snapshot", [quick.machine.disk == nil, quickValid(quick), sav
 check("and the ROM in its place", [basicShown(), read8(0xC000)].join(","), "true,{romByte}")
 ## ── The disks of the menu start ─────────────────────────────────────────────────────────────────────────────────────────────
 const START_IMAGES = 400
-for entry in DISKS do
-    powerOn(file.read("roms/atmos.rom"), file.read(entry[2]))
-    for i = 1, START_IMAGES do
-        runSession(FRAME_CYCLES)
-        psgDiscard()
+for entry in PROGRAMS do
+    if entry[2].endsWith(".dsk") then
+        powerOn(TEST_ROM, file.read(entry[2]))
+        runFrames(START_IMAGES)
+        check("{entry[1]} loads itself from its disk", not booting and fdHead > 0 and not onScreen("Ready"), true)
     end
-    check("{entry[1]} loads itself from its disk", not booting and fdHead > 0 and not onScreen("Ready"), true)
 end
-powerOn(ROM, nil)
+powerOn(TEST_ROM, nil)
 
 print("oric disk: ALL GREEN")
