@@ -42,9 +42,7 @@ func loadSna(bytes)
     regSP = snaWord(bytes, 24)
     imMode = bytes[26] & 3
     border = bytes[27] & 7
-    for i = 1, 49152 do
-        mem[0x4000 + i] = bytes[SNA_HEADER + i]
-    end
+    mem.overwrite(0x4001, bytes, SNA_HEADER + 1, 49152)
     for i = 1, 768 do
         videoDirty[i] = true
     end

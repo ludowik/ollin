@@ -1361,6 +1361,7 @@ assert(am_copy.reverse()[1] == 4 and am_copy[1] == 4)   ## in place
 assert(am_copy.shuffle() == am_copy and #am_copy == 4)  ## in place too, and returned
 assert(am_copy.clear() == am_copy and #am_copy == 0)    ## emptied itself, and returned
 assert([0].repeat(3).join(",") == "0,0,0")        ## the elements, count times over
+assert([1, 2, 3, 4].overwrite(2, [7, 8, 9], 2, 2).join(",") == "1,8,9,4")   ## a block written over what was there
 
 ## ── 25. The do...end block (lexical scope) ───────────────────────────────────
 ## [grammar: doStmt]

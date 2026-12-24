@@ -399,7 +399,7 @@ pre:hover .code-actions,
   <div class="logo">
     <h1>Ollin</h1>
     <p>Documentation</p>
-    <p style="font-size:0.72em;color:var(--muted);margin-top:4px">Version: <span data-build-date>2026-12-24 17:09</span></p>
+    <p style="font-size:0.72em;color:var(--muted);margin-top:4px">Version: <span data-build-date>2026-12-24 18:19</span></p>
   </div>
   <div class="section-label">Getting started</div>
   <a href="#intro">Introduction</a>
@@ -460,7 +460,7 @@ pre:hover .code-actions,
 <main>
 
 <div class="hero">
-  <h1>Ollin <span data-build-date style="font-size:0.34em;font-weight:600;color:var(--text-dim);letter-spacing:0;vertical-align:middle;margin-left:8px">2026-12-24 17:09</span></h1>
+  <h1>Ollin <span data-build-date style="font-size:0.34em;font-weight:600;color:var(--text-dim);letter-spacing:0;vertical-align:middle;margin-left:8px">2026-12-24 18:19</span></h1>
   <p class="subtitle">Minimal · Expressive · Dynamically typed · Compiled · Embeddable</p>
 
   <div class="badges">
@@ -1383,6 +1383,7 @@ a[<span class="num">5</span>] = <span class="str">"x"</span>   <span class="cmt"
 <tr><td><code>arr.copy()</code></td><td>A <strong>new</strong> array with the same elements. The copy is <strong>shallow</strong>: a map, an array or an instance held by the array is shared, not duplicated</td></tr>
 <tr><td><code>arr.repeat(n)</code></td><td>A <strong>new</strong> array holding the elements of <code>arr</code> <code>n</code> times over: <code>[0].repeat(81)</code> is eighty-one zeros. <code>n</code> must be a whole number, and <code>0</code> or less gives an empty array, and a result longer than an array can be (16,777,216 elements) is an error. The elements are <strong>shared</strong>, not duplicated — see the note below the table</td></tr>
 <tr><td><code>arr.concat(other, …)</code></td><td>A <strong>new</strong> array with the elements of <code>arr</code>, then those of each <code>other</code> array given, in order — any number of them, and none gives a copy. Every argument must be an array, and the elements are shared, as for <code>copy</code></td></tr>
+<tr><td><code>arr.overwrite(i, other [, from [, count]])</code></td><td>Writes the elements of <code>other</code> over those of <code>arr</code> from index <code>i</code> on, <strong>in place</strong>, and returns the array: all of them, or <code>count</code> from the index <code>from</code>. The array does not grow: a block that goes past the end is an error. For a large block it is far faster than a loop</td></tr>
 <tr><td><code>arr.join([separator])</code></td><td>Every element as one text, <code>separator</code> between them (nothing by default) — the inverse of <code>string.split</code></td></tr>
 <tr><td><code>arr.map(fn)</code></td><td>A <strong>new</strong> array holding <code>fn(value, index)</code> for each element</td></tr>
 <tr><td><code>arr.filter(fn)</code></td><td>A <strong>new</strong> array with the elements for which <code>fn(value, index)</code> is true</td></tr>

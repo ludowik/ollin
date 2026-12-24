@@ -31,9 +31,7 @@ func loadBios(bytes)
     if #bytes <> BIOS_SIZE then
         throw "the system ROM is {BIOS_SIZE} bytes, not {#bytes}"
     end
-    for i = 1, BIOS_SIZE do
-        mem[BIOS_BASE + i] = bytes[i]
-    end
+    mem.overwrite(BIOS_BASE + 1, bytes)
 end
 
 func loadCartridge(bytes)
@@ -43,9 +41,7 @@ func loadCartridge(bytes)
     for i = 0, CART_END - 1 do
         mem[i + 1] = 0xFF
     end
-    for i = 1, #bytes do
-        mem[i] = bytes[i]
-    end
+    mem.overwrite(1, bytes)
 end
 
 func read8(a)

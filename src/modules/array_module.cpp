@@ -202,6 +202,35 @@ static int arr_repeat(CallCtx& ctx) {
     return ctx.ret(result);
 }
 
+// overwrite(at, source [, from [, count]]): a block of `source` written over the elements that are there, in place. The
+// array does not grow: a block that goes past either end is a mistake in the numbers, not a longer array. The source
+// may be the array itself, whatever way the two parts overlap.
+static int arr_overwrite(CallCtx& ctx) {
+    const char* fn = "array.overwrite";
+    arr_check(ctx, 3, "overwrite: expected (array, index, array[, from[, count]])");
+    if (!ctx.args[2].is_array())
+        throw std::runtime_error("array.overwrite: argument 3 expected array, got " +
+                                 std::string(ctx.args[2].type_name()));
+    std::vector<Value>& items = ctx.args[0].aptr->items;
+    const std::vector<Value>& source = ctx.args[2].aptr->items;
+    const long long size = (long long)items.size();
+    const long long source_size = (long long)source.size();
+    const long long at = whole_arg(ctx.args, ctx.argc, 1, fn, "index", 1, size + 1);
+    const long long from = ctx.argc > 3 ? whole_arg(ctx.args, ctx.argc, 3, fn, "start", 1, source_size + 1) : 1;
+    const long long rest = source_size - from + 1;
+    const long long count = ctx.argc > 4 ? whole_arg(ctx.args, ctx.argc, 4, fn, "count", 0, rest) : rest;
+    if (count > size - at + 1)
+        throw std::runtime_error("array.overwrite: " + std::to_string(count) + " elements from index " +
+                                 std::to_string(at) + " go past the end (" + std::to_string(size) + ")");
+    const auto first = source.begin() + (from - 1);
+    const auto target = items.begin() + (at - 1);
+    if (&items == &source && at > from)
+        std::copy_backward(first, first + count, target + count);
+    else
+        std::copy(first, first + count, target);
+    return ctx.ret(ctx.args[0]);
+}
+
 // The higher-order members below COPY the array and the function out of `ctx.args` before running
 // any Ollin code: `call_value` can grow the register file, which reallocates it, and a reference
 // into it would then dangle — `[1, 2, 3].map(f)` with a deeply recursive `f` gave back nil values.
@@ -344,6 +373,7 @@ Value make_array_module() {
         .fn("copy", arr_copy)
         .fn("repeat", arr_repeat)
         .fn("concat", arr_concat)
+        .fn("overwrite", arr_overwrite)
         .fn("reverse", arr_reverse)
         .fn("shuffle", arr_shuffle)
         .fn("clear", arr_clear)

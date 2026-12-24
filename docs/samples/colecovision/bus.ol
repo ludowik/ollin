@@ -21,9 +21,7 @@ func loadBios(bytes)
     if #bytes <> BIOS_SIZE then
         throw "the BIOS is {BIOS_SIZE} bytes, not {#bytes}"
     end
-    for i = 1, BIOS_SIZE do
-        mem[i] = bytes[i]
-    end
+    mem.overwrite(1, bytes)
 end
 
 ## Plugs in a cartridge: its bytes from 8000, and nothing driving the rest of the window. `nil` unplugs it.
@@ -35,9 +33,7 @@ func loadCart(bytes)
         mem[CART_START + i] = 0xFF
     end
     if bytes <> nil then
-        for i = 1, #bytes do
-            mem[CART_START + i] = bytes[i]
-        end
+        mem.overwrite(CART_START + 1, bytes)
     end
 end
 

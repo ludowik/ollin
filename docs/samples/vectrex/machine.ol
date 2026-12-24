@@ -54,9 +54,7 @@ end
 
 ## Puts the console back as `machineState` gave it (valid: `machineStateValid`), on the cartridge that is in the slot.
 func machineRestore(s)
-    for i = 1, RAM_SIZE do
-        mem[RAM_BASE + i] = s.ram[i]
-    end
+    mem.overwrite(RAM_BASE + 1, s.ram)
     cpuRestore(s.cpu)
     viaRestore(s.via)
     psgRestore(s.psg)

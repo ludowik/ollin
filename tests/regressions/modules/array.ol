@@ -232,6 +232,26 @@ assert([nil].concat([nil]).len() == 2)
 ## The `array` module is the free-function form of every method: the same functions, the array first.
 assert(typeof(array) == "module")
 assert(array.len(ccBase) == 2 and array.concat(ccBase, [7]).join(",") == "1,2,7")
+
+## overwrite: a block of another array over the elements that are there, in place.
+var ovInto = [1, 2, 3, 4, 5]
+assert(ovInto.overwrite(1, [7, 8]) == ovInto and ovInto.join(",") == "7,8,3,4,5")
+assert(ovInto.overwrite(5, [9]).join(",") == "7,8,3,4,9")
+assert(ovInto.overwrite(3, [10, 11, 12, 13], 2, 2).join(",") == "7,8,11,12,9")
+assert(ovInto.overwrite(4, [20, 21, 22], 2).join(",") == "7,8,11,21,22")
+assert(ovInto.overwrite(6, []).len() == 5 and ovInto.overwrite(1, [1], 2).len() == 5 and ovInto.overwrite(1, [1], 1, 0)[1] == 7)
+## Over itself, both ways: what is read is what was there before.
+var ovSelf = [1, 2, 3, 4, 5]
+assert(ovSelf.overwrite(2, ovSelf, 1, 4).join(",") == "1,1,2,3,4")
+ovSelf = [1, 2, 3, 4, 5]
+assert(ovSelf.overwrite(1, ovSelf, 2, 4).join(",") == "2,3,4,5,5")
+## The elements are shared, and what they replace is let go.
+var ovInner = [1]
+var ovHolder = [nil, "text", nil]
+ovHolder.overwrite(2, [ovInner])
+ovInner.push(2)
+assert(#ovHolder[2] == 2)
+assert(array.overwrite([1, 2], 2, [5]).join(",") == "1,5")
 assert(array.copy(ccBase).len() == 2 and array.repeat([0, 1], 2).join(",") == "0,1,0,1")
 var arrFree = [3, 1, 2]
 array.push(arrFree, 0)

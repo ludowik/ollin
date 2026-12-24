@@ -59,10 +59,8 @@ func loadRom(bytes)
     if #bytes <> ROM_SIZE then
         throw "the ROM is {ROM_SIZE} bytes, not {#bytes}"
     end
-    for i = 1, ROM_SIZE do
-        mem[i] = bytes[i]
-        mem[ROM_SIZE + i] = bytes[i]
-    end
+    mem.overwrite(1, bytes)
+    mem.overwrite(ROM_SIZE + 1, bytes)
 end
 
 func read8(a)

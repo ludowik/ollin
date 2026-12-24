@@ -291,6 +291,13 @@ check_error "array.concat with a nil"            'print([1].concat(nil))'       
 check_error "array.concat with a number last"    'print([1].concat([2], 3))'       "array.concat: argument 3 expected array, got int"
 check_error "array.concat with no array"         'print(array.concat(5))'          "array.concat: expected (array, array...)"
 
+# array.overwrite writes inside the array, from inside the source: nothing grows and nothing is cut short.
+check_error "array.overwrite past the end"       'print([1, 2].overwrite(2, [7, 8]))'       "array.overwrite: 2 elements from index 2 go past the end (2)"
+check_error "array.overwrite at index 0"         'print([1, 2].overwrite(0, [7]))'          "array.overwrite: the index must be a whole number from 1 to 3"
+check_error "array.overwrite from past the source" 'print([1, 2].overwrite(1, [7], 3))'     "array.overwrite: the start must be a whole number from 1 to 2"
+check_error "array.overwrite with too many"      'print([1, 2].overwrite(1, [7], 1, 2))'    "array.overwrite: the count must be a whole number from 0 to 1"
+check_error "array.overwrite with a number"      'print([1, 2].overwrite(1, 7))'            "array.overwrite: argument 3 expected array, got int"
+
 # array.shuffle works on an array, and names itself when given anything else.
 check_error "array.shuffle on a number"          'print(array.shuffle(5))'         "array.shuffle: expected (array[, random])"
 check_error "array.shuffle with a number as generator" 'print([1, 2].shuffle(5))'   "array.shuffle: expected a Random, got int"

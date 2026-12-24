@@ -394,9 +394,7 @@ end
 
 ## Puts the machine back as `machineState` gave it (valid: `machineStateValid`), with the ROM it has. What the picture last showed is drawn again.
 func machineRestore(s)
-    for i = 1, #s.ram do
-        mem[ramLo + i] = s.ram[i]
-    end
+    mem.overwrite(ramLo + 1, s.ram)
     cpuRestore(s.cpu)
     for i = 1, PIC_W * PIC_H do
         pix[i] = s.pix[i]
