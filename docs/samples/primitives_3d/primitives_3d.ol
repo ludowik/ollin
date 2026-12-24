@@ -3,6 +3,7 @@
 ## The mouse rotation lives in trackball.ol, a library shared by the 3D examples: the host
 ## relays the three mouse callbacks to it.
 import "../lib/trackball.ol"
+import "../lib/hint.ol"
 global cam = gfx.cameraOrtho(12, 12, 12,  0, 0, 0,  16)
 global ball = Trackball(cam)
 
@@ -180,7 +181,5 @@ func draw()
         gfx.text(names[i], cx - tw/2, cy - th/2)
     end
 
-    gfx.stroke(Color(1, 1, 1, 0.5))
-    gfx.fontSize(16)
-    gfx.text("Drag to turn, double-click to reset", 12, 12)
+    drawHint(["Drag: turn", "Double-click: reset"])
 end

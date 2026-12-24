@@ -1,5 +1,7 @@
 ## An interactive isometric camera.
 
+import "lib/hint.ol"
+
 ## `size` and `angle` are the STARTING values and stay untouched, which is what lets the
 ## double-click restore them; where the camera is right now lives in `view`.
 global config = {
@@ -117,8 +119,5 @@ func draw()
 
     gfx.end3d()
 
-    var hint = "Drag: orbit   Wheel or pinch: zoom   Double-click: reset"
-    gfx.stroke(Color(1, 1, 1, 0.55))
-    gfx.fontSize(14)
-    gfx.text(hint, 12, H - 28)
+    drawHint(["Drag: turn", "Wheel or pinch: zoom", "Double-click: reset"])
 end

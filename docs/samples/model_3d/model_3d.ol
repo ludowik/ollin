@@ -13,8 +13,10 @@
 ## The mouse rotation lives in trackball.ol, a library shared by the 3D examples: the host
 ## relays the three mouse callbacks to it.
 import "../lib/trackball.ol"
+import "../lib/hint.ol"
 global ball = Trackball()
 global cam = gfx.camera(0, 0, 10,  0, 0, 0)
+const MENU_WIDTH = 150      ## what the menu of the models covers at the top right
 
 ## One entry per model: everything that differs from one object to the next lives here, and the
 ## rest of the program does not depend on it.
@@ -170,10 +172,6 @@ func draw()
         gfx.drawModel(gfx.model(current.file), 0, 0, 0, 1)
     gfx.end3d()
 
-    ## Two lines: the model's name, then the controls. On one line they ran under the menu, which
-    ## sits in the top right corner.
-    gfx.stroke(palette.WHITE)
-    gfx.text(current.name, 12, 12)
-    gfx.text("drag or arrows: turn   space: drift on/off   wheel or pinch: zoom   return: reset",
-                  12, 12 + gfx.fontSize() * 1.4)
+    drawText(current.name, 12, 12, 20, "left", "top", [1, 1, 1, 1])
+    drawHint(["Drag or arrows: turn", "Wheel or pinch: zoom", "Double-click or Return: reset", "Space: drift on/off"], 40, MENU_WIDTH)
 end

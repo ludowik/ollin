@@ -18,6 +18,7 @@
 ## composes quaternions, hence a smooth trackball with no gimbal lock. The mouse.* callbacks are
 ## global to the engine, so the host relays them.
 import "../lib/trackball.ol"
+import "../lib/hint.ol"
 global ball = Trackball()
 global cam = gfx.camera(0, 14, 34,  0, 0, 0)   ## FIXED: it is the scene that turns
 
@@ -69,7 +70,5 @@ func draw()
         gfx.pop()
     gfx.end3d()
 
-    gfx.stroke(palette.WHITE)
-    gfx.fontSize(20)
-    gfx.text("Drag to turn, double-click to reset", 12, 12)
+    drawHint(["Drag: turn", "Double-click: reset"])
 end
