@@ -9,6 +9,7 @@ const PAGE_RAM  = 0
 const PAGE_IO   = 1
 const PAGE_ROM  = 2
 const PAGE_VIDEO = 3          ## RAM that the video reads: a write tells videoWrite
+const PAGE_CLEAN = 4          ## RAM under the ROM that was not written since it is seen
 const ROM_BASE  = 0xC000
 
 global mem = [0].repeat(0x10000 + 1)
@@ -40,40 +41,41 @@ func busMapFlat()
 end
 
 ## What a disk drive changes: from C000 the processor sees the BASIC ROM, or the RAM that is under it, the upper half being also the drive's own ROM. `mem` holds what is seen, so that a
-## read costs nothing more, and what is not seen waits in `banks`.
+## read costs nothing more, and what is not seen waits in `banks`. A program that waits for a key can change it two hundred times an image, so little is copied: a page of the RAM goes back
+## to its bank only if it was written, which the first write to it tells (PAGE_CLEAN).
 const BANK_BASIC = 1
 const BANK_RAM = 2
 const BANK_DRIVE = 3
 const HALF = 0x2000
+const HALF_PAGES = HALF >> 8
+const ROM_KINDS = [PAGE_ROM].repeat(HALF_PAGES)
+const CLEAN_KINDS = [PAGE_CLEAN].repeat(HALF_PAGES)
 
 global banks = nil              ## nil without a drive
 global bankSeen = [BANK_BASIC, BANK_BASIC]
 
-func showHalf(half, bank)
-    var from = bankSeen[half]
-    if from == bank then
-        return
-    end
-    var base = ROM_BASE + (half - 1) * HALF
-    var at = (half - 1) * HALF
-    if from == BANK_RAM then
-        var kept = banks[BANK_RAM]
-        for i = 1, HALF do
-            kept[at + i] = mem[base + i]
+## The pages of a half of the RAM that were written since it is seen go back to its bank.
+func keepWritten(half)
+    var first = (ROM_BASE >> 8) + (half - 1) * HALF_PAGES
+    for p = first + 1, first + HALF_PAGES do
+        if pageKind[p] == PAGE_RAM then
+            var at = ((p - 1) << 8) + 1
+            banks[BANK_RAM].overwrite(at - ROM_BASE, mem, at, 0x100)
         end
     end
-    var shown = banks[bank]
-    for i = 1, HALF do
-        mem[base + i] = shown[at + i]
+end
+
+func showHalf(half, bank)
+    if bankSeen[half] == bank then
+        return
     end
+    if bankSeen[half] == BANK_RAM then
+        keepWritten(half)
+    end
+    var at = (half - 1) * HALF + 1
+    mem.overwrite(ROM_BASE + at, banks[bank], at, HALF)
     bankSeen[half] = bank
-    var kind = PAGE_ROM
-    if bank == BANK_RAM then
-        kind = PAGE_RAM
-    end
-    for p = (base >> 8) + 1, (base + HALF) >> 8 do
-        pageKind[p] = kind
-    end
+    pageKind.overwrite((ROM_BASE >> 8) + (half - 1) * HALF_PAGES + 1, bank == BANK_RAM and CLEAN_KINDS or ROM_KINDS)
 end
 
 func basicShown()
@@ -88,11 +90,26 @@ end
 ## The banks of a machine that has a drive, whose ROM is `drive` (its upper half only is seen); the BASIC ROM is in place. The RAM is not all zeros: the boot sector would take the system
 ## for loaded already.
 func makeBanks(drive)
-    var basic = []
-    for i = 1, 2 * HALF do
-        basic.push(mem[ROM_BASE + i])
+    banks = [memCopy(ROM_BASE, 2 * HALF), [0xFF].repeat(2 * HALF), drive]
+end
+
+## The RAM under the ROM, whether it is seen or not.
+func hiddenRam()
+    for half = 1, 2 do
+        if bankSeen[half] == BANK_RAM then
+            keepWritten(half)
+        end
     end
-    banks = [basic, [0xFF].repeat(2 * HALF), drive]
+    return banks[BANK_RAM].copy()
+end
+
+## A copy of `size` elements of `source` from the index `from`.
+func blockOf(source, from, size)
+    return [0].repeat(size).overwrite(1, source, from, size)
+end
+
+func memCopy(a, size)
+    return blockOf(mem, a + 1, size)
 end
 
 func busClearRam()
@@ -105,9 +122,7 @@ func loadRom(bytes)
     if #bytes <> 0x4000 then
         throw "the ROM is 16384 bytes, not {#bytes}"
     end
-    for i = 1, 0x4000 do
-        mem[ROM_BASE + i] = bytes[i]
-    end
+    mem.overwrite(ROM_BASE + 1, bytes)
     bankSeen = [BANK_BASIC, BANK_BASIC]
 end
 
@@ -129,6 +144,9 @@ func write8(a, v)
         if videoWrite <> nil then
             videoWrite(a)
         end
+    elseif kind == PAGE_CLEAN then
+        pageKind[(a >> 8) + 1] = PAGE_RAM
+        mem[a + 1] = v
     end
 end
 

@@ -33,6 +33,9 @@ func updateKeyLine()
     end
 end
 
+const PSG_READS = 1              ## the bus state in which the sound chip puts a register on port A
+const PORT_FREE = 0xFF           ## what the lines of port A read when nothing drives them: a program that looks for a joystick there takes a 0 for one
+
 ## What the ports of the VIA are driving, worked out again after every write to the chip: the sound chip's bus state from CA2 and CB2, and
 ## the keyboard on PB3.
 func portsChanged()
@@ -40,6 +43,8 @@ func portsChanged()
     var onBus = psgBusStep(state, viaPinsA(), 0, totalCycles)
     if onBus <> nil then
         viaInA = onBus
+    elseif state <> PSG_READS then
+        viaInA = PORT_FREE
     end
     updateKeyLine()
 end
@@ -82,6 +87,15 @@ func ioWriteVia(a, v)
     updateIrq()
 end
 
+## The wait for a key is in the ROM: with the RAM in its place there is none.
+func watchBanks()
+    if basicShown() then
+        findKeyWait()
+    else
+        watchPc = -1
+    end
+end
+
 ## The machine as it is at power-on, with the ROM and the sound chip's clock. The RAM is cleared.
 func machineReset()
     busMapAtmos()
@@ -91,17 +105,13 @@ func machineReset()
     diskReset()
     diskHook = func(basic, drive)
         showBanks(basic, drive)
-        if basic then
-            findKeyWait()
-        else
-            watchPc = -1
-        end
+        watchBanks()
     end
     busClearRam()
     ioRead = ioReadVia
     ioWrite = ioWriteVia
     viaReset()
-    viaInA = 0
+    viaInA = PORT_FREE
     viaInB = 0
     viaTickHook = nil
     viaWriteHook = nil
@@ -205,30 +215,27 @@ end
 
 ## ── The state, for a snapshot of the machine ─────────────────────────────────────────────────────────────────────────────────────
 
-## The machine as it is: the processor, the VIA (with the clock), the sound chip and the RAM. The ROM is not part of it, and neither are the keys, which are
-## read again.
+## The machine as it is: the processor, the VIA (with the clock), the sound chip and the RAM. With a drive, its controller and the RAM under the
+## ROM too. The ROM is not part of it, and neither are the keys, which are read again.
 func machineState()
-    var ram = []
-    for i = 1, ROM_BASE do
-        ram.push(mem[i])
-    end
-    return {cpu: cpuState(), via: viaState(), psg: psgState(), ram: ram}
+    return {cpu: cpuState(), via: viaState(), psg: psgState(), ram: memCopy(0, ROM_BASE), disk: diskBytes <> nil and diskState() or nil}
 end
 
 func machineStateValid(s)
     return typeof(s) == "map" and cpuStateValid(s.cpu) and viaStateValid(s.via) and psgStateValid(s.psg) and isBytes(s.ram, ROM_BASE)
-        and viaPsgInStep(s.via, s.psg)
+        and viaPsgInStep(s.via, s.psg) and (diskBytes == nil and s.disk == nil or diskBytes <> nil and diskStateValid(s.disk))
 end
 
 ## Puts the machine back as `machineState` gave it (valid: `machineStateValid`), with the ROM it has.
 func machineRestore(s)
-    for i = 1, ROM_BASE do
-        mem[i] = s.ram[i]
+    mem.overwrite(1, s.ram)
+    if diskBytes <> nil then
+        diskRestore(s.disk)
     end
     cpuRestore(s.cpu)
     viaRestore(s.via)
     psgRestore(s.psg)
     updateIrq()
     clearKeys()
-    findKeyWait()
+    watchBanks()
 end

@@ -1,11 +1,13 @@
 ## The Microdisc, the disk drive of the Oric: its controller chip (a WD1793) and the few gates around it, at 0310-0318, and the disk images (.dsk) it reads. The drive also
 ## frees the 16 KB of RAM that the ROM hides at C000 (bus.ol). Registers:
 ##  - 0310 command (write) and status (read), 0311 track, 0312 sector, 0313 data;
-##  - 0314 write: bit 0 lets the end of a command raise the IRQ, bit 1 shows the BASIC ROM (0: the RAM under it), bit 4 is the side, bit 7 hides the drive's ROM; read: bit 7 is 0 when a command has ended;
+##  - 0314 write: bit 0 lets the end of a command raise the IRQ, bit 1 shows the BASIC ROM (0: the RAM under it), bit 4 is the side, bits 5 and 6 the drive (only the first is there), bit 7 hides the drive's ROM; read: bit 7 is 0 when a command has ended;
 ##  - 0318 read: bit 7 is 0 when a byte is waited for or ready.
 ##
 ## The drive's own 8 KB ROM is not here: a ROM of traps is in its place (`driveRom`). What the real one does at power-on is done by `diskBoot`, and the programs that restart the machine
 ## jump to its first instruction, which `driveTrap` takes for a restart. A program that calls anything else in it is stopped with a message.
+##
+## What a program writes changes the image in memory and is noted sector by sector (`diskChanges`), for whoever keeps it; the formatting of a track is not done.
 ##
 ## The drive waits for the program: the next byte comes BYTE_CYCLES after the last one was taken, so none is ever lost, and the head moves at once.
 
@@ -51,6 +53,9 @@ global fdAt = 0                 ## where the next byte is in the image
 global fdLeft = 0
 global fdEndStatus = 0
 global fdByteDue = NEVER        ## when the next byte is there, and when the command ends
+global fdStart = 0              ## where the sector being read or written begins
+global diskChanges = {}         ## place of a sector in the image -> its size, for every sector that is not as in the file
+global diskChanged = nil        ## when the last one was written (totalCycles), nil once it is kept
 global fdSectors = {}           ## track of the image -> its sectors: number -> [place of the header, place of the data, size]
 
 func isDisk(bytes)
@@ -74,6 +79,8 @@ func diskInsert(bytes)
     diskSides = diskNumber(9)
     diskTracks = diskNumber(13)
     fdSectors = {}
+    diskChanges = {}
+    diskChanged = nil
 end
 
 func diskEject()
@@ -103,7 +110,7 @@ end
 ## The sectors under the head: a track is raw, each sector being a header (A1 A1 A1 FE, track, side, number, size) then its data (A1 A1 A1 FB).
 func sectorsOf(track, side)
     var n = side * diskTracks + track
-    if track >= diskTracks or side >= diskSides then
+    if track >= diskTracks or side >= diskSides or (fdControl & 0x60) <> 0 then
         return {}
     end
     if fdSectors[n] == nil then
@@ -172,7 +179,8 @@ func openSector()
     if s == nil then
         return false
     end
-    fdAt = s[2]
+    fdStart = s[2]
+    fdAt = fdStart
     fdLeft = s[3]
     return true
 end
@@ -242,6 +250,10 @@ func byteDone()
     fdLeft -= 1
     fdByteDue = totalCycles + BYTE_CYCLES
     if fdLeft == 0 then
+        if fdOp == "write" then
+            diskChanges[fdStart] = fdAt - fdStart
+            diskChanged = totalCycles
+        end
         if fdMany then
             fdSector = (fdSector + 1) & 0xFF
             if openSector() then
@@ -296,6 +308,12 @@ func diskRead(a)
     return 0xFF
 end
 
+func controlWrite(v)
+    fdControl = v
+    updateDiskIrq()
+    diskHook((v & 2) <> 0, (v & 0x80) == 0)
+end
+
 func diskWrite(a, v)
     diskSync()
     if a == DISK_REGS then
@@ -311,10 +329,64 @@ func diskWrite(a, v)
             byteDone()
         end
     elseif a == DISK_CONTROL then
-        fdControl = v
-        updateDiskIrq()
-        diskHook((v & 2) <> 0, (v & 0x80) == 0)
+        controlWrite(v)
     end
+end
+
+## The sectors that are not as in the file: [place, bytes] each.
+func changedSectors()
+    var list = []
+    for at, size in diskChanges do
+        list.push([at, blockOf(diskBytes, at, size)])
+    end
+    return list
+end
+
+## Puts back in the image what `changedSectors` gave.
+func applySectors(list)
+    for s in list do
+        if s[1] > DISK_HEADER and s[1] + #s[2] - 1 <= #diskBytes then
+            diskBytes.overwrite(s[1], s[2])
+            diskChanges[s[1]] = #s[2]
+        end
+    end
+end
+
+## The controller, for a snapshot of the machine; the disk itself is not part of it: going back to a snapshot does not undo what was written since.
+func diskState()
+    return {status: fdStatus, track: fdTrack, sector: fdSector, data: fdData, control: fdControl, head: fdHead, stepIn: fdStepIn, moved: fdMoved, ended: fdEnded, op: fdOp,
+            many: fdMany, start: fdStart, at: fdAt, left: fdLeft, endStatus: fdEndStatus, byteDue: fdByteDue, due: extraDue, ram: hiddenRam()}
+end
+
+func diskStateValid(s)
+    var byte = [0, 0xFF]
+    var place = [0, #diskBytes + 1]
+    var moment = [0, NEVER]
+    return isShaped(s, ["stepIn", "moved", "ended", "many"], {status: byte, track: byte, sector: byte, data: byte, control: byte, head: byte, start: place, at: place,
+        left: [0, 0x400], endStatus: byte, byteDue: moment, due: moment}, {}) and isOneOf(s.op, ["", "read", "write"]) and isBytes(s.ram, 2 * HALF)
+        and (s.op == "" or s.at > DISK_HEADER and s.left > 0 and s.at + s.left <= #diskBytes + 1 and s.start <= s.at)
+end
+
+func diskRestore(s)
+    fdStatus = s.status
+    fdTrack = s.track
+    fdSector = s.sector
+    fdData = s.data
+    fdHead = s.head
+    fdStepIn = s.stepIn
+    fdMoved = s.moved
+    fdEnded = s.ended
+    fdOp = s.op
+    fdMany = s.many
+    fdStart = s.start
+    fdAt = s.at
+    fdLeft = s.left
+    fdEndStatus = s.endStatus
+    fdByteDue = s.byteDue
+    extraDue = s.due
+    showBanks(true, false)
+    banks[BANK_RAM] = s.ram.copy()
+    controlWrite(s.control)
 end
 
 const BOOT_SECTOR = 2

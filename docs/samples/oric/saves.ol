@@ -1,12 +1,16 @@
+## What the programs of the machine have saved, on tape or on disk.
+##
 ## The programs saved from the BASIC (CSAVE), kept where the program keeps its data: the browser's storage, or a file beside the script. A program is a
 ## .tap file, as the tape routines of the ROM write it, kept as the hexadecimal text of its bytes under the key "tape." and its name, and the
 ## list of names, oldest first, under "tapes". A new save of a name replaces the old one, and the oldest are forgotten past MAX_SAVED.
 
 import "tape.ol"
+import "../lib/keep.ol"
 import "../lib/quicksave.ol"
 
 const INDEX_KEY = "tapes"
 const TAPE_KEY = "tape."
+const DISK_KEY = "disk."
 const MAX_SAVED = 24
 const HEX_DIGITS = "0123456789ABCDEF"
 
@@ -102,4 +106,43 @@ func savedTape(name)
         return nil
     end
     return bytes
+end
+
+## ── What was written on a disk ───────────────────────────────────────────────────────────────────────────────────────────────
+
+## Only the sectors that are not as in the file are kept, under "disk." and the name of the file: how many times they were (`count`), and [place, hexadecimal text] for each.
+func saveDisk(name, written)
+    var sectors = []
+    for s in written.sectors do
+        sectors.push([s[1], bytesToHex(s[2])])
+    end
+    data.set(DISK_KEY + name, {count: written.count, sectors: sectors})
+end
+
+## What was kept of the disk `name`, as `powerOn` takes it (session.ol), or nil when there is none or it is not to be trusted.
+func savedDisk(name)
+    var kept = data.get(DISK_KEY + name)
+    if typeof(kept) <> "map" or not isWhole(kept.count, 1, 1 << 40) or typeof(kept.sectors) <> "array" then
+        return nil
+    end
+    var sectors = []
+    for s in kept.sectors do
+        if typeof(s) <> "array" or not isWhole(s[1], 1, 1 << 40) then
+            return nil
+        end
+        var bytes = hexToBytes(s[2])
+        if bytes == nil then
+            return nil
+        end
+        sectors.push([s[1], bytes])
+    end
+    return {count: kept.count, sectors: sectors}
+end
+
+func diskWritten(name)
+    return data.has(DISK_KEY + name)
+end
+
+func forgetDisk(name)
+    data.delete(DISK_KEY + name)
 end

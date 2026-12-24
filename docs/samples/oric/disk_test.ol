@@ -1,5 +1,7 @@
 ## The disk drive (disk.ol) and the RAM under the ROM (bus.ol): the controller register by register, then a small disk made here that starts, reads a sector and restarts the machine.
 import "session.ol"
+import "saves.ol"
+import "programs.ol"
 import "../lib/emu_testlib.ol"
 
 const TRACKS = 3
@@ -154,18 +156,28 @@ ioWrite(0x0312, 9)
 command(0x88)
 check("a sector that is not there gives nothing", #takeAll(), 0)
 check("and says so", ioRead(0x0310) & ST_NOT_FOUND, ST_NOT_FOUND)
+ioWrite(0x0312, 1)
+ioWrite(0x0314, 0xA6)
+command(0x88)
+check("the second drive has no disk", #takeAll(), 0)
+ioWrite(0x0314, 0x86)
 command(0xC0)
 var id = takeAll()
 check("the address of a sector has six bytes, the track first", [#id, id[1], id[2], id[4]].join(","), "6,1,0,1")
 
 ## ── Writing ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-ioWrite(0x0312, 2)
-command(0xA8)
-for i = 0, 255 do
-    waitFor(byteReady)
-    ioWrite(0x0313, 255 - i)
+func writeSector(number)
+    ioWrite(0x0312, number)
+    command(0xA8)
+    for i = 0, 255 do
+        waitFor(byteReady)
+        ioWrite(0x0313, 255 - i)
+    end
+    waitFor(ended)
 end
-waitFor(ended)
+
+var asInFile = diskBytes.copy()
+writeSector(2)
 check("a write ends after the sector", ended() and fdOp == "", true)
 ioWrite(0x0312, 2)
 command(0x88)
@@ -174,6 +186,43 @@ check("what was written is read back", [back[1], back[2], back[256]].join(","), 
 ioWrite(0x0312, 3)
 command(0x88)
 check("and the next sector is as it was", takeAll().join(","), expected(1, 0, 3))
+
+## ── What was written is kept ────────────────────────────────────────────────────────────────────────────────────────────────
+var kept = nil
+diskKept = func(w)
+    kept = w
+    saveDisk("test", w)
+end
+writeSector(2)
+booting = false
+machineRun(DISK_QUIET // 2)
+runSession(0)
+check("a disk is not kept at once: the program may still be writing", kept, nil)
+machineRun(DISK_QUIET)
+runSession(0)
+check("it is a moment later, the sector that was written alone", [kept.count, #kept.sectors, #kept.sectors[1][2]].join(","), "1,1,256")
+kept = nil
+machineRun(DISK_QUIET * 2)
+runSession(0)
+check("once", kept, nil)
+powerOn(ROM, asInFile, savedDisk("test"))
+ioWrite(0x0313, 1)
+command(0x18)
+waitFor(ended)
+ioWrite(0x0312, 2)
+command(0x88)
+back = takeAll()
+check("the disk that is started again holds it", [back[1], back[2], back[256], diskCount].join(","), "255,254,0,1")
+check("and it will be kept again with what is written next", #changedSectors(), 1)
+data.set("disk.test", {count: 1, sectors: [[300, "0G"]]})
+check("what is not bytes is not put back", savedDisk("test"), nil)
+data.set("disk.test", {count: 1, sectors: ["x"]})
+check("nor what is not a sector", savedDisk("test"), nil)
+powerOn(ROM, makeDisk([0x4C, 0x02, 0xB9]), {count: 1, sectors: [[#disk, [1, 2]], [9, [7]]]})
+check("a place that is not in the tracks is left out", [#diskBytes, diskBytes[9], #changedSectors()].join(","), "{#disk},2,0")
+forgetDisk("test")
+check("and it can be forgotten", [savedDisk("test") == nil, diskWritten("test")].join(","), "true,false")
+powerOn(ROM, disk)
 
 ## ── The interrupt ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 command(0x88)
@@ -250,6 +299,46 @@ mem[0x9002] = 0xEE
 check("it starts again through the ROM of the drive, and the memory of the program is kept", runUntilStarts(2), true)
 check("the variables of the drive are made again", [mem[0x9001], mem[0x9002], mem[0x9003]].join(","), "0,1,0")
 
+## ── A snapshot ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+quickOpen("disk test")
+ioWrite(0x0314, 0x84)
+write8(0xD000, 0x11)
+fI = 1
+ioWrite(0x0312, 3)
+command(0x88)
+var head = [0, 0, 0]
+for i = 1, 3 do
+    waitFor(byteReady)
+    head[i] = ioRead(0x0313)
+end
+quickSave()
+check("a snapshot in the middle of a sector is good", quickValid(quick), true)
+var rest = takeAll().join(",")
+write8(0xD000, 0x22)
+write8(0xE000, 0x33)
+ioWrite(0x0314, 0x86)
+quickLoad()
+check("the RAM is seen again, as it was", [basicShown(), read8(0xD000)].join(","), "false,17")
+check("and the sector goes on from where it was", takeAll().join(","), rest)
+ioWrite(0x0314, 0x86)
+check("the ROM is still there", read8(0xC000), romByte)
+quickLoad()
+check("nothing was saved on the disk since", savedSinceQuick(), false)
+writeSector(3)
+quickLoad()
+check("a snapshot does not undo what the disk holds, and it is told that it is older", [savedSinceQuick(), diskChanged == nil].join(","), "true,true")
+var state = data.get(quickKey())
+state.machine.disk.left += #diskBytes
+check("more bytes than there can be in a sector are not trusted", quickValid(state), false)
+state = data.get(quickKey())
+state.machine.disk.at = #diskBytes
+check("nor a sector that goes past the end of the disk", quickValid(state), false)
+state.machine.disk.at = 0
+check("nor one that is before its start", quickValid(state), false)
+state.machine.disk = nil
+check("nor a snapshot without the drive", quickValid(state), false)
+quickForget()
+
 ioWrite(0x0314, 0x04)
 regPC = 0xE000
 var said = ""
@@ -263,5 +352,19 @@ check("another call of that ROM is told", said.find("needs the ROM of the drive"
 powerOn(ROM, file.read("programs/colours.tap"))
 ioWrite(0x0311, 5)
 check("a tape afterwards finds no drive", ioRead(0x0311), 0xFF)
+quickSave()
+check("nor has its snapshot", [quick.machine.disk == nil, quickValid(quick), savedSinceQuick()].join(","), "true,true,false")
 check("and the ROM in its place", [basicShown(), read8(0xC000)].join(","), "true,{romByte}")
+## ── The disks of the menu start ─────────────────────────────────────────────────────────────────────────────────────────────
+const START_IMAGES = 400
+for entry in DISKS do
+    powerOn(file.read("roms/atmos.rom"), file.read(entry[2]))
+    for i = 1, START_IMAGES do
+        runSession(FRAME_CYCLES)
+        psgDiscard()
+    end
+    check("{entry[1]} loads itself from its disk", not booting and fdHead > 0 and not onScreen("Ready"), true)
+end
+powerOn(ROM, nil)
+
 print("oric disk: ALL GREEN")

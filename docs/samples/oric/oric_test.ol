@@ -459,6 +459,20 @@ quickForget()
 check("forgetting it empties the store", data.get(quickKey()), nil)
 quickOpen("")
 
+## ── Port A with nothing on it ─────────────────────────────────────────────────────────────────────────────────────────────────
+write8(0x030C, 0xDD)
+write8(0x0303, 0xC0)
+check("port A reads 1 where nothing drives it: there is no joystick", read8(0x0301) & 0x3F, 0x3F)
+write8(0x0303, 0xFF)
+write8(0x0301, 0x00)
+write8(0x030C, 0xFF)
+write8(0x030C, 0xDD)
+write8(0x0303, 0x00)
+write8(0x030C, 0xDF)
+check("and what the sound chip puts there while it is read", read8(0x0301), psgRegs[1])
+write8(0x030C, 0xDD)
+check("which it lets go afterwards", read8(0x0301), 0xFF)
+
 ## ── The page of the chips: the VIA is at 0300-030F and the rest is the open bus ──────────────────────────────────────────────────
 boot(nil)
 runFrames(60)
@@ -493,13 +507,13 @@ tapeBytes = nil
 for name in savedNames() do
     forgetTape(name)
 end
-check("with nothing saved, the menu is the fixed programs", choiceLabels(menuEntries()).join(","), "BASIC,Colours,Circles,Music,L'Aigle d'Or,Manic Miner,3D Fongus,Le Diamant de l'Ile Maudite,Attack of the PETSCII Robots,Boulder Dash,Impossible Mission,Oricium,Rush Hour 4K,Stormlord")
+check("with nothing saved, the menu is the fixed programs", choiceLabels(menuEntries()).join(","), "BASIC,Colours,Circles,Music,L'Aigle d'Or,Manic Miner,3D Fongus,Le Diamant de l'Ile Maudite,Attack of the PETSCII Robots,Boulder Dash,Impossible Mission,Oricium,Rush Hour 4K,Stormlord,Space 1999,1337,Athanor,Athanor 2,Blake's 7")
 saveTape("OLD", file.read("programs/colours.tap"))
 saveTape("NEW", file.read("programs/circles.tap"))
 var listed = menuEntries()
-check("a saved program is a line of the menu, the newest first", choiceLabels(listed).join(","), "BASIC,Colours,Circles,Music,L'Aigle d'Or,Manic Miner,3D Fongus,Le Diamant de l'Ile Maudite,Attack of the PETSCII Robots,Boulder Dash,Impossible Mission,Oricium,Rush Hour 4K,Stormlord,NEW (saved),OLD (saved)")
-check("the lines are listed in groups: the demos, the games, then the saved programs", choiceGroups(listed).join(","), ",Demos,Demos,Demos," + ["Games"].repeat(10).join(",") + ",Saved,Saved")
-var fixed = #availableEntries(PROGRAMS)
+check("a saved program is a line of the menu, the newest first", choiceLabels(listed).join(","), "BASIC,Colours,Circles,Music,L'Aigle d'Or,Manic Miner,3D Fongus,Le Diamant de l'Ile Maudite,Attack of the PETSCII Robots,Boulder Dash,Impossible Mission,Oricium,Rush Hour 4K,Stormlord,Space 1999,1337,Athanor,Athanor 2,Blake's 7,NEW (saved),OLD (saved)")
+check("the lines are listed in groups: the demos, the games, then the saved programs", choiceGroups(listed).join(","), ",Demos,Demos,Demos," + ["Games"].repeat(10).join(",") + "," + ["Games on disk"].repeat(5).join(",") + ",Saved,Saved")
+var fixed = #availableEntries(PROGRAMS) + #DISKS
 check("and the line says which program it is", listed[fixed + 1][4], "NEW")
 for i = 1, fixed do
     check("a program that comes with the example has no saved name", listed[i][4], nil)

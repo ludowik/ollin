@@ -70,6 +70,11 @@ The owner of the repository chose to have them.
 | `oric/games/stormlord.tap` | Stormlord, Oric version by Twilighte (2010), after the game of Raffaele Cecco, Hewson (1989) | the same repository | given away by its author; no licence stated |
 | `oric/games/rush_hour_4k.tap` | Rush Hour 4K, Fabrice Frances (2003) | the TOSEC set for the Oric-1 and Atmos, archive.org | marked public domain by TOSEC |
 | `oric/games/boulder_dash.tap` | Boulder Dash for the Oric, raspberrypioneer (2025), after the game of First Star | github.com/raspberrypioneer/OricBoulderDash | MIT for this version |
+| `oric/games/athanor.dsk` | Athanor, Eric Safar, Safar Games (2014) | supplied by the owner of the repository, from www.oric.org | its author no longer sells it and agreed to the download, says oric.org |
+| `oric/games/athanor2.dsk` | Athanor 2, Eric Safar, Safar Games; Oric version by Dominique Pessan | supplied by the owner of the repository | given away on defenceforce.itch.io; no licence stated |
+| `oric/games/blakes7.dsk` | Blake's 7 1.3, Chema (2017) | supplied by the owner of the repository, from www.oric.org | given away by its author; no licence stated |
+| `oric/games/space1999.dsk` | Space 1999, Chema and Twilighte (2009), French version by Maximus | supplied by the owner of the repository, from www.oric.org | given away by its authors; no licence stated |
+| `oric/games/1337.dsk` | 1337, Chema (2010) | supplied by the owner of the repository, from www.oric.org | given away by its author; no licence stated |
 | `vectrex/roms/bios.rom` | the Vectrex's system ROM, with Mine Storm | github.com/jhawthorn/vecx | free non-commercial distribution allowed by Smith Engineering in 1992, as RetroPie reports; not checked at the source |
 | `vectrex/games/vexpawn.bin` | Vexpawn, by Kokovec | github.com/Kokovec/Vexpawn, which has the sources | **GNU GPL 3** ([text](#gnu-general-public-license-version-3)) |
 | `vectrex/games/` (Berzerk, Scramble, Star Trek, Web Wars, Fortress of Narzod) | GCE, Milton Bradley and their authors (1982, 1983) | archive.org, single-game items and the GoodVect set | no permission |

@@ -9,8 +9,8 @@ An Oric Atmos with 48 KB written entirely in Ollin, running the machine's own BA
 - `machine.ol`: the 6522 VIA (`../lib/via6522.ol`, shared with the Vectrex), the AY-3-8912 on its port A (`../lib/psg.ol`, shared with the Vectrex), the
   keyboard matrix, the IRQ line.
 - `disk.ol`: the Microdisc drive (its WD1793 controller, one drive, the .dsk images) and, in `bus.ol`, the 16 KB of RAM under the ROM that it frees. The machine starts on an image given to
-  `powerOn`; the menu does not offer any yet. The drive's own ROM is not here: what it does at power-on is written in Ollin (`diskBoot`), and a program that calls anything else in it is stopped with
-  a message. Formatting is not done, and a snapshot does not hold the drive.
+  `powerOn`. The drive's own ROM is not here: what it does at power-on is written in Ollin (`diskBoot`), and a program that calls anything else in it is stopped with a message. Formatting is
+  not done. What a program writes on its disk is kept in the browser, only the sectors that changed (`saves.ol`), and put back when the disk is started again; delete, in the menu, forgets it.
 - `ula.ol`: the video chip, as a function from the screen memory to runs of colour.
 - `keys.ol`: the host's keyboard onto the matrix. A key that makes text comes in as the character typed (which a phone gives too), pressed with the shift the Oric needs for it; the keys without text (arrows, return, escape, backspace) are held as long as the host holds them.
 - `tape.ol`, `saves.ol` and `programs.ol`: the .tap files (read and written), the programs saved from the BASIC, and the list of programs.
@@ -68,7 +68,7 @@ would on the machine.
 ## A snapshot at any moment
 
 F8 keeps the machine as it is (`quickSave`, `session.ol`) and F9 puts it back (`quickLoad`): the program goes on from there, and a message over the picture says which happened. The
-snapshot is the state of the processor, of the VIA with the clock, of the sound chip and of the 48 KB of RAM (`machineState`, `machine.ol`), with the images the session has counted, the
+snapshot is the state of the processor, of the VIA with the clock, of the sound chip and of the 48 KB of RAM, with the drive and the 16 KB of RAM under the ROM when there is a disk (`machineState`, `machine.ol`), with the images the session has counted, the
 text it still has to type and where the tape in the drive was. The ROM is not in it, and neither are the keys. The tape in the drive is the one the program was started with: a program
 started from the saved ones keeps its own snapshot, and a CLOAD of another saved program after the snapshot is not looked for again.
 

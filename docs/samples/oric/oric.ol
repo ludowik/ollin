@@ -16,6 +16,7 @@ const COLORS = [Color(0, 0, 0), Color(1, 0, 0), Color(0, 1, 0), Color(1, 1, 0), 
 global romBytes = nil
 global audioOut = nil
 global vidImage = nil
+global diskName = ""                 ## the file of the disk in the drive
 global holding = {}                 ## finger -> the button it holds
 
 func keepRom(bytes)
@@ -27,6 +28,8 @@ end
 func startProgram(i)
     try
         var tape = nil
+        var written = nil
+        keepDisk()
         if entries[i][4] <> nil then
             tape = savedTape(entries[i][4])
             if tape == nil then
@@ -34,8 +37,10 @@ func startProgram(i)
             end
         elseif entries[i][2] <> "" then
             tape = file.read(entries[i][2])
+            written = savedDisk(entries[i][2])
         end
-        powerOn(romBytes, tape)
+        powerOn(romBytes, tape, written)
+        diskName = entries[i][2]
         quickOpen(entries[i][1])
         inMenu = false
     catch e
@@ -55,6 +60,16 @@ func programSaved(name, bytes)
     end
 end
 
+## The program has written on its disk: what it wrote is kept, and put back the next time the disk is started.
+func diskSaved(written)
+    try
+        saveDisk(diskName, written)
+        showNotice("saved on the disk")
+    catch e
+        showNotice("could not keep what was saved on the disk")
+    end
+end
+
 func setup()
     setupCanvas("Ollin Oric")
     loadBackdrop("menu.jpg")
@@ -63,6 +78,8 @@ func setup()
     onActivate = startProgram
     snapshotSave = quickSave
     snapshotLoad = quickLoad
+    snapshotOutdated = savedSinceQuick
+    diskKept = diskSaved
     entries = menuEntries()
     tapeLibrary = savedTape
     tapeWritten = programSaved
@@ -154,6 +171,8 @@ func draw()
         var hint = nil
         if entries[choice][4] <> nil then
             hint = "delete forgets the saved program"
+        elseif diskWritten(entries[choice][2]) then
+            hint = "delete forgets what was saved on the disk"
         end
         drawMenu("OLLIN ORIC", hint)
         return
@@ -216,10 +235,14 @@ func release(id)
 end
 
 func keyboard.pressed(key)
-    if choosing() and (key == "delete" or key == "backspace") and entries[choice][4] <> nil then
-        forgetTape(entries[choice][4])
-        entries = menuEntries()
-        choice = math.min(choice, #entries)
+    if choosing() and (key == "delete" or key == "backspace") then
+        if entries[choice][4] <> nil then
+            forgetTape(entries[choice][4])
+            entries = menuEntries()
+            choice = math.min(choice, #entries)
+        else
+            forgetDisk(entries[choice][2])
+        end
     elseif not menuKey(key, ["tab"]) then
         if key == "f2" then
             toggleCaps()

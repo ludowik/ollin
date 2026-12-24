@@ -27,11 +27,20 @@ const PROGRAMS = [
     ["Stormlord", "games/stormlord.tap", "Games"]
 ]
 
-## The lines of the menu: BASIC and the tapes that are there, then the programs saved from the BASIC, the newest first. An entry is
+## The disks are not looked for: in the browser that would fetch them all, and they are large; each is when it is started.
+const DISKS = [
+    ["Space 1999", "games/space1999.dsk", "Games on disk"],
+    ["1337", "games/1337.dsk", "Games on disk"],
+    ["Athanor", "games/athanor.dsk", "Games on disk"],
+    ["Athanor 2", "games/athanor2.dsk", "Games on disk"],
+    ["Blake's 7", "games/blakes7.dsk", "Games on disk"]
+]
+
+## The lines of the menu: BASIC and the tapes that are there, the disks, then the programs saved from the BASIC, the newest first. An entry is
 ## [label, file, group, name]: the file of a tape ("" for none), the title of the group it is listed under ("" for none), and for a saved program
 ## the name it is kept under.
 func menuEntries()
-    var list = availableEntries(PROGRAMS)
+    var list = availableEntries(PROGRAMS).concat(DISKS)
     var names = savedNames()
     var shown = 0
     for i = #names, 1, -1 do

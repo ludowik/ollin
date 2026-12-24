@@ -14,7 +14,6 @@ come up to their first screen (`oric_test.ol` checks it); **none was played**.
 
 - A .tap file is the files one after the other, so the three tapes of the Diamant, put end to end, make one. Its first file is a short routine of machine code, not BASIC, which is why `oric_test.ol` treats it apart. The game says
   "Press ESC to play, unless you have saved a game on tape in the second part" (in French) and goes on to ask for a saved game if no key comes: **press ESC when that line is on the screen.**
-- 3D Fongus also has a disk version, which this emulator cannot read (it has no disk).
 - Manic Miner: the version of the Oric site (Software Projects, adapted for the Telestrat) is not in the TOSEC set and its page asks for a login to download, so it was not taken; the conversion here
   waits for "any key" at its title.
 
@@ -34,4 +33,16 @@ was started and played for a few seconds in the emulator (`oric_test.ol` starts 
 
 - `petscii_robots.tap` and `boulder_dash.tap` hold several files one after the other, which the game asks for by name when it needs them (`tapeFind`, `../tape.ol`). For the
   robots, the 19 tapes of the download were put end to end: `PETROBOTS`, `TITLE`, `FONTS`, `TILESET`, `MUSIC1`, `MUSIC2` and `LEVELA` to `LEVELM`. `ORICMON`, a tool, was left out.
-- Not here because oric.org has them on disk only, which this emulator cannot read: Athanor (4), Blake's 7 (8) and 1337 (22).
+
+## The games on disk
+
+Five more of the same ranking, which need the Microdisc drive. Each was started, played for a few seconds and taken through a snapshot in the emulator; **none was played through**. Two of them
+were saved from, switched off, and found again as they were: 1337 and Athanor 2.
+
+| Game | Rank | How to begin |
+|---|---|---|
+| Athanor (in French) | 4 | Space passes the titles. Commands are typed: `NORD`, `AIDE`… |
+| Blake's 7 | 8 | ESC skips the story, then the explanations. The arrows move the pointer, space clicks; on an object, 1 to 9 are the actions. Later, ESC opens the options |
+| Space 1999 (in French) | 14 | ESC skips the story, then ESC again plays, CTRL goes on with the saved game. Q and A walk, X turns |
+| 1337 | 22 | ESC skips the introduction, N refuses the tutorial, 1 launches. Docked, 0 is the page of the saves: S goes down to a slot, return takes it, then S saves |
+| Athanor 2 (in French) | – | Space passes the titles. Commands are typed: `NORD`, `SAVE`, `LOAD`… |
