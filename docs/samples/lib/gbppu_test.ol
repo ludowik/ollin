@@ -429,6 +429,12 @@ ppuAdvance(800)
 check("sprites: ten on a line", line(0, 0, 79), string.repeat("1", 80))
 check("sprites: the eleventh is not drawn", line(0, 80, 87), "00000000")
 
+startOn(0x93)
+setTile(2, 0xFF, 0x00)
+setSprite(39, 16, 8, 2, 0)
+ppuAdvance(300)
+check("sprite: the last of the sprite memory is drawn too", line(0, 0, 7), "11111111")
+
 ## No sprites with LCDC bit 1 off.
 startOn(0x91)
 setTile(2, 0xFF, 0x00)

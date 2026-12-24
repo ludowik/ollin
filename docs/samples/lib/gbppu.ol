@@ -282,14 +282,16 @@ func scanSprites()
     var height = spriteHeight()
     sprList = []
     var found = 0
-    var i = 0
-    while i < 40 and found < 10 do
-        var y = oam[i * 4 + 1] - 16
-        if ppuLine >= y and ppuLine < y + height then
-            sprList.push([oam[i * 4 + 2], i])
+    var line = ppuLine + 16
+    for i = 1, 157, 4 do
+        var row = line - oam[i]
+        if row >= 0 and row < height then
+            sprList.push([oam[i + 1], i >> 2])
             found += 1
+            if found == 10 then
+                break
+            end
         end
-        i += 1
     end
     if found > 1 then
         sprList.sort(func(a, b)
@@ -579,6 +581,31 @@ func renderTo(t)
     end
 end
 
+## The 8 pixels of a tile's row `row` (2 bits a pixel), from `at` in the picture. A row of one colour, as most of a sky or of a margin is, needs its shade once.
+func paintTile(at, row, pal)
+    var id = row >> 14
+    if row == id * 0x5555 then
+        var shade = pal[id + 1]
+        lcd[at] = shade
+        lcd[at + 1] = shade
+        lcd[at + 2] = shade
+        lcd[at + 3] = shade
+        lcd[at + 4] = shade
+        lcd[at + 5] = shade
+        lcd[at + 6] = shade
+        lcd[at + 7] = shade
+    else
+        lcd[at] = pal[id + 1]
+        lcd[at + 1] = pal[((row >> 12) & 3) + 1]
+        lcd[at + 2] = pal[((row >> 10) & 3) + 1]
+        lcd[at + 3] = pal[((row >> 8) & 3) + 1]
+        lcd[at + 4] = pal[((row >> 6) & 3) + 1]
+        lcd[at + 5] = pal[((row >> 4) & 3) + 1]
+        lcd[at + 6] = pal[((row >> 2) & 3) + 1]
+        lcd[at + 7] = pal[(row & 3) + 1]
+    end
+end
+
 ## Draws the whole background (or window) tiles that follow the one just drawn, starting at pixel `x` with the tile already fetched (`nxt*`), for as long as a whole tile fits before
 ## `limit` (or the start of the window); returns the pixel it stopped at. The tiles are fetched here exactly as `emit` would fetch them, one ahead, only without going through the
 ## state of `cur*` and `nxt*` at every tile.
@@ -611,15 +638,7 @@ func emitTiles(x, base, limit)
     var row = nxtRow
     var drawn = row
     while x + 8 <= wlim do
-        var at = base + x
-        lcd[at] = pal[((row >> 14) & 3) + 1]
-        lcd[at + 1] = pal[((row >> 12) & 3) + 1]
-        lcd[at + 2] = pal[((row >> 10) & 3) + 1]
-        lcd[at + 3] = pal[((row >> 8) & 3) + 1]
-        lcd[at + 4] = pal[((row >> 6) & 3) + 1]
-        lcd[at + 5] = pal[((row >> 4) & 3) + 1]
-        lcd[at + 6] = pal[((row >> 2) & 3) + 1]
-        lcd[at + 7] = pal[(row & 3) + 1]
+        paintTile(base + x, row, pal)
         drawn = row
         var addr = vram[mapRow + ((colBase + blk) & 31)] * 16
         if not unsigned and addr < 0x800 then
@@ -684,15 +703,7 @@ func emit(limit)
         end
         if noSprites then
             if stop - x == 8 and x == x0 then
-                var at = base + x
-                lcd[at] = pal[((row >> 14) & 3) + 1]
-                lcd[at + 1] = pal[((row >> 12) & 3) + 1]
-                lcd[at + 2] = pal[((row >> 10) & 3) + 1]
-                lcd[at + 3] = pal[((row >> 8) & 3) + 1]
-                lcd[at + 4] = pal[((row >> 6) & 3) + 1]
-                lcd[at + 5] = pal[((row >> 4) & 3) + 1]
-                lcd[at + 6] = pal[((row >> 2) & 3) + 1]
-                lcd[at + 7] = pal[(row & 3) + 1]
+                paintTile(base + x, row, pal)
                 if bgOn and nxtReady and nxtX0 == stop then
                     stop = emitTiles(stop, base, limit)
                 end
