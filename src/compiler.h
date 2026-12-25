@@ -109,6 +109,8 @@ class Compiler : public StmtVisitor, public ExprVisitor {
     bool fold_enum_member(const Expr& e, Value& out);
     // The number a `const` name stands for here, or null. Captures nothing.
     const Value* known_const(const std::string& name) const;
+    // The same for a constant of an enclosing function only: one declared here is in a register already.
+    const Value* outer_const(const std::string& name) const;
     // A value known at compile time: a literal, such an enum member, or such a constant.
     bool const_value(const Expr& e, Value& out);
     // True when `right` can be read from the pool: `op` then becomes its K form and `index` the constant's.
@@ -146,6 +148,18 @@ class Compiler : public StmtVisitor, public ExprVisitor {
                               bool with_self, SourceLoc defaults_loc,
                               const std::function<void(FuncIdx)>& on_registered = {});
 
+    // What a name stands for where it is written: a local of this function (`index` is its register), a variable of an
+    // enclosing one (its upvalue), and only then something of the top level, function or global. This order is written
+    // in resolve_name and nowhere else: whatever reads, writes or calls a name asks it.
+    struct NameRef {
+        enum Kind { Local, Upvalue, Global } kind;
+        int index;
+    };
+    NameRef resolve_name(const std::string& name);
+    // The same for an assignment, which refuses a name that nobody declared.
+    NameRef resolve_target(const std::string& name, const Stmt& at);
+    void load_name(const NameRef& ref, const std::string& name, int reg);
+    void store_name(const NameRef& ref, const std::string& name, int src);
     int resolve_upvalue(const std::string& name);
     int resolve_upval_from(int scope_idx, const std::string& name);
     int capture_upval_chain(int scope_idx, bool is_local, int idx, const std::string& name);
@@ -310,9 +324,6 @@ class Compiler : public StmtVisitor, public ExprVisitor {
     // scope is NOT in skip, so it gets a fresh register and shadows the outer one.
     void bind_scan_locals(const std::vector<std::string>& names, const NameSet& funcs, const NameSet& skip = {});
 
-    // Loads the callable named `name` into register `reg`: a local, an upvalue, a top-level function
-    // through LOAD_FUNC, or a global through LOAD_GLOBAL.
-    void emit_callee_value(const std::string& name, int reg);
     // Compiles a call whose LAST argument is multi-valued, either `...` or a call: the callee sits
     // below the argument block, then the fixed arguments, then the expansion — emitting CALL_VARARGS
     // for `...` and CALL_VA for a call. emit_callee(reg) places the callable, and the result comes
@@ -346,13 +357,12 @@ class Compiler : public StmtVisitor, public ExprVisitor {
     void visit(const SwitchStmt&) override;
     void visit(const DoStmt&) override;
 
-    // Refuses a write to an enum, detected at compile time so the message can name the enumeration
-    // and the element. An empty `field` means the key is not a literal.
-    // Writes R[src] into the variable `name`: local register, upvalue or global.
-    void store_name(const std::string& name, int src, const Stmt& at);
     // The container of an indexed write, in a register.
     int emit_container(const Expr& obj, const Stmt& at);
+    int named_container(const std::string& name, const Stmt& at);
 
+    // Refuses a write to an enum, detected at compile time so the message can name the enumeration
+    // and the element. An empty `field` means the key is not a literal.
     void reject_enum_write(const std::string& obj_name, const Expr* obj_expr, const std::string& field, int line,
                            int file_idx);
 

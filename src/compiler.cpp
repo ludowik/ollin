@@ -3,6 +3,40 @@
 #include <algorithm>
 #include <stdexcept>
 
+Compiler::NameRef Compiler::resolve_name(const std::string& name) {
+    if (const int* reg = scopes().regs.find(name))
+        return {NameRef::Local, *reg};
+    int uv = resolve_upvalue(name);
+    if (uv >= 0)
+        return {NameRef::Upvalue, uv};
+    return {NameRef::Global, -1};
+}
+
+void Compiler::load_name(const NameRef& ref, const std::string& name, int reg) {
+    if (ref.kind == NameRef::Upvalue)
+        chunk.emit(make_abc(Op::GET_UPVAL, reg, ref.index, 0));
+    else if (ref.kind == NameRef::Global)
+        chunk.emit(make_abx(Op::LOAD_GLOBAL, reg, chunk.add_identifier(name)));
+    else if (ref.index != reg)
+        chunk.emit(make_abc(Op::MOVE, reg, ref.index, 0));
+}
+
+void Compiler::store_name(const NameRef& ref, const std::string& name, int src) {
+    if (ref.kind == NameRef::Upvalue)
+        chunk.emit(make_abc(Op::SET_UPVAL, src, ref.index, 0));
+    else if (ref.kind == NameRef::Global)
+        chunk.emit(make_abx(Op::STORE_GLOBAL, src, chunk.add_identifier(name)));
+    else if (ref.index != src)
+        chunk.emit(make_abc(Op::MOVE, ref.index, src, 0));
+}
+
+Compiler::NameRef Compiler::resolve_target(const std::string& name, const Stmt& at) {
+    NameRef ref = resolve_name(name);
+    if (ref.kind == NameRef::Global && !declared_globals_.count(name))
+        throw std::runtime_error(where(at) + ": undeclared variable '" + name + "' (use 'var' or 'global')");
+    return ref;
+}
+
 int Compiler::resolve_upvalue(const std::string& name) {
     const NameMap<int>& uvs = fn().upvals;
     auto it = uvs.find(name);
@@ -399,7 +433,7 @@ bool Compiler::fold_enum_member(const Expr& e, Value& out) {
     auto en = enum_consts_.find(obj->name);
     if (en == enum_consts_.end())
         return false;
-    if (scopes().regs.contains(obj->name) || resolve_upvalue(obj->name) >= 0)
+    if (resolve_name(obj->name).kind != NameRef::Global)
         return false; // shadowed here: a real lookup, not a constant
     auto member = en->second.find(key->value);
     if (member == en->second.end())
@@ -408,8 +442,8 @@ bool Compiler::fold_enum_member(const Expr& e, Value& out) {
     return true;
 }
 
-// Resolves the name in the order of visit(VarExpr). The value needs no check that the declaration has run: it is only known to the
-// code compiled after it, and the name cannot be declared twice in its scope.
+// The order of resolve_name, which cannot serve here: it would capture the constant. The value needs no check that the
+// declaration has run: it is only known to the code compiled after it, and the name cannot be declared twice in its scope.
 const Value* Compiler::known_const(const std::string& name) const {
     for (auto it = fn_stack_.rbegin(); it != fn_stack_.rend(); ++it) {
         if (const int* reg = it->scopes.regs.find(name)) {
@@ -418,6 +452,10 @@ const Value* Compiler::known_const(const std::string& name) const {
         }
     }
     return nullptr;
+}
+
+const Value* Compiler::outer_const(const std::string& name) const {
+    return fn_stack_.back().scopes.regs.contains(name) ? nullptr : known_const(name);
 }
 
 // A value known at COMPILE TIME: a literal, a member of a frozen enum, or a constant holding a number. The three are always
@@ -511,7 +549,7 @@ void Compiler::compile_into(const Expr& e, int dest, bool dest_at_top) {
     } else if (dynamic_cast<const NilExpr*>(&e)) {
         chunk.emit(make_abc(Op::LOAD_NIL, dest, 0, 0));
     } else if (auto* var = dynamic_cast<const VarExpr*>(&e);
-               const Value* known = var && !scopes().regs.contains(var->name) ? known_const(var->name) : nullptr) {
+               const Value* known = var ? outer_const(var->name) : nullptr) {
         chunk.emit(make_abx(Op::LOAD_K, dest, chunk.add_constant(*known)));
     } else if (auto* bin = dynamic_cast<const BinaryExpr*>(&e); bin && bin->op != '&' && bin->op != '|') {
         // The final op lands in dest with no MOVE; every caller has dest < reg_top_, so operand temporaries never
@@ -1102,79 +1140,35 @@ void Compiler::visit(const AssignStmt& s) {
     for (auto it = fn_stack_.rbegin(); it != fn_stack_.rend(); ++it)
         if (it->scopes.consts.contains(s.name))
             throw std::runtime_error(where(s) + ": cannot assign to const '" + s.name + "'");
-    {
-        const int* it = scopes().regs.find(s.name);
-        if (it != nullptr) {
-            int dest = *it;
-            if (s.op == '\0') {
-                compile_into(*s.value, dest);
-            } else {
-                // Compound: rhs is fully evaluated before writing back to dest
-                int saved = reg_top_;
-                Op op = binary_arith_opcode(s.op);
-                PoolIdx rhs;
-                if (!const_operand(op, *s.value, rhs)) {
-                    s.value->accept(*this);
-                    rhs = last_reg_;
-                }
-                // Emit op directly into dest — safe: rhs is already in a register (or in the pool)
-                chunk.emit(make_abc(op, dest, dest, rhs));
-                reg_top_ = saved;
-            }
-            return;
-        }
-    }
-    // Upvalue
-    {
-        int uv = resolve_upvalue(s.name);
-        if (uv >= 0) {
-            int saved = reg_top_;
-            if (s.op == '\0') {
-                s.value->accept(*this);
-                chunk.emit(make_abc(Op::SET_UPVAL, last_reg_, uv, 0));
-            } else {
-                int cur = alloc_reg();
-                chunk.emit(make_abc(Op::GET_UPVAL, cur, uv, 0));
-                Op op = binary_arith_opcode(s.op);
-                PoolIdx rhs;
-                if (!const_operand(op, *s.value, rhs)) {
-                    s.value->accept(*this);
-                    rhs = last_reg_;
-                }
-                int res = alloc_reg();
-                bump_reg_count();
-                chunk.emit(make_abc(op, res, cur, rhs));
-                chunk.emit(make_abc(Op::SET_UPVAL, res, uv, 0));
-            }
-            reg_top_ = saved;
-            return;
-        }
-    }
-    // Global variable (declared with 'global') → store into the globals table
-    if (declared_globals_.count(s.name)) {
-        int saved = reg_top_;
-        if (s.op == '\0') {
-            s.value->accept(*this);
-            chunk.emit(make_abx(Op::STORE_GLOBAL, last_reg_, chunk.add_identifier(s.name)));
-        } else {
-            int cur = alloc_reg();
-            chunk.emit(make_abx(Op::LOAD_GLOBAL, cur, chunk.add_identifier(s.name)));
-            Op op = binary_arith_opcode(s.op);
-            PoolIdx rhs;
-            if (!const_operand(op, *s.value, rhs)) {
-                s.value->accept(*this);
-                rhs = last_reg_;
-            }
-            int res = alloc_reg();
-            bump_reg_count();
-            chunk.emit(make_abc(op, res, cur, rhs));
-            chunk.emit(make_abx(Op::STORE_GLOBAL, res, chunk.add_identifier(s.name)));
-        }
-        reg_top_ = saved;
+    NameRef target = resolve_target(s.name, s);
+    bool local = target.kind == NameRef::Local;
+    if (s.op == '\0' && local) {
+        compile_into(*s.value, target.index);
         return;
     }
-    // Global scope — assignment without var/global is not allowed
-    throw std::runtime_error(where(s) + ": undeclared variable '" + s.name + "' (use 'var' or 'global')");
+    int saved = reg_top_;
+    if (s.op == '\0') {
+        s.value->accept(*this);
+        store_name(target, s.name, last_reg_);
+    } else {
+        // A local is read and written where it is: the right side is evaluated before the operation writes it.
+        int cur = local ? target.index : alloc_reg();
+        load_name(target, s.name, cur);
+        Op op = binary_arith_opcode(s.op);
+        PoolIdx rhs;
+        if (!const_operand(op, *s.value, rhs)) {
+            s.value->accept(*this);
+            rhs = last_reg_;
+        }
+        int res = cur;
+        if (!local) {
+            res = alloc_reg();
+            bump_reg_count();
+        }
+        chunk.emit(make_abc(op, res, cur, rhs));
+        store_name(target, s.name, res);
+    }
+    reg_top_ = saved;
 }
 
 void Compiler::visit(const ExprStmt& s) {
@@ -1554,29 +1548,21 @@ void Compiler::visit(const NilExpr&) {
 }
 
 void Compiler::visit(const VarExpr& e) {
-    // Local variable shadows everything (including global functions of the same name)
-    {
-        const int* it = scopes().regs.find(e.name);
-        if (it != nullptr) {
-            last_reg_ = *it;
-            return;
-        }
-    }
-    // The enclosing functions come before the functions of the top level: a parameter of one may have the name of such a function.
     // A constant of an enclosing function: its value, and nothing to capture.
-    if (const Value* known = known_const(e.name)) {
+    if (const Value* known = outer_const(e.name)) {
         last_reg_ = alloc_reg();
         chunk.emit(make_abx(Op::LOAD_K, last_reg_, chunk.add_constant(*known)));
         return;
     }
-    // Upvalue
-    {
-        int uv = resolve_upvalue(e.name);
-        if (uv >= 0) {
-            last_reg_ = alloc_reg();
-            chunk.emit(make_abc(Op::GET_UPVAL, last_reg_, uv, 0));
-            return;
-        }
+    NameRef ref = resolve_name(e.name);
+    if (ref.kind == NameRef::Local) {
+        last_reg_ = ref.index;
+        return;
+    }
+    if (ref.kind == NameRef::Upvalue) {
+        last_reg_ = alloc_reg();
+        load_name(ref, e.name, last_reg_);
+        return;
     }
     auto fit = func_table.find(e.name);
     if (fit != func_table.end()) {
@@ -1701,22 +1687,6 @@ void Compiler::emit_unary(const UnaryExpr& e, int dest) {
     last_reg_ = dest;
 }
 
-void Compiler::emit_callee_value(const std::string& name, int reg) {
-    const int* rit = scopes().regs.find(name);
-    if (rit != nullptr) {
-        if (*rit != reg)
-            chunk.emit(make_abc(Op::MOVE, reg, *rit, 0));
-        return;
-    }
-    int uv = resolve_upvalue(name);
-    if (uv >= 0) {
-        chunk.emit(make_abc(Op::GET_UPVAL, reg, uv, 0));
-        return;
-    }
-    // Builtins and top-level functions, closures included, are globals (STORE_GLOBAL).
-    chunk.emit(make_abx(Op::LOAD_GLOBAL, reg, chunk.add_identifier(name)));
-}
-
 bool Compiler::emit_multi_tail(const std::vector<std::unique_ptr<Expr>>& args, int dest) {
     if (dynamic_cast<const VarArgExpr*>(args.back().get()) != nullptr)
         return true; // `...`: the VM reads the frame's varargs, nothing to emit here
@@ -1774,30 +1744,23 @@ void Compiler::emit_optional_call(const std::vector<std::unique_ptr<Expr>>& args
 void Compiler::visit(const CallExpr& e) {
     // A multi-value last argument (`...` or a call) EXPANDS, an optional call excepted.
     if (!e.optional && !e.args.empty() && is_multi_value_expr(e.args.back().get())) {
-        emit_spread_call(e.args, [&](int reg) { emit_callee_value(e.callee, reg); });
+        emit_spread_call(e.args, [&](int reg) { load_name(resolve_name(e.callee), e.callee, reg); });
         return;
     }
     if (e.optional) {
-        emit_optional_call(e.args, [&](int reg) { emit_callee_value(e.callee, reg); });
+        emit_optional_call(e.args, [&](int reg) { load_name(resolve_name(e.callee), e.callee, reg); });
         return;
     }
 
-    // A local, a parameter or an upvalue SHADOWS a top-level function of the same name — exactly
-    // as it does when the name is read as a VALUE (visit(VarExpr)). Consulting func_table first
-    // made `func run(handler) return handler() end` call the global `handler` instead of its own
-    // parameter, so `print(f)` and `f()` named two different things in one scope.
-    // resolve_upvalue only creates the upvalue when it finds one, and it caches, so testing here
-    // costs nothing and adds nothing to the proto.
-    const int* callee_local = scopes().regs.find(e.callee);
-    int callee_reg = callee_local != nullptr ? *callee_local : -1;
-    bool shadowed = callee_local != nullptr || resolve_upvalue(e.callee) >= 0;
+    // What the name is in this scope comes before a top-level function of the same name.
+    NameRef callee = resolve_name(e.callee);
     if (const InlineFn* f = inline_target(e)) {
         int dest = alloc_reg();
         emit_inline(e, *f, dest);
         last_reg_ = dest; // after: compiling the arguments and the body moved it
         return;
     }
-    auto it = shadowed ? func_table.end() : func_table.find(e.callee);
+    auto it = callee.kind == NameRef::Global ? func_table.find(e.callee) : func_table.end();
     if (it != func_table.end()) {
         // Read BEFORE the arguments are compiled: a table that grows rehashes, and no hash table
         // here keeps its ITERATORS across that — the addresses of the values survive (node
@@ -1825,11 +1788,11 @@ void Compiler::visit(const CallExpr& e) {
     // Every call goes through CALL_DYN; builtins are T_BUILTIN globals. A local is called from its own register, but one
     // is reserved all the same: without arguments it is call_base, where the result lands, which the frame must count.
     int func_reg = alloc_reg();
-    if (callee_reg >= 0) {
-        func_reg = callee_reg;
+    if (callee.kind == NameRef::Local) {
+        func_reg = callee.index;
         reg_top_--;
     } else {
-        emit_callee_value(e.callee, func_reg);
+        load_name(callee, e.callee, func_reg);
     }
     chunk.emit(make_abc(Op::CALL_DYN, call_base, func_reg, argc));
     last_reg_ = call_base;
@@ -2455,7 +2418,7 @@ void Compiler::reject_enum_write(const std::string& obj_name, const Expr* obj_ex
             return; // a chained target (a.b[k]): the object written is not the enum itself
         name = &ve->name;
     }
-    if (!enum_names_.count(*name) || scopes().regs.contains(*name))
+    if (!enum_names_.count(*name) || resolve_name(*name).kind != NameRef::Global)
         return;
     throw std::runtime_error(where(line, file_idx) + ": cannot modify enum '" + *name + "'" +
                              (field.empty() ? "" : " element '" + field + "'"));
@@ -2512,20 +2475,7 @@ void Compiler::visit(const IndexAssignStmt& s) {
         // original object.
         obj_r = read_before(*s.obj_expr, value_runs || runs_script_code(*s.key));
     } else {
-        const int* it = scopes().regs.find(s.obj);
-        if (it != nullptr) {
-            obj_r = *it;
-        } else {
-            int uv = resolve_upvalue(s.obj);
-            obj_r = alloc_reg();
-            if (uv >= 0) {
-                chunk.emit(make_abc(Op::GET_UPVAL, obj_r, uv, 0));
-            } else {
-                if (!declared_globals_.count(s.obj))
-                    throw std::runtime_error(where(s) + ": undeclared variable '" + s.obj + "'");
-                chunk.emit(make_abx(Op::LOAD_GLOBAL, obj_r, chunk.add_identifier(s.obj)));
-            }
-        }
+        obj_r = named_container(s.obj, s);
     }
 
     // The key is a pool constant when the source writes a literal: the three accesses below then
@@ -2560,43 +2510,22 @@ void Compiler::visit(const IndexAssignStmt& s) {
     reg_top_ = saved;
 }
 
-// Writes R[src] into the variable `name`: a local register, an upvalue, or a global.
-void Compiler::store_name(const std::string& name, int src, const Stmt& at) {
-    const int* it = scopes().regs.find(name);
-    if (it != nullptr) {
-        if (src != *it)
-            chunk.emit(make_abc(Op::MOVE, *it, src, 0));
-        return;
-    }
-    int uv = resolve_upvalue(name);
-    if (uv >= 0) {
-        chunk.emit(make_abc(Op::SET_UPVAL, src, uv, 0));
-        return;
-    }
-    if (!declared_globals_.count(name))
-        throw std::runtime_error(where(at) + ": undeclared variable '" + name + "' (use 'var' or 'global')");
-    chunk.emit(make_abx(Op::STORE_GLOBAL, src, chunk.add_identifier(name)));
+// The variable that holds the container of an indexed write, in a register: its own when it has one.
+int Compiler::named_container(const std::string& name, const Stmt& at) {
+    NameRef ref = resolve_target(name, at);
+    if (ref.kind == NameRef::Local)
+        return ref.index;
+    int r = alloc_reg();
+    load_name(ref, name, r);
+    return r;
 }
 
 // The container of an indexed write, in a register: a named variable keeps its own register, any
 // other expression is compiled into a temporary. Maps and arrays being ref-counted, the SET_INDEX
 // that follows does mutate the original object.
 int Compiler::emit_container(const Expr& obj, const Stmt& at) {
-    if (auto* ve = dynamic_cast<const VarExpr*>(&obj)) {
-        const int* it = scopes().regs.find(ve->name);
-        if (it != nullptr)
-            return *it;
-        int uv = resolve_upvalue(ve->name);
-        int r = alloc_reg();
-        if (uv >= 0) {
-            chunk.emit(make_abc(Op::GET_UPVAL, r, uv, 0));
-            return r;
-        }
-        if (!declared_globals_.count(ve->name))
-            throw std::runtime_error(where(at) + ": undeclared variable '" + ve->name + "'");
-        chunk.emit(make_abx(Op::LOAD_GLOBAL, r, chunk.add_identifier(ve->name)));
-        return r;
-    }
+    if (auto* ve = dynamic_cast<const VarExpr*>(&obj))
+        return named_container(ve->name, at);
     int r = alloc_reg();
     compile_into(obj, r);
     return r;
@@ -2646,7 +2575,7 @@ void Compiler::visit(const MultiAssignStmt& s) {
         const Expr* target = s.targets[i].get();
 
         if (auto* ve = dynamic_cast<const VarExpr*>(target)) {
-            store_name(ve->name, val_r, s);
+            store_name(resolve_target(ve->name, s), ve->name, val_r);
             continue;
         }
         auto* ie = dynamic_cast<const IndexExpr*>(target);

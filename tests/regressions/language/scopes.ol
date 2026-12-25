@@ -689,3 +689,14 @@ func knSameFunction()
     return sum + K
 end
 assert(knSameFunction() == 116, "a loop variable and a local of a block, of the name of a constant of the same function")
+enum ScopeEnum
+    A = 1
+end
+func enumShadowed(ScopeEnum)
+    var inner = func()
+        ScopeEnum.A = 5
+    end
+    inner()
+    return ScopeEnum.A
+end
+assert(enumShadowed({A: 2}) == 5 and ScopeEnum.A == 1, "a parameter of the name of an enum is written from an inner function")
