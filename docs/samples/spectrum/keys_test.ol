@@ -127,6 +127,17 @@ check("a held ENTER takes its turn behind the characters already waiting: the fi
 check("and is queued after them", queued(), "6,0")
 held["return"] = false
 keysReset()
+held["escape"] = true
+holdOverKeys()
+keysTick()
+check("escape, when it answered a question, does not break into the program", keyRows.join(","), "0,0,0,0,0,0,0,0")
+held["escape"] = false
+keysTick()
+held["escape"] = true
+keysTick()
+check("it does the next time", keyRows.join(","), "1,0,0,0,0,0,0,1")
+held["escape"] = false
+keysReset()
 hostDown = nil
 
 ## The keys of the touch screen

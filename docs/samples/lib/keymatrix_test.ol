@@ -78,6 +78,13 @@ followHost(["return", "space"], true, true)
 held["return"] = true
 followHost(["return", "space"], true, true)
 check("and so is that one once it has been let go", keyDown("return"), true)
+held["space"] = false
+followHost(["return", "space"], true, true)
+held["space"] = true
+holdOverKeys()
+followHost(["return", "space"], true, true)
+check("a key that answers a question is not the machine's when the machine goes on", keyDown("space"), false)
+check("one that the machine already had stays down", keyDown("return"), true)
 hostDown = nil
 
 print("key matrix: ALL GREEN")

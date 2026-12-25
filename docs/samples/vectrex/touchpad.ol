@@ -56,7 +56,7 @@ func layoutPad()
     pad.centerFrac = (H - safeBottom() - radius * 1.2) / H
 end
 
-## The small buttons of the top right corner, shown once the screen has been touched: MENU (the keyboard has M), and F9 and F8, which go back to a snapshot and keep one (the same
+## The small buttons of the top right corner, shown once the screen has been touched: MENU (the keyboard has M), RESET (F10), and F9 and F8, which go back to a snapshot and keep one (the same
 ## keys of the keyboard, lib/quicksave.ol).
 const TOUCH_BUTTONS = ["F8", "F9", "RESET", "MENU"]
 

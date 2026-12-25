@@ -39,6 +39,7 @@ func setup()
     gfx.antialias(false)
     requireRom(ROM_FILE, loadRom)
     onActivate = startProgram
+    onAnswered = holdOverKeys
     recallMemory()
     entries = menuEntries()
 end

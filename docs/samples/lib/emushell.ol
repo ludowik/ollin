@@ -29,6 +29,7 @@ global onActivate = nil         ## function(i): what choosing the entry `i` of t
 global afterRun = nil           ## function(): called after the machine has run an image, in the time the speed meter counts
 global onRestored = nil         ## function(): called once a snapshot was put back, for what the program holds around the machine
 global question = nil           ## what the player is asked (`ask`), nil for nothing
+global onAnswered = nil         ## function(): called once a question was answered, for the keys that the program follows by other means than `hostKeyHeld`
 global gameSaved = nil          ## function() -> bool: the program that was started has a save of its own, which it was powered on with
 global snapshotOutdated = nil   ## function() -> bool: and it made that save after the snapshot
 
@@ -109,6 +110,7 @@ func endQuestion(act)
     changedAt = elapsedTime
     act?()
     holdOffKeys(heldOver.keys())
+    onAnswered?()
 end
 
 func answerQuestion(i)
@@ -377,6 +379,18 @@ func chooseTitle(title)
             choice = i
             return
         end
+    end
+end
+
+## The list of the menu changes while a program runs: the menu stays on its line, which is kept at the end when the new list has it no more (`askRestart` starts that line).
+func replaceEntries(list)
+    var running = entries[choice]
+    entries = list
+    choice = 0
+    chooseTitle(running[1])
+    if choice == 0 then
+        entries.push(running)
+        choice = #entries
     end
 end
 

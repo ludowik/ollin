@@ -55,7 +55,7 @@ a fifteenth, one of 8 kHz about a fifth) and that the filters' memory goes from 
 
 ## A snapshot at any moment
 
-F8 keeps the machine as it is and F9 puts it back, as in the other emulators (`../lib/quicksave.ol`): the program goes on from there, to the T-state. The snapshot is the processor, the RAM
+F10, or RESET on a touch screen, starts the program over once the player has said yes. F8 keeps the machine as it is and F9 puts it back, as in the other emulators (`../lib/quicksave.ol`): the program goes on from there, to the T-state. The snapshot is the processor, the RAM
 and the clock (`machineState`, `machine.ol`), with where the tape was and whether the machine was still booting (`sessionState`, `session.ol`). It takes about 130 KB in the store.
 
 ## What is verified, and what is not

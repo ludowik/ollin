@@ -27,9 +27,7 @@ end
 func programSaved(name, bytes)
     try
         saveTape(name, bytes)
-        var running = entries[choice][1]
-        entries = menuEntries()
-        chooseTitle(running)            ## the list may have grown above it
+        replaceEntries(menuEntries())
         showNotice("saved {name}")
     catch e
         showNotice("could not save {name}")
@@ -47,6 +45,7 @@ func setup()
     gfx.antialias(false)
     requireRom(ROM_FILE, loadRom)
     onActivate = startProgram
+    onAnswered = holdOverKeys
     gameSaved = hasGameSave
     snapshotOutdated = savedSinceQuick
     diskKept = diskSaved
@@ -73,8 +72,8 @@ func paintLine(x, y, w, h, colour)
     gfx.rect(x, y, w, h)
 end
 
-## The controls for a touch screen, under the picture: two rows of keys the system keyboard has not, the one that raises it, and F9 and F8, which go back to a snapshot and
-## keep one (the same keys of the keyboard).
+## The controls for a touch screen, under the picture: two rows of keys the system keyboard has not, the one that raises it, F9 and F8, which go back to a snapshot and
+## keep one (the same keys of the keyboard), and RESET, which starts over (F10).
 const ROW1 = [["KBD", ""], ["ESC", "escape"], ["CTRL", "ctrl"], ["DEL", "backspace"], ["RET", "return"], ["MENU", ""], ["F9", ""], ["F8", ""]]
 const ROW2 = [["<", "left"], ["^", "up"], ["v", "down"], [">", "right"], ["SPACE", "space"], ["CAPS", ""], ["RESET", ""]]
 const ROWS = [ROW1, ROW2]

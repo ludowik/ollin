@@ -1399,12 +1399,12 @@ end
 
 ## A program that waits for its interrupt without HALT reads a byte of memory until it changes: a loop of loads into A, tests of A and jumps out of it that are not taken.
 ## Nothing changes around the processor during a burst, so the turn that begins at `pc` and would come back to the jump at `last` is the same for ever. Returns its T-states and
-## its opcode fetches, or 0 when the loop does anything else, or when the byte lets it out. A turn begins with a load of A, so it owes nothing to the one before: the
-## burst leaves one turn to be run for good, which sets the flags.
+## its opcode fetches, or 0 when the loop does anything else, or when the byte lets it out. A turn begins with a load of A and must test it before it jumps (a load sets no flag), so it owes
+## nothing to the one before: the burst leaves one turn to be run for good, which sets the flags.
 func z80PollTurn(pc, last)
     var ram = mem
     var a = 0
-    var z = false
+    var z = nil                     ## the zero flag, not known until the turn sets it
     var t = 0
     var n = 0
     while pc <= last do
@@ -1437,6 +1437,9 @@ func z80PollTurn(pc, last)
             pc += 2
             t += 7
         case 0x20, 0x28
+            if z == nil then
+                return 0, 0
+            end
             if z == (op == 0x28) then
                 if pc == last then
                     return t + 12, n
@@ -1446,7 +1449,7 @@ func z80PollTurn(pc, last)
             pc += 2
             t += 7
         case 0xC2, 0xCA
-            if z == (op == 0xCA) then
+            if z == nil or z == (op == 0xCA) then
                 return 0, 0
             end
             pc += 3

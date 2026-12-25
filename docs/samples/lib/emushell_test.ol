@@ -365,6 +365,19 @@ keyboard = nil
 machineKey("f10")
 shellKey("escape", ["tab"])
 check("escape is no", [playing(), #started].join(","), "true,1")
+global told = 0
+onAnswered = func() told += 1 end
+machineKey("f10")
+check("the program is not told while the question is up", told, 0)
+shellKey("escape", ["tab"])
+check("it is once it is answered", told, 1)
+onAnswered = nil
+
+replaceEntries([["New", "", ""], ["A", "", ""], ["B", "", ""], ["C", "", ""]])
+check("a list that grew above the line leaves the menu on it", entries[choice][1], "C")
+replaceEntries([["New", "", ""], ["A", "", ""]])
+check("a line the new list has no more is kept at its end", [#entries, choice, entries[choice][1]].join(","), "3,3,C")
+entries = [["A", "", ""], ["B", "", ""], ["C", "", ""]]
 
 started = []
 check("RESET is a button of the shell", shellButton("RESET") and question <> nil, true)

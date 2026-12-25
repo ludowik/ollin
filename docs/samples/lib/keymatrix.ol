@@ -185,7 +185,17 @@ func fingerOn(name)
     return false
 end
 
-## Every key is up. The key that chose the program in the menu may still be down on the host: it is not the machine's until it has been let go (a game would take it for a jump).
+## The keys that choose in a menu or answer a question may still be down on the host as the machine goes on: they are not the machine's until they have been let go (a game would take
+## one for a jump, and escape would break into a program).
+func holdOverKeys()
+    for name in ["return", "space", "escape"] do
+        if hostHolds(name) and not heldKeys[name] then
+            heldKeys[name] = "held over"
+        end
+    end
+end
+
+## Every key is up.
 func keysResetState()
     fingerKeys = {}
     latchedShifts = []
@@ -193,11 +203,7 @@ func keysResetState()
     pulse = nil
     pulseFrames = 0
     heldKeys = {}
-    for name in ["return", "space"] do
-        if hostHolds(name) then
-            heldKeys[name] = "held over"
-        end
-    end
+    holdOverKeys()
     keyCount = [0].repeat(64)
     clearKeys()
 end
