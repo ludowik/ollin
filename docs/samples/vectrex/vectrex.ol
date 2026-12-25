@@ -13,8 +13,8 @@ global audioOut = nil          ## the stream the chip's samples go to
 
 ## Puts a cartridge in the slot and starts the console from power-on.
 func startProgram(i)
-    startGuarded(func()
-        powerOn(entryBytes(entries[i]), entries[i][1])
+    startGuarded(entryKey(entries[i]), func()
+        powerOn(entryBytes(entries[i]))
     end)
 end
 
@@ -67,9 +67,7 @@ func press(id, x, y)
 end
 
 func keyboard.pressed(key)
-    if not menuKey(key, ["m", "escape"]) then
-        snapshotKey(key)
-    end
+    shellKey(key, ["m", "escape"])
 end
 
 func update()

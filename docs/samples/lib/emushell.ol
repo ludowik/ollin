@@ -3,7 +3,7 @@
 ## began, `holdOffKeys`), a short message over the picture, and one image of the machine run under the speed meter. What a machine adds is its picture, its keys, and what starting an entry does.
 ##
 ## The machine's files give three names, which are the same for all of them: `runSession(budget)` runs one image, `CPU_HZ` is its clock and `totalCycles`
-## counts it. The program gives `onActivate`, the function that starts an entry of the menu, and `afterRun` if it has something to do in the time of an
+## counts it; and the three functions that quicksave.ol asks for. The program gives `onActivate`, the function that starts an entry of the menu, and `afterRun` if it has something to do in the time of an
 ## image (the sound). Imported with a path relative to the importing file, "../lib/emushell.ol".
 
 import "choices.ol"
@@ -175,6 +175,11 @@ func snapshotKey(key)
     return false
 end
 
+## A key that every emulator takes: the ones of the menu and of an error (`menuKey`), then the two of the snapshots. Whether `key` was one of them.
+func shellKey(key, backKeys)
+    return menuKey(key, backKeys) or snapshotKey(key)
+end
+
 ## ── Inputs ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 ## A tap or a click on the menu or on an error. Returns whether it was for them (or to be ignored): false means the machine is running and the tap is the
@@ -297,13 +302,14 @@ func chooseTitle(title)
     end
 end
 
-## Starts a program: `begin` powers the machine on, and the menu gives way to it unless that fails (`problem`).
-func startGuarded(begin)
+## Starts a program, whose snapshots are kept under `name`: `begin` powers the machine on, and the menu gives way to it unless that fails (`problem`).
+func startGuarded(name, begin)
     try
         if missing <> nil then
             throw missing
         end
         begin()
+        quickOpen(name)
         inMenu = false
     catch e
         problem = e
@@ -396,6 +402,15 @@ func runMachine(budget)
         return
     end
     speedEnd(totalCycles, CPU_HZ)
+end
+
+## One image of the host, the machine being given at most `most` cycles, for a program that has nothing else to do in it.
+func updateMachine(most)
+    if playing() then
+        runMachine(frameBudget(most))
+    else
+        speedReset()
+    end
 end
 
 ## ── The screen ───────────────────────────────────────────────────────────────────────────────────────────────────────────────

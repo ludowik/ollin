@@ -35,5 +35,4 @@ end
 
 func sessionRestore(state)
     machineRestore(state)
-    controlsReset()
 end

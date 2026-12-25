@@ -72,11 +72,12 @@ shell's (`drawMenu`, `backToMenu`…): the later declaration replaces the other,
 
 ## quicksave.ol — a snapshot at any moment
 
-The snapshot that F8 keeps and F9 goes back to: the one in memory (`quick`) and the one in the browser's store, under the name of the program (`quickOpen(name)` as it starts). Every
+The snapshot that F8 keeps and F9 goes back to: the one in memory (`quick`) and the one in the browser's store, under the name of the program, that `startGuarded` is given (`entryKey`: its file). Every
 emulator keeps it the same way: its `session.ol` says what it is made of in three functions, `sessionState()`, `sessionStateValid(state)` and `sessionRestore(state)`, and `quickSave()`,
 `hasQuick()` and `quickLoad()` do the rest. The shell calls them; a program that holds something around the machine (a pause) sets `onRestored`. What is read back from the store is only
 trusted when `sessionStateValid` accepts it (`isShaped`, `isBytes`, `isWholes`, `keep.ol`). Choosing a program in the menu goes on from its last snapshot when the store has one (`startEntry`, `emushell.ol`), unless the program's `snapshotOutdated` says that the game has saved by itself since. The chips that two machines share write their own state: `viaState`/`viaRestore`/`viaStateValid` (`via6522.ol`), the same three for
-`psgState` (`psg.ol`) and `cpuState` (`z80.ol`; the 6502 and the 6809 have theirs beside the processor). A state is a map of numbers, booleans and arrays of bytes, so that it goes through `data` as it is.
+`psgState` (`psg.ol`) and `cpuState` (`z80.ol`; the 6502 and the 6809 have theirs beside the processor). A state is a map of numbers, booleans and arrays of bytes, so that it goes through `data` as it is. The store belongs to this browser on this device: it does not follow the user to
+another, and clearing the site's data removes it.
 
 ## cardgame.ol — a patience game
 

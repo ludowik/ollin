@@ -175,7 +175,7 @@ var snapshotNames = {}
 var labels = {}
 var sameLabel = 0
 for e in menuEntries() do
-    snapshotNames[snapshotName(e)] = true
+    snapshotNames[entryKey(e)] = true
     if labels[e[1]] then
         sameLabel += 1
     end
@@ -207,48 +207,26 @@ func runImages(n)
     end
 end
 
+quickOpen("test snapshot")
 powerOn(BIOS, ZAXXON)
-quickOpen("")
-check("nothing is kept yet", hasQuick(), false)
-check("so there is nothing to go back to", quickLoad(), false)
 runImages(40)
-quickSave()
-runImages(60)
-var later = fingerprint()
-var movedOn = "{regPC} {totalCycles}"
+checkSnapshots(func()
+    runImages(60)
+    return fingerprint()
+end)
 padFire[1] = true
 padArm[1] = true
+quickLoad()
+check("a snapshot is gone back to with no button held", padFire[1] or padArm[1], false)
 padMode = 1
-check("a snapshot can be gone back to", quickLoad(), true)
-check("the console is where it was", "{regPC} {totalCycles}" <> movedOn, true)
-check("with no button held", padFire[1] or padArm[1] or padMode <> 0, false)
-runImages(60)
-check("and goes on exactly as it did the first time", fingerprint(), later)
-quickLoad()
-runImages(60)
-check("as many times as it is asked", fingerprint(), later)
-
-## It is also kept in the store, under the name of the game, and a run that has nothing in memory takes it from there.
-quickOpen("test snapshot")
-quickForget()
-powerOn(BIOS, ZAXXON)
-runImages(40)
 quickSave()
-runImages(60)
-later = fingerprint()
-quick = nil
-check("the snapshot of the store is trusted when it is valid", hasQuick(), true)
+padMode = 0
 quickLoad()
-runImages(60)
-check("and brings the console back", fingerprint(), later)
-quickOpen("another game")
-check("a snapshot belongs to its game", hasQuick(), false)
-quickOpen("test snapshot")
+check("and with the half of the controllers that the game had selected", padMode, 1)
 checkSpoiled("a snapshot of the store that is not valid is not trusted", func(s) s.cpu.pc = 0x10000 end)
 checkSpoiled("neither is one whose RAM has the wrong size", func(s) s.ram = [1, 2, 3] end)
 checkSpoiled("nor one whose video chip is not whole", func(s) s.vdp.reg = [0, 0, 0] end)
 quickForget()
-check("forgetting it empties the store", data.get(quickKey()), nil)
 quickOpen("")
 
 print("colecovision machine: ALL GREEN")

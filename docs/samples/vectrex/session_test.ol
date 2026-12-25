@@ -8,7 +8,7 @@ import "../lib/quicksave_testlib.ol"
 loadBios(file.read("roms/bios.rom"))
 
 ## Power-on and machineRun
-powerOn([], "")
+powerOn([])
 check("power-on starts the clock at zero", totalCycles, 0)
 var ran = machineRun(25000)
 assert(ran >= 25000, "machineRun runs at least its budget: {ran}")
@@ -18,14 +18,14 @@ var samples = #psgOut
 assert(samples > 0, "the sound chip is run up to the processor's clock")
 
 ## machineRun is cpuRun and then the chip: the same run in two steps ends in the same state.
-powerOn([], "")
+powerOn([])
 cpuRun(25000)
 psgRun(totalCycles)
 check("the processor ends where machineRun left it", regPC, pc)
 check("and the chip has made the same samples", #psgOut, samples)
 
 ## runSession forgets the old lines
-powerOn([], "")
+powerOn([])
 var seen = 0
 for i = 1, 160 do
     runSession(25000)
@@ -46,7 +46,7 @@ check("a ghost is dimmed, and one that is still lit is not drawn twice", painted
 
 ## The cartridge in the slot is the one that runs
 if file.exists("games/vexpawn.bin") then
-    powerOn(file.read("games/vexpawn.bin"), "")
+    powerOn(file.read("games/vexpawn.bin"))
     check("a cartridge of the list is in the slot after power-on", mem[1], file.read("games/vexpawn.bin")[1])
 end
 
@@ -70,51 +70,19 @@ func makeTone()
     psgPut(0, 100)
 end
 
-powerOn([], "")
-makeTone()
-check("nothing is kept yet", hasQuick(), false)
-check("so there is nothing to go back to", quickLoad(), false)
-runImages(60)
-var toneBefore = psgRegs[1]
-quickSave()
-runImages(80)
-var later = fingerprint()
-psgRegs[1] = toneBefore + 1
-var changedSince = "{regPC} {totalCycles}"
-check("a snapshot can be gone back to", quickLoad(), true)
-check("the sound chip is back as it was", psgRegs[1], toneBefore)
-check("the console is where it was", "{regPC} {totalCycles}" <> changedSince, true)
-runImages(80)
-check("and goes on exactly as it did the first time", fingerprint(), later)
-quickLoad()
-runImages(80)
-check("as many times as it is asked", fingerprint(), later)
-
-## It is also kept in the store, under the name of the program, and a run that has nothing in memory takes it from there.
+powerOn([])
 quickOpen("test snapshot")
-quickForget()
-powerOn([], "another game")
-check("power-on opens the snapshots of the program", quickName, "another game")
-powerOn([], "test snapshot")
 makeTone()
 runImages(60)
-quickSave()
-runImages(80)
-later = fingerprint()
-quick = nil
-check("the snapshot of the store is trusted when it is valid", hasQuick(), true)
-quickLoad()
-runImages(80)
-check("and brings the console back", fingerprint(), later)
-quickOpen("test snapshot")
-check("the same program again keeps the one in memory", quick <> nil, true)
-quickOpen("another game")
-check("a snapshot belongs to its program", hasQuick(), false)
-quickOpen("test snapshot")
+checkSnapshots(func()
+    runImages(80)
+    var seen = fingerprint()
+    psgPut(0, 101)
+    return seen
+end)
 checkSpoiled("a snapshot of the store that is not valid is not trusted", func(s) s.cpu.pc = 0x10000 end)
 checkSpoiled("neither is one whose RAM has the wrong size", func(s) s.ram = [1, 2, 3] end)
 quickForget()
-check("forgetting it empties the store", data.get(quickKey()), nil)
 quickOpen("")
 
 print("vectrex session: ALL GREEN")

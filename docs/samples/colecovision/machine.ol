@@ -25,7 +25,6 @@ const LINE_T = 228
 const FRAME_T = 59736           ## 262 lines
 const VBLANK_T = 43776          ## the end of the 192nd line, where the picture ends
 
-global totalCycles = 0
 global frameT = 0               ## T-states into the current frame
 global frameCount = 0
 global vblanked = false         ## the end of the picture of this frame has been reached
@@ -76,11 +75,6 @@ func ioOutColeco(port, v)
     end
 end
 
-## The ports look at the clock (the sound chip's writes are stamped with it), which the burst loop does not keep up to date between instructions.
-func setClock(t)
-    totalCycles = t
-end
-
 ## ── The machine ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 ## The console as it is at power-on, with the BIOS and the cartridge loaded by loadBios and loadCart. The RAM is cleared.
@@ -90,9 +84,7 @@ func machineReset()
     ioOut = ioOutColeco
     plainReads = true
     burstStop = []
-    burstStopBelow = 0
     burstPlainFrom = 0x10000
-    burstClock = setClock
     cpuReset()
     controlsReset()
     vdpReset()
@@ -124,7 +116,7 @@ func machineRun(budget)
         var t = 0
         if fastPaths then
             ## Nothing changes around the processor before the next event: the end of the picture or of the frame, or the end of the budget.
-            t = z80Together(math.min(limit - totalCycles, (vblanked and FRAME_T or VBLANK_T) - frameT), totalCycles)
+            t = z80Together(math.min(limit - totalCycles, (vblanked and FRAME_T or VBLANK_T) - frameT))
         end
         if t == 0 then
             t = step()
@@ -149,14 +141,14 @@ end
 
 ## ── The state, for a snapshot of the machine ─────────────────────────────────────────────────────────────────────────────────────
 ## The console as it is: the processor, the two chips, the 1 KB of RAM and where it is in the frame. The BIOS and the cartridge are not part of it (the same program
-## is loaded again), nor are the controllers (what is held is what the player holds now).
+## is loaded again), nor is what the player holds on the controllers (it is what is held now).
 
 func machineState()
-    return {cpu: cpuState(), vdp: vdpState(), sn: snState(), ram: blockOf(mem, RAM_START + 1, 0x400), frameT: frameT, vblanked: vblanked, nmiLine: nmiLine, total: totalCycles, frames: frameCount, entered: cartEntered}
+    return {cpu: cpuState(), vdp: vdpState(), sn: snState(), ram: blockOf(mem, RAM_START + 1, 0x400), frameT: frameT, vblanked: vblanked, nmiLine: nmiLine, total: totalCycles, frames: frameCount, entered: cartEntered, padMode: padMode}
 end
 
 func machineStateValid(s)
-    return isShaped(s, ["vblanked", "nmiLine", "entered"], {frameT: [0, FRAME_T], total: [0, 1 << 60], frames: [0, 1 << 40]}, {}) and cpuStateValid(s.cpu) and vdpStateValid(s.vdp)
+    return isShaped(s, ["vblanked", "nmiLine", "entered"], {frameT: [0, FRAME_T], total: [0, 1 << 60], frames: [0, 1 << 40], padMode: [0, 1]}, {}) and cpuStateValid(s.cpu) and vdpStateValid(s.vdp)
         and snStateValid(s.sn) and isBytes(s.ram, 0x400) and s.total - s.sn.clock >= 0 and s.total - s.sn.clock < SN_CYCLES_PER_SAMPLE
 end
 
@@ -172,4 +164,6 @@ func machineRestore(s)
     totalCycles = s.total
     frameCount = s.frames
     cartEntered = s.entered
+    controlsReset()
+    padMode = s.padMode
 end

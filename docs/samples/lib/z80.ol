@@ -1354,15 +1354,15 @@ end
 ## returns the T-states it ran: instructions are started while fewer than `bound` have gone by, the last may run past it, like a loop over `step`. What it needs of the
 ## machine: `mem` is the plain 64 KB (`plainReads`: an operand is read from `mem` directly, and so is an instruction, up to `addrMask`; above it is `step`'s, with the
 ## `fetchHook`), `write8` does any store,
-## and `burstStop` (an array indexed by address + 1, for the addresses below `burstStopBelow`) lists the addresses where it must return before the instruction runs, because the
+## and `burstStop` (an array indexed by address + 1, shorter than the memory when the last ones have none) lists the addresses where it must return before the instruction runs, because the
 ## machine does something there (the Spectrum's tape routines). `burstPlainFrom` is the address from which `write8` does nothing but store, so LDIR and the stack need not call it;
-## `burstClock(t)`, if the machine has one, is told the T-state of an instruction that does port access, for the machine whose ports look at the clock.
+## `totalCycles`, the clock, is at the T-state of the instruction while it does port access, for the machine whose ports look at it, and is back where it was at the end:
+## the machine adds what it is given.
 ## An output instruction that leaves `nmiPending` raised ends the run after it, so that the interrupt a port write causes is taken at once, as `step` would take it.
 global plainReads = false
 global burstStop = []
-global burstStopBelow = 0
 global burstPlainFrom = 0x10000
-global burstClock = nil
+global totalCycles = 0
 global burstAlias = 0xFFFF      ## two addresses that agree in these bits are the same byte: less than all of them for a machine that shows its memory at several places
 global CCM = [FZ, FZ, FC, FC, FP, FP, FS, FS]   ## the flag of a condition (NZ Z NC C PO PE P M) and its value when the condition holds
 global CCV = [0, FZ, 0, FC, 0, FP, 0, FS]
@@ -1386,18 +1386,19 @@ func z80HaltAdvance(t)
     return t
 end
 
-## What can be run in one go from here while nothing changes around the processor for `bound` T-states, the clock being at `base`: a HALT up to its end, or plain instructions
+## What can be run in one go from here while nothing changes around the processor for `bound` T-states: a HALT up to its end, or plain instructions
 ## when no interrupt can come. Returns the T-states that passed, or 0 when it is for `step`.
-func z80Together(bound, base)
+func z80Together(bound)
     if haltedFlag and not nmiPending and not (irqLine and iff1 == 1) then
         return z80HaltAdvance(bound)
     elseif haltedFlag or nmiPending or irqLine or eiDelay <> 0 then
         return 0
     end
-    return z80Burst(bound, base)
+    return z80Burst(bound)
 end
 
-func z80Burst(bound, base)
+func z80Burst(bound)
+    var base = totalCycles
     if not plainReads then
         return 0
     end
@@ -1409,7 +1410,7 @@ func z80Burst(bound, base)
     var decF = DEC_FLAGS
     var ccv = CCV
     var stopTab = burstStop
-    var stopBelow = burstStopBelow
+    var stopBelow = #stopTab
     var plainFrom = burstPlainFrom
     var m16 = 0xFFFF
     var m8 = 0xFF
@@ -1421,7 +1422,6 @@ func z80Burst(bound, base)
     var sp = regSP
     var wz = regWZ
     var q = regQ
-    var clocked = false
     while acc < bound do
         if pc > lastOk then
             break
@@ -1760,10 +1760,7 @@ func z80Burst(bound, base)
             var n = ram[pc + 2]
             var av = xs[8]
             if ioOut <> nil then
-                if burstClock <> nil then
-                    burstClock(base + acc)
-                    clocked = true
-                end
+                totalCycles = base + acc
                 ioOut((av << 8) | n, av)
                 if nmiPending then
                     bound = 0
@@ -1777,10 +1774,7 @@ func z80Burst(bound, base)
             var port = (xs[8] << 8) | ram[pc + 2]
             wz = (port + 1) & m16
             if ioIn <> nil then
-                if burstClock <> nil then
-                    burstClock(base + acc)
-                    clocked = true
-                end
+                totalCycles = base + acc
                 xs[8] = ioIn(port)
             else
                 xs[8] = m8
@@ -2040,10 +2034,7 @@ func z80Burst(bound, base)
             regQ = q
             regR = (regR & 0x80) | ((regR + rc) & 0x7F)
             rc = 0
-            if burstClock <> nil then
-                burstClock(base + acc)
-                clocked = true
-            end
+            totalCycles = base + acc
             acc += step()
             pc = regPC
             sp = regSP
@@ -2062,8 +2053,6 @@ func z80Burst(bound, base)
     regWZ = wz
     regQ = q
     regR = (regR & 0x80) | ((regR + rc) & 0x7F)
-    if clocked then
-        burstClock(base)
-    end
+    totalCycles = base
     return acc
 end

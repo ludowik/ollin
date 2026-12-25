@@ -33,14 +33,11 @@ now a small solid disc (`DOT_WIDTH` of the width of the picture, 1.5 pixels at l
 
 ## A snapshot at any moment
 
-F8 keeps the console as it is (`quickSave`, `session.ol`) and F9 puts it back (`quickLoad`): the game goes on from there, and a message over the picture says which happened. The snapshot is the
+F8 keeps the console as it is and F9 puts it back, as in the other emulators (`../lib/quicksave.ol`). The snapshot is the
 state of the processor, of the VIA with the clock, of the sound chip, of the beam and of the 1 KB of RAM (`machineState`, `machine.ol`). The cartridge and the system ROM are not in it, and
-neither are the controls, which are read again; the picture is empty after F9 and drawn again within an image. It is kept under the name of the cartridge.
+neither are the controls, which are read again; the picture is empty after F9 and drawn again within an image. It is kept under the cartridge's file.
 
-The snapshot is also put in the browser's store (the `data` module), one per program, so that a later run of the same program goes back to it with F9. What is read back is only
-trusted when it has the shape of a snapshot (every field there, in its range, the RAM of the right size): the store is written by a program and can be edited by anyone, and a state of the
-wrong shape would stop the machine. The store belongs to this browser on this device (it does not follow the user to another, and clearing the site's data removes it). On a touch screen the
-F8 and F9 buttons do the same. It takes about 3 KB in the store.
+It takes about 3 KB in the store.
 
 `session_test.ol` checks that a snapshot goes on exactly as the first time (the processor, the clock, the VIA's timer, the beam, the RAM, the sound chip and the picture after the same number of
 images, and again after a second return), and that the sound chip's registers are back after F9.

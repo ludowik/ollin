@@ -279,7 +279,7 @@ check("and the machine is still waiting in the LOAD", atPrompt(), false)
 ## The programs of the example
 
 check("the menu lists BASIC, the programs that are there and the size of RAM", choiceLabels(menuEntries()).join(","), "BASIC,Hello,Squares,Plot,3D Monster Maze,ZX Chess,Mazogs,Flight Simulation,Memory: 16 KB")
-check("they are in groups", choiceGroups(menuEntries()).join(","), ",Programs,Programs,Programs,Games,Games,Games,Games,Options")
+check("they are in groups", choiceGroups(menuEntries()).join(","), ",Programs,Programs,Programs,Games,Games,Games,Games,Settings")
 var expected = {"programs/hello.p": "HELLO FROM THE ZX81", "programs/squares.p": "81", "programs/plot.p": "", "games/monstermaze.p": "ANYONE THERE?", "games/zxchess.p": "ZXCHESS-II", "games/mazogs.p": "A MAZE ADVENTURE GAME", "games/flight.p": "PSION  COMPUTERS"}
 for entry in menuEntries() do
     var bytes = entryFile(entry)
@@ -445,48 +445,21 @@ ramKb = 16
 ramKb = 16
 powerOn(rom, nil)
 boot()
-quickOpen("a program that was never snapshotted")
-check("nothing is kept yet", hasQuick(), false)
-check("so there is nothing to go back to", quickLoad(), false)
 enter("10 LET A=A+1")
 enter("20 GOTO 10")
 enterLine("RUN")
 frames(30)
-quickOpen("")
-quickSave()
-frames(40)
-var reference = fingerprint()
-check("a snapshot can be gone back to", quickLoad(), true)
-var stale = 0
-for l = 1, PIC_H do
-    if not changing[l] or not dirtyLines[l] then
-        stale += 1
-    end
-end
-check("every line of the picture is drawn again after it (the lines of the picture in progress included)", stale, 0)
-frames(40)
-check("the machine goes on exactly as it did the first time", fingerprint(), reference)
+quickOpen("test snapshot")
+checkSnapshots(func()
+    frames(40)
+    return fingerprint()
+end)
 quickLoad()
-frames(40)
-check("as many times as it is asked", fingerprint(), reference)
-
-powerOn(rom, nil)
-boot()
-enter("LET A=57")
-quickOpen("test snapshot")
-quickForget()
-quickSave()
-enter("LET A=9")
-quick = nil
-check("the snapshot of the store is trusted when it is valid", quickLoad(), true)
-enter("PRINT A*2")
-check("it brings back the variable of the BASIC", onScreen("114"), true)
-quickOpen("test snapshot")
+check("every line of the picture is drawn again after it (the lines of the picture in progress included)", changing.has(false) or dirtyLines.has(false), false)
 checkSpoiled("a snapshot of the store that is not valid is not trusted", func(s) s.machine.cpu.pc = 0x10000 end)
 checkSpoiled("neither is one whose RAM has the wrong size", func(s) s.machine.ram = [1, 2, 3] end)
 checkSpoiled("nor one made with another RAM", func(s) s.machine.ramKb = 48 end)
 quickForget()
-check("forgetting it empties the store", data.get(quickKey()), nil)
 quickOpen("")
 
 ## The size of RAM the menu offers
@@ -499,10 +472,10 @@ var entries = menuEntries()
 check("the size of RAM is a setting, a program is not", "{isSetting(entries[#entries])},{isSetting(entries[1])}", "true,false")
 check("and says what its keys do", entryHint(entries[#entries]) <> nil and entryHint(entries[1]) == nil, true)
 check("BASIC puts nothing in the drive", entryFile(entries[1]), nil)
-check("the snapshot of a program is kept under its name and its RAM", snapshotName(entries[2]), "Hello 16K")
+check("the snapshot of a program is kept under its file and its RAM", snapshotName(entries[2]), "programs/hello.p 16K")
 changeMemory(1)
 check("another size is on the line of the menu", menuEntries()[#entries][1], "Memory: 32 KB")
-check("and the snapshot of a program is another one", snapshotName(entries[2]), "Hello 32K")
+check("and the snapshot of a program is another one", snapshotName(entries[2]), "programs/hello.p 32K")
 ramKb = 16
 recallMemory()
 check("the size is the one of the last time", ramKb, 32)

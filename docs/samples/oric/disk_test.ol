@@ -332,6 +332,10 @@ state.machine.disk.at = 0
 check("nor one that is before its start", sessionStateValid(state), false)
 state.machine.disk = nil
 check("nor a snapshot without the drive", sessionStateValid(state), false)
+writeSector(3)
+quickSave()
+runSession(DISK_QUIET + 1000)
+check("one taken just after a write holds it: it is not older than the disk", savedSinceQuick(), false)
 quickForget()
 
 ioWrite(0x0314, 0x04)

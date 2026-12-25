@@ -72,7 +72,7 @@ end
 ## name would otherwise start from the memory of the old one, and the store would fill with snapshots of programs that are gone).
 func dropTape(name)
     data.delete(TAPE_KEY + name)
-    data.delete(quickKeyOf(savedLabel(name)))
+    quickForgetOf(savedLabel(name))
 end
 
 func forgetTape(name)

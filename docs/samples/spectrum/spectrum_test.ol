@@ -61,12 +61,7 @@ end
 ## Starts with `tape` in the drive and lets the machine load it; returns whether it was read to its end.
 func loadsTape(tape)
     boot(tape, nil)
-    var guard = 0
-    while not tapeFinished() and guard < 3000 do
-        runSession(70000)
-        guard += 1
-    end
-    return tapeFinished()
+    return tapeFinished() or runUntilTapeRead(3000)
 end
 
 ## The ROM boots
@@ -252,7 +247,7 @@ check("and then a game", entries[2][1], "Manic Miner")
 var gameTape, noSnapshot = entryMedia(entries[2])
 check("a .tap file is a tape and not a snapshot", noSnapshot, nil)
 check("a .sna file is a snapshot", isSnapshotFile("games/x.SNA") and not isSnapshotFile("games/x.tap"), true)
-check("kept under the name of its file, and BASIC under a name of its own", snapshotName(entries[2]) + "," + snapshotName(entries[1]), "games/manicminer.tap,basic")
+check("kept under the name of its file, and BASIC under a name of its own", entryKey(entries[2]) + "," + entryKey(entries[1]), "games/manicminer.tap,BASIC")
 check("the tape of the game is read to its end by the ROM's own loader", loadsTape(gameTape), true)
 runImages(60)
 var drawn = 0
@@ -299,49 +294,26 @@ check("with CAPS SHIFT it is the jump key: the miner is in the air", walk(40)[2]
 plainArrows = true
 
 ## A snapshot at any moment
-quickName = "test snapshot"
-quickForget()
-check("there is no snapshot to go back to before one is taken", quickLoad(), false)
+quickOpen("test snapshot")
 runImages(100)
+machineRun(1234)
+border = 5
 var xSaved = read8(0x806C)
-quickSave()
-check("a snapshot is kept", hasQuick(), true)
-var moved = walk(60)
-check("the game goes on after it (the miner walked)", read8(0x806C) <> xSaved, true)
-check("going back to the snapshot", quickLoad(), true)
-check("puts the miner where he was", read8(0x806C), xSaved)
+var atSave = fingerprint() + regWZ + regQ + regR
+checkSnapshots(func()
+    walk(60)
+    return fingerprint()
+end)
+check("the miner walked", read8(0x806C) <> xSaved, true)
+border = 6
+quickLoad()
+check("the machine is back to the last T-state", fingerprint() + regWZ + regQ + regR, atSave)
 check("and the loudspeaker goes on from the clock the machine is at: samples are not made for the whole run again", beepAt, totalCycles)
-check("and the screen shows the game", onScreen("Central Cavern") and onScreen("AIR"), true)
-var again = walk(60)
-check("from there the game runs: the miner walks as before", again[1], moved[1])
-
-## A new run of the same game: nothing in memory, and the store has the snapshot.
-quick = nil
-check("a snapshot is gone back to in a later run, from the store", quickLoad(), true)
-check("which puts the miner where he was", read8(0x806C), xSaved)
-quick = nil
-quickName = "another game"
-check("the snapshot of one game is not the other's", quickLoad(), false)
-quickName = "test snapshot"
 checkSpoiled("a store that holds something else than a snapshot is not trusted", func(s) s.machine = [1, 2, 3] end)
 checkSpoiled("nor is a snapshot with a byte that is not one", func(s) s.machine.ram[100] = 300 end)
 checkSpoiled("nor one whose processor is not whole", func(s) s.machine.cpu.halted = 1 end)
 checkSpoiled("nor one whose border is not a colour", func(s) s.machine.border = 8 end)
 checkSpoiled("nor one whose place on the tape is not a number", func(s) s.tapePos = "x" end)
-runImages(3)
-machineRun(1234)
-border = 5
-quickSave()
-var atSave = fingerprint() + regWZ + regQ + regR
-runImages(7)
-machineRun(777)
-var later = fingerprint()
-border = 6
-quickLoad()
-check("the machine is back to the last T-state", fingerprint() + regWZ + regQ + regR, atSave)
-runImages(7)
-machineRun(777)
-check("and does again what it did", fingerprint(), later)
 powerOn(rom, [1, 0, 0], nil)
 runImages(2)
 quickSave()

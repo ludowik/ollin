@@ -55,14 +55,8 @@ a fifteenth, one of 8 kHz about a fifth) and that the filters' memory goes from 
 
 ## A snapshot at any moment
 
-F8 keeps the machine as it is and F9 puts it back, as in the other emulators (`../lib/quicksave.ol`): the program goes on from there, to the T-state, and a message over the picture says
-which happened (F9 before any F8 says there is none). The snapshot is the processor, the RAM and the clock (`machineState`, `machine.ol`), with where the tape was and whether the machine
-was still booting (`sessionState`, `session.ol`).
-
-It is also put in the browser's store (the `data` module), one per program, under the name of its file (the BASIC prompt has its own): choosing the same game again goes on from it.
-What is read back is only trusted when it has the right shape: the store is written by a program and can be edited by anyone. It takes about 130 KB in the store,
-which belongs to this browser on this device (it does not follow the user to another, and clearing the site's data removes it). On a touch screen the two buttons F8 and F9 of the last row of the keyboard do the same.
-(F5 is the browser's reload, which the engine does not stop; F8 and F9 have no meaning for a browser.)
+F8 keeps the machine as it is and F9 puts it back, as in the other emulators (`../lib/quicksave.ol`): the program goes on from there, to the T-state. The snapshot is the processor, the RAM
+and the clock (`machineState`, `machine.ol`), with where the tape was and whether the machine was still booting (`sessionState`, `session.ol`). It takes about 130 KB in the store.
 
 ## What is verified, and what is not
 

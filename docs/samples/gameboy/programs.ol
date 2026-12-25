@@ -7,7 +7,6 @@ import "../lib/choices.ol"
 import "../lib/keep.ol"
 
 const BOOT_SETTING_KEY = "boot picture"
-const SETTINGS_GROUP = "Settings"
 
 ## Whether the boot picture is shown at power-on: on unless the player turned it off.
 func bootWanted()
@@ -25,18 +24,8 @@ func menuEntries()
     return list
 end
 
-## Whether the entry is the setting and not a cartridge.
-func isSetting(entry)
-    return entry[3] == SETTINGS_GROUP
-end
-
 ## Turns the setting over and returns the new label of its line.
 func toggleBootSetting()
     data.set(BOOT_SETTING_KEY, not bootWanted())
     return bootSettingLabel()
-end
-
-## What a cartridge's snapshot and RAM are kept under: its file. Two lines can carry the same label, never the same file.
-func snapshotName(entry)
-    return entry[2]
 end

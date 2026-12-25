@@ -1,15 +1,24 @@
-## A snapshot of the store that was damaged, for the tests of the emulators that keep one with quicksave.ol.
+## The snapshots of a machine, for the tests of the emulators; what quicksave.ol does by itself is in quicksave_test.ol.
 
 import "quicksave.ol"
 import "emu_testlib.ol"
 
-## Damages the stored snapshot of the program with `spoil(snapshot)` and checks that it is not gone back to; the good one is put back after.
+## A state that `spoil(state)` has damaged is not one to go back to.
 func checkSpoiled(name, spoil)
-    var good = data.get(quickKey())
-    var bad = data.get(quickKey())
+    var bad = sessionState()
     spoil(bad)
-    data.set(quickKey(), bad)
-    quick = nil
-    check(name, hasQuick(), false)
-    data.set(quickKey(), good)
+    check(name, sessionStateValid(bad), false)
+end
+
+## A snapshot taken where the machine is brings it back whole, from the memory and from the store: `run` makes it go on for a while and returns its fingerprint.
+func checkSnapshots(run)
+    quickSave()
+    var later = run()
+    for way in ["from memory", "a second time", "from the store"] do
+        if way == "from the store" then
+            quick = nil
+        end
+        check("a snapshot can be gone back to, {way}", quickLoad(), true)
+        check("and the machine goes on exactly as it did, {way}", run(), later)
+    end
 end

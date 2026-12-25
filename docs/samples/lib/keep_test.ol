@@ -8,6 +8,7 @@ assert(isNumber(2.5, 1, 5) and isNumber(2, 1, 5) and not isNumber(5.1, 1, 5) and
 assert(isOneOf("a", ["a", "b"]) and not isOneOf("c", ["a", "b"]) and not isOneOf(1, ["a", "b"]), "a text of a list")
 assert(isBool(false) and not isBool(0) and not isBool(nil), "a boolean is not a number")
 
+assert(isBytes([0, 255], 2) and not isBytes([0, 256], 2) and not isBytes([-1, 0], 2) and not isBytes([0, 1.5], 2) and not isBytes([0], 2) and not isBytes(nil, 2), "bytes, so many of them")
 var positive = func(v) return isWhole(v, 1, 9) end
 assert(isArrayOf([1, 2, 3], 0, 3, positive) and isArrayOf([], 0, 3, positive) and isArrayOf([1, 2], 2, 2, positive))
 assert(not isArrayOf([1, 2, 3, 4], 0, 3, positive) and not isArrayOf([1], 2, 3, positive), "the number of entries is bounded both ways")

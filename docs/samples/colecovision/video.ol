@@ -83,6 +83,9 @@ func renderTiles()
     var all = vdpAllDirty or on <> shownOn or backdrop <> shownBackdrop
     shownOn = on
     shownBackdrop = backdrop
+    if not (all or vdpCellDirty.has(true) or vdpPatDirty.has(true)) then
+        return
+    end
     image.beginDraw(vidImage)
     gfx.noStroke()
     if all then
@@ -99,12 +102,8 @@ func renderTiles()
     end
     image.endDraw()
     vdpAllDirty = false
-    for i = 1, 960 do
-        vdpCellDirty[i] = false
-    end
-    for i = 1, 768 do
-        vdpPatDirty[i] = false
-    end
+    vdpCellDirty = [false].repeat(960)
+    vdpPatDirty = [false].repeat(768)
 end
 
 ## The sprites over the picture, drawn from the origin of the picture at (x, y) with one picture pixel a side of `scale`.

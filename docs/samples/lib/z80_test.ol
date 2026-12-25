@@ -323,7 +323,6 @@ var burstOps = [0x00, 0x01, 0x11, 0x21, 0x31, 0x02, 0x12, 0x0A, 0x1A, 0x03, 0x13
     0xE2, 0xEA, 0xF2, 0xFA, 0xCD, 0xC4, 0xCC, 0xD4, 0xDC, 0xE4, 0xEC, 0xF4, 0xFC, 0xC6, 0xCE, 0xD6, 0xDE, 0xE6, 0xEE, 0xF6, 0xFE, 0xC7, 0xCF, 0xD7, 0xDF, 0xE7,
     0xEF, 0xF7, 0xFF, 0xD3, 0xDB, 0xE9, 0xEB, 0xF9, 0xF3, 0x37, 0x3F, 0x76, 0xFB, 0xD9, 0x08, 0x07, 0x0F, 0x17, 0x1F, 0xE3, 0x27, 0x2F, 0xED, 0xCB, 0xDD, 0xFD]
 var ioStamps = []
-var clockNow = 0
 
 func randomBurstMachine(plainFrom)
     mem = [0].repeat(0x10001)
@@ -394,7 +393,6 @@ func randomBurstMachine(plainFrom)
     plainReads = true
     burstStop = [false].repeat(0x400)
     burstStop[0x150] = true
-    burstStopBelow = 0x400
     burstPlainFrom = plainFrom
 end
 
@@ -414,10 +412,7 @@ ioIn = func(port)
     return (port * 7 + 3) & 0xFF
 end
 ioOut = func(port, v)
-    ioStamps.push("{port}:{v}@{clockNow}")
-end
-burstClock = func(t)
-    clockNow = t
+    ioStamps.push("{port}:{v}@{totalCycles}")
 end
 var burstTrials = 0
 var burstRan = 0
@@ -433,7 +428,7 @@ func burstTrial(state, bound, plainFrom)
         if burstStop[regPC + 1] then
             break
         end
-        clockNow = acc
+        totalCycles = acc
         acc += step()
         if haltedFlag or eiDelay <> 0 then
             break
@@ -449,7 +444,8 @@ func burstTrial(state, bound, plainFrom)
     var ran = 0
     var stopped = false
     while ran < bound and not stopped do
-        var did = z80Burst(bound - ran, ran)
+        totalCycles = ran
+        var did = z80Burst(bound - ran)
         ran += did
         if haltedFlag or eiDelay <> 0 then
             stopped = true
@@ -457,7 +453,7 @@ func burstTrial(state, bound, plainFrom)
             if burstStop[regPC + 1] then
                 stopped = true
             else
-                clockNow = ran
+                totalCycles = ran
                 ran += step()
                 if haltedFlag or eiDelay <> 0 then
                     stopped = true
@@ -559,13 +555,12 @@ func checkOne(code, value, ix, sp, bound = 1, plainFrom = 0x10000)
     var want = oneSignature(t, ix, sp)
     var stores = storesBelow(writeLog, plainFrom)
     oneMachine(code, value, ix, sp)
-    var got = oneSignature(z80Burst(bound, 0), ix, sp)
+    var got = oneSignature(z80Burst(bound), ix, sp)
     assert(got == want, "the burst loop differs from step on {code}, value {value}, IX {ix}, SP {sp}, {bound} T-states: {got} against {want}")
     assert(storesBelow(writeLog, plainFrom) == stores, "and it stores otherwise on {code}, SP {sp}: {writeLog} against {stores}")
 end
 
 burstStop = []
-burstStopBelow = 0
 const TURNS = [0, 1, 0x0F, 0x10, 0x7F, 0x80, 0xFF]
 for op = 0, 255 do
     for value in TURNS do
@@ -597,9 +592,18 @@ end
 checkOne([0x10, 0xFE, 0x18, 0xFE], 0xFE, 0x440, 0x700, 5000)
 writeLog = nil
 regPC = 0xFFFC
-check("an instruction of four bytes that ends with the memory is run", z80Burst(1, 0) > 0, true)
+check("an instruction of four bytes that ends with the memory is run", z80Burst(1) > 0, true)
 regPC = 0xFFFD
-check("one that might go on past its end is left to step, which wraps", z80Burst(1, 0), 0)
+check("one that might go on past its end is left to step, which wraps", z80Burst(1), 0)
+
+## A port that looks at the clock finds it at its own instruction, one that is left to `step` too, and the clock is back for the machine to add what was run.
+mem.overwrite(0x401, [0x00, 0xD3, 0x01, 0xED, 0x79, 0x00])
+regPC = 0x400
+totalCycles = 1000
+ioStamps = []
+z80Burst(28)
+check("the clock at each port", ioStamps.map(func(s) return s.split("@")[2] end).join(","), "1004,1015")
+check("and after the run", totalCycles, 1000)
 
 ## ── The state, for a snapshot ────────────────────────────────────────────────────────────────────────────────────────────────────
 cpuReset()

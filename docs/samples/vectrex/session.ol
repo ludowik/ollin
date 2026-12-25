@@ -4,11 +4,10 @@
 import "machine.ol"
 import "../lib/quicksave.ol"
 
-## The console as it is at power-on, with `cart` in the slot (the bytes of a cartridge, none for the game of the system ROM), whose snapshots are kept under `name`.
-func powerOn(cart, name)
+## The console as it is at power-on, with `cart` in the slot (the bytes of a cartridge, none for the game of the system ROM).
+func powerOn(cart)
     loadCartridge(cart)
     machineReset()
-    quickOpen(name)
 end
 
 ## One image of the host: the console runs `budget` cycles, and what the phosphor shows goes on: the picture of the last image is kept as a ghost, the lines that

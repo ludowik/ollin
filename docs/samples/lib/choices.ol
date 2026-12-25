@@ -155,6 +155,17 @@ func availableEntries(list)
     return found
 end
 
+const SETTINGS_GROUP = "Settings"        ## the title of the lines of the menu that start nothing and change something
+
+func isSetting(entry)
+    return entry[3] == SETTINGS_GROUP
+end
+
+## What is kept in the store for an entry goes under this name: its file, or its label when it has none. Two lines can share a label, never a file.
+func entryKey(entry)
+    return entry[2] <> "" and entry[2] or entry[1]
+end
+
 ## The bytes of the file of an entry, nil for one that needs none.
 func entryFile(entry)
     return entry[2] <> "" and file.read(entry[2]) or nil

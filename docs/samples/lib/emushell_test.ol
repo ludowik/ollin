@@ -127,13 +127,14 @@ check("a picture is as high as the room, when that is smaller", gh, 100)
 check("and then in the middle of the width", gx, (W - gw) / 2)
 started = []
 inMenu = true
-startGuarded(func()
+startGuarded("x", func()
     started.push("on")
 end)
 check("a program that starts leaves the menu", inMenu, false)
 check("and was powered on", started.join(","), "on")
+check("its snapshots are the ones of its name", quickName, "x")
 inMenu = true
-startGuarded(func()
+startGuarded("x", func()
     throw "no power"
 end)
 check("one that fails stays on the menu", inMenu, true)
@@ -218,7 +219,7 @@ check("and is not an error", problem, nil)
 requireFile("emushell_absent.bin", keep)
 check("a required one is", problem, "emushell_absent.bin not found")
 problem = nil
-startGuarded(func() assert(false, "nothing starts without it") end)
+startGuarded("x", func() assert(false, "nothing starts without it") end)
 check("and the player is told again when a program is started", problem, "emushell_absent.bin not found")
 problem = nil
 missing = nil
@@ -261,16 +262,20 @@ check("a notice lasts a few seconds", (showNotice("saved") or noticeUntil) - ela
 check("and says what", notice, "saved")
 
 ## ── Snapshots ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+quickForget()           ## the store of the run before
 global followed = 0
 onRestored = func() followed += 1 end
 check("another key is not for the snapshots", snapshotKey("a"), false)
+inMenu = false
+check("nor for the shell while a program runs", shellKey("a", ["tab"]), false)
 check("F9 with nothing kept is taken", snapshotKey("f9"), true)
 check("and says so", notice, "no snapshot yet - F8 takes one")
 check("and the program is told nothing", followed, 0)
 check("F8 is taken", snapshotKey("f8"), true)
 check("it keeps the machine", kept, 1)
 check("and says it", notice, "snapshot kept - F9 goes back to it")
-check("F9 goes back", snapshotKey("f9"), true)
+check("F9 goes back", shellKey("f9", ["tab"]), true)
+inMenu = true
 check("and says it too", notice, "back to the snapshot")
 check("and the program is told once the machine is back", [restores, followed].join(","), "1,1")
 saveLabel = "SAVE"

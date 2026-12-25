@@ -12,6 +12,7 @@ const SAVE_EVERY = 2            ## seconds between two keepings of a cartridge's
 global totalCycles = 0
 global saveName = ""            ## the cartridge in the console: its RAM is kept in the store under this name, and its snapshot too
 global saveWait = 0.0
+global keptRam = nil            ## the cartridge's RAM as the store has it, nil for none
 global shownLit = false         ## the picture in the image is a drawn one (the screen was on)
 
 func saveKey()
@@ -32,11 +33,12 @@ func powerOn(cart, name)
     saveWait = 0.0
     shownLit = false
     renderBlank()
-    quickOpen(name)
+    keptRam = nil
     if cartBattery then
         var saved = keptSave()
         if saved <> nil then
             cartRestoreSaved(saved)
+            keptRam = saved.ram
         end
     end
 end
@@ -59,7 +61,9 @@ end
 ## The cartridge's RAM is kept if it has been written to since it was last kept: a game's save routine writes it over several frames, so it is also kept when the player leaves the game.
 func flushRam()
     if cartBattery and cartRamDirty and saveName <> "" then
-        data.set(saveKey(), cartSaved())
+        var saved = cartSaved()
+        data.set(saveKey(), saved)
+        keptRam = saved.ram
         cartRamDirty = false
         saveWait = SAVE_EVERY
     end
@@ -92,15 +96,11 @@ end
 
 ## Whether the game has saved since the snapshot. The RAM is compared and not a date: going back to a snapshot keeps its RAM again, with a later date.
 func savedSinceQuick()
-    if not cartBattery or not hasQuick() then
-        return false
-    end
-    var saved = keptSave()
-    if saved == nil then
+    if keptRam == nil or not hasQuick() then
         return false
     end
     var ram = quick.cart.ram
-    for i, v in saved.ram do
+    for i, v in keptRam do
         if v <> ram[i] then
             return true
         end

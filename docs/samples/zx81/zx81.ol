@@ -28,9 +28,8 @@ func startProgram(i)
         changeSetting(1)
         return
     end
-    startGuarded(func()
+    startGuarded(snapshotName(entry), func()
         powerOn(romBytes, entryFile(entry), entry[4])
-        quickOpen(snapshotName(entry))
     end)
 end
 
@@ -45,11 +44,7 @@ func setup()
 end
 
 func update()
-    if not playing() then
-        speedReset()
-        return
-    end
-    runMachine(frameBudget(MAX_CYCLES_PER_FRAME))
+    updateMachine(MAX_CYCLES_PER_FRAME)
 end
 
 ## The picture
@@ -116,8 +111,8 @@ end
 func keyboard.pressed(key)
     if choosing() and isSetting(entries[choice]) and (key == "left" or key == "right") then
         changeSetting(key == "right" and 1 or -1)
-    elseif not menuKey(key, ["tab"]) then
-        snapshotKey(key)
+    else
+        shellKey(key, ["tab"])
     end
 end
 

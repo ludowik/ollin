@@ -30,7 +30,7 @@ the maker's boot program (which is not ours to ship): the machine starts as that
 which any key or touch skips and the last line of the menu turns off for good.
 
 **A cartridge's battery RAM is kept** in the store under the file name (`session.ol`: at most once in two seconds while a game writes it) and put back at the next power-on. A snapshot (S or F8, and L or F9 to go back to it; the buttons SAVE and LOAD on a touch screen) is the whole
-console at the moment, taken where the picture chip is steady (a snapshot asked for in the middle of a line is taken a few dots later), kept under the cartridge's file name, and trusted only when `machineStateValid` accepts it.
+console at the moment, taken where the picture chip is steady (a snapshot asked for in the middle of a line is taken a few dots later), kept under the cartridge's file name, and trusted only when `sessionStateValid` accepts it.
 The snapshot holds the battery RAM too, so going back to it undoes what the game saved after it. Starting a cartridge from the menu therefore goes on from its snapshot only when the game has not saved since
 (`savedSinceQuick`); otherwise the console is switched on with the game's save, and F9 still goes back to the snapshot.
 

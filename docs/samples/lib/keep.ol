@@ -29,6 +29,16 @@ func blockOf(source, from, size)
     return [0].repeat(size).overwrite(1, source, from, size)
 end
 
+## Whether `source` has `bytes` from the index `at`.
+func holdsAt(source, at, bytes)
+    for i, b in bytes do
+        if source[at + i - 1] <> b then
+            return false
+        end
+    end
+    return true
+end
+
 ## The 16-bit number at the index `at` of an array of bytes, the low byte first.
 func word16(bytes, at)
     return bytes[at] | (bytes[at + 1] << 8)
@@ -84,7 +94,16 @@ end
 
 ## A list of `size` whole numbers in `low` to `high`.
 func isWholes(list, size, low, high)
-    return isArrayOf(list, size, size, func(v) return isWhole(v, low, high) end)
+    if typeof(list) <> "array" or #list <> size then
+        return false
+    end
+    ## Written out: a call for each byte is a third of the time of going back to a snapshot.
+    for v in list do
+        if typeof(v) <> "int" or v < low or v > high then
+            return false
+        end
+    end
+    return true
 end
 
 ## A list of `size` bytes.

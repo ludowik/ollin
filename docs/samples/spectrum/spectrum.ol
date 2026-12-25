@@ -15,10 +15,9 @@ global vidImage = nil
 
 ## Starts the entry `i` of the menu from power-on.
 func startProgram(i)
-    startGuarded(func()
+    startGuarded(entryKey(entries[i]), func()
         var tape, snapshot = entryMedia(entries[i])
         powerOn(romBytes, tape, snapshot)
-        quickOpen(snapshotName(entries[i]))
     end)
 end
 
@@ -37,11 +36,7 @@ func setup()
 end
 
 func update()
-    if not playing() then
-        speedReset()
-        return
-    end
-    runMachine(frameBudget(MAX_CYCLES_PER_FRAME))
+    updateMachine(MAX_CYCLES_PER_FRAME)
 end
 
 ## The picture
@@ -119,10 +114,7 @@ func press(id, x, y)
 end
 
 func keyboard.pressed(key)
-    if menuKey(key, ["tab"]) or not playing() then
-        return
-    end
-    snapshotKey(key)
+    shellKey(key, ["tab"])
 end
 
 func keyboard.typed(text)

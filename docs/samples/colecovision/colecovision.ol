@@ -26,9 +26,8 @@ const HOST_KEY_NAMES = ["up", "right", "down", "left", "space", "z", "x", "0", "
 
 ## Starts the entry `i` of the menu from power-on.
 func startProgram(i)
-    startGuarded(func()
+    startGuarded(entryKey(entries[i]), func()
         powerOn(romBytes, file.read(entries[i][2]))
-        quickOpen(snapshotName(entries[i]))
         padReset()
         holdOffKeys(HOST_KEY_NAMES)
     end)
@@ -144,9 +143,7 @@ func release(id)
 end
 
 func keyboard.pressed(key)
-    if not menuKey(key, ["tab"]) then
-        snapshotKey(key)
-    end
+    shellKey(key, ["tab"])
 end
 
 ## On the menu a letter or a digit goes to the first title that begins with it; in a game a * or a # is the key of the keypad that no key of the keyboard holds.

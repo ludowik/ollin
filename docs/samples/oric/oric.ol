@@ -18,9 +18,8 @@ global vidImage = nil
 
 ## Starts the entry `i` of the menu from power-on.
 func startProgram(i)
-    startGuarded(func()
+    startGuarded(entryKey(entries[i]), func()
         powerOn(romBytes, entryBytes(entries[i]), entries[i][2])
-        quickOpen(entries[i][1])
     end)
 end
 
@@ -59,10 +58,9 @@ end
 
 func update()
     if not playing() then
-        speedReset()
-        return
+        keepDisk()          ## a program left for the menu just after it wrote
     end
-    runMachine(frameBudget(MAX_CYCLES_PER_FRAME))
+    updateMachine(MAX_CYCLES_PER_FRAME)
 end
 
 ## The picture
@@ -158,12 +156,8 @@ func keyboard.pressed(key)
         forgetEntry(entries[choice])
         entries = menuEntries()
         choice = math.min(choice, #entries)
-    elseif not menuKey(key, ["tab"]) then
-        if key == "f2" then
-            toggleCaps()
-        else
-            snapshotKey(key)
-        end
+    elseif not shellKey(key, ["tab"]) and key == "f2" then
+        toggleCaps()
     end
 end
 

@@ -33,8 +33,3 @@ func entryMedia(entry)
     end
     return bytes, nil
 end
-
-## What the snapshot of a program is kept under.
-func snapshotName(entry)
-    return entry[2] == "" and "basic" or entry[2]
-end

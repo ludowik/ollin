@@ -44,12 +44,18 @@ func quickLoad()
     return true
 end
 
-## Forgets the snapshot, in memory and in the store.
-func quickForget()
-    quick = nil
-    if quickName <> "" then
-        data.delete(quickKey())
+## Forgets the snapshot of the program called `name`, in memory and in the store.
+func quickForgetOf(name)
+    if name == quickName then
+        quick = nil
     end
+    if name <> "" then
+        data.delete(quickKeyOf(name))
+    end
+end
+
+func quickForget()
+    quickForgetOf(quickName)
 end
 
 ## A program is started: its snapshot is the one in the store under its own name (none yet is nothing). The same program again keeps the one in memory, which

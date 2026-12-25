@@ -27,7 +27,6 @@ const KEY_INPUT = 0x10A8        ## that of the keyboard
 const INT_T = 32                ## how long the interrupt is held at the start of a frame
 const TRAPS_END = 0x600         ## the tape is below this address
 
-global totalCycles = 0
 global frameT = 0               ## T-states into the current frame
 global frameCount = 0
 global border = 7
@@ -53,11 +52,6 @@ func ioOutSpectrum(port, v)
     end
 end
 
-## The ports look at the clock (the loudspeaker's edges are stamped with it), which the burst loop does not keep up to date between instructions.
-func setClock(t)
-    totalCycles = t
-end
-
 ## The machine
 
 ## The machine as it is at power-on, with the ROM loaded by loadRom. The RAM is cleared.
@@ -67,9 +61,7 @@ func machineReset()
     ioOut = ioOutSpectrum
     plainReads = true
     burstStop = trapTab
-    burstStopBelow = #trapTab
     burstPlainFrom = SCREEN_END
-    burstClock = setClock
     cpuReset()
     clearKeys()
     totalCycles = 0
@@ -125,7 +117,7 @@ func machineRun(budget)
                 t = keyWaitRun(bound)
             end
             if t == 0 then
-                t = z80Together(bound, totalCycles)
+                t = z80Together(bound)
             end
         end
         if t == 0 then

@@ -29,8 +29,8 @@ func startProgram(i)
         entries[i][1] = toggleBootSetting()
         return
     end
-    startGuarded(func()
-        powerOn(file.read(entries[i][2]), snapshotName(entries[i]))
+    startGuarded(entryKey(entries[i]), func()
+        powerOn(file.read(entries[i][2]), entryKey(entries[i]))
         padReset()
         machineButtons(0)
         paused = false
@@ -227,12 +227,8 @@ func keyboard.pressed(key)
     if playing() and buttonKey(key) then
         return
     end
-    if bootShowing() and playing() and key <> "tab" and key <> "f8" and key <> "f9" then
+    if not shellKey(key, ["tab"]) and bootShowing() then
         skipBoot()
-        return
-    end
-    if not menuKey(key, ["tab"]) then
-        snapshotKey(key)
     end
 end
 

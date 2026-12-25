@@ -20,7 +20,6 @@ const PROGRAMS = [
 ]
 
 const MEMORY_KEY = "memory"
-const SETTINGS_GROUP = "Options"
 
 ## The lines of the menu: BASIC and the tapes that are there, then the setting. An entry is [label, file, group, run]: the file of a tape ("" for none), the title
 ## of the group it is listed under ("" for none), and the lines typed once the tape is loaded (none for a program saved to run by itself).
@@ -30,18 +29,13 @@ func menuEntries()
     return list
 end
 
-## Whether the entry is the setting and not a program.
-func isSetting(entry)
-    return entry[3] == SETTINGS_GROUP
-end
-
 func entryHint(entry)
     return isSetting(entry) and "return or a touch: the next size; left and right: either way" or nil
 end
 
 ## What the snapshot of a program is kept under: a machine cannot go back to one made with another RAM.
 func snapshotName(entry)
-    return "{entry[1]} {ramKb}K"
+    return "{entryKey(entry)} {ramKb}K"
 end
 
 ## The next size of RAM (or the one before, for `step` -1), kept for the next time.

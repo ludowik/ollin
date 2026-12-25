@@ -30,7 +30,6 @@ const BLANK = [0].repeat(PIC_W * PIC_H)
 global nmiOn = false
 global vsyncOn = false
 global lineT = 0                ## T-states into the current line
-global totalCycles = 0
 global lastPresent = 0          ## when the last picture was shown
 global pix = [0].repeat(PIC_W * PIC_H)      ## the picture being drawn: byte c of line l is pix[l * 32 + c + 1]
 global shown = [0].repeat(PIC_W * PIC_H)    ## the last whole picture
@@ -210,7 +209,7 @@ end
 const NMI_HANDLER = [0x08, 0x3C, 0xFA, 0x6D, 0x00, 0x28, 0x02, 0x08, 0xC9]
 const INT_HANDLER = [0x0D, 0xC2, 0x45, 0x00, 0xE1, 0x05, 0xC8, 0xCB, 0xD9, 0xED, 0x4F, 0xFB, 0xE9, 0xD1, 0xC8, 0x18, 0xF8]
 
-## The return address is pushed, and taken off again: it stays under the stack pointer. Returns whether it reads back as it was lastChange: the stack is in the RAM.
+## The return address is pushed, and taken off again: it stays under the stack pointer. Returns whether it reads back as it was written: only when the stack is in the RAM.
 func leaveReturn()
     var sp = regSP
     if sp < RAM_START + 2 or sp > 0x8000 then
@@ -257,15 +256,6 @@ func rowLineRun(limitT)
     regR = (rg[8] & 0x80) | ((rg[8] + 2) & 0x7F)
     regQ = 0
     return 71
-end
-
-func romHas(at, bytes)
-    for i = 1, #bytes do
-        if mem[at + i] <> bytes[i] then
-            return false
-        end
-    end
-    return true
 end
 
 ## Nothing is known of what the lines were made of, nor of when the memory changed: it was replaced as a whole, and the count of the pictures too.
@@ -346,8 +336,6 @@ func machineReset()
     fetchHook = videoFetch
     plainReads = true
     burstStop = trapTab
-    burstStopBelow = #trapTab
-    burstClock = setClock
     burstAlias = ramMirror == 0 and addrMask or ramMirror - 1
     cpuReset()
     clearKeys()
@@ -368,16 +356,11 @@ func machineReset()
     dispCol = 0
     passEnded = true
     waitLoopPc = -1
-    romHandlers = romHas(0x66, NMI_HANDLER) and romHas(0x38, INT_HANDLER)
-    if romHas(0x4CF, [0xCB, 0x46, 0x28, 0xFC]) then
+    romHandlers = holdsAt(mem, 0x66 + 1, NMI_HANDLER) and holdsAt(mem, 0x38 + 1, INT_HANDLER)
+    if holdsAt(mem, 0x4CF + 1, [0xCB, 0x46, 0x28, 0xFC]) then
         waitLoopPc = 0x4CF
     end
     trapTab[0x4CF + 1] = waitLoopPc >= 0
-end
-
-## The ports look at the clock (when a picture was shown, when the vertical sync ended), which the burst loop does not keep up to date between instructions.
-func setClock(t)
-    totalCycles = t
 end
 
 ## The maskable interrupt of the ZX81 is not a line of its own: the video chip pulls it low whenever the refresh address, which the processor puts on the
@@ -400,7 +383,7 @@ func runTogether(limitT)
         ## Nothing interrupts the processor before the line ends. The interrupt line is raised so that the burst stops as soon as an instruction allows the
         ## interrupts: whether R asks for one is seen again in `machineRun`. The line bounds it with the NMI generator off too: a program may turn it on in the middle.
         irqLine = true
-        t = z80Burst(math.min(limitT, LINE_T - lineT), totalCycles)
+        t = z80Burst(math.min(limitT, LINE_T - lineT))
     end
     return t
 end
@@ -461,10 +444,9 @@ end
 
 ## Whether `s` is what `machineState` gives for the RAM that is plugged in now.
 func machineStateValid(s)
-    return typeof(s) == "map" and cpuStateValid(s.cpu) and s.ramKb == ramKb and isBytes(s.ram, ramHi - RAM_START + 1) and isBytes(s.pix, PIC_W * PIC_H)
-        and isBytes(s.shown, PIC_W * PIC_H)
-        and isShaped(s, ["nmiOn", "vsyncOn", "passEnded"], {lineT: [0, 100000], total: [0, 1 << 60], lastPresent: [0, 1 << 60], frames: [0, 1 << 40], dispLine: [0, 100000],
-            dispCol: [0, 100000], shownLines: [0, PIC_H], leadPasses: [0, 7], syncEnd: [0, 1 << 60]}, {})
+    return isShaped(s, ["nmiOn", "vsyncOn", "passEnded"], {lineT: [0, 100000], total: [0, 1 << 60], lastPresent: [0, 1 << 60], frames: [0, 1 << 40], dispLine: [0, 100000],
+            dispCol: [0, 100000], shownLines: [0, PIC_H], leadPasses: [0, 7], syncEnd: [0, 1 << 60], ramKb: [ramKb, ramKb]}, {})
+        and cpuStateValid(s.cpu) and isBytes(s.ram, ramHi - RAM_START + 1) and isBytes(s.pix, PIC_W * PIC_H) and isBytes(s.shown, PIC_W * PIC_H)
 end
 
 ## Puts the machine back as `machineState` gave it (valid: `machineStateValid`), with the ROM it has. What the picture last showed is drawn again.
@@ -491,5 +473,4 @@ func machineRestore(s)
     changing = [true].repeat(PIC_H)
     curEnds = [0].repeat(PIC_H)
     shownEnds = [0].repeat(PIC_H)
-    clearKeys()
 end

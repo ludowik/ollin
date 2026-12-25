@@ -52,7 +52,7 @@ keyTable = KEY_AT
 
 ## Whether the Oric's CAPS lock is on: "CAPS" is written at the end of the first row of its screen.
 func capsOn()
-    return memHolds(TEXT_SCREEN + 36, [0x43, 0x41, 0x50, 0x53])
+    return holdsAt(mem, TEXT_SCREEN + 36 + 1, [0x43, 0x41, 0x50, 0x53])
 end
 
 ## Switches the CAPS lock, as the machine does for CTRL+T, once the characters already typed are through.

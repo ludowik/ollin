@@ -424,6 +424,10 @@ end
 
 ## A write at console cycle `cycle`: the chip first runs up to it, so the change starts at the right sample.
 func psgWriteAt(cycle, reg, v)
+    ## Many programs write all the registers again at every tick: the same value changes nothing, but for the shape, which restarts.
+    if psgRegs[reg + 1] == v and reg <> PSG_REG_ENV_SHAPE then
+        return
+    end
     psgRun(cycle)
     psgPut(reg, v)
 end

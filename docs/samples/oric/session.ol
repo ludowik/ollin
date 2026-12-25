@@ -148,6 +148,7 @@ end
 ## It is the machine with what the session does around it (the images, the text that is still to be typed), and where the tape was: the one in the drive is the one the program
 ## was started with.
 func sessionState()
+    keepDisk()
     return {machine: machineState(), booting: booting, runAfter: runAfter, frameClock: frameClock, runDelay: runDelay, frames: vidFrames,
             tapePos: tapePos, tapeLen: tapeBytes == nil and 0 or #tapeBytes, autoText: autoText, diskCount: diskCount}
 end
