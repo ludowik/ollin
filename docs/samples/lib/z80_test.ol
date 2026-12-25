@@ -537,7 +537,7 @@ func oneSignature(t, ix, sp)
     for at in [0x5FF, ix + 0x12, ix - 0x7B, sp, sp + 1, sp - 1, sp - 2] do
         cells.push(mem[(at & 0xFFFF) + 1])
     end
-    return "{t} {rg.join(",")} {rg2.join(",")} {xy.join(",")} {regSP} {regPC} {regWZ} {regQ} {regR} {iff1} {iff2} {haltedFlag} {eiDelay} {cells.join(",")}"
+    return "{t} {rg.join(",")} {rg2.join(",")} {xy.join(",")} {regSP} {regPC} {regWZ} {regQ} {regR} {iff1} {iff2} {haltedFlag} {eiDelay} {cells.join(",")} {ioStamps.join(",")}"
 end
 
 ## The stores of a log that are below `limit`: those must go through `write8`, whatever else is stored straight into the memory.
@@ -550,8 +550,10 @@ func checkOne(code, value, ix, sp, bound = 1, plainFrom = 0x10000)
     oneMachine(code, value, ix, sp)
     var t = 0
     while t < bound do
+        totalCycles = t
         t += step()
     end
+    totalCycles = 0
     var want = oneSignature(t, ix, sp)
     var stores = storesBelow(writeLog, plainFrom)
     oneMachine(code, value, ix, sp)
@@ -590,6 +592,44 @@ for bound = 1, 80 do
     end
 end
 checkOne([0x10, 0xFE, 0x18, 0xFE], 0xFE, 0x440, 0x700, 5000)
+
+## The loops in which a program waits for its interrupt, whatever is left of a turn when the time is over: a jump to itself, a byte read again until it is another, two of them, and
+## loops that look like these and are not (they count, or test what the load does not set).
+const WAITS = [
+    [0x18, 0xFE], [0x3A, 0xFF, 0x05, 0xB7, 0x28, 0xFA], [0x3A, 0xFF, 0x05, 0xA7, 0x20, 0xFA], [0x7E, 0xFE, 0x01, 0x20, 0xFB], [0x7E, 0xB8, 0x20, 0xFC], [0x7E, 0xE6, 0x01, 0x28, 0xFB],
+    [0x3A, 0xFF, 0x05, 0xB7, 0xC2, 0x00, 0x01, 0x3A, 0xFF, 0x05, 0xB7, 0x28, 0xF3], [0x3A, 0xFF, 0x05, 0xB7, 0xCA, 0x00, 0x01, 0x7E, 0xB7, 0x20, 0xF5], [0x7E, 0xB7, 0x20, 0x02, 0x7E, 0xA7, 0x28, 0xF8],
+    [0x7E, 0x2C, 0xB7, 0x28, 0xFB], [0x7E, 0xB7, 0x30, 0xFC], [0x7E, 0x00, 0x00, 0x28, 0xFB]
+]
+for code in WAITS do
+    for value in [0, 1, 2, 0xFF] do
+        for bound = 1, 90 do
+            checkOne(code, value, 0x440, 0x700, bound)
+        end
+        checkOne(code, value, 0x440, 0x700, 3000)
+    end
+end
+oneMachine([0x7E, 0xB7, 0x28, 0xFC], 0, 0x440, 0x700)
+burstStop = [false].repeat(0x400)
+burstStop[0x101] = true
+regPC = 0x101
+rg[8] = 0
+check("a loop that comes back to where the machine must act does not go past it", [z80Burst(3000), regPC].join(","), "16,256")
+burstStop = []
+
+## OUTI and OTIR: the last byte, the ones before, and a port that raises the interrupt, which ends the run.
+for op in [0xA3, 0xB3] do
+    for value in [0, 1, 2, 0x7F, 0x80, 0xFE, 0xFF] do
+        for bound in [1, 17, 100, 9000] do
+            checkOne([0xED, op, 0x18, 0xFC], value, 0x440, 0x700, bound)
+        end
+    end
+end
+var logPort = ioOut
+ioOut = func(port, v) nmiPending = true end
+oneMachine([0xED, 0xB3], 9, 0x440, 0x700)
+check("an OTIR whose port raises the interrupt stops after one byte", z80Burst(3000), 21)
+nmiPending = false
+ioOut = logPort
 writeLog = nil
 regPC = 0xFFFC
 check("an instruction of four bytes that ends with the memory is run", z80Burst(1) > 0, true)

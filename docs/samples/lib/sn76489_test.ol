@@ -150,13 +150,39 @@ check("and does it again", snLfsr, 0x4000)
 ## Periodic noise goes round its 15 bits: after 15 rises the shift register is where it began.
 snReset()
 snPut(0xE0)
-snRender(15 * 32 / 4 + 1)
+snRender(15 * 32 // 4 + 1)
 check("periodic noise repeats after 15 shifts", snLfsr, 0x4000)
+
+## A channel that nobody hears goes on all the same: after any time its counters, its outputs and the shift register are what they would be if it were heard.
+func stateAfter(periods, noise, volumes, lengths)
+    snReset()
+    snPut(0xE0 | noise)
+    var made = 0
+    for i, n in lengths do
+        for channel, period in periods do
+            setTone(channel - 1, period * i)
+        end
+        for channel, v in volumes do
+            setVolume(channel - 1, v)
+        end
+        made += #run(n)
+    end
+    return "{snCount.join(",")} {snBit.join(",")} {snNoiseCount} {snNoiseBit} {snLfsr} {made}"
+end
+
+for periods in [[2, 3, 5], [40, 7, 255], [0, 0, 1]] do
+    for noise = 0, 7 do
+        var heard = stateAfter(periods, noise, [0, 0, 0, 0], [1, 2, 37, 400])
+        for volumes in [[15, 0, 0, 0], [0, 15, 15, 0], [0, 0, 0, 15], [15, 15, 15, 15]] do
+            check("tones {periods}, noise {noise}, volumes {volumes}: silent or not, the same state", stateAfter(periods, noise, volumes, [1, 2, 37, 400]), heard)
+        end
+    end
+end
 
 ## White noise visits many states: after 15 shifts it is not back.
 snReset()
 snPut(0xE4)
-snRender(15 * 32 / 4 + 1)
+snRender(15 * 32 // 4 + 1)
 check("white noise does not repeat after 15", snLfsr <> 0x4000, true)
 
 ## ── What comes out ───────────────────────────────────────────────────────────────────────────────────────────────────────────────

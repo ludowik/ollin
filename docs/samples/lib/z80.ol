@@ -1397,6 +1397,67 @@ func z80Together(bound)
     return z80Burst(bound)
 end
 
+## A program that waits for its interrupt without HALT reads a byte of memory until it changes: a loop of loads into A, tests of A and jumps out of it that are not taken.
+## Nothing changes around the processor during a burst, so the turn that begins at `pc` and would come back to the jump at `last` is the same for ever. Returns its T-states and
+## its opcode fetches, or 0 when the loop does anything else, or when the byte lets it out. A turn begins with a load of A, so it owes nothing to the one before: the
+## burst leaves one turn to be run for good, which sets the flags.
+func z80PollTurn(pc, last)
+    var ram = mem
+    var a = 0
+    var z = false
+    var t = 0
+    var n = 0
+    while pc <= last do
+        var op = ram[pc + 1]
+        n += 1
+        switch op
+        case 0x3A
+            a = ram[(ram[pc + 2] | (ram[pc + 3] << 8)) + 1]
+            pc += 3
+            t += 13
+        case 0x7E
+            a = ram[((rg[5] << 8) | rg[6]) + 1]
+            pc += 1
+            t += 7
+        case 0xB7, 0xA7
+            z = a == 0
+            pc += 1
+            t += 4
+        case 0xB8
+            z = a == rg[1]
+            pc += 1
+            t += 4
+        case 0xFE
+            z = a == ram[pc + 2]
+            pc += 2
+            t += 7
+        case 0xE6
+            a = a & ram[pc + 2]
+            z = a == 0
+            pc += 2
+            t += 7
+        case 0x20, 0x28
+            if z == (op == 0x28) then
+                if pc == last then
+                    return t + 12, n
+                end
+                return 0, 0
+            end
+            pc += 2
+            t += 7
+        case 0xC2, 0xCA
+            if z == (op == 0xCA) then
+                return 0, 0
+            end
+            pc += 3
+            t += 10
+        else
+            return 0, 0
+        end
+    end
+    return 0, 0
+end
+
 func z80Burst(bound)
     var base = totalCycles
     if not plainReads then
@@ -1585,6 +1646,12 @@ func z80Burst(bound)
             wz = pc
             q = 0
             t = 12
+            if d == -2 then
+                ## A jump to itself waits for an interrupt: it goes round in one go.
+                var k = (bound - acc - 1) // 12
+                rc += k
+                t += 12 * k
+            end
         case 0x20, 0x28, 0x30, 0x38
             var cc = (op >> 3) - 3
             var d = ram[pc + 2]
@@ -1597,6 +1664,19 @@ func z80Burst(bound)
                 pc = (pc + d) & m16
                 wz = pc
                 t = 12
+                if d < -3 and d > -20 and pc >= stopBelow then
+                    var first = ram[pc + 1]
+                    if first == 0x3A or first == 0x7E then
+                        var turn, fetches = z80PollTurn(pc, pc - d - 2)
+                        if turn > 0 then
+                            var k = (bound - acc - t) // turn - 1
+                            if k > 0 then
+                                rc += k * fetches
+                                t += k * turn
+                            end
+                        end
+                    end
+                end
             end
             q = 0
         case 0x22
@@ -1919,6 +1999,43 @@ func z80Burst(bound)
                 xs[7] = f
                 q = f
                 rc += 2 * k - 1
+            elseif ed == 0xA3 or ed == 0xB3 then
+                ## OUTI and OTIR, with which a program fills the memory of a video chip
+                var hl = (xs[5] << 8) | xs[6]
+                var v = ram[hl + 1]
+                var b = (xs[1] - 1) & m8
+                var port = (b << 8) | xs[2]
+                hl = (hl + 1) & m16
+                xs[1] = b
+                xs[5] = hl >> 8
+                xs[6] = hl & m8
+                if ioOut <> nil then
+                    totalCycles = base + acc
+                    ioOut(port, v)
+                    if nmiPending then
+                        bound = 0
+                    end
+                end
+                var k = v + (hl & m8)
+                q = (SZ53[b + 1] & ~FP) | PARITY[((k & 7) ~ b) + 1]
+                if v >= h80 then
+                    q = q | FN
+                end
+                if k > m8 then
+                    q = q | FH | FC
+                end
+                rc += 1
+                if ed == 0xB3 and b <> 0 then
+                    regPC = pc
+                    wz = (pc + 1) & m16
+                    q = blockRepeatFlags(q, v, k)
+                    t = 21
+                else
+                    wz = (port + 1) & m16
+                    pc += 2
+                    t = 16
+                end
+                xs[7] = q
             else
                 slow = true
             end

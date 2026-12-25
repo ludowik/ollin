@@ -60,8 +60,9 @@ writes `roms/bios.rom`, the files of `games/` and `library.ol`. `games/README.md
 
 ## Speed
 
-On a native build the console runs at about 27 million T-states a second in Zaxxon's gameplay (7.6 times the real console), measured with `cpuTime` on 600 frames. In a browser (Chromium, WebAssembly, software rendering, in the
-container the tests run in) the speed meter reads a margin of about 1.9: the emulation alone could run nearly twice as fast as it must. The speed indicator over the picture appears when it falls behind.
+On a native build the machine runs at about 60 million T-states a second in Zaxxon (17 times the real console), without the drawing. In a browser (Chromium, WebAssembly, software rendering, in the
+container the tests run in) the speed meter reads a margin of about 3: the emulation alone could run three times as fast as it must. The loops in which a game waits for the end of the picture are gone through at once
+(`z80PollTurn` in `../lib/z80.ol`), so a game that waits a lot costs the least. The speed indicator over the picture appears when it falls behind.
 
 ## A snapshot at any moment
 

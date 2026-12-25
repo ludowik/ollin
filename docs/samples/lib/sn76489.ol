@@ -118,6 +118,35 @@ func snSetTone(n, value)
     end
 end
 
+## A counter that goes down from `period`, `ticks` ticks later: what is left of it and how many times it came to zero.
+func snSkip(count, period, ticks)
+    if ticks < count then
+        return count - ticks, 0
+    end
+    var over = ticks - math.max(count, 1)
+    return period - over % period, 1 + over // period
+end
+
+func snSkipTone(count, bit, period, ticks)
+    var left, turns = snSkip(count, period, ticks)
+    return left, bit ~ (turns & 1)
+end
+
+func snSkipNoise(count, bit, lfsr, period, white, ticks)
+    var left, turns = snSkip(count, period, ticks)
+    var rises = (turns + 1 - bit) // 2
+    if white then
+        for i = 1, rises do
+            lfsr = (lfsr >> 1) | (((lfsr ~ (lfsr >> 1)) & 1) << 14)
+        end
+    else
+        for i = 1, rises do
+            lfsr = (lfsr >> 1) | ((lfsr & 1) << 14)
+        end
+    end
+    return left, bit ~ (turns & 1), lfsr
+end
+
 ## Runs `n` output samples with the registers as they are, and appends them to snOut. The state is taken into locals and given back at the end: this loop is the hot
 ## code of the chip. A sample with no event in it (no counter reaches zero) costs one comparison per counter and adds the same level four times; one with an event is
 ## run tick by tick.
@@ -142,6 +171,35 @@ func snRender(n)
     var white = (snNoise & 4) <> 0
     var np = snNoisePeriod()
     var out = snOut
+    ## A silent tone is moved on in one go: its flips would make an event in samples where nothing is heard.
+    var after0, after1, after2 = nil, nil, nil
+    var ticks = 4 * n
+    if l0 == 0 and r0 > 1 then
+        after0, b0 = snSkipTone(c0, b0, r0, ticks)
+        c0 = SN_FAR
+    end
+    if l1 == 0 and r1 > 1 then
+        after1, b1 = snSkipTone(c1, b1, r1, ticks)
+        c1 = SN_FAR
+    end
+    if l2 == 0 and r2 > 1 then
+        after2, b2 = snSkipTone(c2, b2, r2, ticks)
+        c2 = SN_FAR
+    end
+    var afterN = nil
+    if l3 == 0 then
+        afterN, nb, lfsr = snSkipNoise(nc, nb, lfsr, np, white, ticks)
+        nc = SN_FAR
+    end
+    if l0 + l1 + l2 + l3 == 0 then
+        for s = 1, n do
+            out.push(0.0)
+        end
+        c0 -= ticks
+        c1 -= ticks
+        c2 -= ticks
+        n = 0
+    end
     for s = 1, n do
         var amp = 0.0
         if c0 > 4 and c1 > 4 and c2 > 4 and nc > 4 then
@@ -198,9 +256,9 @@ func snRender(n)
         end
         out.push(amp)
     end
-    snCount = [c0, c1, c2]
+    snCount = [after0 or c0, after1 or c1, after2 or c2]
     snBit = [b0, b1, b2]
-    snNoiseCount = nc
+    snNoiseCount = afterN or nc
     snNoiseBit = nb
     snLfsr = lfsr
 end
