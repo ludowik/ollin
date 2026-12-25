@@ -1,8 +1,9 @@
 ## The Game Boy as a whole (gameboy/machine.ol): the timers to the T-state, the transfer into sprite memory, the joypad, the serial port, and small programs that run on the
 ## processor with the video chip's interrupts, from a frame to a snapshot. The chips are read through the bus, at times set by hand.
 
-import "machine.ol"
+import "session.ol"
 import "roms_testlib.ol"
+import "../lib/quicksave_testlib.ol"
 
 ## The cartridge of the program: the interrupt handler of the vertical blank counts in FF80, and the main loop waits for it with HALT.
 func counterRom()
@@ -233,6 +234,13 @@ write8(0xFF00, 0x10)
 machineButtons(PAD_UP)
 check("a key of the group not selected raises nothing", regIF & 16, 0)
 
+machineButtons(PAD_LEFT | PAD_RIGHT | PAD_A)
+check("opposite directions held together are none", padHeld, PAD_A)
+machineButtons(PAD_UP | PAD_DOWN | PAD_LEFT)
+check("up and down too, and the third goes on", padHeld, PAD_LEFT)
+machineButtons(PAD_UP | PAD_RIGHT)
+check("a diagonal is held", padHeld, PAD_UP | PAD_RIGHT)
+
 ## ── The serial port ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 fresh()
@@ -388,60 +396,36 @@ check("a snapshot asked for anywhere is steady", snap.ppu.mode <> 3, true)
 check("and valid", machineStateValid(snap), true)
 
 ## What is not a snapshot is refused.
-var bad = machineState()
-bad.cpu.pc = 70000
-check("a program counter out of range is refused", machineStateValid(bad), false)
-bad = machineState()
-bad.wram = [0, 1]
-check("a work RAM of the wrong size is refused", machineStateValid(bad), false)
-bad = machineState()
-bad.ppu.mode = 3
-check("a chip in the middle of a line is refused", machineStateValid(bad), false)
-bad = machineState()
-bad.tac = 9
-check("a timer control out of range is refused", machineStateValid(bad), false)
+checkSpoiled("a program counter out of range is refused", func(s) s.cpu.pc = 70000 end)
+checkSpoiled("a work RAM of the wrong size is refused", func(s) s.wram = [0, 1] end)
+checkSpoiled("a chip in the middle of a line is refused", func(s) s.ppu.mode = 3 end)
+checkSpoiled("a timer control out of range is refused", func(s) s.tac = 9 end)
 check("nothing is refused for a field that is not there", machineStateValid({}), false)
 check("and a number is not a state", machineStateValid(5), false)
 
 ## A state whose times do not agree with its clock would make the first sync replay what never happened, or keep the processor off the memory for ever: it is refused.
 machineReset(counterRom())
 machineFrame()
-var base = machineState()
-bad = machineState()
-bad.clock = 1 << 40
-check("a clock far from the chips' times is refused", machineStateValid(bad), false)
-bad = machineState()
-bad.tac = 5
-bad.timerT = 5
-check("a timer far behind its clock is refused", machineStateValid(bad), false)
-bad = machineState()
-bad.dmaUntil = NEVER
-check("a transfer that never ends is refused", machineStateValid(bad), false)
-bad = machineState()
-bad.pending = bad.clock + 100
-check("a reload that is not about to happen is refused", machineStateValid(bad), false)
-bad = machineState()
-bad.serialEnd = bad.clock + 100000
-check("a serial transfer longer than a transfer is refused", machineStateValid(bad), false)
-bad = machineState()
-bad.ppu.lineT = bad.ppu.lineT + 0.5
-check("a time that is not whole is refused", machineStateValid(bad), false)
-bad = machineState()
-bad.ppu.line = 150
-bad.ppu.phase = 2
-bad.ppu.mode = 2
-check("a sprite scan in the vertical blank is refused", machineStateValid(bad), false)
-bad = machineState()
-bad.ppu.phase = 3
-bad.ppu.mode = 0
-check("a pending end of mode 3 outside mode 3 is refused", machineStateValid(bad), false)
-bad = machineState()
-bad.text = "x"
-for i = 1, 13 do
-    bad.text = bad.text + bad.text
-end
-check("a long text of the serial port is refused", machineStateValid(bad), false)
-check("the state itself is valid", machineStateValid(base), true)
+checkSpoiled("a clock far from the chips' times is refused", func(s) s.clock = 1 << 40 end)
+checkSpoiled("a timer far behind its clock is refused", func(s)
+    s.tac = 5
+    s.timerT = 5
+end)
+checkSpoiled("a transfer that never ends is refused", func(s) s.dmaUntil = NEVER end)
+checkSpoiled("a reload that is not about to happen is refused", func(s) s.pending = s.clock + 100 end)
+checkSpoiled("a serial transfer longer than a transfer is refused", func(s) s.serialEnd = s.clock + 100000 end)
+checkSpoiled("a time that is not whole is refused", func(s) s.ppu.lineT = s.ppu.lineT + 0.5 end)
+checkSpoiled("a sprite scan in the vertical blank is refused", func(s)
+    s.ppu.line = 150
+    s.ppu.phase = 2
+    s.ppu.mode = 2
+end)
+checkSpoiled("a pending end of mode 3 outside mode 3 is refused", func(s)
+    s.ppu.phase = 3
+    s.ppu.mode = 0
+end)
+checkSpoiled("a long text of the serial port is refused", func(s) s.text = "x".repeat(8192) end)
+check("the state itself is valid", machineStateValid(machineState()), true)
 
 ## A game of an MBC3 cartridge that writes any value to the banking registers is still a snapshot.
 var mbc3 = blankRom()
@@ -471,3 +455,12 @@ check("with the screen off nothing is shown, and the time still goes by", (func(
     var r = machineRunShowing(2 * FRAME_T, noteFrame)
     return #shownAt == 0 and r >= 2 * FRAME_T
 end)(), true)
+
+## A snapshot taken with the screen off shows no picture, whatever was on the screen when it is gone back to.
+machineReset(blankRom())
+write8(0xFF40, 0x00)
+var dark = machineState()
+machineReset(blankRom())
+lcd[100] = 3
+machineRestore(dark)
+check("the picture of a screen that is off is blank", lcd[100], 0)

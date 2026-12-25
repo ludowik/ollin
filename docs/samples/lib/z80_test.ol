@@ -10,24 +10,12 @@
 import "z80_testlib.ol"
 import "z80.ol"
 
-import "../lib/emu_testlib.ol"
+import "cases_testlib.ol"
+import "emu_testlib.ol"
 
 ## ── The cases ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-var data = file.read("z80_cases.bin")
-var pos = 1
-
-func u8()
-    var v = data[pos]
-    pos += 1
-    return v
-end
-
-func u16()
-    var v = data[pos] | (data[pos + 1] << 8)
-    pos += 2
-    return v
-end
+openCases("z80_cases.bin")
 
 func readState()
     var s = {}
@@ -58,15 +46,6 @@ func readState()
     return s
 end
 
-func readRam()
-    var list = []
-    for k = 1, u8() do
-        var a = u16()
-        list.push([a, u8()])
-    end
-    return list
-end
-
 busMapFlat()
 var portsIn = []
 var portsOut = []
@@ -81,7 +60,7 @@ ioOut = func(port, v)
 end
 
 var cases = 0
-while pos <= #data do
+while moreCases() do
     var ini = readState()
     var ram0 = readRam()
     var fin = readState()

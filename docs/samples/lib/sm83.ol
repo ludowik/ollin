@@ -627,7 +627,6 @@ end
 ## made by that very push changes which interrupt is taken (or none: the jump then goes to 0000).
 func takeInterrupt()
     ime = 0
-    haltBug = false
     cpuT += 8
     regSP = (regSP - 1) & 0xFFFF
     wrm(regSP, regPC >> 8)
@@ -673,9 +672,6 @@ func unusualStep()
             return cpuT
         end
     elseif haltedFlag then
-        if eiApply == 1 then
-            ime = 1
-        end
         return 4
     end
     cpuT += 4

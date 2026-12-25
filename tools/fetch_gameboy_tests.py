@@ -6,7 +6,7 @@
 Run BY HAND, not by the build: its results are committed, and it needs the network.
 
 Sources, all from raw.githubusercontent.com or the release page of the project, and none of them run here (they are only written as bytes). Credits: docs/THIRD_PARTY.md.
-  - Blargg's CPU tests, from retrio/gb-test-roms: `cpu_instrs` (the eleven tests one by one, and the file that runs them all), `instr_timing`, `mem_timing`, and the twelve tests of the sound chip (`dmg_sound`).
+  - Blargg's CPU tests, from retrio/gb-test-roms: `cpu_instrs` (the eleven tests one by one), `instr_timing`, `mem_timing`, and the twelve tests of the sound chip (`dmg_sound`).
   - dmg-acid2, release v1.0: the picture a correct chip draws is `dmg-acid2.bin`, made from the project's img/reference-dmg.png.
   - the Mealybug Tearoom tests: the ROMs of the project's zip that have a picture for the DMG (expected/DMG-blob/<name>.png, the one a DMG draws; a ROM
     without one is left out), each with its picture.
@@ -135,7 +135,6 @@ def picture(data):
 def main():
     for name in INDIVIDUAL:
         rom("cpu-instrs-" + slug(name) + ".gb", fetch(BLARGG + "cpu_instrs/individual/" + name + ".gb"))
-    rom("cpu-instrs.gb", fetch(BLARGG + "cpu_instrs/cpu_instrs.gb"))
     rom("instr-timing.gb", fetch(BLARGG + "instr_timing/instr_timing.gb"))
     rom("mem-timing.gb", fetch(BLARGG + "mem_timing/mem_timing.gb"))
     for name in DMG_SOUND:

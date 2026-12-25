@@ -80,20 +80,15 @@ func padSync()
     end
 end
 
-## The directions of `stickDirs` (bit 0 up, 1 right, 2 down, 3 left) in the console's bits.
+## The four arms of the cross, in the order of the bits of `stickDirs`: the direction the arm points to (as a unit step) and the console's bit for it.
+const ARMS = [[0, -1, PAD_UP], [1, 0, PAD_RIGHT], [0, 1, PAD_DOWN], [-1, 0, PAD_LEFT]]
+
 func stickToMask(dirs)
     var mask = 0
-    if (dirs & 1) <> 0 then
-        mask = mask | PAD_UP
-    end
-    if (dirs & 2) <> 0 then
-        mask = mask | PAD_RIGHT
-    end
-    if (dirs & 4) <> 0 then
-        mask = mask | PAD_DOWN
-    end
-    if (dirs & 8) <> 0 then
-        mask = mask | PAD_LEFT
+    for i, arm in ARMS do
+        if (dirs & (1 << (i - 1))) <> 0 then
+            mask = mask | arm[3]
+        end
     end
     return mask
 end
@@ -155,9 +150,6 @@ func padRelease(id)
 end
 
 ## ── The drawing ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-
-## The four arms of the cross: the direction the arm points to (as a unit step) and the console's bit for it.
-const ARMS = [[0, -1, PAD_UP], [1, 0, PAD_RIGHT], [0, 1, PAD_DOWN], [-1, 0, PAD_LEFT]]
 
 ## The direction pad as a cross of four arms around a square, each with an arrow, the arms that are held lit. `c` is the disc a thumb may go down on.
 func drawDpad(c, mask)

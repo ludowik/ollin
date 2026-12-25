@@ -88,22 +88,16 @@ func dmaStart(v, t)
 end
 
 func busReset()
-    for i = 1, 0x2000 do
-        wram[i] = 0
-    end
-    for i = 1, 0x7F do
-        hram[i] = 0
-    end
+    wram.overwrite(1, [0].repeat(0x2000))
+    hram.overwrite(1, [0].repeat(0x7F))
     dmaFrom = 0
     dmaUntil = 0
     clockT = 0
-    regIE = 0
 end
 
 ## While a transfer into sprite memory runs, the processor cannot reach the memory on the bus that carries it (it reads 0xFF, where the real one reads the byte being transferred, and its
 ## writes are lost): the ROM, the RAM of the cartridge and the work RAM for a transfer from any of those, the video RAM for a transfer from it; the sprite memory itself is closed to every transfer. The registers, the high RAM and IE stay open.
 func read8(a)
-    a = a & 0xFFFF
     if a < 0x8000 then
         if dmaUntil <> 0 and dmaBlocksExternal() then
             return 0xFF
@@ -154,7 +148,6 @@ end
 
 func write8(a, v)
     waitPC = -1
-    a = a & 0xFFFF
     if a >= 0xFF80 then
         if a == 0xFFFF then
             regIE = v

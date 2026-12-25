@@ -19,7 +19,7 @@ const BOOT_MAX_DT = 0.05        ## the boot picture's clock does not jump by mor
 const HOST_KEYS = [["right", PAD_RIGHT], ["left", PAD_LEFT], ["up", PAD_UP], ["down", PAD_DOWN], ["c", PAD_A], ["x", PAD_B], ["backspace", PAD_SELECT], ["return", PAD_START]]
 
 ## The keys the player holds: those of the buttons, and the one of fast forward.
-const HOST_KEY_NAMES = ["right", "left", "up", "down", "c", "x", "backspace", "return", "f"]
+const HOST_KEY_NAMES = HOST_KEYS.map(func(k) return k[1] end).concat(["f"])
 
 global fast = false             ## fast forward is on: a finger on its button or its key held
 
@@ -32,7 +32,6 @@ func startProgram(i)
     startGuarded(entryKey(entries[i]), func()
         powerOn(file.read(entries[i][2]), entryKey(entries[i]))
         padReset()
-        machineButtons(0)
         paused = false
         skipBoot()
         if bootWanted() then
@@ -48,17 +47,13 @@ func restart()
     showNotice("started over")
 end
 
-func togglePause()
-    paused = not paused
-end
-
 ## The buttons of the screen that are not the console's: the shell's (menu, snapshots) and the program's own.
 func programButton(name)
     if shellButton(name) or not firstThisFrame(name) then
         return
     end
     if name == "PAUSE" then
-        togglePause()
+        paused = not paused
     elseif name == "RESET" then
         restart()
     end
@@ -95,7 +90,7 @@ func setup()
     choice = 1
     chooseTitle("Tetris")
     vidImage = image.create(PIC_W, PIC_H)
-    renderBlank()
+    renderLcd()
     audioOut = sound.stream(APU_RATE)
     audioOut.start()
     afterRun = func()
@@ -112,33 +107,24 @@ func ignoreHeldKeys()
     holdOffKeys(HOST_KEY_NAMES)
 end
 
-## The boot picture ends (or never began) and the game begins, with the keys that are down not yet its own.
+## The boot picture ends (or never began) and the game begins, with the keys that are down not yet its own, nor the tap: the engine gives a finger twice in an image, as the mouse and as
+## a touch (`menuTap`).
 func skipBoot()
     bootSkip()
+    changedAt = elapsedTime
     ignoreHeldKeys()
 end
 
-## Once a frame: the buttons are what the host's keys and the fingers hold together, and fast forward is on while its button or its key is down. Opposite directions cannot be held
-## on the console, and the game does not get them.
+## Once a frame: the buttons are what the host's keys and the fingers hold together, and fast forward is on while its button or its key is down.
 func buttonsTick()
     fast = touchFast or hostKeyHeld("f")
-    var mask = touchMask | hostMask(HOST_KEYS)
-    if (mask & (PAD_LEFT | PAD_RIGHT)) == (PAD_LEFT | PAD_RIGHT) then
-        mask = mask & ~(PAD_LEFT | PAD_RIGHT)
-    end
-    if (mask & (PAD_UP | PAD_DOWN)) == (PAD_UP | PAD_DOWN) then
-        mask = mask & ~(PAD_UP | PAD_DOWN)
-    end
-    machineButtons(mask)
+    machineButtons(touchMask | hostMask(HOST_KEYS))
 end
 
 func update()
-    if not playing() then
+    if not playing() or paused then
         flushRam()
         speedReset()
-        return
-    end
-    if paused then
         return
     end
     if bootShowing() then
@@ -184,21 +170,12 @@ func press(id, x, y)
     if menuTap(x, y) then
         return
     end
-    if bootShowing() then
-        var hit = nil
-        if touchSeen then
-            hit = padHit(x, y)
-        end
-        if hit <> nil and hit[1] == "strip" and STRIP_MASK[hit[2]] == nil then
-            programButton(hit[2])
-        else
-            skipBoot()
-        end
-        return
-    end
     var button = padPress(id, x, y)
     if button <> nil then
         programButton(button)
+    elseif bootShowing() then
+        padRelease(id)
+        skipBoot()
     end
 end
 

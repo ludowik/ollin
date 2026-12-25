@@ -8,6 +8,11 @@ func inRect(x, y, r)
     return x >= r.x and x <= r.x + r.w and y >= r.y and y <= r.y + r.h
 end
 
+## Whether two rectangles have a part in common; side by side they have none.
+func overlap(a, b)
+    return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h
+end
+
 ## How far the parts of the screen that the device may cut off (a notch, rounded corners, the home bar) reach into the area, which the host measures.
 ## A program draws over the whole area and keeps what must be touched out of these margins. Zero where the host says nothing (a desktop, a test).
 func safeLeft()

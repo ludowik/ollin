@@ -160,8 +160,14 @@ func padChanged(before)
     end
 end
 
-## The keys held now (see the PAD_ bits).
+## The keys held now (see the PAD_ bits). Opposite directions cannot be held on the console, and the game does not get them.
 func machineButtons(mask)
+    if (mask & (PAD_LEFT | PAD_RIGHT)) == (PAD_LEFT | PAD_RIGHT) then
+        mask = mask & ~(PAD_LEFT | PAD_RIGHT)
+    end
+    if (mask & (PAD_UP | PAD_DOWN)) == (PAD_UP | PAD_DOWN) then
+        mask = mask & ~(PAD_UP | PAD_DOWN)
+    end
     var before = padNibble()
     padHeld = mask & 0xFF
     padChanged(before)
@@ -304,7 +310,6 @@ func machineReset(bytes)
     cpuReset()
     ppuReset(0)
     regIF = 0x01
-    regIE = 0
     apuReset()
     apuBoot()
     padSelect = 0

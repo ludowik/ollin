@@ -253,6 +253,11 @@ saved = cartSaved()
 fakeNow = 5600.0
 cartRestoreSaved(saved)
 check("a kept clock goes on while the console is off", rtcSeconds(), 700)
+check("and there is nothing new to keep", cartRamDirty, false)
+cartWrite(0x0000, 0x0A)
+cartWrite(0x4000, 0x08)
+cartWriteRam(0xA000, 30)
+check("a game that sets the clock has something to keep, though it writes no RAM", cartRamDirty, true)
 
 ## ── What is refused ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 

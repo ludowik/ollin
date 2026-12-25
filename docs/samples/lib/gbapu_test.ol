@@ -36,13 +36,7 @@ func measure()
         sum += v
     end
     var mean = sum / #samples
-    var rises = 0
-    for i = 2, #samples do
-        if samples[i - 1] < mean and samples[i] >= mean then
-            rises += 1
-        end
-    end
-    return mean, rises, samples
+    return mean, risings(samples, mean), samples
 end
 
 ## ── The registers ──────────────────────────────────────────────────────────────────────────────────────────────────────────────

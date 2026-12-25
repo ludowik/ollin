@@ -52,15 +52,13 @@ global lycFlag = false
 global statLine = false         ## the combined STAT signal: a request is made when it rises
 global winLine = 0              ## the next line of the window to be drawn
 global wyHit = false            ## WY has been met in this frame
-global winShown = false         ## the window was drawn on this line
 
 ## The line being drawn.
 global m3End = 0                ## dots from the start of the line to the end of mode 3
 global emitBase = 0             ## the time at which pixel 0 is drawn, before the stalls
 global rX = 0                   ## the next pixel to draw
 global rFine = 0                ## SCX & 7 at the start of the line: pixels thrown away from the first tile
-global bgBlock = 0              ## the next background tile of the line
-global winBlock = 0
+global bgBlock = 0              ## the next tile of the line: of the background or, once it has begun, of the window
 global winOn = false            ## the window has started on this line
 global winPending = false      ## it will start at pixel `winX`
 global winX = 0
@@ -70,7 +68,6 @@ global curX0 = 0                ## the screen x of its first pixel
 global curEnd = 0
 global nxtRow = 0
 global nxtX0 = 0
-global nxtEnd = 0
 global nxtReady = false
 global nextFetchX = 0
 global sprLine = [0].repeat(LCD_W)    ## the sprites of the line, a pixel each: colour 1-3 | palette 4 | behind the background 8
@@ -144,7 +141,6 @@ func ppuPowerOn()
     ppuOn = false
     mode = 0
     firstLine = false
-    winShown = false
     vramLocked = false
     oamLocked = false
     frames = 0
@@ -174,7 +170,6 @@ func turnOff()
     oamLocked = false
     lycFlag = false
     statLine = false
-    winShown = false
     clearSprites()
     sprList = []
     clearLcd()
@@ -237,16 +232,12 @@ func lineStart()
     end
     if ppuLine >= LCD_H then
         mode = 1
-        oamLocked = false
-        vramLocked = false
         if ppuLine == LCD_H then
             regIF = regIF | 1
             frames += 1
         end
     elseif firstLine then
         mode = 0
-        oamLocked = false
-        vramLocked = false
     else
         mode = 2
         oamLocked = true
@@ -256,10 +247,7 @@ end
 
 ## On line 153 LY reads 0 from the 4th dot, but the comparison with LYC still sees 153: LYC = 0 matches from line 0 on, and only once.
 func lycMatches()
-    if ppuLine == 153 then
-        return lyc == 153
-    end
-    return lyReg == lyc
+    return ppuLine == lyc
 end
 
 func lycCheck()
@@ -363,7 +351,6 @@ func planStalls()
     if winPending then
         windowAt = winX
     end
-    var placedWindow = false
     for k = 1, #sprList do
         var sx = sprList[k][1]
         if sx < 168 then
@@ -371,10 +358,10 @@ func planStalls()
             if x < 0 then
                 x = 0
             end
-            if windowAt >= 0 and not placedWindow and windowAt <= x then
+            if windowAt >= 0 and windowAt <= x then
                 penX.push(windowAt)
                 penDots.push(6)
-                placedWindow = true
+                windowAt = -1
             end
             var tileKey = (sx + rFine) >> 3
             var pen = 6
@@ -386,7 +373,7 @@ func planStalls()
             penDots.push(pen)
         end
     end
-    if windowAt >= 0 and not placedWindow then
+    if windowAt >= 0 then
         penX.push(windowAt)
         penDots.push(6)
     end
@@ -399,7 +386,6 @@ func mode3Begin()
     rFine = scx & 7
     rX = 0
     bgBlock = 0
-    winBlock = 0
     winOn = false
     winPending = false
     if (lcdc & 0x21) == 0x21 and wyHit and wx <= 166 then
@@ -429,9 +415,8 @@ func mode3End()
     mode = 0
     oamLocked = false
     vramLocked = false
-    if winShown then
+    if winOn then
         winLine += 1
-        winShown = false
     end
     clearSprites()
     updateStat()
@@ -479,13 +464,10 @@ func ppuAdvance(t)
     while true do
         var evT = lineT + phaseDot()
         if evT > t then
-            if mode == 3 and phase == 3 then
+            if phase == 3 then
                 renderTo(t)
             end
             return
-        end
-        if mode == 3 and phase == 3 then
-            renderTo(evT)
         end
         runEvent()
     end
@@ -517,19 +499,17 @@ func fetchBlock()
     if winOn then
         mapBase = (lcdc & 0x40) <> 0 and 0x1C00 or 0x1800
         y = winLine
-        col = winBlock & 31
-        x0 = winX - winSkip + winBlock * 8
-        winBlock += 1
+        col = bgBlock & 31
+        x0 = winX - winSkip + bgBlock * 8
     else
         mapBase = (lcdc & 8) <> 0 and 0x1C00 or 0x1800
         y = (ppuLine + scy) & 255
         col = ((scx >> 3) + bgBlock) & 31
         x0 = bgBlock * 8 - rFine
-        bgBlock += 1
     end
+    bgBlock += 1
     nxtRow = tileRow(mapBase, col, y >> 3, y & 7)
     nxtX0 = x0
-    nxtEnd = x0 + 8
     nxtReady = true
 end
 
@@ -537,7 +517,7 @@ end
 func takeNextTile()
     curRow = nxtRow
     curX0 = nxtX0
-    curEnd = nxtEnd
+    curEnd = nxtX0 + 8
     nxtReady = false
     nextFetchX = curEnd - FETCH_LEAD
 end
@@ -552,8 +532,7 @@ end
 func startWindow()
     winOn = true
     winPending = false
-    winShown = true
-    winBlock = 0
+    bgBlock = 0
     fetchFirst()
 end
 
@@ -618,16 +597,14 @@ func emitTiles(x, base, limit)
     var mapBase = 0
     var y = 0
     var colBase = 0
-    var blk = 0
+    var blk = bgBlock
     if winOn then
         mapBase = (lcdc & 0x40) <> 0 and 0x1C00 or 0x1800
         y = winLine
-        blk = winBlock
     else
         mapBase = (lcdc & 8) <> 0 and 0x1C00 or 0x1800
         y = (ppuLine + scy) & 255
         colBase = scx >> 3
-        blk = bgBlock
     end
     var mapRow = mapBase + (y >> 3) * 32 + 1
     var pixel = (y & 7) * 2 + 1
@@ -653,13 +630,8 @@ func emitTiles(x, base, limit)
     nextFetchX = x - FETCH_LEAD
     nxtRow = row
     nxtX0 = x
-    nxtEnd = x + 8
     nxtReady = true
-    if winOn then
-        winBlock = blk
-    else
-        bgBlock = blk
-    end
+    bgBlock = blk
     return x
 end
 
@@ -680,7 +652,7 @@ func emit(limit)
             end
             curRow = nxtRow
             curX0 = nxtX0
-            curEnd = nxtEnd
+            curEnd = nxtX0 + 8
             nxtReady = false
             nextFetchX = curEnd - FETCH_LEAD
         end
@@ -691,7 +663,7 @@ func emit(limit)
         if curEnd < stop then
             stop = curEnd
         end
-        if winPending and winX > x and winX < stop then
+        if winPending and winX < stop then
             stop = winX
         end
         var row = curRow
@@ -734,9 +706,6 @@ end
 
 func statRead()
     var v = 0x80 | statEn
-    if not ppuOn then
-        return v
-    end
     if lycFlag then
         v = v | 4
     end
@@ -824,7 +793,7 @@ end
 
 ## Whether the chip is between two lines' drawing: in mode 3 it holds a half-drawn line that a snapshot does not keep.
 func ppuSteady()
-    return not ppuOn or mode <> 3
+    return mode <> 3
 end
 
 ## The chip as it is, when it is steady: the registers, both memories and where it is in the frame. The picture drawn so far is not part of it.
@@ -885,9 +854,11 @@ func ppuRestore(s)
     winLine = s.winLine
     wyHit = s.wyHit
     frames = s.frames
-    winShown = false
     vramLocked = false
     oamLocked = ppuOn and mode == 2
+    if not ppuOn then
+        clearLcd()
+    end
     sprLine = [0].repeat(LCD_W)
     sprList = []
 end

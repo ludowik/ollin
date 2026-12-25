@@ -32,7 +32,7 @@ func powerOn(cart, name)
     saveName = name
     saveWait = 0.0
     shownLit = false
-    renderBlank()
+    renderLcd()
     keptRam = nil
     if cartBattery then
         var saved = keptSave()
@@ -52,7 +52,7 @@ end
 func runSession(budget)
     machineRunShowing(budget, showFrame)
     if not ppuOn and shownLit then
-        renderBlank()
+        renderLcd()
         shownLit = false
     end
     totalCycles = clockT
@@ -77,9 +77,7 @@ func keepRam(dt)
     end
 end
 
-## A snapshot at any moment (lib/quicksave.ol)
-## It is the console, on the cartridge that is plugged in. The cartridge's RAM is kept with it, so that a store that later differs from the snapshot's RAM is a save the game
-## made after it.
+## What a snapshot (lib/quicksave.ol) is made of: the console, with the cartridge's RAM, so that a store that later differs from that RAM is a save the game made after it.
 func sessionState()
     flushRam()
     return machineState()
@@ -95,15 +93,10 @@ func sessionRestore(state)
 end
 
 ## Whether the game has saved since the snapshot. The RAM is compared and not a date: going back to a snapshot keeps its RAM again, with a later date.
+## A game that uses this RAM to work in (Super Mario Land 2, Pokemon) changes it all the time, and so seems to have saved: its save is never at risk, and F9 has the snapshot.
 func savedSinceQuick()
     if keptRam == nil or not hasQuick() then
         return false
     end
-    var ram = quick.cart.ram
-    for i, v in keptRam do
-        if v <> ram[i] then
-            return true
-        end
-    end
-    return false
+    return not holdsAt(quick.cart.ram, 1, keptRam)
 end

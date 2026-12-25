@@ -33,10 +33,11 @@ which any key or touch skips and the last line of the menu turns off for good.
 console at the moment, taken where the picture chip is steady (a snapshot asked for in the middle of a line is taken a few dots later), kept under the cartridge's file name, and trusted only when `sessionStateValid` accepts it.
 The snapshot holds the battery RAM too, so going back to it undoes what the game saved after it. Starting a cartridge from the menu therefore goes on from its snapshot only when the game has not saved since
 (`savedSinceQuick`); otherwise the console is switched on with the game's save, and F9 still goes back to the snapshot.
+A game that uses its battery RAM to work in (Super Mario Land 2, Wario Land, Kirby's Dream Land 2, Donkey Kong Land, Pokemon, Mole Mania) seems to have saved a moment after any snapshot, so it always starts from its own save.
 
 ## What is checked
 
-- **The processor**: every instruction against the SingleStepTests cases; Blargg's `cpu_instrs` (all eleven ROMs, and the whole one), `instr_timing` and `mem_timing` pass (`blargg_*_test.ol`).
+- **The processor**: every instruction against the SingleStepTests cases; Blargg's `cpu_instrs` (all eleven ROMs), `instr_timing` and `mem_timing` pass (`blargg_*_test.ol`).
 - **The picture**: `dmg-acid2` is drawn exactly (no pixel differs). Of the Mealybug Tearoom tests, which change the chip's registers in the middle of a line to the dot, 24 have an expected picture and
   **none is exact**: `picture_roms_test.ol` holds, for each, the number of pixels that differ and fails if it grows. What is wrong is the timing of the changes within the line of mode 3
   (the position of the background fetch when a register changes, the window's start, the lock of the palettes), which only a few games depend on.
@@ -55,4 +56,4 @@ request of mode 2 at line 144, a change of LCDC bit 5 in the middle of a line, t
 ## Speed
 
 The machine takes five to seven milliseconds of the host's time for a frame of a busy game (Tetris, Zelda) on a desktop, and a little more than one for drawing the picture: the host's frame is sixteen. (A browser runs this several times slower.) A slower host plays in slow motion
-(the meter at the corner says so) rather than freezing: a frame of the host runs at most two frames of the console.
+(the meter at the corner says so) rather than freezing: a frame of the host runs at most two frames of the console (eight in fast forward).

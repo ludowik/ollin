@@ -60,10 +60,6 @@ end
 
 ## ── The voices ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-func squarePeriod(ch)
-    return (2048 - chFreq[ch]) * 4
-end
-
 func noisePeriod()
     var r = apuReg(0xFF22)
     var divisor = (r & 7) == 0 and 8 or (r & 7) * 16
@@ -76,12 +72,12 @@ func chPeriod(ch)
     elseif ch == 4 then
         return noisePeriod()
     end
-    return squarePeriod(ch)
+    return (2048 - chFreq[ch]) * 4
 end
 
 ## The register of the envelope of a voice (NR12, NR22, NR42) and the one of the length counter's maximum.
 func envReg(ch)
-    return apuReg(ch == 1 and 0xFF12 or (ch == 2 and 0xFF17 or 0xFF21))
+    return apuRegs[ch * 5 - 2]
 end
 
 func lenMax(ch)
@@ -189,7 +185,7 @@ func clockEnvelopes()
             if period <> 0 then
                 chEnvTimer[ch] -= 1
                 if chEnvTimer[ch] <= 0 then
-                    chEnvTimer[ch] = periodOr8(period)
+                    chEnvTimer[ch] = period
                     if (nr & 8) <> 0 then
                         if chVol[ch] < 15 then
                             chVol[ch] += 1
@@ -275,11 +271,7 @@ end
 ## worked out inline (the shifting register steps thousands of times a frame at the shortest periods, which makes this the dearest of the voices).
 func advanceNoise(n)
     var r = apuRegs[0x13]
-    var divisor = (r & 7) * 16
-    if divisor == 0 then
-        divisor = 8
-    end
-    var period = divisor << (r >> 4)
+    var period = noisePeriod()
     var stepping = (r >> 4) < 14
     var narrow = (r & 8) <> 0
     var timer = chTimer[4]
@@ -466,27 +458,16 @@ func apuWrite(a, v)
         end
         return
     end
+    var r = a - 0xFF10
     if not apuOn then
-        if a == 0xFF11 then
-            loadLength(1, v)
-        elseif a == 0xFF16 then
-            loadLength(2, v)
-        elseif a == 0xFF1B then
-            loadLength(3, v)
-        elseif a == 0xFF20 then
-            loadLength(4, v)
+        if r < 20 and r % 5 == 1 then
+            loadLength(r // 5 + 1, v)
         end
         return
     end
-    apuRegs[a - 0xFF10 + 1] = v
-    if a >= 0xFF10 and a <= 0xFF14 then
-        voiceWrite(1, a - 0xFF10, v)
-    elseif a >= 0xFF16 and a <= 0xFF19 then
-        voiceWrite(2, a - 0xFF15, v)
-    elseif a >= 0xFF1A and a <= 0xFF1E then
-        voiceWrite(3, a - 0xFF1A, v)
-    elseif a >= 0xFF20 and a <= 0xFF23 then
-        voiceWrite(4, a - 0xFF1F, v)
+    apuRegs[r + 1] = v
+    if r < 20 then
+        voiceWrite(r // 5 + 1, r % 5, v)
     end
 end
 

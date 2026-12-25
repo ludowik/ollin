@@ -154,7 +154,7 @@ func rtcLatch()
     rtcNormalise()
     var s = rtcSeconds()
     var days = s // 86400
-    var rest = s - days * 86400
+    var rest = s % 86400
     var flags = (days >> 8) | (rtcHalted and 0x40 or 0) | (rtcCarry and 0x80 or 0)
     rtcLatched = [rest % 60, (rest // 60) % 60, rest // 3600, days & 0xFF, flags]
 end
@@ -163,8 +163,8 @@ end
 func rtcWrite(r, v)
     rtcNormalise()
     var s = rtcSeconds()
-    var days = (s // 86400) & 511
-    var rest = s - (s // 86400) * 86400
+    var days = s // 86400
+    var rest = s % 86400
     var sec = rest % 60
     var min = (rest // 60) % 60
     var hour = rest // 3600
@@ -183,6 +183,7 @@ func rtcWrite(r, v)
         rtcCarry = (v & 0x80) <> 0
     end
     rtcSet(days * 86400 + hour * 3600 + min * 60 + sec)
+    cartRamDirty = true             ## what is kept of the cartridge holds the clock too
 end
 
 ## ── The writes to the ROM area and the RAM ───────────────────────────────────────────────────────────────────────────────────
@@ -330,7 +331,6 @@ func cartRestoreSaved(s)
     if not rtcHalted then
         rtcBase += math.max(0, math.floor(rtcNow() - s.at))
     end
-    rtcStart = rtcNow()
     cartRamDirty = false
 end
 

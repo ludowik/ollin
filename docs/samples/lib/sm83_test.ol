@@ -8,24 +8,12 @@
 import "sm83_testlib.ol"
 import "sm83.ol"
 
-import "../lib/emu_testlib.ol"
+import "cases_testlib.ol"
+import "emu_testlib.ol"
 
 ## ── The cases ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-var data = file.read("sm83_cases.bin")
-var pos = 1
-
-func u8()
-    var v = data[pos]
-    pos += 1
-    return v
-end
-
-func u16()
-    var v = data[pos] | (data[pos + 1] << 8)
-    pos += 2
-    return v
-end
+openCases("sm83_cases.bin")
 
 func readState()
     var s = {}
@@ -44,17 +32,8 @@ func readState()
     return s
 end
 
-func readRam()
-    var list = []
-    for k = 1, u8() do
-        var a = u16()
-        list.push([a, u8()])
-    end
-    return list
-end
-
 var cases = 0
-while pos <= #data do
+while moreCases() do
     var ini = readState()
     var ram0 = readRam()
     var fin = readState()
@@ -131,9 +110,7 @@ check("every case was run", cases, 1500)
 
 ## Starts a program at 0100 on a cleared memory, with the registers the boot ROM leaves.
 func boot(bytes)
-    for i = 1, 0x10000 do
-        mem[i] = 0
-    end
+    mem.overwrite(1, [0].repeat(0x10000))
     mem.overwrite(0x101, bytes)
     cpuReset()
     accessLog = []

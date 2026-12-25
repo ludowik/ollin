@@ -4,10 +4,6 @@ import "cardlayout.ol"
 
 const TEST_AREAS = [[390, 844], [360, 640], [844, 390], [667, 375], [768, 1024], [1024, 768], [1280, 720], [1920, 1080], [320, 480]]
 
-func overlap(a, b)
-    return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h
-end
-
 ## `lay` is the layout for w x h, of `piles` piles; those from the `firstColumn`-th show their cards, and hold `rows` of them.
 func checkCardLayout(lay, w, h, piles, firstColumn, rows)
     var name = "{w}x{h}"
