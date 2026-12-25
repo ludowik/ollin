@@ -48,6 +48,7 @@ psgSetClock(1500000, 90)          ## the Vectrex's clock and cut, until a machin
 const PSG_DAC = [0.0, 0.0078125, 0.011048543456039805, 0.015625, 0.022097086912079608, 0.03125, 0.04419417382415922, 0.0625,
                  0.08838834764831845, 0.125, 0.1767766952966369, 0.25, 0.35355339059327373, 0.5, 0.7071067811865476, 1.0]
 
+const NEVER_COUNTED = 1 << 60   ## the period of a counter that is not followed
 const PSG_REG_MIXER = 7
 const PSG_REG_ENV_SHAPE = 13
 const PSG_REG_PORT_A = 14
@@ -194,9 +195,51 @@ func psgBusStep(state, a, pins, cycle)
     return BUS_FREE
 end
 
+## A counter of `period` that is at `count`, `ticks` ticks later, and how many times it came round.
+func psgSkip(count, period, ticks)
+    var total = math.min(count, period - 1) + ticks         ## a period made shorter leaves the count past it: it comes round at the next tick
+    return total % period, total // period
+end
+
+## The noise and the envelope `ticks` ticks later, for `psgRender` when no voice lets them be heard: their state must be exact all the same, for when one does.
+func psgSkipNoise(ticks)
+    var turns = 0
+    psgNoiseCount, turns = psgSkip(psgNoiseCount, psgNoisePeriod, ticks)
+    var lfsr = psgLfsr
+    for i = 1, turns do
+        lfsr = (lfsr >> 1) | (((lfsr ~ (lfsr >> 3)) & 1) << 16)
+    end
+    psgLfsr = lfsr
+end
+
+func psgSkipEnvelope(ticks)
+    if psgEnvHolding then
+        return
+    end
+    var turns = 0
+    psgEnvCount, turns = psgSkip(psgEnvCount, psgEnvPeriod, ticks)
+    if turns <= psgEnvStep then
+        psgEnvStep -= turns
+        return
+    end
+    var ramps = 1 + (turns - psgEnvStep - 1) // 16          ## how many ended
+    if psgEnvHold then
+        ramps = 1
+        psgEnvHolding = true
+        psgEnvCount = 0
+        psgEnvStep = 0
+    else
+        psgEnvStep = (psgEnvStep - turns) & 15
+    end
+    if psgEnvAlt and ramps % 2 == 1 then
+        psgEnvAttack = psgEnvAttack ~ 15
+    end
+end
+
 ## Runs `n` output samples with the registers as they are, and appends them to psgOut. The state is taken into locals and given back at
 ## the end: this loop is the hot code of the emulator, and a global is dearer to read than a local. A sample with no event in it (no counter
-## reaches its period) costs one comparison per counter and adds the same level four times; one with an event is run tick by tick.
+## reaches its period) costs one comparison per counter and adds the same level four times; one with an event is run tick by tick. The noise and the envelope that no voice uses, whose
+## periods are often the shortest ones, would make an event in every sample: they are moved on in one go.
 func psgRender(n)
     var regs = psgRegs
     var dac = PSG_DAC
@@ -213,10 +256,18 @@ func psgRender(n)
     var envA = (volA & 0x10) <> 0
     var envB = (volB & 0x10) <> 0
     var envC = (volC & 0x10) <> 0
+    var envUsed = envA or envB or envC
+    var noiseUsed = (dnA == 0 and volA <> 0) or (dnB == 0 and volB <> 0) or (dnC == 0 and volC <> 0)
+    if not envUsed then
+        psgSkipEnvelope(2 * n)
+    end
+    if not noiseUsed then
+        psgSkipNoise(2 * n)
+    end
     var pA = psgPeriodA
     var pB = psgPeriodB
     var pC = psgPeriodC
-    var np = psgNoisePeriod
+    var np = noiseUsed and psgNoisePeriod or NEVER_COUNTED
     var ep = psgEnvPeriod
     var tcA = psgCountA
     var tcB = psgCountB
@@ -224,7 +275,7 @@ func psgRender(n)
     var toA = psgToneA
     var toB = psgToneB
     var toC = psgToneC
-    var nc = psgNoiseCount
+    var nc = noiseUsed and psgNoiseCount or 0
     var lfsr = psgLfsr
     var noise = lfsr & 1
     var ec = psgEnvCount
@@ -232,7 +283,7 @@ func psgRender(n)
     var attack = psgEnvAttack
     var alt = psgEnvAlt
     var hold = psgEnvHold
-    var holding = psgEnvHolding
+    var holding = psgEnvHolding or not envUsed
     var levA = dac[(volA & 0x0F) + 1]
     var levB = dac[(volB & 0x0F) + 1]
     var levC = dac[(volC & 0x0F) + 1]
@@ -322,12 +373,16 @@ func psgRender(n)
     psgToneA = toA
     psgToneB = toB
     psgToneC = toC
-    psgNoiseCount = nc
-    psgLfsr = lfsr
-    psgEnvCount = ec
-    psgEnvStep = step
-    psgEnvAttack = attack
-    psgEnvHolding = holding
+    if noiseUsed then
+        psgNoiseCount = nc
+        psgLfsr = lfsr
+    end
+    if envUsed then
+        psgEnvCount = ec
+        psgEnvStep = step
+        psgEnvAttack = attack
+        psgEnvHolding = holding
+    end
 end
 
 ## Runs the chip up to console cycle `cycle`: the whole samples that have gone by since the last call.

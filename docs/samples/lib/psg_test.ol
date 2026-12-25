@@ -332,9 +332,19 @@ func differential(runs, samples)
                     model.put(w[2], w[3])
                 end
             end
-            psgRun((i + 1) * PSG_CYCLES_PER_SAMPLE)
+            ## By stretches of any length: what is not heard is moved on by a stretch at a time.
+            if i == samples - 1 or rnd(30) == 0 then
+                psgRun((i + 1) * PSG_CYCLES_PER_SAMPLE)
+            end
             expected.push(model.sample())
         end
+        var bits = 0
+        for i, b in model.bits do
+            bits = bits | (b << (i - 1))
+        end
+        check("run {run}: the noise is where it should be, heard or not", [psgNoiseCount, psgLfsr].join(","), [model.noiseCount, bits].join(","))
+        check("run {run}: and so is the envelope", [psgEnvLevel(), psgEnvHolding and "held" or psgEnvCount].join(","),
+            [shapeLevel(model.shape, model.envStepNo), psgEnvHolding and "held" or model.envCount].join(","))
         got = psgOut
         assert(#got == samples, "one value per sample: {#got}")
         for i = 1, samples do
@@ -350,6 +360,26 @@ end
 
 differential(120, 300)
 differential(30, 3000)
+
+## What no voice uses is moved on in one go, and must end where it does when it is heard: every shape, from one ramp to several, with a period that becomes shorter on the way.
+func unheard(volume, mixer, shape, samples)
+    psgReset()
+    psgPut(PSG_REG_MIXER, mixer)
+    psgPut(8, volume)
+    psgPut(6, 29)
+    psgPut(11, 40)
+    psgPut(PSG_REG_ENV_SHAPE, shape)
+    psgRender(17)
+    psgPut(6, 3)
+    psgPut(11, 3)
+    psgRender(samples)
+    return [psgNoiseCount, psgLfsr, psgEnvCount, psgEnvStep, psgEnvAttack, psgEnvHolding].join(",")
+end
+for shape = 0, 15 do
+    for samples = 1, 120 do
+        check("shape {shape}, {samples} samples", unheard(0, 0x3F, shape, samples), unheard(0x10, 0x37, shape, samples))
+    end
+end
 
 ## ── Time: a write lands on the sample it falls in ───────────────────────────────────────────────────────────────────────────
 psgReset()
