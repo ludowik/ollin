@@ -32,8 +32,16 @@ keywords = [
     ["COPY", "z"], ["CLEAR", "x"], ["CONT", "c"], ["CLS", "v"], ["BORDER", "b"], ["NEXT", "n"], ["PAUSE", "m"]
 ]
 
-## The words that SYMBOL SHIFT and a key give anywhere in a line.
-lineWords = [["AND", "y"], ["OR", "u"], ["AT", "i"], ["STOP", "a"], ["NOT", "s"], ["STEP", "d"], ["THEN", "g"], ["TO", "f"]]
+## The words that SYMBOL SHIFT and a key give anywhere in a line, then those of the extended mode (CAPS SHIFT and SYMBOL SHIFT, then the key, with SYMBOL SHIFT or not).
+lineWords = [["AND", "y"], ["OR", "u"], ["AT", "i"], ["STOP", "a"], ["NOT", "s"], ["STEP", "d"], ["THEN", "g"], ["TO", "f"],
+    ["VAL$", "j", true], ["READ", "a", false], ["BIN", "b", false], ["DATA", "d", false], ["TAN", "e", false], ["SGN", "f", false], ["ABS", "g", false], ["SQR", "h", false],
+    ["CODE", "i", false], ["VAL", "j", false], ["LEN", "k", false], ["USR", "l", false], ["PI", "m", false], ["PEEK", "o", false], ["TAB", "p", false],
+    ["SIN", "q", false], ["INT", "r", false], ["RESTORE", "s", false], ["RND", "t", false], ["COS", "w", false], ["EXP", "x", false],
+    ["LN", "z", false], ["INKEY$", "n", false], ["CHR$", "u", false], ["STR$", "y", false], ["BRIGHT", "b", true], ["PAPER", "c", true],
+    ["ATN", "e", true], ["CIRCLE", "h", true], ["IN", "i", true], ["ATTR", "l", true], ["INVERSE", "m", true], ["OVER", "n", true], ["OUT", "o", true],
+    ["ASN", "q", true], ["VERIFY", "r", true], ["MERGE", "t", true], ["FLASH", "v", true], ["ACS", "w", true], ["INK", "x", true], ["BEEP", "z", true],
+    ["FN", "2", true], ["LINE", "3", true], ["POINT", "8", true], ["SCREEN$", "k", true], ["DEF FN", "1", true]
+]
 
 ## The signs of two characters, which are one key with SYMBOL SHIFT.
 signPairs = [["<=", "q"], ["<>", "w"], [">=", "e"]]

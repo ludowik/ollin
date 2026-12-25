@@ -56,8 +56,9 @@ A program menu starts the BASIC prompt or one of the `.P` files of `programs/` a
 memory of the ZX81 from its system variables (4009) to the end of the program, as the ROM sends it to the tape, without the name and the pulses. The
 tape routines of the ROM wait for pulses on the keyboard port, which this machine does not make, so (as the other emulators do) `tape.ol` takes over
 four routines, by address: LOAD-WAIT (0347) and LOAD-BYTE (034C) for loading, SAVE-LEADER (02FC) and SAVE-BYTE (031E) for saving; the machine does what
-they would have done from the bytes, and the rest (the messages, the name, the program's run) is the ROM's own. A `SAVE` is accepted and finishes; the
-bytes it produced are handed to `tapeWritten`, which the program does not use: **a program saved from the screen is not kept**.
+they would have done from the bytes, and the rest (the messages, the name, the program's run) is the ROM's own. What a
+`SAVE "NAME"` sends is kept in the browser's storage (`../lib/tapestore.ol`, shared with the Oric and the Spectrum): `LOAD "NAME"` reads it back, and the
+program menu lists the five newest under "Saved", where delete forgets one. Started from there, a program that does not start by itself is run.
 
 `programs/hello.p`, `squares.p` and `plot.p` are ours. Their BASIC programs were typed into the emulated machine by `tools/zx81_tapes.ol`, saved by its
 own `SAVE`, and the bytes were collected by `tools/gen_zx81_tapes.py` (run it from the repository root after building `build/ollin`; about a minute a
@@ -124,9 +125,10 @@ shown over the picture, in a corner, while the machine runs slow (`../lib/speedm
   `zexall` (all the flags, the undocumented ones too) has not been run.
 - `keys_test.ol`: the keys, the keywords, SHIFT, the typing of a word.
 - `video_test.ol`: the text of the character codes, and the picture painted whole or only where it changed.
+- `saves_test.ol`: a program saved, loaded back by its name and started from the menu.
 - `zx81_test.ol`: the memory and the ports, the line and the interrupts, the boot to the `K` prompt, the picture's pixels, BASIC typed and run, SAVE and
   LOAD, the `LOAD` of an unknown name, the programs of the menu and its size of RAM.
 
 ## Limits
 
-No 56 KB pack with RAM at 2000 (the packs are 1, 16, 32 and 48 KB), no sound (the ZX81 has none), no printer, no pseudo high resolution or WRX, no contention, and a saved program is not kept.
+No 56 KB pack with RAM at 2000 (the packs are 1, 16, 32 and 48 KB), no sound (the ZX81 has none), no printer, no pseudo high resolution or WRX, and no contention.

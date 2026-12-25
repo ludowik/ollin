@@ -11,6 +11,7 @@ import "../lib/quicksave.ol"
 const BOOT_CYCLES = 500000      ## while the machine boots, which takes 3 million T-states, it runs faster than it would
 
 global booting = false
+global runAfter = false         ## the tape holds a program that does not start by itself: RUN is typed once it is loaded
 
 ## The Spectrum as it is at power-on, with `tape` in the drive (nil for none): it is loaded by itself once the machine is at its prompt. Or, with a `snapshot`
 ## (nil for none), as that file says, at once. The ROM is the 16 KB of `rom`.
@@ -21,6 +22,7 @@ func powerOn(rom, tape, snapshot)
     tapeInsert(tape)
     plainArrows = tape <> nil or snapshot <> nil
     booting = true
+    runAfter = tape <> nil and not startsItself(tape)
     if snapshot <> nil then
         loadSna(snapshot)
         booting = false
@@ -46,6 +48,9 @@ func runSession(budget)
         if tapeBytes <> nil then
             enterLine(LOAD_TEXT)
         end
+    elseif runAfter and tapeFinished() and onScreen("0 OK") then
+        runAfter = false
+        enterLine("RUN")
     end
     keysTick(totalCycles // FRAME_T)
 end
@@ -53,17 +58,19 @@ end
 ## A snapshot at any moment (lib/quicksave.ol)
 ## It is the machine, and where the tape was: a game that goes back to the tape finds it where it was, and one taken while the machine boots still loads it.
 func sessionState()
-    return {machine: machineState(), booting: booting, tapePos: tapePos}
+    return {machine: machineState(), booting: booting, runAfter: runAfter, tapePos: drivePos()}
 end
 
 func sessionStateValid(state)
-    return isShaped(state, ["booting"], {tapePos: [1, 1 << 40]}, {}) and machineStateValid(state.machine)
+    return isShaped(state, ["booting", "runAfter"], {tapePos: [1, 1 << 40]}, {}) and machineStateValid(state.machine)
 end
 
 func sessionRestore(state)
     machineRestore(state.machine)
     keysReset()
     booting = state.booting
+    runAfter = state.runAfter
+    returnToDrive()
     tapePos = state.tapePos
     recHeader = nil
 end

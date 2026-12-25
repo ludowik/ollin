@@ -75,6 +75,25 @@ keysReset()
 typeLine("IF A<>B**2")
 check("so are the signs of two characters", queued(), "5,3 1,0 2,4+ 7,4 6,4+ 3,1")
 
+## The host's ENTER, which is a key it holds and not a character
+var hostHeld = {}
+hostDown = func(name) return hostHeld[name] == true end
+keysReset()
+hostType("run")
+hostHeld["return"] = true
+keysTick()
+check("ENTER right after a word lets the word go first", [keyDown("r"), queued()].join(" "), "true 6,0")
+hostHeld["return"] = false
+keysReset()
+hostType("x")
+hostHeld["return"] = true
+keysTick()
+hostHeld["return"] = false
+queued()
+hostType("save ")
+check("and the next line begins with a keyword again", queued(), "1,1")
+hostDown = nil
+
 ## The keys that need SHIFT, and the host's
 
 keysReset()

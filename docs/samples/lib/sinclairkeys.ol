@@ -28,7 +28,7 @@ global signKey = "shift"        ## the key held with another for a sign or a wor
 global signKeys = {}            ## character -> the key it is on, with `signKey`
 global capitalsShifted = false  ## whether a capital letter is made with SHIFT (the ZX81 has only capitals)
 global keywords = []            ## [word, key, whether `signKey` goes with it (nil: no)], at the start of a statement
-global lineWords = []           ## [word, key] inside a statement, after a space: `signKey` goes with it
+global lineWords = []           ## [word, key, extended] inside a statement: `signKey` goes with it, or, when there is a third value, the mode of the Spectrum that SHIFT and `signKey` together start (`extended` then says whether `signKey` goes with the key)
 global signPairs = []           ## [sign of two characters, key], the same
 global statementEnd = nil       ## the character after which a statement begins, nil for none
 
@@ -109,7 +109,8 @@ end
 
 ## The entry of `lineWords` or of `signPairs` that `text` has at `at`, nil for none.
 func signAt(text, at)
-    if at == 1 or text.substr(at - 1, 1) == " " then
+    var before = at > 1 and text.substr(at - 1, 1).lower() or " "
+    if not (before >= "a" and before <= "z") then
         var word = wordAt(text, at, lineWords)
         if word <> nil then
             return word
@@ -148,7 +149,11 @@ func typeFragment(text)
                 pushKey(keyword[2], false, keyword[3])
                 i += keyword[1].len()
             elseif sign <> nil then
-                pushKey(sign[2], false, true)
+                var extended = sign[3]
+                if extended <> nil then
+                    pushKey("shift", false, true)
+                end
+                pushKey(sign[2], false, extended == nil or extended)
                 i += sign[1].len()
                 lineAtStart = sign[1] == "THEN"
             else
@@ -191,7 +196,7 @@ func touchKeys(ownKey, captions, legends)
     for ch, key in signKeys do
         signs[key] = ch
     end
-    for entry in lineWords.concat(signPairs) do
+    for entry in lineWords.filter(func(w) return w[3] == nil end).concat(signPairs) do
         signs[entry[2]] = entry[1]
     end
     for entry in keywords do

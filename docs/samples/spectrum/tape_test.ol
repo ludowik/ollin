@@ -141,7 +141,7 @@ checkHex("a block is sent, and the routine returns to its caller", regPC, 0x1234
 check("with the carry set", carry(), true)
 check("nothing is written until the data are in", written, nil)
 call(0xFF, true, 0xB100, 4, SA_BYTES)
-check("then the program is whole: its name", writtenName, "TESTBLOCK")
+check("then what was saved is whole: its name, with its type since it is not a program", writtenName, tapeKey(3, "TESTBLOCK"))
 check("and its .TAP file is the one it was made from", written.join(","), tap.join(","))
 
 recHeader = [0]

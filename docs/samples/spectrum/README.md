@@ -26,6 +26,10 @@ The maskable interrupt is raised at the start of each frame (69,888 T-states, wh
 interrupt mode 1, counts the frames in its FRAMES variable and scans the keyboard. A `HALT`, which a game uses to wait for the frame, is run in one go up to the next
 interrupt (`fastPaths`), and so is the loop in which the ROM waits for a key at the prompt; `spectrum_test.ol` runs a session both ways and compares everything.
 
+A program saved with `SAVE "NAME"` (the ROM asks for a key first) is kept in the browser's storage (`../lib/tapestore.ol`, shared with the Oric and the ZX81), and so are the arrays and the bytes (`DATA`, `CODE`).
+`LOAD "NAME"` reads back what is of that name and of that kind, unless the tape in the drive has it. The program menu lists the five newest programs under "Saved", where delete forgets one; started
+from there, a program that was not saved with a `LINE` is run.
+
 The keyboard is the machine's: 8 half-rows of 5 keys, read on port FE with the half-rows chosen by the high byte of the address. A key the host holds is held on the matrix, which
 is what a game reads; a character typed that the host does not hold is pressed for a few frames, with CAPS SHIFT or SYMBOL SHIFT as the Spectrum needs.
 
@@ -73,9 +77,9 @@ No real Spectrum was available, so "verified" means checked against a source tha
 
 Not done: the **contention** of the memory (the video chip slowing the processor down for the memory they share, from 4000 to 7FFF, while it draws the picture), so a program that
 counts its cycles to the line (a loader that times its pulses, a screen effect that changes the border or the attributes at a precise moment) does not do what it does on the
-real machine; the **floating bus**; the **border** of a picture that changes during a frame (the loading stripes, a multicolour effect); the keys of the **extended mode** of the BASIC
+real machine; the **floating bus**; the **border** of a picture that changes during a frame (the loading stripes, a multicolour effect); the words of the **extended mode** of the BASIC
 keywords (BEEP, the functions), which the host's keyboard cannot type as words (the keys of the touch keyboard can, as the machine has them); a Kempston joystick; the 128 KB machine
-and its sound chip; the tape's pulses, and with them the tape in a real recorder. The saved programs (a SAVE) are not kept between two runs of the program.
+and its sound chip; the tape's pulses, and with them the tape in a real recorder.
 
 ## Speed
 

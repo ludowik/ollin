@@ -4,6 +4,7 @@
 import "session.ol"
 import "programs.ol"
 import "../lib/emushell.ol"
+import "../lib/tapemenu.ol"
 import "../lib/area.ol"
 import "../lib/touchkeys.ol"
 
@@ -29,6 +30,7 @@ func setup()
     onActivate = startProgram
     onAnswered = holdOverKeys
     entries = menuEntries()
+    tapeWritten = programSaved
     machineReset()
     audioOut = sound.stream(AUDIO_RATE)
     audioOut.start()
@@ -89,7 +91,7 @@ end
 
 func draw()
     gfx.clear(Color(0.12))
-    if drawFront("OLLIN SPECTRUM") then
+    if drawFront("OLLIN SPECTRUM", savedHint(entries[choice])) then
         return
     end
     renderPicture()
@@ -115,7 +117,9 @@ func press(id, x, y)
 end
 
 func keyboard.pressed(key)
-    shellKey(key, ["tab"])
+    if not forgetKey(key) then
+        shellKey(key, ["tab"])
+    end
 end
 
 func keyboard.typed(text)

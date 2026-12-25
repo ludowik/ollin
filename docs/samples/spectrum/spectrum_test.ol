@@ -207,10 +207,7 @@ check("the header says a program", tapeInfo(saved)[1][1], 0)
 
 tapeWritten = nil
 check("the machine loads the tape by itself", loadsTape(saved), true)
-runImages(30)
-check("the ROM says which program it found", onScreen("Program: TEST"), true)
-enter("RUN", 5)
-check("and the program runs: what it prints is on the screen", onScreen("HI THERE"), true)
+check("and runs it, since it does not start by itself: what it prints is on the screen", runUntil("HI THERE", 200), true)
 
 ## A snapshot
 boot(nil, nil)

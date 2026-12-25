@@ -4,6 +4,7 @@
 import "session.ol"
 import "programs.ol"
 import "../lib/emushell.ol"
+import "../lib/tapemenu.ol"
 import "../lib/area.ol"
 import "../lib/touchkeys.ol"
 
@@ -29,7 +30,8 @@ func startProgram(i)
         return
     end
     startGuarded(snapshotName(entry), func()
-        powerOn(romBytes, entryFile(entry), entry[4])
+        var tape = entryBytes(entry)
+        powerOn(romBytes, tape, entryLines(entry, tape))
     end)
 end
 
@@ -40,6 +42,7 @@ func setup()
     requireRom(ROM_FILE, loadRom)
     onActivate = startProgram
     onAnswered = holdOverKeys
+    tapeWritten = programSaved
     recallMemory()
     entries = menuEntries()
 end
@@ -112,7 +115,7 @@ end
 func keyboard.pressed(key)
     if choosing() and isSetting(entries[choice]) and (key == "left" or key == "right") then
         changeSetting(key == "right" and 1 or -1)
-    else
+    elseif not forgetKey(key) then
         shellKey(key, ["tab"])
     end
 end

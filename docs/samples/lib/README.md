@@ -70,6 +70,12 @@ menu, and `afterRun` if the machine has something to do in the time of an image 
 handles what they leave: both return whether they took the key or the tap. A program must not declare a function with the name of one of the
 shell's (`drawMenu`, `backToMenu`…): the later declaration replaces the other, and a `drawMenu` that calls `drawMenu` calls itself.
 
+## tapestore.ol, tapemenu.ol — the programs saved from the BASIC
+
+`tapestore.ol` keeps what a machine's SAVE writes in the `data` store, under its name (`saveTape`, `savedTape`, `forgetTape`, the 24 newest), and gives the lines of the menu (`savedEntries`, `entryBytes`,
+`savedHint`, `forgetSaved`). The machine sets `tapeValid`, which says whether bytes are one of its files. `tapemenu.ol` is the part on the screen: `programSaved`, for the machine's `tapeWritten`, and
+`forgetKey`, for the delete key; the program gives them `menuEntries()` and `forgetEntry(entry)`.
+
 ## quicksave.ol — a snapshot at any moment
 
 The snapshot that F8 keeps and F9 goes back to: the one in memory (`quick`) and the one in the browser's store, under the name of the program, that `startGuarded` is given (`entryKey`: its file). Every

@@ -20,7 +20,9 @@ const LOAD_NAME_RETURN = 0x0369      ## where the routine that reads a byte retu
 const LOAD_DATA_RETURN = 0x037F      ## and when it reads the program
 const SAVE_NAME_RETURN = 0x030E      ## where the routine that sends a byte returns to when it sends the name
 const SAVE_DATA_START = 0x4009
+const D_FILE = 0x400C
 const E_LINE = 0x4014
+const NEXT_LINE = 0x4029        ## NXTLIN
 
 global tapeBytes = nil          ## the .P file in the drive (an array of bytes), or nil
 global tapeLibrary = nil        ## function(name) -> the bytes of a program of that name, or nil
@@ -117,6 +119,16 @@ for a in [SAVE_LEADER, SAVE_BYTE, LOAD_WAIT, LOAD_BYTE] do
     trapTab[a + 1] = true
 end
 trapHook = tapeTrap
+
+## Whether `bytes` are a program as a SAVE makes it: from the system variables up to the end that E_LINE says, or a little more.
+func isProgramFile(bytes)
+    return #bytes > NEXT_LINE + 2 - SAVE_DATA_START and bytes[1] == 0 and word16(bytes, E_LINE - SAVE_DATA_START + 1) - SAVE_DATA_START <= #bytes
+end
+
+## Whether a program starts once it is loaded: the next line to run (NXTLIN) is one of its lines, which end where the display file begins. It is when the SAVE was in the program.
+func startsItself(bytes)
+    return word16(bytes, NEXT_LINE - SAVE_DATA_START + 1) < word16(bytes, D_FILE - SAVE_DATA_START + 1)
+end
 
 ## Puts a tape in the drive, at its start (nil: takes out the one that is there).
 func tapeInsert(bytes)

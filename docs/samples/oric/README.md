@@ -13,7 +13,7 @@ An Oric Atmos with 48 KB written entirely in Ollin, running the machine's own BA
   not done. What a program writes on its disk is kept in the browser, only the sectors that changed (`saves.ol`), and put back when the disk is started again; delete, in the menu, forgets it.
 - `ula.ol`: the video chip, as a function from the screen memory to runs of colour.
 - `keys.ol`: the host's keyboard onto the matrix. A key that makes text comes in as the character typed (which a phone gives too), pressed with the shift the Oric needs for it; the keys without text (arrows, return, escape, backspace) are held as long as the host holds them.
-- `tape.ol`, `saves.ol` and `programs.ol`: the .tap files (read and written), the programs saved from the BASIC, and the list of programs.
+- `tape.ol`, `saves.ol` and `programs.ol`: the .tap files (read and written), what is saved on tape and on disk, and the list of programs.
 - `session.ol`: power-on and what goes on from image to image (the boot, the tape's `CLOAD` and `RUN`), without a screen: the tests run it as it is.
 - `oric.ol`: the screen, the touch controls, the program menu and the sound output.
 
@@ -35,7 +35,7 @@ after building `build/ollin`; it writes the same three files). The listings are 
 
 `CSAVE"NAME"` works as on the machine, and the program is kept in the browser's storage (the `data` module: a file beside the script when run
 natively), with nothing to download. The ROM's routine that sends a byte to the tape is replaced like the two that read (`tape.ol`), so the
-bytes of the .tap file are collected as the ROM writes them, until the file's own header says it is complete; `saves.ol` keeps it as hexadecimal
+bytes of the .tap file are collected as the ROM writes them, until the file's own header says it is complete; `../lib/tapestore.ol` (shared with the ZX81 and the Spectrum) keeps it as hexadecimal
 text under the program's name. The program then comes back by:
 - `CLOAD"NAME"`, from a running BASIC: the name the ROM asks for is read from its memory and a saved program of that name is read in place of what is in
   the drive;

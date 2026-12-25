@@ -9,8 +9,6 @@
 import "saves.ol"
 import "../lib/choices.ol"
 
-const MAX_SAVED_IN_MENU = 5         ## the menu has room for a few: the others are still there for a CLOAD of their name
-
 const PROGRAMS = [
     ["BASIC", "", ""],
     ["Colours", "programs/colours.tap", "Demos"],
@@ -33,46 +31,19 @@ const PROGRAMS = [
     ["Blake's 7", "games/blakes7.dsk", "Games"]
 ]
 
-## The lines of the menu: the list above, then the programs saved from the BASIC, the newest first. An entry is
-## [label, file, group, name]: the file of a tape ("" for none), the title of the group it is listed under ("" for none), and for a saved program
-## the name it is kept under.
+## The lines of the menu: the list above, then the programs saved from the BASIC (lib/tapestore.ol). An entry is [label, file, group]: the file of a tape ("" for none), and the
+## title of the group it is listed under ("" for none).
 func menuEntries()
-    var list = PROGRAMS.copy()
-    var names = savedNames()
-    var shown = 0
-    for i = #names, 1, -1 do
-        if shown < MAX_SAVED_IN_MENU then
-            list.push([savedLabel(names[i]), "", "Saved", names[i]])
-            shown += 1
-        end
-    end
-    return list
-end
-
-## The bytes the entry of the menu puts in the drive, nil for none.
-func entryBytes(entry)
-    if entry[4] <> nil then
-        var tape = savedTape(entry[4])
-        if tape == nil then
-            throw "the program {entry[4]} cannot be read"
-        end
-        return tape
-    end
-    return entryFile(entry)
+    return PROGRAMS.concat(savedEntries())
 end
 
 ## What the delete key does on that line of the menu, nil for nothing.
 func entryHint(entry)
-    if entry[4] <> nil then
-        return "delete forgets the saved program"
-    end
-    return diskWritten(entry[2]) and "delete forgets what the game has saved" or nil
+    return savedHint(entry) or (diskWritten(entry[2]) and "delete forgets what the game has saved" or nil)
 end
 
 func forgetEntry(entry)
-    if entry[4] <> nil then
-        forgetTape(entry[4])
-    else
+    if not forgetSaved(entry) then
         forgetDisk(entry[2])
     end
 end

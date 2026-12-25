@@ -474,9 +474,9 @@ var listed = menuEntries()
 check("a saved program is a line of the menu, the newest first", choiceLabels(listed).join(","), "BASIC,Colours,Circles,Music,L'Aigle d'Or,Manic Miner,3D Fongus,Le Diamant de l'Ile Maudite,Attack of the PETSCII Robots,Boulder Dash,Impossible Mission,Oricium,Rush Hour 4K,Stormlord,Space 1999,1337,Athanor,Athanor 2,Blake's 7,NEW (saved),OLD (saved)")
 check("the lines are listed in groups: the demos, the games, then the saved programs", choiceGroups(listed).join(","), ",Demos,Demos,Demos," + ["Games"].repeat(15).join(",") + ",Saved,Saved")
 var fixed = #PROGRAMS
-check("and the line says which program it is", listed[fixed + 1][4], "NEW")
+check("and the line says which program it is", listed[fixed + 1][SAVED_NAME], "NEW")
 for i = 1, fixed do
-    check("a program that comes with the example has no saved name", listed[i][4], nil)
+    check("a program that comes with the example has no saved name", listed[i][SAVED_NAME], nil)
 end
 for i = 1, MAX_SAVED_IN_MENU + 3 do
     saveTape("EXTRA{i}", file.read("programs/music.tap"))

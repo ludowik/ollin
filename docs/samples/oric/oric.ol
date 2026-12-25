@@ -5,6 +5,7 @@
 import "session.ol"
 import "programs.ol"
 import "../lib/emushell.ol"
+import "../lib/tapemenu.ol"
 import "../lib/area.ol"
 import "../lib/touchkeys.ol"
 
@@ -21,17 +22,6 @@ func startProgram(i)
     startGuarded(entryKey(entries[i]), func()
         powerOn(romBytes, entryBytes(entries[i]), entries[i][2])
     end)
-end
-
-## A CSAVE of the machine is complete: the program is kept, and the menu lists it from now on. A failure to keep it (a full storage) is told, not fatal.
-func programSaved(name, bytes)
-    try
-        saveTape(name, bytes)
-        replaceEntries(menuEntries())
-        showNotice("saved {name}")
-    catch e
-        showNotice("could not save {name}")
-    end
 end
 
 ## The program has written on its disk (session.ol).
@@ -154,11 +144,7 @@ func press(id, x, y)
 end
 
 func keyboard.pressed(key)
-    if choosing() and (key == "delete" or key == "backspace") then
-        forgetEntry(entries[choice])
-        entries = menuEntries()
-        choice = math.min(choice, #entries)
-    elseif not shellKey(key, ["tab"]) and key == "f2" then
+    if not forgetKey(key) and not shellKey(key, ["tab"]) and key == "f2" then
         toggleCaps()
     end
 end

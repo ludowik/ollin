@@ -4,7 +4,9 @@
 ##
 ## The tapes of games/ are described in games/README.md; credits: docs/THIRD_PARTY.md.
 
+import "tape.ol"
 import "../lib/choices.ol"
+import "../lib/tapestore.ol"
 
 const PROGRAMS = [
     ["BASIC", "", ""],
@@ -15,19 +17,28 @@ const PROGRAMS = [
     ["The Lords of Midnight", "games/lordsofmidnight.tap", "Games"]
 ]
 
-## The lines of the menu: BASIC and the tapes that are there. An entry is [label, file, group]: the file of a tape ("" for none), and the title of the group
+tapeValid = func(bytes) return #tapeInfo(bytes) > 0 end
+tapeLibrary = savedTape
+
+## The lines of the menu: BASIC and the tapes that are there, then the programs saved from the BASIC (lib/tapestore.ol; the arrays and the bytes that were saved have no line, a
+## LOAD of their name finds them). An entry is [label, file, group]: the file of a tape ("" for none), and the title of the group
 ## it is listed under ("" for none).
 func menuEntries()
-    return availableEntries(PROGRAMS)
+    return availableEntries(PROGRAMS).concat(savedEntries(isProgramKey))
 end
 
 func isSnapshotFile(name)
     return name.lower().endsWith(".sna")
 end
 
+## What the delete key does on a line of the menu.
+func forgetEntry(entry)
+    forgetSaved(entry)
+end
+
 ## What the file of an entry holds, as the tape and the snapshot `powerOn` takes: a .sna file is a snapshot, any other a tape; nil for what it is not.
 func entryMedia(entry)
-    var bytes = entryFile(entry)
+    var bytes = entryBytes(entry)
     if isSnapshotFile(entry[2]) then
         return nil, bytes
     end

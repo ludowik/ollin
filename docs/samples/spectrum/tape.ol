@@ -23,7 +23,9 @@ const BORDCR = 0x5C48           ## the system variable the ROM puts the border f
 global tapeBytes = nil          ## the .TAP file in the drive (an array of bytes), or nil
 global tapeBlocks = []          ## where each block starts in it: its first byte (the flag), and its length
 global tapePos = 1              ## the next block (1-based)
-global tapeWritten = nil        ## function(name, bytes): a program was saved
+global tapeWritten = nil        ## function(name, bytes): something was saved, under what `tapeKey` makes of its name
+global tapeLibrary = nil        ## function(name) -> the .TAP file that was saved under that name, or nil
+global tapeDrive = nil          ## while a file of the library is read in its place: the tape in the drive, and the block it was at ([bytes, position]), nil otherwise
 global recHeader = nil          ## the header a SAVE has sent (flag, data, parity), until the data after it come
 
 ## The blocks of a .TAP file: [first byte (1-based), length] each; a file cut short stops at the last whole block.
@@ -54,10 +56,66 @@ end
 
 ## Puts a tape in the drive, at its start (nil: takes out the one that is there).
 func tapeInsert(bytes)
+    tapeDrive = nil
+    tapeRead(bytes)
+    recHeader = nil
+end
+
+func tapeRead(bytes)
     tapeBytes = bytes
     tapeBlocks = tapeParse(bytes or [])
     tapePos = 1
-    recHeader = nil
+end
+
+## The tape in the drive goes on from where it was, if a file of the library had taken its place.
+func returnToDrive()
+    if tapeDrive <> nil then
+        var bytes, at = tapeDrive[1], tapeDrive[2]
+        tapeDrive = nil
+        tapeRead(bytes)
+        tapePos = at
+    end
+end
+
+## Where the tape in the drive is.
+func drivePos()
+    return tapeDrive <> nil and tapeDrive[2] or tapePos
+end
+
+## What a program (type 0) or something else (arrays and bytes, types 1 to 3) is saved under: a program and its data often have the same name, which is two files of a tape.
+func tapeKey(type, name)
+    return type == 0 and name or name + string.fromCode(10) + type
+end
+
+func isProgramKey(key)
+    return key.find(string.fromCode(10)) == nil
+end
+
+## Whether a tape starts by itself: it does not begin with a program, or with one that was saved to start (with a LINE, which is less than 32768).
+func startsItself(bytes)
+    var info = tapeInfo(bytes)
+    return #info == 0 or info[1][1] <> 0 or word16(bytes, tapeParse(bytes)[1][1] + 14) < 0x8000
+end
+
+## The ROM looks for a header, the one it was asked for being in memory at `wanted` (a type, and a name that begins with FF when none was given). A name the tape in the drive does not
+## have, and that something of its type was saved under, is read from the library.
+func chooseTape(wanted)
+    returnToDrive()
+    if tapeLibrary == nil or read8(wanted + 1) == 0xFF then
+        return
+    end
+    var type = read8(wanted)
+    var name = asciiRows(mem, wanted + 2, 1, 10, 0xFF)[1].trim()
+    for info in tapeInfo(tapeBytes or []) do
+        if info[1] == type and info[2] == name then
+            return
+        end
+    end
+    var found = tapeLibrary(tapeKey(type, name))
+    if found <> nil then
+        tapeDrive = [tapeBytes, tapePos]
+        tapeRead(found)
+    end
 end
 
 ## Whether the tape in the drive has been read to its end (true with no tape).
@@ -80,6 +138,9 @@ const LOAD_OK = 0x93            ## S, H, N and C
 const LOAD_BAD = 0x42           ## Z and N: carry reset
 
 func loadTrap()
+    if rg[8] == 0 and getDE() == 17 and (rg[7] & FC) <> 0 then
+        chooseTape(xy[1] - 17)
+    end
     if tapeFinished() then
         return nil
     end
@@ -144,7 +205,8 @@ func saveTrap()
         for b in [header, block] do
             bytes = bytes.concat([#b & 0xFF, #b >> 8], b)
         end
-        tapeWritten(tapeInfo(bytes)[1][2], bytes)
+        var info = tapeInfo(bytes)[1]
+        tapeWritten(tapeKey(info[1], info[2]), bytes)
     end
     rg[7] = FC
     tapeReturn()

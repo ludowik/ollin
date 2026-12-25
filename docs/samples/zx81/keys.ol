@@ -69,6 +69,11 @@ func keysTick(frame = nil)
     if hostWordAge > 25 then
         flushHostWord()
     end
+    ## The host gives its ENTER as a key and not as a character: it ends the word that is held back, which goes first, and the next one begins a line.
+    if hostHolds("return") and not heldKeys["return"] then
+        flushHostWord()
+        beginLine()
+    end
     followHost(["return"], true, true)
     followHost(COMBO_NAMES, true, false)
     pulseTick(pressPulse, frame)
