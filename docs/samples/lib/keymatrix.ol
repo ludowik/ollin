@@ -3,6 +3,8 @@
 ## its own release; the characters waiting to be typed, each pressed for a few frames; the fingers of a touch screen; and the host's keys followed by name. What each machine adds
 ## is its table of keys (`keyTable`: name -> [row, column]), the way a character is made of keys, and what the matrix is read for.
 
+import "hostkeys.ol"
+
 ## The two characters a string literal cannot hold on its own: a double quote ends it, and a newline is written by its code.
 const QUOTE = string.fromCode(34)
 const NEWLINE = string.fromCode(10)
@@ -14,8 +16,7 @@ global typedQueue = []              ## what is still to press: a pulse is [row, 
 global pulse = nil                  ## the one being pressed
 global pulseFrames = 0          ## how long it stays down yet (0 while only its shifts are down), or, below 0, the pause after it
 global pulseClock = nil             ## the frame of the machine in which the typed characters last moved
-global heldKeys = {}                ## name -> true while the host holds it
-global hostDown = nil               ## a function (name) -> whether the host holds the key: the keyboard module when nil (tests give their own)
+global heldKeys = {}                ## name -> its state in `followHost`
 global pressHook = nil              ## a function (name, down) for a machine whose key of that name is not one key of the matrix (nil: the table's)
 
 global pressFrames = 3              ## how long a typed character stays down, then up (a machine that scans its keyboard slowly sets more)
@@ -52,20 +53,13 @@ func keysBusy()
     return #typedQueue > 0 or pulse <> nil or pulseFrames <> 0
 end
 
-func hostHolds(name)
-    if hostDown <> nil then
-        return hostDown(name)
-    end
-    return keyboard <> nil and keyboard.isDown(name)
-end
-
 ## Follows the host's keys of `names`: one goes down on the matrix when the host's does, and up when it lets go. With `ordered`, a key that goes down
 ## while typed characters are still waiting takes its turn behind them, as a pulse of its own, instead of overtaking them: a Return pressed right
 ## after a fast line would otherwise run the line before its last characters were typed.
 func followHost(names, allowed, ordered)
     for name in names do
-        var down = allowed and hostHolds(name)
-        var state = heldKeys[name]          ## nil or false: not down; true: down on the matrix; "queued" (went down behind the typed characters) or "held over": not on the matrix until let go
+        var down = allowed and hostKeyHeld(name)
+        var state = heldKeys[name]          ## nil or false: not down; true: down on the matrix; "queued": it went down behind the typed characters, and is not on the matrix until let go
         if down and not state then
             if ordered and keysBusy() then
                 var key = keyTable[name]
@@ -199,16 +193,6 @@ func fingerOn(name)
     return false
 end
 
-## The keys that choose in a menu or answer a question may still be down on the host as the machine goes on: they are not the machine's until they have been let go (a game would take
-## one for a jump, and escape would break into a program).
-func holdOverKeys()
-    for name in ["return", "space", "escape"] do
-        if hostHolds(name) and not heldKeys[name] then
-            heldKeys[name] = "held over"
-        end
-    end
-end
-
 ## Every key is up.
 func keysResetState()
     fingerKeys = {}
@@ -217,7 +201,6 @@ func keysResetState()
     pulse = nil
     pulseFrames = 0
     heldKeys = {}
-    holdOverKeys()
     keyCount = [0].repeat(64)
     clearKeys()
 end

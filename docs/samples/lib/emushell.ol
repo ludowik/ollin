@@ -1,6 +1,6 @@
 ## What the program of an emulator (the Spectrum, the Oric, the ZX81, the Vectrex, the ColecoVision, the Game Boy) has in common with the others: the list of what can be started and the choice in it, the screen of
 ## an error, the way back to the menu, the key and the touch that act on them (the mouse and the fingers, `followScreenPointers`, and the keys the host held as the machine
-## began, `holdOffKeys`), a short message over the picture, and one image of the machine run under the speed meter. What a machine adds is its picture, its keys, and what starting an entry does.
+## began, hostkeys.ol), a short message over the picture, and one image of the machine run under the speed meter. What a machine adds is its picture, its keys, and what starting an entry does.
 ##
 ## The machine's files give three names, which are the same for all of them: `runSession(budget)` runs one image, `CPU_HZ` is its clock and `totalCycles`
 ## counts it; and the three functions that quicksave.ol asks for. The program gives `onActivate`, the function that starts an entry of the menu, and `afterRun` if it has something to do in the time of an
@@ -9,6 +9,7 @@
 import "choices.ol"
 import "draw.ol"
 import "gamekit.ol"
+import "hostkeys.ol"
 import "quicksave.ol"
 import "speedmeter.ol"
 import "touchscreen.ol"
@@ -30,7 +31,6 @@ global afterRun = nil           ## function(): called after the machine has run 
 global audioOut = nil           ## the stream the sound goes to, nil for a machine that is silent
 global onRestored = nil         ## function(): called once a snapshot was put back, for what the program holds around the machine
 global question = nil           ## what the player is asked (`ask`), nil for nothing
-global onAnswered = nil         ## function(): called once a question was answered, for the keys that the program follows by other means than `hostKeyHeld`
 global gameSaved = nil          ## function() -> bool: the program that was started has a save of its own, which it was powered on with
 global snapshotOutdated = nil   ## function() -> bool: and it made that save after the snapshot
 
@@ -110,8 +110,7 @@ func endQuestion(act)
     question = nil
     changedAt = elapsedTime
     act?()
-    holdOffKeys(heldOver.keys())
-    onAnswered?()
+    holdOff()
 end
 
 func answerQuestion(i)
@@ -413,6 +412,7 @@ func startGuarded(name, begin)
         end
         begin()
         quickOpen(name)
+        holdOff()
         inMenu = false
     catch e
         problem = e
@@ -460,40 +460,6 @@ func followScreenPointers(press, release, move)
         release(id)
         menuLift(id)
     end
-end
-
-## Whether the host's keyboard holds the key `name` (nil in a build without one).
-func hostKeyDown(name)
-    return keyboard and keyboard.isDown and keyboard.isDown(name)
-end
-
-## The keys the host holds as a program starts (the one that chose the entry in the menu) are not the machine's until they have been let go: `holdOffKeys` notes them and
-## `hostKeyHeld` answers for a key of the machine, `names` being the keys it reads.
-global heldOver = {}            ## key -> whether it was down when the machine began and has not been let go since
-
-func holdOffKeys(names)
-    for name in names do
-        heldOver[name] = hostKeyDown(name)
-    end
-end
-
-func hostKeyHeld(name)
-    if not hostKeyDown(name) then
-        heldOver[name] = false
-        return false
-    end
-    return not heldOver[name]
-end
-
-## The bits of the keys that `hostKeyHeld` says are down, `keys` being a list of [key, bits].
-func hostMask(keys)
-    var mask = 0
-    for k in keys do
-        if hostKeyHeld(k[1]) then
-            mask = mask | k[2]
-        end
-    end
-    return mask
 end
 
 ## ── The machine ──────────────────────────────────────────────────────────────────────────────────────────────────────────────

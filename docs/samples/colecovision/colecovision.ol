@@ -17,15 +17,12 @@ global typedKey = nil           ## a keypad key typed on the host's keyboard (* 
 global typedUntil = 0
 
 const HOST_DIRS = [["up", 1], ["right", 2], ["down", 4], ["left", 8]]
-const HOST_DIGITS = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
-const HOST_KEY_NAMES = HOST_DIRS.map(func(k) return k[1] end).concat(["space", "z", "x"], HOST_DIGITS)
 
 ## Starts the entry `i` of the menu from power-on.
 func startProgram(i)
     startGuarded(entryKey(entries[i]), func()
         powerOn(romBytes, file.read(entries[i][2]))
         padReset()
-        holdOffKeys(HOST_KEY_NAMES)
     end)
 end
 

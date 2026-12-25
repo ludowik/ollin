@@ -1,7 +1,7 @@
 ## The Oric's keyboard from the host's. The matrix is the Atmos's: 8 rows by 8 columns, the key at row r and column c being bit c of
 ## keyRows[r + 1] (machine.ol). Each key comes in by ONE way, since a desktop keyboard gives both a key and the character it produces, and taking both
 ## would type everything twice:
-##  - the keys that produce no text are held on the matrix as long as the host holds them (`keyboard.isDown`, by name): the arrows, return, escape
+##  - the keys that produce no text are held on the matrix as long as the host holds them (`hostKeyHeld`, by name): the arrows, return, escape
 ##    and backspace (the Oric's DEL). The modifiers (shift, ctrl, alt, the Oric's FUNCT) go with them, but not alone: a modifier held with a key that makes
 ##    text belongs to that character (a French keyboard types a digit with shift, AltGr is ctrl and alt), which the pulse of the typed character
 ##    makes with the shift the Oric needs; so shift and alt reach the matrix only while a key without text is down, and ctrl also for a
@@ -45,8 +45,7 @@ SHIFTED[QUOTE] = "'"
 
 ## The keys the host holds, polled by name each frame.
 const HELD = ["return", "escape", "backspace", "left", "right", "up", "down"]
-const HELD_WITH_CTRL = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z",
-                        "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
+const HELD_WITH_CTRL = HOST_LETTERS.concat(HOST_DIGITS)
 
 keyTable = KEY_AT
 
@@ -96,7 +95,7 @@ end
 
 ## What the host's keyboard typed. The space bar is followed by `keysTick` while the host holds it, and is not typed a second time.
 func hostType(text)
-    if text <> " " or not hostHolds("space") then
+    if text <> " " or not hostKeyDown("space") then
         typeText(text)
     end
 end
@@ -109,7 +108,7 @@ func keysTick(frame = nil)
         pressKey("space", false)
         heldKeys["space"] = "queued"
     end
-    var ctrlChord = hostHolds("ctrl") and not hostHolds("alt")
+    var ctrlChord = hostKeyHeld("ctrl") and not hostKeyDown("alt")
     followHost(HELD_WITH_CTRL, ctrlChord, false)
     var withKey = anyHeld(HELD)
     followHost(["shift", "alt"], withKey, false)

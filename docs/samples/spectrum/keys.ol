@@ -1,7 +1,7 @@
 ## The Spectrum's keyboard from the host's. The matrix is the machine's: 8 half-rows of 5 keys (caps shift, z, x, c, v / a s d f g / q w e r t / 1 2 3 4 5 /
 ## 0 9 8 7 6 / p o i u y / enter l k j h / space, symbol shift, m n b), the key at row r and column c being bit c of keyRows[r + 1] (../lib/keymatrix.ol).
 ## A key reaches the matrix by one of two ways, since a desktop keyboard gives both a key and the character it produces:
-##  - the letters, the digits, the space and return are held on the matrix as long as the host holds them (`keyboard.isDown`, by name): that is what a game
+##  - the letters, the digits, the space and return are held on the matrix as long as the host holds them (`hostKeyHeld`, by name): that is what a game
 ##    reads, and a key typed fast enough not to be seen down is typed as a character. The arrows, backspace and escape are made with CAPS SHIFT, as the Spectrum
 ##    has them (CAPS SHIFT and 5 to 8, 0, and space for BREAK). The host's shift goes with a letter or with those keys, as the CAPS SHIFT of a capital, and
 ##    ctrl and alt are the SYMBOL SHIFT;
@@ -22,8 +22,7 @@ signKeys = {
     "<": "r", ">": "t", ";": "o", "-": "j", "+": "k", "=": "l", ":": "z", "£": "x", "?": "c", "/": "v", "*": "b", ",": "n", ".": "m", "^": "h", [QUOTE]: "p"
 }
 
-const LETTERS = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z"]
-const HELD_PLAIN = LETTERS.concat(["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "space"])
+const HELD_PLAIN = HOST_LETTERS.concat(HOST_DIGITS, ["space"])
 
 ## The keywords of BASIC: the key that gives it at the start of a statement.
 keywords = [
@@ -69,7 +68,7 @@ func hostType(text)
     for i = 1, text.len() do
         var ch = text.substr(i, 1)
         var plain = keyOfChar(ch, {})
-        if plain == nil or not hostHolds(plain[1]) then
+        if plain == nil or not hostKeyDown(plain[1]) then
             typeChar(ch)
         end
     end
@@ -80,7 +79,7 @@ func keysTick(frame = nil)
     followHost(["return"], true, true)
     followHost(HELD_PLAIN, true, false)
     followHost(COMBO_NAMES, true, false)
-    var withKey = anyHeld(LETTERS) or anyHeld(COMBO_NAMES)
+    var withKey = anyHeld(HOST_LETTERS) or anyHeld(COMBO_NAMES)
     followHost(["shift"], withKey, false)
     followHost(["ctrl", "alt"], true, false)
     pulseTick(pressPulse, frame)

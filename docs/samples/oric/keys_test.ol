@@ -78,7 +78,7 @@ check("and up when the host lets go", keyDown("a"), false)
 
 ## What the host holds. A key that makes text is left to the typed character, so a real keystroke is pressed once, not twice.
 var held = {}
-hostDown = func(name) return held[name] == true end
+keyboard = fakeKeyboard(func() return held end)
 func hold(names)
     held = {}
     keysReset()
@@ -120,6 +120,10 @@ check("with CTRL down, a letter held on the host is pressed", keyDown("c"), true
 check("and CTRL with it", keyDown("ctrl"), true)
 hold(["ctrl"])
 check("a CTRL alone is not pressed", keyDown("ctrl"), false)
+holdOff()
+held.c = true
+keysTick()
+check("a CTRL that was down as the machine began does not press the letter, whose character is typed", keyDown("c") or keyDown("ctrl"), false)
 hold(["ctrl", "alt", "2"])
 check("AltGr (CTRL and ALT) makes a character, not a CTRL combination", keyDown("ctrl") or keyDown("alt") or keyDown("2"), false)
 for name in ["return", "left", "escape", "backspace", "up"] do

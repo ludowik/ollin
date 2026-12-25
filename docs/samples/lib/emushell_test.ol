@@ -205,8 +205,8 @@ check("the wheel on a list that fits does not move it", choiceScroll, 0)
 
 ## ── The keys the host holds as a machine starts ──────────────────────────────────────────────────────────────────────────────
 global down = {space: true, z: false}
-keyboard = {isDown: func(name) return down[name] == true end}
-holdOffKeys(["space", "z"])
+keyboard = fakeKeyboard(func() return down end)
+holdOff()
 check("a key that was down at the start is not the machine's", hostKeyHeld("space"), false)
 check("one that was not is, once it goes down", (func()
     down.z = true
@@ -216,6 +216,15 @@ down.space = false
 check("a key let go stops being held over", hostKeyHeld("space"), false)
 down.space = true
 check("and is the machine's when it goes down again", hostKeyHeld("space"), true)
+holdOff()
+down.space = false
+hostKeyHeld("z")
+down.space = true
+check("a key is seen let go when another is asked for", hostKeyHeld("space"), true)
+var wasIn = inMenu
+startGuarded("held", func() down.up = true end)
+check("a program that starts leaves out every key that is down", [hostKeyHeld("space"), hostKeyHeld("up")].join(","), "false,false")
+inMenu = wasIn
 keyboard = nil
 
 ## ── Files ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -385,8 +394,7 @@ check("no goes on as if nothing had been asked", [playing(), #started].join(",")
 machineKey("f10")
 shellKey("down", ["tab"])
 down = {left: true}
-keyboard = {isDown: func(name) return down[name] == true end}
-heldOver = {left: false}
+keyboard = fakeKeyboard(func() return down end)
 shellKey("return", ["tab"])
 check("yes powers the same entry on", started.join(","), "3")
 check("and does not go back to the snapshot", [restores, notice].join(","), "0,started over")
@@ -395,14 +403,6 @@ keyboard = nil
 machineKey("f10")
 shellKey("escape", ["tab"])
 check("escape is no", [playing(), #started].join(","), "true,1")
-global told = 0
-onAnswered = func() told += 1 end
-machineKey("f10")
-check("the program is not told while the question is up", told, 0)
-shellKey("escape", ["tab"])
-check("it is once it is answered", told, 1)
-onAnswered = nil
-
 replaceEntries([["New", "", ""], ["A", "", ""], ["B", "", ""], ["C", "", ""]])
 check("a list that grew above the line leaves the menu on it", entries[choice][1], "C")
 replaceEntries([["New", "", ""], ["A", "", ""]])

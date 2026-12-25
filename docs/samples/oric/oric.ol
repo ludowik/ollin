@@ -34,7 +34,6 @@ func setup()
     gfx.antialias(false)
     requireRom(ROM_FILE, loadRom)
     onActivate = startProgram
-    onAnswered = holdOverKeys
     gameSaved = hasGameSave
     snapshotOutdated = savedSinceQuick
     diskKept = diskSaved

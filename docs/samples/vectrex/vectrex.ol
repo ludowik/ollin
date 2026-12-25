@@ -34,21 +34,21 @@ const BUTTON_KEYS = ["a", "s", "d", "f"]
 func readControls()
     var x = 0
     var y = 0
-    if keyboard.isDown("left") then
+    if hostKeyHeld("left") then
         x -= 128
     end
-    if keyboard.isDown("right") then
+    if hostKeyHeld("right") then
         x += 127
     end
-    if keyboard.isDown("down") then
+    if hostKeyHeld("down") then
         y -= 128
     end
-    if keyboard.isDown("up") then
+    if hostKeyHeld("up") then
         y += 127
     end
     joystick(1, x or stickX(), y or stickY())
     for i = 1, #BUTTON_KEYS do
-        button(1, i, keyboard.isDown(BUTTON_KEYS[i]) or buttonHeld(i))
+        button(1, i, hostKeyHeld(BUTTON_KEYS[i]) or buttonHeld(i))
     end
 end
 

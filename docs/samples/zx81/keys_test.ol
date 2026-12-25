@@ -86,7 +86,7 @@ check("so are the signs of two characters", queued(), "5,3 1,0 2,4+ 7,4 6,4+ 3,1
 
 ## The host's ENTER, which is a key it holds and not a character
 var hostHeld = {}
-hostDown = func(name) return hostHeld[name] == true end
+keyboard = fakeKeyboard(func() return hostHeld end)
 keysReset()
 hostType("run")
 hostHeld["return"] = true
@@ -101,7 +101,7 @@ hostHeld["return"] = false
 queued()
 hostType("save ")
 check("and the next line begins with a keyword again", queued(), "1,1")
-hostDown = nil
+keyboard = nil
 
 ## The keys that need SHIFT, and the host's
 
@@ -118,7 +118,7 @@ end
 check("nothing is left down", keyRows.join(","), "0,0,0,0,0,0,0,0")
 
 var held = {}
-hostDown = func(name) return held[name] == true end
+keyboard = fakeKeyboard(func() return held end)
 held["left"] = true
 keysTick()
 check("a key the host holds is down on the matrix", keyDown("5") and keyDown("shift"), true)

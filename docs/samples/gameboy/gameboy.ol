@@ -14,9 +14,6 @@ const FAST_RATE = 4             ## fast forward: the machine runs this many time
 ## What the host's keys hold: [key, button].
 const HOST_KEYS = [["right", PAD_RIGHT], ["left", PAD_LEFT], ["up", PAD_UP], ["down", PAD_DOWN], ["c", PAD_A], ["x", PAD_B], ["backspace", PAD_SELECT], ["return", PAD_START]]
 
-## The keys the player holds: those of the buttons, and the one of fast forward.
-const HOST_KEY_NAMES = HOST_KEYS.map(func(k) return k[1] end).concat(["f"])
-
 global fast = false             ## fast forward is on: a finger on its button or its key held
 
 ## Starts the entry `i` of the menu from power-on.
@@ -25,7 +22,6 @@ func startProgram(i)
         powerOn(file.read(entries[i][2]), entryKey(entries[i]), bootWanted())
         padReset()
         paused = false
-        ignoreHeldKeys()
     end)
 end
 
@@ -81,17 +77,12 @@ func setup()
     end)
 end
 
-## The keys that are down now are not the game's until they have been let go: the one that started the cartridge or cut the boot ROM short is still down when the game begins.
-func ignoreHeldKeys()
-    holdOffKeys(HOST_KEY_NAMES)
-end
-
 ## The player goes straight to the game, with the keys that are down not yet its own, nor the tap: the engine gives a finger twice in an image, as the mouse and as
 ## a touch (`menuTap`).
 func cutBoot()
     skipBoot()
     changedAt = elapsedTime
-    ignoreHeldKeys()
+    holdOff()
 end
 
 ## Once a frame: the buttons are what the host's keys and the fingers hold together, and fast forward is on while its button or its key is down.

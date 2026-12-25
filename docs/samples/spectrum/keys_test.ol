@@ -67,7 +67,7 @@ pressKey("a", false)
 
 ## The host's keys
 var held = {}
-hostDown = func(name) return held[name] == true end
+keyboard = fakeKeyboard(func() return held end)
 keysReset()
 held["o"] = true
 keysTick()
@@ -130,7 +130,7 @@ check("and is queued after them", queued(), "6,0")
 held["return"] = false
 keysReset()
 held["escape"] = true
-holdOverKeys()
+holdOff()
 keysTick()
 check("escape, when it answered a question, does not break into the program", keyRows.join(","), "0,0,0,0,0,0,0,0")
 held["escape"] = false
@@ -140,7 +140,7 @@ keysTick()
 check("it does the next time", keyRows.join(","), "1,0,0,0,0,0,0,1")
 held["escape"] = false
 keysReset()
-hostDown = nil
+keyboard = nil
 
 ## The keys of the touch screen
 var touch = touchKeys("symbol", {"symbol": "SYM"}, {"1": "EDIT"})

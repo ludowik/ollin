@@ -52,6 +52,11 @@ func failure(f)
     return message
 end
 
+## A keyboard module whose keys down are those that are true in the map `keysDown()` gives, which a test may replace.
+func fakeKeyboard(keysDown)
+    return {isDown: func(name) return keysDown()[name] == true end}
+end
+
 ## Whether a rectangle, or a disc {x, y, r}, is in the area.
 func inside(r)
     return r.x >= 0 and r.y >= 0 and r.x + r.w <= W + 0.001 and r.y + r.h <= H + 0.001

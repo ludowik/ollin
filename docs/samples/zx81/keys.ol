@@ -75,7 +75,7 @@ func keysTick(frame = nil)
         flushHostWord()
     end
     ## The host gives its ENTER as a key and not as a character: it ends the word that is held back, which goes first, and the next one begins a line.
-    if hostHolds("return") and not heldKeys["return"] then
+    if hostKeyHeld("return") and not heldKeys["return"] then
         flushHostWord()
         beginLine()
     end

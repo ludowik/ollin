@@ -66,8 +66,9 @@ check("a typed key is down for `pressFrames` frames of the machine", seen.join("
 keyTable["return"] = [6, 0]
 keyTable["space"] = [4, 0]
 var held = {"return": true}
-hostDown = func(name) return held[name] == true end
+keyboard = fakeKeyboard(func() return held end)
 keysResetState()
+holdOff()
 followHost(["return", "space"], true, true)
 check("a key the host held as the machine began is not the machine's", keyDown("return"), false)
 held["space"] = true
@@ -81,10 +82,10 @@ check("and so is that one once it has been let go", keyDown("return"), true)
 held["space"] = false
 followHost(["return", "space"], true, true)
 held["space"] = true
-holdOverKeys()
+holdOff()
 followHost(["return", "space"], true, true)
 check("a key that answers a question is not the machine's when the machine goes on", keyDown("space"), false)
-check("one that the machine already had stays down", keyDown("return"), true)
-hostDown = nil
+check("nor is one that the machine had before", keyDown("return"), false)
+keyboard = nil
 
 print("key matrix: ALL GREEN")
