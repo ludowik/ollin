@@ -76,6 +76,25 @@ func buttonPair(g, lean)
     return {x: outer, y: cy - lean * dy / 2, r: r}, {x: outer - dx, y: cy + lean * dy / 2, r: r}
 end
 
+## The rectangles `rects` with the names of the buttons they are: [{name, rect}].
+func namedRects(names, rects)
+    var list = []
+    for i, name in names do
+        list.push({name: name, rect: rects[i]})
+    end
+    return list
+end
+
+## The name of the button of `list` (`namedRects`) that the point is on, or nil.
+func namedRectAt(list, x, y)
+    for b in list do
+        if inRect(x, y, b.rect) then
+            return b.name
+        end
+    end
+    return nil
+end
+
 func inCircle(x, y, c)
     var dx = x - c.x
     var dy = y - c.y

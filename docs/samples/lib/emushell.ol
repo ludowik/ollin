@@ -381,6 +381,17 @@ func hostKeyHeld(name)
     return not heldOver[name]
 end
 
+## The bits of the keys that `hostKeyHeld` says are down, `keys` being a list of [key, bits].
+func hostMask(keys)
+    var mask = 0
+    for k in keys do
+        if hostKeyHeld(k[1]) then
+            mask = mask | k[2]
+        end
+    end
+    return mask
+end
+
 ## ── The machine ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 ## The cycles to run in this image of the host: the time that went by, but no more than `most`, so that a slower machine plays in slow motion instead of freezing. A machine
@@ -420,8 +431,12 @@ func setupCanvas(name)
     gfx.fitArea()
 end
 
-## A picture of `picW` by `picH` as large as the room `room` high (and the area wide) allows, in the middle: x, y, width, height and the scale.
-func fitPicture(picW, picH, room)
+## A picture of `picW` by `picH` as large as the room `room` high (and the area wide) allows, in the middle: x, y, width, height and the scale. With
+## the controls of a touch screen out, it is where they leave it: `pad`, the `pic` of a `thumbLayout`.
+func fitPicture(picW, picH, room, pad = nil)
+    if pad <> nil then
+        return pad.x, pad.y, pad.w, pad.h, pad.s
+    end
     return fitLargest(picW, picH, [rectOf(0, 0, W, room)])
 end
 

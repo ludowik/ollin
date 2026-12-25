@@ -54,13 +54,7 @@ snReset()
 setTone(0, 254)
 setVolume(0, 0)
 var wave = run(snRate)
-var rises = 0
-for i = 2, #wave do
-    if wave[i] > 0.5 and wave[i - 1] <= 0.5 then
-        rises += 1
-    end
-end
-check("a tone of 254 rises 440 times in a second", rises, 440)
+check("a tone of 254 rises 440 times in a second", risings(wave, 0.5), 440)
 checkNear("at full volume its level is 1", math.max(wave[1], wave[2], wave[3], wave[4], wave[5], wave[6], wave[7], wave[8]), 1.0)
 
 ## The pitch is the period: twice the register is half the frequency.
@@ -68,13 +62,7 @@ snReset()
 setTone(0, 508)
 setVolume(0, 0)
 wave = run(snRate)
-rises = 0
-for i = 2, #wave do
-    if wave[i] > 0.5 and wave[i - 1] <= 0.5 then
-        rises += 1
-    end
-end
-check("508 is an octave lower", rises, 220)
+check("508 is an octave lower", risings(wave, 0.5), 220)
 
 ## A tone written after the chip has run (a program writes its first note long after power-on) starts all the same: the counter of a held tone has been counting down.
 snReset()
@@ -82,13 +70,7 @@ snRun(64 * 100)
 setTone(0, 254)
 setVolume(0, 0)
 wave = run(snRate)
-rises = 0
-for i = 2, #wave do
-    if wave[i] > 0.5 and wave[i - 1] <= 0.5 then
-        rises += 1
-    end
-end
-check("a tone written late still sounds", rises, 440)
+check("a tone written late still sounds", risings(wave, 0.5), 440)
 
 snReset()
 setTone(0, 1)
@@ -179,7 +161,6 @@ check("white noise does not repeat after 15", snLfsr <> 0x4000, true)
 
 ## ── What comes out ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
 snReset()
-snSetClock(CLOCK, 90)
 snWriteAt(0, 0x9F)
 setTone(0, 1)
 snWriteAt(640, 0x90)

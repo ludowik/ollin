@@ -35,12 +35,7 @@ end
 ## The frequency is the console clock over 16 times the period.
 toneOnly(100)
 wave = render(psgRate)
-var edges = 0
-for i = 2, #wave do
-    if wave[i - 1] < 0.5 and wave[i] >= 0.5 then
-        edges += 1
-    end
-end
+var edges = risings(wave, 0.5)
 assert(edges == 937 or edges == 938, "a period of 100 is 937.5 Hz: {edges} rising edges in a second")
 toneOnly(1)
 wave = render(4)

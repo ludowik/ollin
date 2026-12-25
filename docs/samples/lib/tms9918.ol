@@ -49,11 +49,13 @@ global vdpPatBase = 0
 global vdpColBase = 0
 global vdpSprAttr = 0
 global vdpSprPat = 0
+global vdpPatMask = 0xFF       ## what the registers keep of the number of a pattern: in Graphics II three thirds of 256, folded by the bits that are clear
+global vdpColMask = 0x3FF      ## the same for its colours, in Graphics II
 global vdpTableMask = true     ## Graphics II uses its tables whole: three thirds apart, each with its own cells (false: the registers fold them)
 
 ## What changed since the picture was drawn: a cell (a write to its name, or to the pattern or the colour it shows) or all of them.
-global vdpCellDirty = [true].repeat(960)
-global vdpPatDirty = [true].repeat(768)
+global vdpCellDirty = [false].repeat(960)
+global vdpPatDirty = [false].repeat(768)
 global vdpAllDirty = true
 
 global vdpSpriteRows = []       ## [line, x, colour, bits] for each sprite row to draw, in plane order (0, the front, first): bits are 8, 16 or 32 wide, the leftmost at bit 31
@@ -88,10 +90,13 @@ func vdpDerive()
     if vdpMode == VDP_MODE_G2 then
         vdpPatBase = (vdpReg[5] & 4) << 11
         vdpColBase = (vdpReg[4] & 0x80) << 6
-        vdpTableMask = (vdpReg[5] & 3) == 3 and (vdpReg[4] & 0x7F) == 0x7F
+        vdpPatMask = ((vdpReg[5] & 3) << 8) | 0xFF
+        vdpColMask = ((vdpReg[4] & 0x7F) << 3) | 7
+        vdpTableMask = (vdpPatMask & vdpColMask) == 0x3FF
     else
         vdpPatBase = (vdpReg[5] & 7) << 11
         vdpColBase = vdpReg[4] << 6
+        vdpPatMask = 0xFF
         vdpTableMask = true
     end
 end
@@ -130,8 +135,6 @@ func vdpReset()
     vdpReadBuf = 0
     vdpSpriteRows = []
     vdpDerive()
-    vdpCellDirty = [true].repeat(960)
-    vdpPatDirty = [true].repeat(768)
     vdpAllDirty = true
 end
 
@@ -233,15 +236,7 @@ end
 
 ## The index of the pattern that cell `cell` (from 0) shows: its name, and in Graphics II the third of the screen it is in, folded by the registers.
 func vdpPatIndex(cell)
-    var name = vdpRam[vdpNameBase + cell + 1]
-    if vdpMode == VDP_MODE_G2 then
-        var third = cell >> 8
-        if vdpTableMask then
-            return (third << 8) | name
-        end
-        return (((third << 8) | name) & (((vdpReg[5] & 3) << 8) | 0xFF))
-    end
-    return name
+    return ((cell & 0x300) | vdpRam[vdpNameBase + cell + 1]) & vdpPatMask
 end
 
 ## The line `line` (0 to 7) of cell `cell` in Graphics I, Graphics II or the text mode: the bits of the pattern (the leftmost pixel is bit 7) and the colour of the
@@ -250,10 +245,7 @@ func vdpTileRow(cell, line)
     var idx = vdpPatIndex(cell)
     var bits = vdpRam[vdpPatBase + idx * 8 + line + 1]
     if vdpMode == VDP_MODE_G2 then
-        var colIdx = idx
-        if not vdpTableMask then
-            colIdx = (((cell >> 8) << 8) | vdpRam[vdpNameBase + cell + 1]) & (((vdpReg[4] & 0x7F) << 3) | 7)
-        end
+        var colIdx = ((cell & 0x300) | vdpRam[vdpNameBase + cell + 1]) & vdpColMask
         var c = vdpRam[vdpColBase + colIdx * 8 + line + 1]
         return bits, c >> 4, c & 15
     end
@@ -281,9 +273,10 @@ func vdpScanSprites()
     vdpSpriteRows = []
     var last = 31
     var big = (vdpReg[2] & 2) <> 0
-    var mag = (vdpReg[2] & 1) <> 0
+    var mag = vdpReg[2] & 1
     var size = big and 16 or 8
-    var height = mag and size * 2 or size
+    var height = size << mag           ## a sprite is as wide as it is high
+    var shift = 32 - height
     var counts = [0].repeat(192)
     var masks = [0].repeat(192 * 8)
     var fifth = -1
@@ -321,37 +314,34 @@ func vdpScanSprites()
                         fifthLine = line
                     end
                 else
-                    var src = mag and (r >> 1) or r
+                    var src = r >> mag
                     var bits = 0
-                    var width = 8
                     if big then
                         bits = (vdpRam[pat + src + 1] << 8) | vdpRam[pat + 16 + src + 1]
-                        width = 16
                     else
                         bits = vdpRam[pat + src + 1]
                     end
-                    if mag then
+                    if mag == 1 then
                         if big then
                             bits = (DOUBLED[(bits >> 8) + 1] << 16) | DOUBLED[(bits & 255) + 1]
                         else
                             bits = DOUBLED[bits + 1]
                         end
-                        width = width * 2
                     end
-                    bits = bits << (32 - width)
+                    bits = bits << shift
                     vdpSpriteRows.push([line, x, colour, bits])
                     var w0 = x >> 5
                     var off = x & 31
                     var hi = bits >> off
                     var lo = (bits << (32 - off)) & 0xFFFFFFFF
                     var m = line * 8 + w0
-                    if w0 >= 0 and w0 < 8 then
+                    if w0 >= 0 then
                         if (masks[m + 1] & hi) <> 0 then
                             coincide = true
                         end
                         masks[m + 1] = masks[m + 1] | hi
                     end
-                    if w0 + 1 >= 0 and w0 + 1 < 8 then
+                    if w0 < 7 then
                         if (masks[m + 2] & lo) <> 0 then
                             coincide = true
                         end
@@ -364,12 +354,8 @@ func vdpScanSprites()
     if coincide then
         vdpStatus = vdpStatus | 0x20
     end
-    if fifth >= 0 then
-        if (vdpStatus & 0x40) == 0 then
-            vdpStatus = (vdpStatus & 0xE0) | 0x40 | fifth
-        end
-    elseif (vdpStatus & 0x40) == 0 then
-        vdpStatus = (vdpStatus & 0xE0) | last
+    if (vdpStatus & 0x40) == 0 then
+        vdpStatus = (vdpStatus & 0xE0) | (fifth >= 0 and (0x40 | fifth) or last)
     end
 end
 

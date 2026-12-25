@@ -17,9 +17,6 @@ global audioOut = nil
 global typedKey = nil           ## a keypad key typed on the host's keyboard (* and #, which no key of it holds), pressed for a moment
 global typedUntil = 0
 
-const BOOT_SPEED = 16           ## the BIOS shows its title for twelve seconds of a real console: until the cartridge has started (cartEntered) it is run this many times faster
-
-
 const HOST_DIRS = [["up", 1], ["right", 2], ["down", 4], ["left", 8]]
 const HOST_DIGITS = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
 const HOST_KEY_NAMES = ["up", "right", "down", "left", "space", "z", "x", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
@@ -47,24 +44,12 @@ func setup()
     vblankHook = renderTiles
     audioOut = sound.stream(snRate)
     audioOut.start()
-    afterRun = func()
-        if not cartEntered then
-            snDiscard()
-        else
-            snFeed(audioOut)
-        end
-    end
+    afterRun = func() snFeed(audioOut) end
 end
 
 ## Once a frame: the controllers are what the host's keys and the fingers hold together.
 func controllersTick()
-    var dirs = touchDirs
-    for d in HOST_DIRS do
-        if hostKeyHeld(d[1]) then
-            dirs = dirs | d[2]
-        end
-    end
-    padDirs[1] = dirs
+    padDirs[1] = touchDirs | hostMask(HOST_DIRS)
     padFire[1] = touchFire or hostKeyHeld("space") or hostKeyHeld("z")
     padArm[1] = touchArm or hostKeyHeld("x")
     var key = touchKey
@@ -73,7 +58,7 @@ func controllersTick()
             key = digit
         end
     end
-    if typedKey <> nil and elapsedTime < typedUntil then
+    if elapsedTime < typedUntil then
         key = typedKey
     end
     padKey[1] = key
@@ -85,20 +70,7 @@ func update()
         return
     end
     controllersTick()
-    var budget = frameBudget(MAX_CYCLES_PER_FRAME)
-    if not cartEntered then
-        budget = budget * BOOT_SPEED
-    end
-    runMachine(budget)
-end
-
-## The picture's place: with the controls of a touch screen, where they leave it; otherwise as large as the area allows, in the middle.
-func pictureRect()
-    if touchSeen then
-        var p = padLayout().pic
-        return p.x, p.y, p.w, p.h, p.s
-    end
-    return fitPicture(PIC_W, PIC_H, visibleH())
+    runMachine(frameBudget(MAX_CYCLES_PER_FRAME))
 end
 
 func draw()
@@ -109,7 +81,7 @@ func draw()
     gfx.noStroke()
     gfx.fill(shade(0))
     gfx.rect(0, 0, W, H)
-    var x, y, w, h, s = pictureRect()
+    var x, y, w, h, s = fitPicture(PIC_W, PIC_H, visibleH(), touchSeen and padLayout().pic or nil)
     image.draw(vidImage, x, y, w, h)
     if shownOn and vdpMode <> VDP_MODE_TEXT then
         drawSprites(x, y, s)
@@ -138,10 +110,6 @@ func press(id, x, y)
     end
 end
 
-func release(id)
-    padRelease(id)
-end
-
 func keyboard.pressed(key)
     shellKey(key, ["tab"])
 end
@@ -157,4 +125,4 @@ func keyboard.typed(text)
 end
 
 ## The mouse and the fingers (lib/emushell.ol): installed once the functions above exist.
-followScreenPointers(press, release, padMove)
+followScreenPointers(press, padRelease, padMove)

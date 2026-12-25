@@ -19,7 +19,7 @@ for shape in [[420, 800], [390, 844], [800, 390], [844, 390], [1024, 768], [1366
     var strip = l.strip[1].rect
     check("{name}: the row of buttons is in the area, at the foot", inside(strip) and strip.y > H / 2, true)
     for k in l.keys do
-        check("{name}: key {k.k} is in the area", inside(k.rect), true)
+        check("{name}: key {k.name} is in the area", inside(k.rect), true)
         check("{name}: and clear of the picture", k.rect.x + k.rect.w <= l.pic.x or k.rect.y >= l.pic.y + l.pic.h, true)
     end
     check("{name}: the picture does not run into the row of buttons", l.pic.y + l.pic.h <= strip.y + 0.001, true)
@@ -74,7 +74,7 @@ check("with the keypad shut there is no key to touch", padHit(l.keys[5].rect.x +
 keypadOpen = true
 for k in l.keys do
     var hit = padHit(k.rect.x + k.rect.w / 2, k.rect.y + k.rect.h / 2)
-    check("key {k.k} is found where it is", hit[2], k.k)
+    check("key {k.name} is found where it is", hit[2], k.name)
 end
 padPress(6, l.keys[5].rect.x + 3, l.keys[5].rect.y + 3)
 check("a finger on a key holds it", touchKey, "5")

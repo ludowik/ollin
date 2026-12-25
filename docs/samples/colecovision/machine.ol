@@ -22,8 +22,8 @@ import "controls.ol"
 
 const CPU_HZ = 3579545
 const LINE_T = 228
-const FRAME_T = 59736           ## 262 lines
-const VBLANK_T = 43776          ## the end of the 192nd line, where the picture ends
+const FRAME_T = 262 * LINE_T
+const VBLANK_T = 192 * LINE_T   ## where the picture ends
 
 global frameT = 0               ## T-states into the current frame
 global frameCount = 0
@@ -83,8 +83,6 @@ func machineReset()
     ioIn = ioInColeco
     ioOut = ioOutColeco
     plainReads = true
-    burstStop = []
-    burstPlainFrom = 0x10000
     cpuReset()
     controlsReset()
     vdpReset()
@@ -149,7 +147,7 @@ end
 
 func machineStateValid(s)
     return isShaped(s, ["vblanked", "nmiLine", "entered"], {frameT: [0, FRAME_T], total: [0, 1 << 60], frames: [0, 1 << 40], padMode: [0, 1]}, {}) and cpuStateValid(s.cpu) and vdpStateValid(s.vdp)
-        and snStateValid(s.sn) and isBytes(s.ram, 0x400) and s.total - s.sn.clock >= 0 and s.total - s.sn.clock < SN_CYCLES_PER_SAMPLE
+        and snStateValid(s.sn) and isBytes(s.ram, 0x400) and snInStep(s.sn, s.total)
 end
 
 ## Puts the console back as `machineState` gave it (valid: `machineStateValid`).

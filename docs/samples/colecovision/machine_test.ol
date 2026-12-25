@@ -10,6 +10,12 @@ import "../lib/quicksave_testlib.ol"
 const BIOS = file.read("roms/bios.rom")
 const ZAXXON = file.read("games/zaxxon-usa-europe.col")
 
+func runFrames(n)
+    for f = 1, n do
+        machineRun(FRAME_T)
+    end
+end
+
 check("the BIOS is 8 KB", #BIOS, 8192)
 check("it begins with LD SP", BIOS[1], 0x31)
 checkHex("with the stack the coding guide gives", BIOS[2] + BIOS[3] * 256, 0x73B9)
@@ -20,9 +26,7 @@ check("a frame is 262 lines of 228 T-states", FRAME_T, 262 * 228)
 var ran = machineRun(FRAME_T)
 check("a frame of budget runs about a frame", ran >= FRAME_T and ran < FRAME_T + 30, true)
 check("and counts it", frameCount, 1)
-for f = 1, 9 do
-    machineRun(FRAME_T)
-end
+runFrames(9)
 check("ten frames", frameCount, 10)
 
 ## The picture ends 192 lines in, the frame after 262; the interrupt is an edge of the video chip's line.
@@ -62,9 +66,7 @@ check("reading the status lets the line go up, and the next flag interrupts agai
 
 ## ── No cartridge ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 powerOn(BIOS, nil)
-for f = 1, 90 do
-    runSession(FRAME_T)
-end
+runFrames(90)
 check("with no cartridge the BIOS asks for the power to be turned off", onScreen("TURN GAME OFF"), true)
 check("and shows its copyright", onScreen("1982 COLECO"), true)
 check("the video chip was set to Graphics I", vdpMode, VDP_MODE_G1)
@@ -72,24 +74,16 @@ check("the display is on", vdpDisplayOn(), true)
 
 ## ── A cartridge ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 powerOn(BIOS, ZAXXON)
-for f = 1, 60 do
-    runSession(FRAME_T)
-end
+runFrames(60)
 check("with a cartridge the BIOS shows its title lines first", onScreen("PRESENTS SEGA'S"), true)
 check("the name of the game", onScreen("ZAXXON"), true)
-for f = 1, 900 do
-    runSession(FRAME_T)
-end
+runFrames(900)
 check("after its twelve seconds it offers the options of the game", onScreen("PRESS BUTTON ON KEYPAD"), true)
 check("which are read from the keypad", onScreen("1 = SKILL 1/ONE PLAYER"), true)
 padKey[1] = "1"
-for f = 1, 12 do
-    runSession(FRAME_T)
-end
+runFrames(12)
 padKey[1] = nil
-for f = 1, 500 do
-    runSession(FRAME_T)
-end
+runFrames(500)
 check("pressing 1 starts the game: the video chip is in Graphics II", vdpMode, VDP_MODE_G2)
 check("with the display on", vdpDisplayOn(), true)
 check("and the interrupt allowed (the game draws from it)", (vdpReg[2] & 0x20) <> 0, true)
@@ -109,15 +103,11 @@ end
 
 fastPaths = true
 powerOn(BIOS, ZAXXON)
-for f = 1, 25 do
-    machineRun(FRAME_T)
-end
+runFrames(25)
 var fast = fingerprint()
 fastPaths = false
 powerOn(BIOS, ZAXXON)
-for f = 1, 25 do
-    machineRun(FRAME_T)
-end
+runFrames(25)
 var slow = fingerprint()
 fastPaths = true
 check("25 frames, bursts or one instruction at a time: the same registers of the chip", fast.split(":")[4], slow.split(":")[4])
@@ -160,9 +150,7 @@ snPut(0x8E)
 snPut(0x0F)
 snPut(0x90)
 snOut = []
-for f = 1, 30 do
-    machineRun(FRAME_T)
-end
+runFrames(30)
 check("the chip made the samples of the frames run", math.abs(#snOut - totalCycles // 64) <= 1, true)
 check("and is within a sample of the console", totalCycles - snClock < 64, true)
 var held = machineState()
@@ -199,19 +187,34 @@ check("the snapshot taken in the game is valid", machineStateValid(inGame), true
 machineRestore(inGame)
 check("and puts it back", cartEntered, true)
 
+## The BIOS's title is gone through fast, without sound, and up to where the game starts: Omega Race begins 669 frames in and is nearly always back in the BIOS at the end of an image.
+powerOn(BIOS, file.read("games/omega-race-usa-europe.col"))
+runSession(FRAME_T)
+check("an image of the title is sixteen frames", frameCount, 16)
+check("and makes no sound", #snOut, 0)
+var images = 1
+while booting() and images < 100 do
+    runSession(FRAME_T)
+    images += 1
+end
+check("the title is over in the image where the game starts", [images, frameCount, cartEntered].join(","), "42,669,true")
+runSession(FRAME_T)
+check("and the next image is of one frame, with its sound", [frameCount, #snOut > 900].join(","), "670,true")
+powerOn(BIOS, nil)
+images = 0
+while booting() and images < 100 do
+    runSession(FRAME_T)
+    images += 1
+end
+check("with no cartridge to start, the title has an end all the same", [images, cartEntered].join(","), "63,false")
+
 ## ── A snapshot at any moment ─────────────────────────────────────────────────────────────────────────────────────────────────────
 ## The game is going (the title, then the options): the console is kept, run on, put back, and run on again: the second time must be the first.
-func runImages(n)
-    for f = 1, n do
-        runSession(FRAME_T)
-    end
-end
-
 quickOpen("test snapshot")
 powerOn(BIOS, ZAXXON)
-runImages(40)
+runFrames(40)
 checkSnapshots(func()
-    runImages(60)
+    runFrames(60)
     return fingerprint()
 end)
 padFire[1] = true

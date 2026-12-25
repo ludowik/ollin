@@ -25,11 +25,11 @@ func checkNear(name, got, want)
     assert(near(got, want), "{name}: got {got}, expected {want}")
 end
 
-## How many times a sound goes up through zero: its number of periods.
-func risings(samples)
+## How many times a sound goes up through `level`: its number of periods.
+func risings(samples, level = 0)
     var n = 0
     for i = 2, #samples do
-        if samples[i - 1] < 0 and samples[i] >= 0 then
+        if samples[i - 1] < level and samples[i] >= level then
             n += 1
         end
     end

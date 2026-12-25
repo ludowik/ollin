@@ -39,24 +39,19 @@ end
 
 ## Draws cell `cell` into the image.
 func paintCell(cell)
+    var x = (cell & 31) * 8
+    var y = (cell >> 5) * 8
     if vdpMode == VDP_MODE_MULTI then
-        var x = (cell & 31) * 8
-        var y = (cell >> 5) * 8
-        var top1, top2 = vdpMultiRow(cell, 0)
-        var low1, low2 = vdpMultiRow(cell, 4)
-        gfx.fill(shade(top1))
-        gfx.rect(x, y, 4, 4)
-        gfx.fill(shade(top2))
-        gfx.rect(x + 4, y, 4, 4)
-        gfx.fill(shade(low1))
-        gfx.rect(x, y + 4, 4, 4)
-        gfx.fill(shade(low2))
-        gfx.rect(x + 4, y + 4, 4, 4)
+        for top in [0, 4] do
+            var left, right = vdpMultiRow(cell, top)
+            gfx.fill(shade(left))
+            gfx.rect(x, y + top, 4, 4)
+            gfx.fill(shade(right))
+            gfx.rect(x + 4, y + top, 4, 4)
+        end
         return
     end
     var width = vdpCellWidth()
-    var x = (cell & 31) * 8
-    var y = (cell >> 5) * 8
     if vdpMode == VDP_MODE_TEXT then
         x = 8 + (cell % 40) * 6
         y = (cell // 40) * 8

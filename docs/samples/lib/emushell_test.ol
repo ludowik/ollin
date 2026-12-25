@@ -125,6 +125,8 @@ check("and in the middle", fy, (400 - fh) / 2)
 var gx, gy, gw, gh, gs = fitPicture(100, 50, 100)
 check("a picture is as high as the room, when that is smaller", gh, 100)
 check("and then in the middle of the width", gx, (W - gw) / 2)
+var px, py, pw, ph, ps = fitPicture(100, 50, 400, {x: 1, y: 2, w: 200, h: 100, s: 2})
+check("with the controls of a touch screen, it is where they leave it", [px, py, pw, ph, ps].join(","), "1,2,200,100,2")
 started = []
 inMenu = true
 startGuarded("x", func()

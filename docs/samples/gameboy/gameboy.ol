@@ -122,12 +122,7 @@ end
 ## on the console, and the game does not get them.
 func buttonsTick()
     fast = touchFast or hostKeyHeld("f")
-    var mask = touchMask
-    for k in HOST_KEYS do
-        if hostKeyHeld(k[1]) then
-            mask = mask | k[2]
-        end
-    end
+    var mask = touchMask | hostMask(HOST_KEYS)
     if (mask & (PAD_LEFT | PAD_RIGHT)) == (PAD_LEFT | PAD_RIGHT) then
         mask = mask & ~(PAD_LEFT | PAD_RIGHT)
     end
@@ -161,21 +156,12 @@ func update()
     keepRam(deltaTime)
 end
 
-## The picture's place: with the controls of a touch screen, where they leave it; otherwise as large as the area allows, in the middle.
-func pictureRect()
-    if touchSeen then
-        var p = padLayout().pic
-        return p.x, p.y, p.w, p.h, p.s
-    end
-    return fitPicture(PIC_W, PIC_H, visibleH())
-end
-
 func draw()
     gfx.clear(palette.BLACK)
     if drawFront("OLLIN GAME BOY") then
         return
     end
-    var x, y, w, h, s = pictureRect()
+    var x, y, w, h, s = fitPicture(PIC_W, PIC_H, visibleH(), touchSeen and padLayout().pic or nil)
     if bootShowing() then
         drawBoot(x, y, s)
     else
@@ -216,10 +202,6 @@ func press(id, x, y)
     end
 end
 
-func release(id)
-    padRelease(id)
-end
-
 global lettersForMenu = true    ## the last key went down on the menu: the letter that has just brought it up, and goes on repeating while it is held, does not choose a title
 
 func keyboard.pressed(key)
@@ -240,4 +222,4 @@ func keyboard.typed(text)
 end
 
 ## The mouse and the fingers (lib/emushell.ol): installed once the functions above exist.
-followScreenPointers(press, release, padMove)
+followScreenPointers(press, padRelease, padMove)

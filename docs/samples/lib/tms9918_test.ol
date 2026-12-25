@@ -21,12 +21,8 @@ func readAt(a)
     vdpWriteControl(a >> 8)
 end
 
-func fresh()
-    vdpReset()
-end
-
 ## ── The ports ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-fresh()
+vdpReset()
 writeAt(0x0123)
 vdpWriteData(0xAB)
 vdpWriteData(0xCD)
@@ -50,12 +46,12 @@ vdpWriteControl(0x34)
 vdpWriteData(7)
 vdpWriteControl(0x80 | 3)
 check("so does an access to the data port", vdpReg[4], 0)
-fresh()
+vdpReset()
 readAt(0x0200)
 check("setting a read address does not move it more than the fetch", vdpAddr, 0x0201)
 
 ## The read ahead: what was written last is what the buffer holds, as a read of the next byte shows.
-fresh()
+vdpReset()
 vdpRam[0x10 + 1] = 0x11
 vdpRam[0x11 + 1] = 0x22
 writeAt(0x0010)
@@ -64,7 +60,7 @@ readAt(0x0010)
 check("a read address fetches at once: the byte now at 0x0010", vdpReadData(), 0x99)
 
 ## ── The registers and the tables ─────────────────────────────────────────────────────────────────────────────────────────────────
-fresh()
+vdpReset()
 setReg(2, 0x06)
 setReg(3, 0x80)
 setReg(4, 0x00)
@@ -97,7 +93,7 @@ setReg(1, 0x48)
 check("and on after", vdpDisplayOn(), true)
 
 ## ── Graphics I and II ────────────────────────────────────────────────────────────────────────────────────────────────────────────
-fresh()
+vdpReset()
 setReg(0, 0)
 setReg(1, 0x40)
 setReg(2, 0x06)         ## names at 0x1800
@@ -113,7 +109,7 @@ check("its paper the low nibble", paper, 15)
 check("a cell has as many lines as the pattern has bytes: the next is empty", vdpTileRow(33, 4), 0)
 check("the pattern of a cell is its name", vdpPatIndex(33), 65)
 
-fresh()
+vdpReset()
 setReg(0, 0x02)
 setReg(1, 0x40)
 setReg(2, 0x06)
@@ -126,7 +122,7 @@ check("in Graphics II a name is a pattern of its third of the screen", vdpPatInd
 check("and the pattern byte comes from the table above", bits, 0x3C)
 
 ## Graphics II with the pattern table 0x0000 and the colour table 0x2000, each line with its own colours.
-fresh()
+vdpReset()
 setReg(0, 0x02)
 setReg(2, 0x06)
 setReg(3, 0xFF)
@@ -141,7 +137,7 @@ bits, ink, paper = vdpTileRow(2, 6)
 check("and the next line another", ink * 16 + paper, 0x61)
 
 ## A mask that folds the table: the 3 thirds share the first (register 4 low bits 0).
-fresh()
+vdpReset()
 setReg(0, 0x02)
 setReg(2, 0x06)
 setReg(3, 0xFF)
@@ -152,7 +148,7 @@ setReg(4, 0x03)
 check("whole, it does", vdpPatIndex(520), 512 + 3)
 
 ## ── The text mode and the multicolor mode ────────────────────────────────────────────────────────────────────────────────────────
-fresh()
+vdpReset()
 setReg(1, 0x50)
 setReg(2, 0x02)
 setReg(4, 0x01)
@@ -165,7 +161,7 @@ check("its ink is the high nibble of register 7", ink, 14)
 check("its paper the low nibble", paper, 1)
 check("it has 960 cells of 6 pixels", vdpCellCount() * 100 + vdpCellWidth(), 96006)
 
-fresh()
+vdpReset()
 setReg(1, 0x48)
 setReg(2, 0x02)
 setReg(4, 0x01)
@@ -178,7 +174,7 @@ left, right = vdpMultiRow(64, 5)
 check("and the bottom four lines from the second", left * 16 + right, 0xB2)
 
 ## ── What changed ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-fresh()
+vdpReset()
 setReg(0, 0)
 setReg(1, 0x40)
 setReg(2, 0x06)
@@ -214,7 +210,7 @@ setReg(5, 0x30)
 check("one that does not (the sprites) marks nothing", vdpAllDirty, false)
 
 ## ── The status and the interrupt ──────────────────────────────────────────────────────────────────────────────────────────────────
-fresh()
+vdpReset()
 setReg(1, 0x40)
 check("no interrupt before the end of the picture", vdpIntLine(), false)
 vdpFrameEnd()
@@ -229,7 +225,7 @@ check("so the line goes down", vdpIntLine(), false)
 ## ── The sprites ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ## One 8 by 8 sprite whose pattern is a column of its leftmost bit, at (x, y): the attribute table is at 0x1B00 and the patterns at 0x3800.
 func sprites()
-    fresh()
+    vdpReset()
     setReg(0, 0)
     setReg(1, 0x40)
     setReg(5, 0x36)
@@ -289,11 +285,14 @@ checkHex("the lower half takes the next eight bytes of each", vdpSpriteRows[9][4
 
 sprites()
 setReg(1, 0x41)
+vdpRam[0x3800 + 1 + 1] = 0x40
 place(0, 9, 40, 0, 6)
 vdpFrameEnd()
 check("a doubled sprite has twice the rows", #vdpSpriteRows, 16)
 checkHex("and twice the width: each bit is two", vdpSpriteRows[1][4], 0xC0000000)
-check("each line is shown twice", vdpSpriteRows[2][4], vdpSpriteRows[1][4])
+checkHex("each line is shown twice", vdpSpriteRows[2][4], 0xC0000000)
+checkHex("then the next", vdpSpriteRows[3][4], 0x30000000)
+checkHex("twice too", vdpSpriteRows[4][4], 0x30000000)
 
 ## The fifth sprite of a line is not drawn and is named in the status; it does not make a coincidence.
 sprites()

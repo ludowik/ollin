@@ -38,13 +38,9 @@ end
 func padLayout()
     var g = thumbLayout(PIC_W, PIC_H, #UPPER, #STRIP)
     var a, b = buttonPair(g, 1)
-    var strip = []
-    var pills = pillRects(g.upper[1])
-    for i = 1, #STRIP do
-        strip.push({name: STRIP[i], rect: pills[i]})
-    end
-    for i = 1, #UPPER do
-        strip.push({name: UPPER[i], rect: g.cells[i]})
+    var strip = namedRects(STRIP, pillRects(g.upper[1]))
+    for b in namedRects(UPPER, g.cells) do
+        strip.push(b)
     end
     return {pic: g.pic, side: g.side, stick: g.stick, a: a, b: b, strip: strip}
 end
@@ -52,10 +48,9 @@ end
 ## What is at the point: ["stick"], ["button", mask] for A or B, ["strip", name] or nil.
 func padHit(x, y)
     var l = padLayout()
-    for b in l.strip do
-        if inRect(x, y, b.rect) then
-            return ["strip", b.name]
-        end
+    var name = namedRectAt(l.strip, x, y)
+    if name <> nil then
+        return ["strip", name]
     end
     if inCircle(x, y, l.a) then
         return ["button", PAD_A]

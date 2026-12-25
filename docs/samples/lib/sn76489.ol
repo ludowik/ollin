@@ -28,7 +28,8 @@ const SN_CYCLES_PER_SAMPLE = SN_CYCLES_PER_TICK * SN_TICKS_PER_SAMPLE
 const SN_GAIN = 1 / 4           ## four channels at full level sum to 4
 const SN_FAR = 1 << 40           ## a counter that never reaches zero: a tone held at 1
 
-global snRate = 55930           ## output samples a second
+## What the machine gives with `snSetClock`, before anything else.
+global snRate = 0               ## output samples a second
 global snHighPass = 0.0         ## the pole of the high pass, per sample
 
 ## Tells the chip the frequency of the console clock `hz` and the cut `cutHz` of the capacitor that couples its output.
@@ -36,8 +37,6 @@ func snSetClock(hz, cutHz)
     snRate = hz // SN_CYCLES_PER_SAMPLE
     snHighPass = math.exp(-math.TAU * cutHz / snRate)
 end
-
-snSetClock(3579545, 90)
 
 ## The 16 attenuations, 2 dB a step: 10^(-n / 10), the last one silent.
 const SN_VOLUME = [1.0, 0.7943282347242815, 0.6309573444801932, 0.5011872336272722, 0.3981071705534972, 0.31622776601683794, 0.251188643150958,
@@ -85,36 +84,26 @@ func snNoisePeriod()
     return 16 << rate
 end
 
-## A byte written to the chip.
+## A byte written to the chip: a latch byte names the register and gives the low 4 bits of a tone, a data byte the high 6; a smaller register is written whole by either.
 func snPut(v)
-    if (v & 0x80) <> 0 then
-        var channel = (v >> 5) & 3
-        snLatch = (v & 0x10) <> 0 and 4 + channel or channel
-        snSetLow(v & 15)
-    else
-        snSetHigh(v & 0x3F)
+    var latch = (v & 0x80) <> 0
+    if latch then
+        snLatch = ((v >> 5) & 3) | ((v & 0x10) >> 2)
     end
-end
-
-## The low 4 bits of the latched register.
-func snSetLow(d)
     if snLatch < 3 then
-        snSetTone(snLatch + 1, (snTone[snLatch + 1] & 0x3F0) | d)
+        var tone = snTone[snLatch + 1]
+        if latch then
+            tone = (tone & 0x3F0) | (v & 15)
+        else
+            tone = ((v & 0x3F) << 4) | (tone & 15)
+        end
+        snSetTone(snLatch + 1, tone)
     elseif snLatch == 3 then
-        snSetNoise(d & 7)
+        ## The shift register goes back to its first state; the counter goes on from where it is, with the new period from its next zero.
+        snNoise = v & 7
+        snLfsr = 0x4000
     else
-        snVol[snLatch - 3] = d
-    end
-end
-
-## The data byte (6 bits) that follows a latch: the high part of a tone, or the whole of what a smaller register holds.
-func snSetHigh(d)
-    if snLatch < 3 then
-        snSetTone(snLatch + 1, ((d & 0x3F) << 4) | (snTone[snLatch + 1] & 15))
-    elseif snLatch == 3 then
-        snSetNoise(d & 7)
-    else
-        snVol[snLatch - 3] = d & 15
+        snVol[snLatch - 3] = v & 15
     end
 end
 
@@ -127,12 +116,6 @@ func snSetTone(n, value)
     elseif snCount[n] > SN_FAR // 2 then
         snCount[n] = value
     end
-end
-
-## The noise register changes: the shift register goes back to its first state; the counter goes on from where it is, with the new period from its next zero.
-func snSetNoise(value)
-    snNoise = value
-    snLfsr = 0x4000
 end
 
 ## Runs `n` output samples with the registers as they are, and appends them to snOut. The state is taken into locals and given back at the end: this loop is the hot
@@ -261,6 +244,11 @@ end
 func snState()
     return {tone: snTone.copy(), vol: snVol.copy(), noise: snNoise, latch: snLatch, clock: snClock, count: snCount.copy(), bit: snBit.copy(), noiseCount: snNoiseCount,
             noiseBit: snNoiseBit, lfsr: snLfsr, hpIn: snHpIn, hpOut: snHpOut}
+end
+
+## Whether the state `s` (valid) is in step with a machine whose clock is at `cycle`: the chip is run up to it at the end of every image, to less than a sample.
+func snInStep(s, cycle)
+    return isWhole(cycle - s.clock, 0, SN_CYCLES_PER_SAMPLE - 1)
 end
 
 ## Whether `s` is what `snState` gives, as far as a program can tell.

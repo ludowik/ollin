@@ -1,6 +1,6 @@
 # ColecoVision
 
-A ColecoVision written entirely in Ollin, running the console's own 8 KB BIOS (OS 7) and the cartridges of the whole No-Intro set (200 of them, Zaxxon first). The files:
+A ColecoVision written entirely in Ollin, running the console's own 8 KB BIOS (OS 7) and the cartridges of the whole No-Intro set (200 of them). The files:
 
 - `../lib/z80.ol`: the Z80, shared with the ZX81 and the Spectrum (see `../zx81/README.md` for what it was checked against).
 - `../lib/tms9918.ol`: the TMS9918A video chip: its ports, registers, 16 KB of video RAM, four modes, 32 sprites, flags and interrupt. It is a chip of its own so that another machine (the MSX, the SG-1000) can use it.
@@ -31,7 +31,7 @@ effect for the whole picture. Zaxxon, which this was made for, does not need mor
 
 The video chip draws **only what changed** (`vdpCellDirty`, `vdpPatDirty`): a write to a name marks its cell, a write to a pattern or a colour marks every cell that shows it. The sprites are drawn every picture.
 
-The BIOS shows its title for twelve seconds of a real console. The program runs that part sixteen times faster (`booting`, until the processor leaves the BIOS for the cartridge) and mutes it.
+The BIOS shows its title for twelve seconds of a real console. `runSession` goes through that part sixteen times faster and without sound (`booting`): until the processor is seen in the cartridge, or for seventeen seconds of a console whose BIOS starts none.
 
 ## The menu
 

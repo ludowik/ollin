@@ -29,23 +29,18 @@ func padLayout()
     var keys = []
     for row = 1, 4 do
         for col = 1, 3 do
-            keys.push({k: PAD_KEYS[row][col], rect: rectOf(g.left + (col - 1) * (kw + 4), g.cy - R * 1.1 + (row - 1) * (kw * 0.85 + 4), kw, kw * 0.85)})
+            keys.push({name: PAD_KEYS[row][col], rect: rectOf(g.left + (col - 1) * (kw + 4), g.cy - R * 1.1 + (row - 1) * (kw * 0.85 + 4), kw, kw * 0.85)})
         end
     end
-    var strip = []
-    for i = 1, #STRIP do
-        strip.push({name: STRIP[i], rect: g.cells[i]})
-    end
-    return {pic: g.pic, stick: g.stick, fire: fire, arm: arm, keys: keys, strip: strip}
+    return {pic: g.pic, stick: g.stick, fire: fire, arm: arm, keys: keys, strip: namedRects(STRIP, g.cells)}
 end
 
 ## What is at the point: ["stick"], ["fire"], ["arm"], ["key", "5"], ["button", "MENU"] or nil.
 func padHit(x, y)
     var l = padLayout()
-    for b in l.strip do
-        if inRect(x, y, b.rect) then
-            return ["button", b.name]
-        end
+    var name = namedRectAt(l.strip, x, y)
+    if name <> nil then
+        return ["button", name]
     end
     if inCircle(x, y, l.fire) then
         return ["fire"]
@@ -54,15 +49,12 @@ func padHit(x, y)
         return ["arm"]
     end
     if keypadOpen then
-        for k in l.keys do
-            if inRect(x, y, k.rect) then
-                return ["key", k.k]
-            end
+        name = namedRectAt(l.keys, x, y)
+        if name <> nil then
+            return ["key", name]
         end
-    else
-        if inStickZone(x, y, l.stick) then
-            return ["stick"]
-        end
+    elseif inStickZone(x, y, l.stick) then
+        return ["stick"]
     end
     return nil
 end
@@ -107,10 +99,8 @@ func padPress(id, x, y)
     end
     if hit[1] == "stick" then
         holdStick(id, x, y, padLayout().stick)
-    elseif hit[1] == "key" then
-        fingers[id] = ["key", hit[2]]
     else
-        fingers[id] = [hit[1]]
+        fingers[id] = hit
     end
     padSync()
     return nil
@@ -141,8 +131,7 @@ func drawPad()
     var base = Color(0, 0, 0, 0.35)
     if keypadOpen then
         for k in l.keys do
-            var held = touchKey == k.k
-            drawTouchKey(k.rect.x, k.rect.y, k.rect.w, k.rect.h, k.k, "", "", held, edge)
+            drawTouchKey(k.rect.x, k.rect.y, k.rect.w, k.rect.h, k.name, "", "", touchKey == k.name, edge)
         end
     else
         drawStick(l.stick, heldKnob(), base, edge)

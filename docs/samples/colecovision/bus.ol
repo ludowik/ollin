@@ -29,18 +29,14 @@ func loadCart(bytes)
     if bytes <> nil and #bytes > CART_MAX then
         throw "a cartridge is at most {CART_MAX} bytes, not {#bytes}"
     end
-    for i = 1, CART_MAX do
-        mem[CART_START + i] = 0xFF
-    end
+    mem.overwrite(CART_START + 1, [0xFF].repeat(CART_MAX))
     if bytes <> nil then
         mem.overwrite(CART_START + 1, bytes)
     end
 end
 
 func busClearRam()
-    for i = RAM_START + 1, RAM_END do
-        mem[i] = 0
-    end
+    mem.overwrite(RAM_START + 1, [0].repeat(RAM_END - RAM_START))
 end
 
 func read8(a)
