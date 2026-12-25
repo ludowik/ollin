@@ -275,6 +275,10 @@ func machineIoWrite(a, v)
             end
         case 0xFF0F
             regIF = v & 0x1F
+        case 0xFF50
+            if v <> 0 then
+                mapBoot(false)
+            end
         end
     end
     nextEvt = 0
@@ -360,9 +364,51 @@ end
 
 ## ── Power on ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-## The console as the boot ROM leaves it, with the cartridge `bytes` loaded (a refused cartridge raises the error of `cartLoad`).
-func machineReset(bytes)
+global bootRom = nil            ## the 256 bytes of the boot ROM (roms/boot.asm), nil until the host has loaded them
+global booting = false          ## it is on the bus, at 0000-00FF, over the cartridge
+global underBoot = []           ## what the cartridge has there
+
+## Puts the boot ROM over the cartridge, or takes it away. It goes into `rom` itself, so that the bus has nothing more to look at.
+func mapBoot(on)
+    if on and not booting then
+        underBoot = blockOf(rom, 1, #bootRom)
+        rom.overwrite(1, bootRom)
+    elseif booting and not on then
+        rom.overwrite(1, underBoot)
+    end
+    booting = on
+end
+
+## The console is switched on with the cartridge `bytes` (a refused one raises the error of `cartLoad`): from the first instruction of the boot ROM, or, without `boot`, as that ROM leaves it.
+func machineReset(bytes, boot = false)
+    mapBoot(false)
     cartLoad(bytes)
+    consoleReset()
+    if boot then
+        powerUp()
+    end
+end
+
+## The boot ROM is cut short: the console is as it leaves it.
+func machineSkipBoot()
+    mapBoot(false)
+    consoleReset()
+end
+
+## The console before its first instruction, where it differs from what the boot ROM leaves.
+func powerUp()
+    rg = [0].repeat(8)
+    regSP = 0
+    regPC = 0
+    ppuPowerOn()
+    regIF = 0
+    apuReset()
+    sysCnt = 0
+    mapBoot(true)
+end
+
+## The console as the boot ROM leaves it.
+func consoleReset()
     busReset()
     cpuReset()
     ppuReset(0)
@@ -566,14 +612,14 @@ end
 func machineState()
     machineSettle()
     return {cpu: cpuState(), ppu: ppuState(), cart: cartState(), wram: wram.copy(), hram: hram.copy(), apu: apuState(), select: padSelect, sys: sysCnt, timerT: timerT, tima: tima, tma: tma,
-        tac: tac, pending: timaPending, reload: reloadT, sb: sb, sc: sc, serialEnd: serialEnd, text: serialText, dma: dmaReg, dmaFrom: dmaFrom, dmaUntil: dmaUntil, clock: clockT}
+        tac: tac, pending: timaPending, reload: reloadT, sb: sb, sc: sc, serialEnd: serialEnd, text: serialText, dma: dmaReg, dmaFrom: dmaFrom, dmaUntil: dmaUntil, clock: clockT, booting: booting}
 end
 
 ## The times of a state are tied to its clock: the chips were brought up to it when it was made, so each is within one event of it, and a state that says otherwise would
 ## make the first sync replay what never happened.
 func machineStateValid(s)
-    if not isShaped(s, [], {select: [0, 0x30], sys: [0, 0xFFFF], tima: [0, 255], tma: [0, 255], tac: [0, 7], sb: [0, 255], sc: [0, 255], dma: [0, 255], timerT: [0, NEVER], pending: [0, NEVER],
-        reload: [-100, NEVER], serialEnd: [0, NEVER], dmaFrom: [0, NEVER], dmaUntil: [0, NEVER], clock: [0, NEVER]}, {}) or typeof(s.text) <> "string" or #s.text > SERIAL_KEEP then
+    if not isShaped(s, ["booting"], {select: [0, 0x30], sys: [0, 0xFFFF], tima: [0, 255], tma: [0, 255], tac: [0, 7], sb: [0, 255], sc: [0, 255], dma: [0, 255], timerT: [0, NEVER], pending: [0, NEVER],
+        reload: [-100, NEVER], serialEnd: [0, NEVER], dmaFrom: [0, NEVER], dmaUntil: [0, NEVER], clock: [0, NEVER]}, {}) or (s.booting and bootRom == nil) or typeof(s.text) <> "string" or #s.text > SERIAL_KEEP then
         return false
     end
     if not (cpuStateValid(s.cpu) and ppuStateValid(s.ppu) and cartStateValid(s.cart) and apuStateValid(s.apu) and isBytes(s.wram, 0x2000) and isBytes(s.hram, 0x7F)) then
@@ -589,6 +635,7 @@ end
 
 ## Puts the console back as `machineState` gave it (valid: `machineStateValid`, for the cartridge that is loaded).
 func machineRestore(s)
+    mapBoot(s.booting)
     cpuRestore(s.cpu)
     ppuRestore(s.ppu)
     cartRestore(s.cart)

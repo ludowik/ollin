@@ -1,7 +1,7 @@
 # Game Boy
 
 A Game Boy (the original, DMG) written entirely in Ollin: the processor, the picture chip, the sound chip, the timers, the cartridges' circuits and the buttons, running a choice of well-known cartridges
-(115 of them, Tetris first) behind a boot picture of its own. The files:
+(115 of them, Tetris first) behind a boot ROM of our own. The files:
 
 - `../lib/sm83.ol`: the SM83, the console's processor, checked instruction by instruction against the SingleStepTests cases (`../lib/sm83_cases.bin`, written by `tools/gen_sm83_cases.py`).
 - `../lib/gbcart.ol`: the cartridges' circuits: no circuit, MBC1, MBC2, MBC3 with its clock, and MBC5, with the RAM that a battery keeps and the state for a snapshot.
@@ -11,7 +11,7 @@ A Game Boy (the original, DMG) written entirely in Ollin: the processor, the pic
 - `machine.ol`: the console as a whole: the clock, the timers, the serial port, the buttons, the interrupts, `machineRun` and `machineRunShowing`, which runs the machine and shows each picture the moment it is complete.
 - `session.ol`: power-on with a cartridge, the picture drawn at the end of each frame, the cartridge's RAM kept in the store, and the snapshots.
 - `video.ol`: the picture on the host's screen: the shades of `lcd` put into an image at once.
-- `boot.ol`: the boot picture and its chime.
+- `roms/boot.rom`: the boot ROM, 256 bytes of the console's own machine code, written here. Its source is `roms/boot.asm`, and `python3 tools/asm_sm83.py docs/samples/gameboy/roms/boot.asm` makes it again (`tests/check_cartridges.sh` checks that the two agree).
 - `touchpad.ol`: the controls on a touch screen, several fingers at once.
 - `programs.ol` and `library.ol`: the menu. `library.ol` is written by `tools/fetch_gameboy.py` and is not edited; `games/README.md` describes the choice of cartridges.
 - `gameboy.ol`: the screen, the keys, the menu and the sound output (`../lib/emushell.ol`, shared with the other emulators).
@@ -25,9 +25,10 @@ processor goes straight to the next event that can ask for such an interrupt. So
 and read nothing that moves by itself will be followed by the same turn until that event, so the clock is moved by whole turns, and so are the delays counted in a register (`skipWait` in `machine.ol`, held to an instruction-by-instruction run by `wait_test.ol`). This is what keeps a machine of four million events a second affordable, and what makes the picture exact to the dot where the
 games' tricks need it: a register written in the middle of a line takes effect at the dot it was written at.
 
-**The picture is drawn when a frame is complete** (`machineRunShowing` stops at the end of each frame, while `lcd` is whole), whatever the host's own frame falls on, so there is no tearing. The boot picture is not
-the maker's boot program (which is not ours to ship): the machine starts as that program leaves it (the processor at 0100 with its registers, the chips with theirs), after a picture of the name "Ollin" sliding down the screen and a two-note chime,
-which any key or touch skips and the last line of the menu turns off for good.
+**The picture is drawn when a frame is complete** (`machineRunShowing` stops at the end of each frame, while `lcd` is whole), whatever the host's own frame falls on, so there is no tearing. 
+**The console starts on a boot ROM of our own** (the maker's is not ours to ship), which the processor runs from address 0 as the real one does: it clears the video RAM, puts the name "Ollin" in tiles, brings it down the screen with the
+scroll register, rings two notes on the first voice, leaves the registers as the maker's ROM leaves them and writes to FF50, which takes it off the bus and gives the cartridge its first 256 bytes back (`mapBoot` in `machine.ol`).
+It does not check the cartridge's header, as the maker's does. Any key or touch cuts it short, and the last line of the menu turns it off for good: the machine then starts as it would have been left (the processor at 0100). `boot_test.ol` runs it.
 
 **A cartridge's battery RAM is kept** in the store under the file name (`session.ol`: at most once in two seconds while a game writes it) and put back at the next power-on. A snapshot (S or F8, and L or F9 to go back to it; the buttons SAVE and LOAD on a touch screen) is the whole
 console at the moment, taken where the picture chip is steady (a snapshot asked for in the middle of a line is taken a few dots later), kept under the cartridge's file name, and trusted only when `sessionStateValid` accepts it.

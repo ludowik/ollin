@@ -1,8 +1,7 @@
 ## A Game Boy in Ollin: the SM83 processor, the picture chip, the sound chip, the timers and the cartridges' circuits, running the games of a choice of the No-Intro set (library.ol)
-## behind a boot picture of its own. This file is the screen, the keys and the sound output; README.md says what the other files are, what is checked and what is not.
+## behind a boot ROM of our own. This file is the screen, the keys and the sound output; README.md says what the other files are, what is checked and what is not.
 
 import "session.ol"
-import "boot.ol"
 import "programs.ol"
 import "touchpad.ol"
 import "../lib/emushell.ol"
@@ -13,7 +12,6 @@ const MAX_CYCLES_PER_FRAME = 140000     ## what one frame of the host may run (t
 const FAST_RATE = 4             ## fast forward: the machine runs this many times as fast as the real one, and without sound
 
 global audioOut = nil
-const BOOT_MAX_DT = 0.05        ## the boot picture's clock does not jump by more than this in an image (a slow load must not end it, or pour its chime into the stream at once)
 
 ## What the host's keys hold: [key, button].
 const HOST_KEYS = [["right", PAD_RIGHT], ["left", PAD_LEFT], ["up", PAD_UP], ["down", PAD_DOWN], ["c", PAD_A], ["x", PAD_B], ["backspace", PAD_SELECT], ["return", PAD_START]]
@@ -30,13 +28,10 @@ func startProgram(i)
         return
     end
     startGuarded(entryKey(entries[i]), func()
-        powerOn(file.read(entries[i][2]), entryKey(entries[i]))
+        powerOn(file.read(entries[i][2]), entryKey(entries[i]), bootWanted())
         padReset()
         paused = false
-        skipBoot()
-        if bootWanted() then
-            bootStart()
-        end
+        ignoreHeldKeys()
     end)
 end
 
@@ -65,7 +60,6 @@ end
 func restored()
     paused = false
     padReset()
-    bootSkip()
 end
 
 func setup()
@@ -78,6 +72,7 @@ func setup()
     snapshotOutdated = savedSinceQuick
     saveLabel = SAVE_BUTTON
     loadLabel = LOAD_BUTTON
+    bootRom = file.read("roms/boot.rom")
     entries = menuEntries()
     choice = 1
     chooseTitle("Tetris")
@@ -94,15 +89,15 @@ func setup()
     end
 end
 
-## The keys that are down now are not the game's until they have been let go: the one that started the cartridge or ended the boot picture is still down when the game begins.
+## The keys that are down now are not the game's until they have been let go: the one that started the cartridge or cut the boot ROM short is still down when the game begins.
 func ignoreHeldKeys()
     holdOffKeys(HOST_KEY_NAMES)
 end
 
-## The boot picture ends (or never began) and the game begins, with the keys that are down not yet its own, nor the tap: the engine gives a finger twice in an image, as the mouse and as
+## The player goes straight to the game, with the keys that are down not yet its own, nor the tap: the engine gives a finger twice in an image, as the mouse and as
 ## a touch (`menuTap`).
-func skipBoot()
-    bootSkip()
+func cutBoot()
+    skipBoot()
     changedAt = elapsedTime
     ignoreHeldKeys()
 end
@@ -119,13 +114,6 @@ func update()
         speedReset()
         return
     end
-    if bootShowing() then
-        bootTick(math.min(deltaTime, BOOT_MAX_DT), audioOut)
-        if not bootShowing() then
-            ignoreHeldKeys()
-        end
-        return
-    end
     buttonsTick()
     runMachine(frameBudget(MAX_CYCLES_PER_FRAME, fast and FAST_RATE or 1))
     if fast then
@@ -139,12 +127,8 @@ func draw()
     if drawFront("OLLIN GAME BOY") then
         return
     end
-    var x, y, w, h, s = fitPicture(PIC_W, PIC_H, visibleH(), touchSeen and padLayout().pic or nil)
-    if bootShowing() then
-        drawBoot(x, y, s)
-    else
-        image.draw(vidImage, x, y, w, h)
-    end
+    var x, y, w, h = fitPicture(PIC_W, PIC_H, visibleH(), touchSeen and padLayout().pic or nil)
+    image.draw(vidImage, x, y, w, h)
     if paused then
         labelOnGround("PAUSED", x + w / 2, y + h / 2, 22, Color(1), "center")
     end
@@ -157,7 +141,7 @@ end
 
 ## ── The inputs ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-## A press the menu did not take: the boot picture is skipped; the program's own buttons act, and the rest is what the fingers hold.
+## A press the menu did not take: the boot ROM is cut short; the program's own buttons act, and the rest is what the fingers hold.
 func press(id, x, y)
     if menuTap(x, y) then
         return
@@ -165,9 +149,9 @@ func press(id, x, y)
     var button = padPress(id, x, y)
     if button <> nil then
         programButton(button)
-    elseif bootShowing() then
+    elseif booting then
         padRelease(id)
-        skipBoot()
+        cutBoot()
     end
 end
 
@@ -178,8 +162,8 @@ func keyboard.pressed(key)
     if playing() and buttonKey(key) then
         return
     end
-    if not shellKey(key, ["tab"]) and bootShowing() then
-        skipBoot()
+    if not shellKey(key, ["tab"]) and booting then
+        cutBoot()
     end
 end
 

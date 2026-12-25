@@ -2,16 +2,10 @@
 
     python3 tools/asm6809.py docs/samples/vectrex/programs/ollin.asm
 
-It knows the instructions and the addressing modes those programs use, and refuses the rest with the number of the line: no indirect addressing, no macro. A line is
-"label: instruction operand ; comment". A name stands for the address of its line, or for a value with `name equ value`; an operand is numbers ($ for hexadecimal), names and Python's
-operators. An address is written on two bytes, or on one (in the page of DP) after a "<". The branches have the short form, or the long one with their name in "l" (lbra).
-
-    fcb 1,2     bytes           fcc "text"   the characters of a text
-    fdb 1,2     words           sines 127    a turn of 256 signed sines of that amplitude
+It knows the instructions and the addressing modes those programs use: no indirect addressing, no macro. The lines, the names and the data are those of asmlib.py, with `fdb 1,2` for words.
+An address is written on two bytes, or on one (in the page of DP) after a "<". The branches have the short form, or the long one with their name in "l" (lbra).
 """
-import math
-import re
-import sys
+from asmlib import Assembler, Refused, main
 
 INHERENT = {"nop": 0x12, "rts": 0x39, "abx": 0x3A, "mul": 0x3D, "sex": 0x1D, "daa": 0x19}
 FOR_A_B = {"neg": 0x0, "com": 0x3, "lsr": 0x4, "ror": 0x6, "asr": 0x7, "lsl": 0x8, "rol": 0x9, "dec": 0xA, "inc": 0xC, "tst": 0xD, "clr": 0xF}
@@ -33,34 +27,7 @@ INDEX_AUTO = {"+": 0x80, "++": 0x81, "-": 0x82, "--": 0x83}
 INDEX_ACC = {"b": 0x85, "a": 0x86, "d": 0x8B}
 
 
-class Refused(Exception):
-    pass
-
-
-class Assembler:
-    def __init__(self):
-        self.names = {}
-        self.final = False
-        self.here = 0
-
-    def value(self, text):
-        """The value of an expression; 0 on the first pass for a name that comes later."""
-        python = re.sub(r"\$([0-9A-Fa-f]+)", r"0x\1", text.strip())
-        if not re.fullmatch(r"[\w\s+\-*/()&|<>]+", python):
-            raise Refused("not an expression: " + text)
-        unknown = [n for n in re.findall(r"\b[A-Za-z_]\w*", python) if n not in self.names]
-        if unknown:
-            if self.final:
-                raise Refused("unknown name: " + unknown[0])
-            return 0
-        return int(eval(python, {"__builtins__": {}}, self.names))
-
-    def number(self, n, size, signed=False):
-        bits = 8 * size
-        if self.final and not -(1 << (bits - 1)) <= n < (1 << (bits - 1 if signed else bits)):
-            raise Refused("%d does not fit in %d bits" % (n, bits))
-        return (n & ((1 << bits) - 1)).to_bytes(size, "big")
-
+class Asm6809(Assembler):
     def opcode(self, code):
         return code.to_bytes(2 if code > 0xFF else 1, "big")
 
@@ -91,15 +58,8 @@ class Assembler:
         return self.opcode(code + 0x30) + self.number(self.value(operand), 2)
 
     def instruction(self, op, operand):
-        if op == "fcb":
-            return b"".join(self.number(self.value(v), 1) for v in operand.split(","))
         if op == "fdb":
             return b"".join(self.number(self.value(v), 2) for v in operand.split(","))
-        if op == "fcc":
-            return operand.strip('"').encode("ascii")
-        if op == "sines":
-            size = self.value(operand)
-            return bytes(round(size * math.sin(i * math.tau / 256)) & 0xFF for i in range(256))
         if op in INHERENT:
             return bytes([INHERENT[op]])
         if op[:-1] in FOR_A_B and op[-1] in "ab":
@@ -135,44 +95,6 @@ class Assembler:
             return bytes([0x1F if op == "tfr" else 0x1E, a << 4 | b])
         raise Refused("unknown instruction: " + op)
 
-    def run(self, lines, path):
-        out = b""
-        for number, line in enumerate(lines, 1):
-            try:
-                text = re.sub(r";.*", "", line).strip()
-                named = re.match(r"(\w+)\s+equ\s+(.+)", text)
-                if named:
-                    self.names[named[1]] = self.value(named[2])
-                    continue
-                label = re.match(r"(\w+):\s*", text)
-                self.here = len(out)
-                if label:
-                    if not self.final and label[1] in self.names:
-                        raise Refused("named twice: " + label[1])
-                    self.names[label[1]] = self.here
-                    text = text[label.end():]
-                if text:
-                    op, _, operand = text.partition(" ")
-                    out += self.instruction(op.lower(), operand.strip())
-            except (Refused, KeyError, ValueError, SyntaxError) as e:
-                sys.exit("%s:%d: %s" % (path, number, e))
-        return out
-
-
-def assemble(path):
-    with open(path) as f:
-        lines = f.read().splitlines()
-    assembler = Assembler()
-    assembler.run(lines, path)
-    assembler.final = True
-    return assembler.run(lines, path)
-
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2 or not sys.argv[1].endswith(".asm"):
-        sys.exit("usage: python3 tools/asm6809.py <file.asm>")
-    code = assemble(sys.argv[1])
-    target = sys.argv[1][:-4] + ".bin"
-    with open(target, "wb") as f:
-        f.write(code)
-    print("wrote", target, len(code), "bytes")
+    main(Asm6809, ".bin")

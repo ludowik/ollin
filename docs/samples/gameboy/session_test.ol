@@ -101,7 +101,7 @@ cartRamDirty = false
 
 ## ── The setting ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 data.delete(BOOT_SETTING_KEY)
-check("the boot picture is on unless it was turned off", bootWanted(), true)
+check("the boot ROM is on unless it was turned off", bootWanted(), true)
 check("the setting is the last line of the menu", menuEntries()[#menuEntries()][3], SETTINGS_GROUP)
 check("and says so", menuEntries()[#menuEntries()][1], "Boot picture: on")
 check("a line of the library is a cartridge", isSetting(LIBRARY[1]), false)

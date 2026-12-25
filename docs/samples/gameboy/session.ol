@@ -24,10 +24,10 @@ func keptSave()
     return trusted(data.get(saveKey()), cartSavedValid)
 end
 
-## The console is switched on with the cartridge `cart` (the bytes of its file) called `name`: what its RAM kept last time is put back.
-func powerOn(cart, name)
+## The console is switched on with the cartridge `cart` (the bytes of its file) called `name`, through its boot ROM or not: what its RAM kept last time is put back.
+func powerOn(cart, name, boot = false)
     flushRam()
-    machineReset(cart)
+    machineReset(cart, boot)
     totalCycles = clockT
     saveName = name
     saveWait = 0.0
@@ -41,6 +41,12 @@ func powerOn(cart, name)
             keptRam = saved.ram
         end
     end
+end
+
+## The player does not wait for the end of the boot ROM.
+func skipBoot()
+    machineSkipBoot()
+    totalCycles = clockT
 end
 
 func showFrame()
