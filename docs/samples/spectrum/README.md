@@ -6,7 +6,7 @@ A Sinclair ZX Spectrum 48K written entirely in Ollin, running the machine's own 
 - `bus.ol`: the memory map: the ROM at 0000, the 48 KB of RAM from 4000, and the cells of the picture that a write marks.
 - `machine.ol`: the machine as a whole: the frame of 69,888 T-states with its interrupt, the keyboard and the other ports, the border, the flash, and `machineRun`.
 - `beeper.ol`: the loudspeaker: the changes of bit 4 of port FE, turned into the samples of a stream.
-- `video.ol`: the picture as data (where the lines of a cell are, the colours, the runs of pixels of a byte) and the text on the screen, read back through the ROM's character set, for the tests.
+- `video.ol`: the picture as data (where the lines of a cell are, the colours, the runs of pixels of a byte, the cells to draw again) and the text on the screen, read back through the ROM's character set, for the tests.
 - `keys.ol`: the host's keyboard onto the matrix (`../lib/keymatrix.ol`, shared with the Oric and the ZX81), with what is the Spectrum's own: its signs, its keywords, the keys a game holds. The matrix the two
   Sinclairs share, and a line of BASIC typed as the keys that make it, are in `../lib/sinclairkeys.ol`.
 - `tape.ol`: the .TAP cassette, read and written by the machine in place of the ROM's two routines.
@@ -24,7 +24,7 @@ the cells that changed are drawn again.
 
 The maskable interrupt is raised at the start of each frame (69,888 T-states, which is 50 images a second at 3.5 MHz) and held for 32 T-states; the ROM takes it in
 interrupt mode 1, counts the frames in its FRAMES variable and scans the keyboard. A `HALT`, which a game uses to wait for the frame, is run in one go up to the next
-interrupt (`fastPaths`), and `spectrum_test.ol` runs a session both ways and compares everything.
+interrupt (`fastPaths`), and so is the loop in which the ROM waits for a key at the prompt; `spectrum_test.ol` runs a session both ways and compares everything.
 
 The keyboard is the machine's: 8 half-rows of 5 keys, read on port FE with the half-rows chosen by the high byte of the address. A key the host holds is held on the matrix, which
 is what a game reads; a character typed that the host does not hold is pressed for a few frames, with CAPS SHIFT or SYMBOL SHIFT as the Spectrum needs.
@@ -47,8 +47,8 @@ put its .TAP file beside the program and add a line to the list of `programs.ol`
 
 The loudspeaker is one bit (bit 4 of port FE), so the machine's own sound is a square wave, which is bright and harsh. `beeper.ol` turns the changes of that bit into samples
 (each is the mean of the speaker over the time it covers, so a high note does not fold back into a lower one), takes out what is under 30 Hz (the coupling), and then does
-what a small speaker in a plastic case does: two filters of the second order, a high-pass at 300 Hz and a low-pass at 4 kHz, with no peak. The level is about half of what the
-square wave alone would give (a note's peak is under 0.7 of the full scale, against 0.98 before). **These cuts are an approximation, chosen by ear and from the usual figures for
+what a small speaker in a plastic case does: two filters of the second order, a high-pass at 300 Hz and a low-pass at 4 kHz, with no peak. The level is
+moderate: a note of the middle of the range peaks under 0.6 of the full scale. **These cuts are an approximation, chosen by ear and from the usual figures for
 small speakers; no real machine was measured**, and they are the constants `SPEAKER_LOW_HZ` and `SPEAKER_HIGH_HZ` of `beeper.ol` if they want changing; `beepFilter` false gives the
 square wave as it is. `beeper_test.ol` checks the response by frequency (a square wave of 80 Hz keeps about a third of its level, one of 1 kHz nearly all of it, one of 12 kHz about
 a fifteenth, one of 8 kHz about a fifth) and that the filters' memory goes from one call to the next.
@@ -57,13 +57,13 @@ a fifteenth, one of 8 kHz about a fifth) and that the filters' memory goes from 
 
 F8 keeps the machine as it is (`quickSave`, `session.ol`) and F9 puts it back (`quickLoad`): the program goes on from there, with no menu, and a message over the picture says which
 happened (F9 before any F8 says there is none). It is a .SNA snapshot (`snapshot.ol`) with what that format does not keep: whether the processor was in a HALT, both interrupt
-flip-flops, and where the tape was.
+flip-flops, where the tape was, whether the machine was still booting, and the program counter with the two bytes of memory that the format writes it over.
 
 The snapshot is also put in the browser's store (the `data` module), one per program, under the name of its file (the BASIC prompt has its own): a later run of the same game, even
 on its title or while it loads, goes back to it with F9. What is read back is only trusted when it is a snapshot (the right number of bytes, each between 0 and 255, the other fields
 of the right kind): the store is written by a program and can be edited by anyone, and a loaded snapshot of the wrong shape would stop the machine. It takes about 130 KB in the store,
 which belongs to this browser on this device (it does not follow the user to another, and clearing the site's data removes it). On a touch screen the two buttons F8 and F9 of the last row of the keyboard do the same.
-(F5, the first choice, is the browser's reload, which the engine does not stop; F8 and F9 have no meaning for a browser.)
+(F5 is the browser's reload, which the engine does not stop; F8 and F9 have no meaning for a browser.)
 
 ## What is verified, and what is not
 
@@ -74,7 +74,7 @@ No real Spectrum was available, so "verified" means checked against a source tha
   a program is saved by the ROM's own SAVE and loaded back by its LOAD (the .TAP file a SAVE makes is read again, byte for byte); the ROM's BEEP routine asked for middle C
   makes 262 periods in the second it was asked; a snapshot of the machine starts a new one where the first was (our own snapshots only: no one else's was tried).
 - **The game**, Manic Miner, is loaded by the ROM from its tape, shows its title and, on a key, its first cavern, with the score and the air (`spectrum_test.ol`). It was seen
-  running in colour in the program. **No game was played through**, and the effect of the keys on the miner was not checked (`spectrum_test.ol` checks only the key that starts the game).
+  running in colour in the program. An arrow walks the miner without making him jump. **No game was played through.**
 - **The colours** are the machine's eight, normal or bright, and the border follows port FE: it fills a band round the picture, not the whole screen. The levels (205 of 255 for a colour without brightness) are the usual ones; none was
   measured on a screen.
 
@@ -87,14 +87,12 @@ and its sound chip; the tape's pulses, and with them the tape in a real recorder
 ## Speed
 
 The machine has to run at 3.5 million T-states a second. The processor loop that makes most of the speed is `z80Burst` (`../lib/z80.ol`): between two interrupts the machine hands it
-the plain instructions (loads, increments, jumps, calls, the arithmetic of the accumulator, port access, and LDIR as a whole), which it runs with the program counter and the
-stack pointer in local variables, and it sends the rest (the prefixed instructions, EXX, DAA, HALT, EI...) one at a time to `step`. `fastPaths` false (a test setting) runs
+the plain instructions (loads, increments, jumps, calls, arithmetic, IX and IY, port access, and LDIR as a whole), which it runs with the program counter and the
+stack pointer in local variables, and it sends the rest (DAA, CPL, HALT, EI, the halves of IX and IY...) one at a time to `step`. `fastPaths` false (a test setting) runs
 everything through `step`, which is how the tests compare the two.
 
-Measured on one container, on Manic Miner, **before** this loop: about 17 million T-states a second natively and 4.5 million in the browser (Chromium, WebAssembly), 1.3 times the
-real machine. **With it**: the loading and the title (the tape routine, the music) run at 34 million natively against 12 without it (2.8 times faster), and the first cavern, with
-the miner standing or walking, at about 130 million natively and **58 million in the browser, 17 times the real machine**. That second figure is flattered by what that game does
-in a frame (most of its time is an LDIR copy, which the loop does in one go), so a game that computes more will gain less; the program caps the work of a frame
+In Chromium (WebAssembly, one container), an image of the machine, processor and sound, takes 1.2 ms in Manic Miner, 2.4 in Cauldron and 3.7 in a BASIC program that prints and
+draws, of the 20 ms it has. Most of the work of a game is in its own code, so one that computes more gains less. The program caps the work of a frame
 (`MAX_CYCLES_PER_FRAME`), so a machine too slow plays in slow motion instead of freezing, and the speed indicator over the picture says so.
 
 ## Running the tests

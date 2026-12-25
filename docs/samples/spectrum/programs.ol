@@ -20,3 +20,21 @@ const PROGRAMS = [
 func menuEntries()
     return availableEntries(PROGRAMS)
 end
+
+func isSnapshotFile(name)
+    return name.lower().endsWith(".sna")
+end
+
+## What the file of an entry holds, as the tape and the snapshot `powerOn` takes: a .sna file is a snapshot, any other a tape; nil for what it is not.
+func entryMedia(entry)
+    var bytes = entryFile(entry)
+    if isSnapshotFile(entry[2]) then
+        return nil, bytes
+    end
+    return bytes, nil
+end
+
+## What the snapshot of a program is kept under.
+func snapshotName(entry)
+    return entry[2] == "" and "basic" or entry[2]
+end

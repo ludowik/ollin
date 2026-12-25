@@ -1345,7 +1345,7 @@ end
 
 ## ── A run of plain instructions, with the state in local variables ─────────────────────────────────────────────────────────────
 ## What costs time in Ollin is a call, a global variable and every copy of a value. `step` is five calls deep for the simplest instruction, so `z80Burst` runs
-## the instructions that make most of a program (loads, increments, jumps, calls, arithmetic, the CB page, the shadow registers, port access, LDIR) from one loop that keeps the
+## the instructions that make most of a program (loads, increments, jumps, calls, arithmetic, the CB page, the shadow registers, IX and IY, port access, LDIR) from one loop that keeps the
 ## program counter, the stack pointer and the refresh count in local variables, and hands every other instruction to `step` with that state written back first.
 ## The registers stay in `rg`, which both share, so there is nothing to copy for them. It does exactly what `step` does, one instruction at a time (the tests run both
 ## on random machines and compare everything).
@@ -1355,7 +1355,7 @@ end
 ## machine: `mem` is the plain 64 KB (`plainReads`: an operand is read from `mem` directly, and so is an instruction, up to `addrMask`; above it is `step`'s, with the
 ## `fetchHook`), `write8` does any store,
 ## and `burstStop` (an array indexed by address + 1, for the addresses below `burstStopBelow`) lists the addresses where it must return before the instruction runs, because the
-## machine does something there (the Spectrum's tape routines). `burstPlainFrom` is the address from which `write8` does nothing but store, so LDIR need not call it;
+## machine does something there (the Spectrum's tape routines). `burstPlainFrom` is the address from which `write8` does nothing but store, so LDIR and the stack need not call it;
 ## `burstClock(t)`, if the machine has one, is told the T-state of an instruction that does port access, for the machine whose ports look at the clock.
 ## An output instruction that leaves `nmiPending` raised ends the run after it, so that the interrupt a port write causes is taken at once, as `step` would take it.
 global plainReads = false
@@ -1367,11 +1367,34 @@ global burstAlias = 0xFFFF      ## two addresses that agree in these bits are th
 global CCM = [FZ, FZ, FC, FC, FP, FP, FS, FS]   ## the flag of a condition (NZ Z NC C PO PE P M) and its value when the condition holds
 global CCV = [0, FZ, 0, FC, 0, FP, 0, FS]
 
+## The flags INC and DEC leave of a byte, but the carry, which stays.
+global INC_FLAGS = []
+global DEC_FLAGS = []
+for v = 0, 255 do
+    rg[7] = 0
+    inc8(v)
+    INC_FLAGS.push(rg[7])
+    rg[7] = 0
+    dec8(v)
+    DEC_FLAGS.push(rg[7])
+end
+
 ## A HALT skipped over in one go: `t` T-states, rounded up to the 4 of one NOP-like cycle, each of which refreshes once. Returns the T-states that passed.
 func z80HaltAdvance(t)
     t = ((t + 3) >> 2) << 2
     regR = (regR & 0x80) | ((regR + (t >> 2)) & 0x7F)
     return t
+end
+
+## What can be run in one go from here while nothing changes around the processor for `bound` T-states, the clock being at `base`: a HALT up to its end, or plain instructions
+## when no interrupt can come. Returns the T-states that passed, or 0 when it is for `step`.
+func z80Together(bound, base)
+    if haltedFlag and not nmiPending and not (irqLine and iff1 == 1) then
+        return z80HaltAdvance(bound)
+    elseif haltedFlag or nmiPending or irqLine or eiDelay <> 0 then
+        return 0
+    end
+    return z80Burst(bound, base)
 end
 
 func z80Burst(bound, base)
@@ -1382,6 +1405,8 @@ func z80Burst(bound, base)
     var xs = rg
     var wr = write8
     var ccm = CCM
+    var incF = INC_FLAGS
+    var decF = DEC_FLAGS
     var ccv = CCV
     var stopTab = burstStop
     var stopBelow = burstStopBelow
@@ -1398,23 +1423,595 @@ func z80Burst(bound, base)
     var q = regQ
     var clocked = false
     while acc < bound do
-        if pc < stopBelow or pc > lastOk then
-            if pc > lastOk or stopTab[pc + 1] then
+        if pc > lastOk then
+            break
+        elseif pc < stopBelow then
+            if stopTab[pc + 1] then
                 break
             end
         end
         var op = ram[pc + 1]
         var t = 4
         var slow = false
-        var x = op >> 6
-        if x == 1 then
-            if op == 0x76 then
-                slow = true
+        switch op
+        case 0x00
+            q = 0
+            pc += 1
+        case 0x01, 0x11, 0x21
+            var i = (op >> 4) * 2 + 1
+            xs[i + 1] = ram[pc + 2]
+            xs[i] = ram[pc + 3]
+            q = 0
+            pc += 3
+            t = 10
+        case 0x31
+            sp = ram[pc + 2] | (ram[pc + 3] << 8)
+            q = 0
+            pc += 3
+            t = 10
+        case 0x02, 0x12
+            var i = (op >> 4) * 2 + 1
+            var addr = (xs[i] << 8) | xs[i + 1]
+            var av = xs[8]
+            wr(addr, av)
+            wz = ((addr + 1) & m8) | (av << 8)
+            q = 0
+            pc += 1
+            t = 7
+        case 0x0A, 0x1A
+            var i = (op >> 4) * 2 + 1
+            var addr = (xs[i] << 8) | xs[i + 1]
+            xs[8] = ram[addr + 1]
+            wz = (addr + 1) & m16
+            q = 0
+            pc += 1
+            t = 7
+        case 0x03, 0x13, 0x23
+            var i = (op >> 4) * 2 + 1
+            var v = (((xs[i] << 8) | xs[i + 1]) + 1) & m16
+            xs[i] = v >> 8
+            xs[i + 1] = v & m8
+            q = 0
+            pc += 1
+            t = 6
+        case 0x33
+            sp = (sp + 1) & m16
+            q = 0
+            pc += 1
+            t = 6
+        case 0x0B, 0x1B, 0x2B
+            var i = (op >> 4) * 2 + 1
+            var v = (((xs[i] << 8) | xs[i + 1]) - 1) & m16
+            xs[i] = v >> 8
+            xs[i + 1] = v & m8
+            q = 0
+            pc += 1
+            t = 6
+        case 0x3B
+            sp = (sp - 1) & m16
+            q = 0
+            pc += 1
+            t = 6
+        case 0x04, 0x0C, 0x14, 0x1C, 0x24, 0x2C, 0x3C
+            var i = (op >> 3) + 1
+            var v = xs[i] + 1
+            q = (xs[7] & FC) | incF[v]
+            xs[i] = v & m8
+            xs[7] = q
+            pc += 1
+        case 0x05, 0x0D, 0x15, 0x1D, 0x25, 0x2D, 0x3D
+            var i = (op >> 3) + 1
+            var v = xs[i]
+            q = (xs[7] & FC) | decF[v + 1]
+            xs[i] = (v - 1) & m8
+            xs[7] = q
+            pc += 1
+        case 0x34
+            var addr = (xs[5] << 8) | xs[6]
+            wr(addr, inc8(ram[addr + 1]))
+            q = xs[7]
+            pc += 1
+            t = 11
+        case 0x35
+            var addr = (xs[5] << 8) | xs[6]
+            wr(addr, dec8(ram[addr + 1]))
+            q = xs[7]
+            pc += 1
+            t = 11
+        case 0x06, 0x0E, 0x16, 0x1E, 0x26, 0x2E, 0x3E
+            xs[(op >> 3) + 1] = ram[pc + 2]
+            q = 0
+            pc += 2
+            t = 7
+        case 0x36
+            wr((xs[5] << 8) | xs[6], ram[pc + 2])
+            q = 0
+            pc += 2
+            t = 10
+        case 0x09, 0x19, 0x29, 0x39
+            var hl = (xs[5] << 8) | xs[6]
+            var v = sp
+            if op < 0x39 then
+                var i = (op >> 4) * 2 + 1
+                v = (xs[i] << 8) | xs[i + 1]
+            end
+            var r = hl + v
+            var f = (xs[7] & (FS | FZ | FP)) | ((r >> 8) & (FY | FX))
+            if ((hl & 0xFFF) + (v & 0xFFF)) > 0xFFF then
+                f = f | FH
+            end
+            if r > m16 then
+                f = f | FC
+            end
+            xs[7] = f
+            q = f
+            wz = (hl + 1) & m16
+            xs[5] = (r >> 8) & m8
+            xs[6] = r & m8
+            pc += 1
+            t = 11
+        case 0x10
+            var d = ram[pc + 2]
+            var b = (xs[1] - 1) & m8
+            xs[1] = b
+            pc += 2
+            t = 8
+            if b <> 0 then
+                if d >= h80 then
+                    d -= 256
+                end
+                pc = (pc + d) & m16
+                wz = pc
+                t = 13
+                if d == -2 then
+                    ## A DJNZ that jumps to itself is a delay: it goes round in one go, for as many times as begin before the end.
+                    var k = math.min(b, (bound - acc - 1) // 13)
+                    xs[1] = b - k
+                    rc += k
+                    t = 13 * (k + 1)
+                    if k == b then
+                        pc = (pc + 2) & m16
+                        t -= 5
+                    end
+                end
+            end
+            q = 0
+        case 0x18
+            var d = ram[pc + 2]
+            if d >= h80 then
+                d -= 256
+            end
+            pc = (pc + 2 + d) & m16
+            wz = pc
+            q = 0
+            t = 12
+        case 0x20, 0x28, 0x30, 0x38
+            var cc = (op >> 3) - 3
+            var d = ram[pc + 2]
+            pc += 2
+            t = 7
+            if (xs[7] & ccm[cc]) == ccv[cc] then
+                if d >= h80 then
+                    d -= 256
+                end
+                pc = (pc + d) & m16
+                wz = pc
+                t = 12
+            end
+            q = 0
+        case 0x22
+            var addr = ram[pc + 2] | (ram[pc + 3] << 8)
+            wr(addr, xs[6])
+            wr((addr + 1) & m16, xs[5])
+            wz = (addr + 1) & m16
+            q = 0
+            pc += 3
+            t = 16
+        case 0x2A
+            var addr = ram[pc + 2] | (ram[pc + 3] << 8)
+            xs[6] = ram[addr + 1]
+            xs[5] = ram[((addr + 1) & m16) + 1]
+            wz = (addr + 1) & m16
+            q = 0
+            pc += 3
+            t = 16
+        case 0x32
+            var addr = ram[pc + 2] | (ram[pc + 3] << 8)
+            var av = xs[8]
+            wr(addr, av)
+            wz = ((addr + 1) & m8) | (av << 8)
+            q = 0
+            pc += 3
+            t = 13
+        case 0x3A
+            var addr = ram[pc + 2] | (ram[pc + 3] << 8)
+            xs[8] = ram[addr + 1]
+            wz = (addr + 1) & m16
+            q = 0
+            pc += 3
+            t = 13
+        case 0xC0, 0xC8, 0xD0, 0xD8, 0xE0, 0xE8, 0xF0, 0xF8
+            var cc = (op >> 3) - 23
+            t = 5
+            if (xs[7] & ccm[cc]) == ccv[cc] then
+                pc = ram[sp + 1] | (ram[((sp + 1) & m16) + 1] << 8)
+                sp = (sp + 2) & m16
+                wz = pc
+                t = 11
             else
+                pc += 1
+            end
+            q = 0
+        case 0xC9
+            pc = ram[sp + 1] | (ram[((sp + 1) & m16) + 1] << 8)
+            sp = (sp + 2) & m16
+            wz = pc
+            q = 0
+            t = 10
+        case 0xC1, 0xD1, 0xE1
+            var i = ((op >> 4) - 12) * 2 + 1
+            xs[i + 1] = ram[sp + 1]
+            xs[i] = ram[((sp + 1) & m16) + 1]
+            sp = (sp + 2) & m16
+            q = 0
+            pc += 1
+            t = 10
+        case 0xF1
+            xs[7] = ram[sp + 1]
+            xs[8] = ram[((sp + 1) & m16) + 1]
+            sp = (sp + 2) & m16
+            q = 0
+            pc += 1
+            t = 10
+        case 0xC5, 0xD5, 0xE5, 0xF5
+            var i = ((op >> 4) - 12) * 2 + 1
+            var hi = 0
+            var lo = 0
+            if op == 0xF5 then
+                hi = xs[8]
+                lo = xs[7]
+            else
+                hi = xs[i]
+                lo = xs[i + 1]
+            end
+            sp = (sp - 2) & m16
+            if sp >= plainFrom and sp < m16 then
+                ram[sp + 2] = hi
+                ram[sp + 1] = lo
+            else
+                wr((sp + 1) & m16, hi)
+                wr(sp, lo)
+            end
+            q = 0
+            pc += 1
+            t = 11
+        case 0xC3
+            pc = ram[pc + 2] | (ram[pc + 3] << 8)
+            wz = pc
+            q = 0
+            t = 10
+        case 0xC2, 0xCA, 0xD2, 0xDA, 0xE2, 0xEA, 0xF2, 0xFA
+            var cc = (op >> 3) - 23
+            var addr = ram[pc + 2] | (ram[pc + 3] << 8)
+            wz = addr
+            if (xs[7] & ccm[cc]) == ccv[cc] then
+                pc = addr
+            else
+                pc += 3
+            end
+            q = 0
+            t = 10
+        case 0xCD
+            var addr = ram[pc + 2] | (ram[pc + 3] << 8)
+            var ret = pc + 3
+            sp = (sp - 2) & m16
+            if sp >= plainFrom and sp < m16 then
+                ram[sp + 2] = ret >> 8
+                ram[sp + 1] = ret & m8
+            else
+                wr((sp + 1) & m16, ret >> 8)
+                wr(sp, ret & m8)
+            end
+            pc = addr
+            wz = addr
+            q = 0
+            t = 17
+        case 0xC4, 0xCC, 0xD4, 0xDC, 0xE4, 0xEC, 0xF4, 0xFC
+            var cc = (op >> 3) - 23
+            var addr = ram[pc + 2] | (ram[pc + 3] << 8)
+            wz = addr
+            t = 10
+            if (xs[7] & ccm[cc]) == ccv[cc] then
+                var ret = pc + 3
+                sp = (sp - 2) & m16
+                if sp >= plainFrom and sp < m16 then
+                    ram[sp + 2] = ret >> 8
+                    ram[sp + 1] = ret & m8
+                else
+                    wr((sp + 1) & m16, ret >> 8)
+                    wr(sp, ret & m8)
+                end
+                pc = addr
+                t = 17
+            else
+                pc += 3
+            end
+            q = 0
+        case 0xC6, 0xCE, 0xD6, 0xDE, 0xE6, 0xEE, 0xF6, 0xFE
+            alu((op >> 3) & 7, ram[pc + 2])
+            q = xs[7]
+            pc += 2
+            t = 7
+        case 0xC7, 0xCF, 0xD7, 0xDF, 0xE7, 0xEF, 0xF7, 0xFF
+            var ret = pc + 1
+            sp = (sp - 2) & m16
+            if sp >= plainFrom and sp < m16 then
+                ram[sp + 2] = ret >> 8
+                ram[sp + 1] = ret & m8
+            else
+                wr((sp + 1) & m16, ret >> 8)
+                wr(sp, ret & m8)
+            end
+            pc = op & 0x38
+            wz = pc
+            q = 0
+            t = 11
+        case 0xD3
+            var n = ram[pc + 2]
+            var av = xs[8]
+            if ioOut <> nil then
+                if burstClock <> nil then
+                    burstClock(base + acc)
+                    clocked = true
+                end
+                ioOut((av << 8) | n, av)
+                if nmiPending then
+                    bound = 0
+                end
+            end
+            wz = ((n + 1) & m8) | (av << 8)
+            q = 0
+            pc += 2
+            t = 11
+        case 0xDB
+            var port = (xs[8] << 8) | ram[pc + 2]
+            wz = (port + 1) & m16
+            if ioIn <> nil then
+                if burstClock <> nil then
+                    burstClock(base + acc)
+                    clocked = true
+                end
+                xs[8] = ioIn(port)
+            else
+                xs[8] = m8
+            end
+            q = 0
+            pc += 2
+            t = 11
+        case 0xE9
+            pc = (xs[5] << 8) | xs[6]
+            q = 0
+        case 0xEB
+            var d1 = xs[3]
+            var e1 = xs[4]
+            xs[3] = xs[5]
+            xs[4] = xs[6]
+            xs[5] = d1
+            xs[6] = e1
+            q = 0
+            pc += 1
+        case 0x08
+            var alt = rg2
+            var av = xs[8]
+            var fv = xs[7]
+            xs[8] = alt[8]
+            xs[7] = alt[7]
+            alt[8] = av
+            alt[7] = fv
+            q = 0
+            pc += 1
+        case 0xD9
+            var alt = rg2
+            for i = 1, 6 do
+                var v = xs[i]
+                xs[i] = alt[i]
+                alt[i] = v
+            end
+            q = 0
+            pc += 1
+        case 0x07, 0x0F, 0x17, 0x1F
+            var kept = xs[7] & (FS | FZ | FP)
+            var r = rotateShift(op >> 3, xs[8])
+            xs[8] = r
+            q = kept | (r & (FY | FX)) | (xs[7] & FC)
+            xs[7] = q
+            pc += 1
+        case 0xCB
+            var cb = ram[pc + 2]
+            cpuPfx = 0
+            regWZ = wz
+            t = execCB(cb)
+            q = cb < h80 and xs[7] or 0
+            pc += 2
+            rc += 1
+        case 0xE3
+            var lo = ram[sp + 1]
+            var hi = ram[((sp + 1) & m16) + 1]
+            wr(sp, xs[6])
+            wr((sp + 1) & m16, xs[5])
+            xs[6] = lo
+            xs[5] = hi
+            wz = lo | (hi << 8)
+            q = 0
+            pc += 1
+            t = 19
+        case 0xF9
+            sp = (xs[5] << 8) | xs[6]
+            q = 0
+            pc += 1
+            t = 6
+        case 0xF3
+            iff1 = 0
+            iff2 = 0
+            q = 0
+            pc += 1
+        case 0xED
+            var ed = ram[pc + 2]
+            if (ed & 0xC6) == 0x42 then
+                ## ADC and SBC HL,rr, the load of a pair from an address and its store
+                cpuPfx = 0
+                regPC = pc + 2
+                regSP = sp
+                t = execED(ed)
+                pc = regPC
+                sp = regSP
+                wz = regWZ
+                q = (ed & 1) == 0 and xs[7] or 0
+                rc += 1
+            elseif ed == 0xB0 then
+                var hl = (xs[5] << 8) | xs[6]
+                var de = (xs[3] << 8) | xs[4]
+                var bc = (xs[1] << 8) | xs[2]
+                if bc == 0 then
+                    bc = 0x10000
+                end
+                var k = (bound - acc + 20) // 21
+                if k > bc then
+                    k = bc
+                end
+                ## an iteration that stores into the LDIR itself changes the instruction the next one fetches, so it is the last done here
+                var alias = burstAlias
+                var over = (pc - de) & alias
+                if ((pc + 1 - de) & alias) < over then
+                    over = (pc + 1 - de) & alias
+                end
+                if over < k then
+                    k = over + 1
+                end
+                var n = k
+                var v = 0
+                while n > 0 do
+                    v = ram[hl + 1]
+                    if de >= plainFrom then
+                        ram[de + 1] = v
+                    else
+                        wr(de, v)
+                    end
+                    hl = (hl + 1) & m16
+                    de = (de + 1) & m16
+                    n -= 1
+                end
+                bc -= k
+                xs[5] = hl >> 8
+                xs[6] = hl & m8
+                xs[3] = de >> 8
+                xs[4] = de & m8
+                xs[1] = bc >> 8
+                xs[2] = bc & m8
+                var f = xs[7] & (FS | FZ | FC)
+                if bc == 0 then
+                    var m = (v + xs[8]) & m8
+                    f = f | (m & FX) | ((m << 4) & FY)
+                    if k > 1 then
+                        wz = (pc + 1) & m16
+                    end
+                    pc += 2
+                    t = 16 + 21 * (k - 1)
+                else
+                    f = f | FP | ((pc >> 8) & (FY | FX))
+                    wz = (pc + 1) & m16
+                    t = 21 * k
+                end
+                xs[7] = f
+                q = f
+                rc += 2 * k - 1
+            else
+                slow = true
+            end
+        case 0xDD, 0xFD
+            ## The instructions of IX and IY that programs are made of; the halves of IX and IY and a prefix after a prefix are for `step`.
+            var ixy = xy
+            var i = (op >> 5) - 5
+            var sub = ram[pc + 2]
+            var d = ram[pc + 3]
+            if d >= h80 then
+                d -= 256
+            end
+            var addr = (ixy[i] + d) & m16
+            q = 0
+            rc += 1
+            switch sub
+            case 0x46, 0x4E, 0x56, 0x5E, 0x66, 0x6E, 0x7E
+                xs[(sub >> 3) - 7] = ram[addr + 1]
+                wz = addr
+                pc += 3
+                t = 19
+            case 0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x77
+                wr(addr, xs[sub - 0x6F])
+                wz = addr
+                pc += 3
+                t = 19
+            case 0x86, 0x8E, 0x96, 0x9E, 0xA6, 0xAE, 0xB6, 0xBE
+                alu((sub >> 3) & 7, ram[addr + 1])
+                q = xs[7]
+                wz = addr
+                pc += 3
+                t = 19
+            case 0x34, 0x35
+                var v = ram[addr + 1]
+                if sub == 0x34 then
+                    v = inc8(v)
+                else
+                    v = dec8(v)
+                end
+                wr(addr, v)
+                q = xs[7]
+                wz = addr
+                pc += 3
+                t = 23
+            case 0x36
+                wr(addr, ram[pc + 4])
+                wz = addr
+                pc += 4
+                t = 19
+            case 0xCB
+                cpuPfx = i
+                idxAddr = addr
+                t = execCB(ram[pc + 4])
+                if ram[pc + 4] < h80 then
+                    q = xs[7]
+                end
+                wz = addr
+                pc += 4
+            case 0x21
+                ixy[i] = ram[pc + 3] | (ram[pc + 4] << 8)
+                pc += 4
+                t = 14
+            case 0x23
+                ixy[i] = (ixy[i] + 1) & m16
+                pc += 2
+                t = 10
+            case 0x2B
+                ixy[i] = (ixy[i] - 1) & m16
+                pc += 2
+                t = 10
+            else
+                rc -= 1
+                slow = true
+            end
+        case 0x76, 0x27, 0x2F, 0x37, 0x3F, 0xFB
+            slow = true
+        else
+            if op < h80 then
                 var z = op & 7
                 var y = (op >> 3) & 7
                 if y == 6 then
-                    wr((xs[5] << 8) | xs[6], xs[z + 1])
+                    var addr = (xs[5] << 8) | xs[6]
+                    if addr >= plainFrom then
+                        ram[addr + 1] = xs[z + 1]
+                    else
+                        wr(addr, xs[z + 1])
+                    end
                     t = 7
                 elseif z == 6 then
                     xs[y + 1] = ram[((xs[5] << 8) | xs[6]) + 1]
@@ -1424,484 +2021,16 @@ func z80Burst(bound, base)
                 end
                 q = 0
                 pc += 1
-            end
-        elseif x == 2 then
-            var z = op & 7
-            if z == 6 then
-                alu((op >> 3) & 7, ram[((xs[5] << 8) | xs[6]) + 1])
-                t = 7
             else
-                alu((op >> 3) & 7, xs[z + 1])
-            end
-            q = xs[7]
-            pc += 1
-        else
-            switch op
-            case 0x00
-                q = 0
-                pc += 1
-            case 0x01, 0x11, 0x21
-                var i = (op >> 4) * 2 + 1
-                xs[i + 1] = ram[pc + 2]
-                xs[i] = ram[pc + 3]
-                q = 0
-                pc += 3
-                t = 10
-            case 0x31
-                sp = ram[pc + 2] | (ram[pc + 3] << 8)
-                q = 0
-                pc += 3
-                t = 10
-            case 0x02, 0x12
-                var i = (op >> 4) * 2 + 1
-                var addr = (xs[i] << 8) | xs[i + 1]
-                var av = xs[8]
-                wr(addr, av)
-                wz = ((addr + 1) & m8) | (av << 8)
-                q = 0
-                pc += 1
-                t = 7
-            case 0x0A, 0x1A
-                var i = (op >> 4) * 2 + 1
-                var addr = (xs[i] << 8) | xs[i + 1]
-                xs[8] = ram[addr + 1]
-                wz = (addr + 1) & m16
-                q = 0
-                pc += 1
-                t = 7
-            case 0x03, 0x13, 0x23
-                var i = (op >> 4) * 2 + 1
-                var v = (((xs[i] << 8) | xs[i + 1]) + 1) & m16
-                xs[i] = v >> 8
-                xs[i + 1] = v & m8
-                q = 0
-                pc += 1
-                t = 6
-            case 0x33
-                sp = (sp + 1) & m16
-                q = 0
-                pc += 1
-                t = 6
-            case 0x0B, 0x1B, 0x2B
-                var i = (op >> 4) * 2 + 1
-                var v = (((xs[i] << 8) | xs[i + 1]) - 1) & m16
-                xs[i] = v >> 8
-                xs[i + 1] = v & m8
-                q = 0
-                pc += 1
-                t = 6
-            case 0x3B
-                sp = (sp - 1) & m16
-                q = 0
-                pc += 1
-                t = 6
-            case 0x04, 0x0C, 0x14, 0x1C, 0x24, 0x2C, 0x3C
-                var i = (op >> 3) + 1
-                xs[i] = inc8(xs[i])
+                var z = op & 7
+                if z == 6 then
+                    alu((op >> 3) & 7, ram[((xs[5] << 8) | xs[6]) + 1])
+                    t = 7
+                else
+                    alu((op >> 3) & 7, xs[z + 1])
+                end
                 q = xs[7]
                 pc += 1
-            case 0x05, 0x0D, 0x15, 0x1D, 0x25, 0x2D, 0x3D
-                var i = (op >> 3) + 1
-                xs[i] = dec8(xs[i])
-                q = xs[7]
-                pc += 1
-            case 0x34
-                var addr = (xs[5] << 8) | xs[6]
-                wr(addr, inc8(ram[addr + 1]))
-                q = xs[7]
-                pc += 1
-                t = 11
-            case 0x35
-                var addr = (xs[5] << 8) | xs[6]
-                wr(addr, dec8(ram[addr + 1]))
-                q = xs[7]
-                pc += 1
-                t = 11
-            case 0x06, 0x0E, 0x16, 0x1E, 0x26, 0x2E, 0x3E
-                xs[(op >> 3) + 1] = ram[pc + 2]
-                q = 0
-                pc += 2
-                t = 7
-            case 0x36
-                wr((xs[5] << 8) | xs[6], ram[pc + 2])
-                q = 0
-                pc += 2
-                t = 10
-            case 0x09, 0x19, 0x29, 0x39
-                var hl = (xs[5] << 8) | xs[6]
-                var v = sp
-                if op < 0x39 then
-                    var i = (op >> 4) * 2 + 1
-                    v = (xs[i] << 8) | xs[i + 1]
-                end
-                var r = hl + v
-                var f = (xs[7] & (FS | FZ | FP)) | ((r >> 8) & (FY | FX))
-                if ((hl & 0xFFF) + (v & 0xFFF)) > 0xFFF then
-                    f = f | FH
-                end
-                if r > m16 then
-                    f = f | FC
-                end
-                xs[7] = f
-                q = f
-                wz = (hl + 1) & m16
-                xs[5] = (r >> 8) & m8
-                xs[6] = r & m8
-                pc += 1
-                t = 11
-            case 0x10
-                var d = ram[pc + 2]
-                var b = (xs[1] - 1) & m8
-                xs[1] = b
-                pc += 2
-                t = 8
-                if b <> 0 then
-                    if d >= h80 then
-                        d -= 256
-                    end
-                    pc = (pc + d) & m16
-                    wz = pc
-                    t = 13
-                end
-                q = 0
-            case 0x18
-                var d = ram[pc + 2]
-                if d >= h80 then
-                    d -= 256
-                end
-                pc = (pc + 2 + d) & m16
-                wz = pc
-                q = 0
-                t = 12
-            case 0x20, 0x28, 0x30, 0x38
-                var cc = (op >> 3) - 3
-                var d = ram[pc + 2]
-                pc += 2
-                t = 7
-                if (xs[7] & ccm[cc]) == ccv[cc] then
-                    if d >= h80 then
-                        d -= 256
-                    end
-                    pc = (pc + d) & m16
-                    wz = pc
-                    t = 12
-                end
-                q = 0
-            case 0x22
-                var addr = ram[pc + 2] | (ram[pc + 3] << 8)
-                wr(addr, xs[6])
-                wr((addr + 1) & m16, xs[5])
-                wz = (addr + 1) & m16
-                q = 0
-                pc += 3
-                t = 16
-            case 0x2A
-                var addr = ram[pc + 2] | (ram[pc + 3] << 8)
-                xs[6] = ram[addr + 1]
-                xs[5] = ram[((addr + 1) & m16) + 1]
-                wz = (addr + 1) & m16
-                q = 0
-                pc += 3
-                t = 16
-            case 0x32
-                var addr = ram[pc + 2] | (ram[pc + 3] << 8)
-                var av = xs[8]
-                wr(addr, av)
-                wz = ((addr + 1) & m8) | (av << 8)
-                q = 0
-                pc += 3
-                t = 13
-            case 0x3A
-                var addr = ram[pc + 2] | (ram[pc + 3] << 8)
-                xs[8] = ram[addr + 1]
-                wz = (addr + 1) & m16
-                q = 0
-                pc += 3
-                t = 13
-            case 0xC0, 0xC8, 0xD0, 0xD8, 0xE0, 0xE8, 0xF0, 0xF8
-                var cc = (op >> 3) - 23
-                t = 5
-                if (xs[7] & ccm[cc]) == ccv[cc] then
-                    pc = ram[sp + 1] | (ram[((sp + 1) & m16) + 1] << 8)
-                    sp = (sp + 2) & m16
-                    wz = pc
-                    t = 11
-                else
-                    pc += 1
-                end
-                q = 0
-            case 0xC9
-                pc = ram[sp + 1] | (ram[((sp + 1) & m16) + 1] << 8)
-                sp = (sp + 2) & m16
-                wz = pc
-                q = 0
-                t = 10
-            case 0xC1, 0xD1, 0xE1
-                var i = ((op >> 4) - 12) * 2 + 1
-                xs[i + 1] = ram[sp + 1]
-                xs[i] = ram[((sp + 1) & m16) + 1]
-                sp = (sp + 2) & m16
-                q = 0
-                pc += 1
-                t = 10
-            case 0xF1
-                xs[7] = ram[sp + 1]
-                xs[8] = ram[((sp + 1) & m16) + 1]
-                sp = (sp + 2) & m16
-                q = 0
-                pc += 1
-                t = 10
-            case 0xC5, 0xD5, 0xE5, 0xF5
-                var i = ((op >> 4) - 12) * 2 + 1
-                var hi = 0
-                var lo = 0
-                if op == 0xF5 then
-                    hi = xs[8]
-                    lo = xs[7]
-                else
-                    hi = xs[i]
-                    lo = xs[i + 1]
-                end
-                sp = (sp - 1) & m16
-                wr(sp, hi)
-                sp = (sp - 1) & m16
-                wr(sp, lo)
-                q = 0
-                pc += 1
-                t = 11
-            case 0xC3
-                pc = ram[pc + 2] | (ram[pc + 3] << 8)
-                wz = pc
-                q = 0
-                t = 10
-            case 0xC2, 0xCA, 0xD2, 0xDA, 0xE2, 0xEA, 0xF2, 0xFA
-                var cc = (op >> 3) - 23
-                var addr = ram[pc + 2] | (ram[pc + 3] << 8)
-                wz = addr
-                if (xs[7] & ccm[cc]) == ccv[cc] then
-                    pc = addr
-                else
-                    pc += 3
-                end
-                q = 0
-                t = 10
-            case 0xCD
-                var addr = ram[pc + 2] | (ram[pc + 3] << 8)
-                var ret = pc + 3
-                sp = (sp - 1) & m16
-                wr(sp, ret >> 8)
-                sp = (sp - 1) & m16
-                wr(sp, ret & m8)
-                pc = addr
-                wz = addr
-                q = 0
-                t = 17
-            case 0xC4, 0xCC, 0xD4, 0xDC, 0xE4, 0xEC, 0xF4, 0xFC
-                var cc = (op >> 3) - 23
-                var addr = ram[pc + 2] | (ram[pc + 3] << 8)
-                wz = addr
-                t = 10
-                if (xs[7] & ccm[cc]) == ccv[cc] then
-                    var ret = pc + 3
-                    sp = (sp - 1) & m16
-                    wr(sp, ret >> 8)
-                    sp = (sp - 1) & m16
-                    wr(sp, ret & m8)
-                    pc = addr
-                    t = 17
-                else
-                    pc += 3
-                end
-                q = 0
-            case 0xC6, 0xCE, 0xD6, 0xDE, 0xE6, 0xEE, 0xF6, 0xFE
-                alu((op >> 3) & 7, ram[pc + 2])
-                q = xs[7]
-                pc += 2
-                t = 7
-            case 0xC7, 0xCF, 0xD7, 0xDF, 0xE7, 0xEF, 0xF7, 0xFF
-                var ret = pc + 1
-                sp = (sp - 1) & m16
-                wr(sp, ret >> 8)
-                sp = (sp - 1) & m16
-                wr(sp, ret & m8)
-                pc = op & 0x38
-                wz = pc
-                q = 0
-                t = 11
-            case 0xD3
-                var n = ram[pc + 2]
-                var av = xs[8]
-                if ioOut <> nil then
-                    if burstClock <> nil then
-                        burstClock(base + acc)
-                        clocked = true
-                    end
-                    ioOut((av << 8) | n, av)
-                    if nmiPending then
-                        bound = 0
-                    end
-                end
-                wz = ((n + 1) & m8) | (av << 8)
-                q = 0
-                pc += 2
-                t = 11
-            case 0xDB
-                var port = (xs[8] << 8) | ram[pc + 2]
-                wz = (port + 1) & m16
-                if ioIn <> nil then
-                    if burstClock <> nil then
-                        burstClock(base + acc)
-                        clocked = true
-                    end
-                    xs[8] = ioIn(port)
-                else
-                    xs[8] = m8
-                end
-                q = 0
-                pc += 2
-                t = 11
-            case 0xE9
-                pc = (xs[5] << 8) | xs[6]
-                q = 0
-            case 0xEB
-                var d1 = xs[3]
-                var e1 = xs[4]
-                xs[3] = xs[5]
-                xs[4] = xs[6]
-                xs[5] = d1
-                xs[6] = e1
-                q = 0
-                pc += 1
-            case 0x08
-                var alt = rg2
-                var av = xs[8]
-                var fv = xs[7]
-                xs[8] = alt[8]
-                xs[7] = alt[7]
-                alt[8] = av
-                alt[7] = fv
-                q = 0
-                pc += 1
-            case 0xD9
-                var alt = rg2
-                for i = 1, 6 do
-                    var v = xs[i]
-                    xs[i] = alt[i]
-                    alt[i] = v
-                end
-                q = 0
-                pc += 1
-            case 0x07, 0x0F, 0x17, 0x1F
-                var kept = xs[7] & (FS | FZ | FP)
-                var r = rotateShift(op >> 3, xs[8])
-                xs[8] = r
-                q = kept | (r & (FY | FX)) | (xs[7] & FC)
-                xs[7] = q
-                pc += 1
-            case 0xCB
-                var cb = ram[pc + 2]
-                cpuPfx = 0
-                regWZ = wz
-                t = execCB(cb)
-                q = cb < h80 and xs[7] or 0
-                pc += 2
-                rc += 1
-            case 0xE3
-                var lo = ram[sp + 1]
-                var hi = ram[((sp + 1) & m16) + 1]
-                wr(sp, xs[6])
-                wr((sp + 1) & m16, xs[5])
-                xs[6] = lo
-                xs[5] = hi
-                wz = lo | (hi << 8)
-                q = 0
-                pc += 1
-                t = 19
-            case 0xF9
-                sp = (xs[5] << 8) | xs[6]
-                q = 0
-                pc += 1
-                t = 6
-            case 0xF3
-                iff1 = 0
-                iff2 = 0
-                q = 0
-                pc += 1
-            case 0xED
-                var ed = ram[pc + 2]
-                if (ed & 0xC6) == 0x42 then
-                    ## ADC and SBC HL,rr, the load of a pair from an address and its store
-                    cpuPfx = 0
-                    regPC = pc + 2
-                    regSP = sp
-                    t = execED(ed)
-                    pc = regPC
-                    sp = regSP
-                    wz = regWZ
-                    q = (ed & 1) == 0 and xs[7] or 0
-                    rc += 1
-                elseif ed == 0xB0 then
-                    var hl = (xs[5] << 8) | xs[6]
-                    var de = (xs[3] << 8) | xs[4]
-                    var bc = (xs[1] << 8) | xs[2]
-                    if bc == 0 then
-                        bc = 0x10000
-                    end
-                    var k = (bound - acc + 20) // 21
-                    if k > bc then
-                        k = bc
-                    end
-                    ## an iteration that stores into the LDIR itself changes the instruction the next one fetches, so it is the last done here
-                    var alias = burstAlias
-                    var over = (pc - de) & alias
-                    if ((pc + 1 - de) & alias) < over then
-                        over = (pc + 1 - de) & alias
-                    end
-                    if over < k then
-                        k = over + 1
-                    end
-                    var n = k
-                    var v = 0
-                    while n > 0 do
-                        v = ram[hl + 1]
-                        if de >= plainFrom then
-                            ram[de + 1] = v
-                        else
-                            wr(de, v)
-                        end
-                        hl = (hl + 1) & m16
-                        de = (de + 1) & m16
-                        n -= 1
-                    end
-                    bc -= k
-                    xs[5] = hl >> 8
-                    xs[6] = hl & m8
-                    xs[3] = de >> 8
-                    xs[4] = de & m8
-                    xs[1] = bc >> 8
-                    xs[2] = bc & m8
-                    var f = xs[7] & (FS | FZ | FC)
-                    if bc == 0 then
-                        var m = (v + xs[8]) & m8
-                        f = f | (m & FX) | ((m << 4) & FY)
-                        if k > 1 then
-                            wz = (pc + 1) & m16
-                        end
-                        pc += 2
-                        t = 16 + 21 * (k - 1)
-                    else
-                        f = f | FP | ((pc >> 8) & (FY | FX))
-                        wz = (pc + 1) & m16
-                        t = 21 * k
-                    end
-                    xs[7] = f
-                    q = f
-                    rc += 2 * k - 1
-                else
-                    slow = true
-                end
-            else
-                slow = true
             end
         end
         if slow then

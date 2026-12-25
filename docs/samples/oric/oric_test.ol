@@ -151,6 +151,11 @@ check("a tape without the auto-run flag is read to its end", runUntilTapeRead(30
 check("and its program is not running yet", onScreen("COLOUR"), false)
 check("until a RUN is typed for it", runUntil("COLOUR  7", 800), true)
 
+boot("programs/music.tap")
+for i = 1, 200 do
+    runSession(CPU_HZ // 144)
+end
+check("the CLOAD is typed whole on a host that shows 144 images a second: the tape has begun", tapePos > 1, true)
 loadTape("programs/music.tap")
 var volume = 0
 var period = 0

@@ -9,25 +9,16 @@ import "../lib/touchkeys.ol"
 
 const ROM_FILE = "roms/spectrum.rom"
 const MAX_CYCLES_PER_FRAME = 140000     ## what one frame of the host may run: a slower machine plays in slow motion
-const BOOT_CYCLES = 500000              ## while the machine boots, which takes 3 million T-states, it runs faster than it would
 
 global audioOut = nil
 global vidImage = nil
 
-## Starts the entry `i` of the menu from power-on: a .sna file is a snapshot, any other a tape.
+## Starts the entry `i` of the menu from power-on.
 func startProgram(i)
     startGuarded(func()
-        var file_name = entries[i][2]
-        var tape = nil
-        var snapshot = nil
-        if file_name.lower().endsWith(".sna") then
-            snapshot = file.read(file_name)
-        elseif file_name <> "" then
-            tape = file.read(file_name)
-        end
+        var tape, snapshot = entryMedia(entries[i])
         powerOn(romBytes, tape, snapshot)
-        plainArrows = file_name <> ""
-        quickOpen(file_name == "" and "basic" or file_name)
+        quickOpen(snapshotName(entries[i]))
     end)
 end
 
@@ -52,84 +43,40 @@ func update()
         speedReset()
         return
     end
-    var budget = frameBudget(MAX_CYCLES_PER_FRAME)
-    if booting then
-        budget = BOOT_CYCLES
-    end
-    runMachine(budget)
+    runMachine(frameBudget(MAX_CYCLES_PER_FRAME))
 end
 
-## ── The picture ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## The picture
 
-## Draws the cells of the picture that changed since the last time: the paper, then the runs of ink over it. A cell that flashes has its ink and paper swapped for
-## half of the time, which marks all of them again when the phase turns over.
+## A cell of the picture: its paper, then the runs of ink over it.
+func paintCell(cell, x, y, paper, ink)
+    gfx.fill(COLOURS[paper])
+    gfx.rect(x, y, 8, 8)
+    gfx.fill(COLOURS[ink])
+    for line = 0, 7 do
+        var v = mem[cellAddr(cell, line) + 1]
+        if v <> 0 then
+            drawRuns(RUNS[v + 1], x, y + line)
+        end
+    end
+end
+
 func renderPicture()
-    if flashChanged then
-        flashChanged = false
-        for c = 1, 768 do
-            if (mem[ATTR_START + c] & 0x80) <> 0 then
-                videoDirty[c] = true
-            end
-        end
+    if pictureDirty() then
+        image.beginDraw(vidImage)
+        gfx.noStroke()
+        pictureRender(paintCell)
+        image.endDraw()
     end
-    var any = false
-    for c = 1, 768 do
-        if videoDirty[c] then
-            any = true
-            break
-        end
-    end
-    if not any then
-        return
-    end
-    image.beginDraw(vidImage)
-    gfx.noStroke()
-    for c = 1, 768 do
-        if videoDirty[c] then
-            videoDirty[c] = false
-            var cell = c - 1
-            var attr = mem[ATTR_START + c]
-            var ink = attr & 7
-            var paper = (attr >> 3) & 7
-            var bright = ((attr >> 6) & 1) * 8
-            if (attr & 0x80) <> 0 and flashPhase == 1 then
-                var swap = ink
-                ink = paper
-                paper = swap
-            end
-            var x = (cell & 31) * 8
-            var y = (cell >> 5) * 8
-            gfx.fill(COLOURS[paper + bright + 1])
-            gfx.rect(x, y, 8, 8)
-            gfx.fill(COLOURS[ink + bright + 1])
-            for line = 0, 7 do
-                var v = mem[cellAddr(cell, line) + 1]
-                if v <> 0 then
-                    drawRuns(RUNS[v + 1], x, y + line)
-                end
-            end
-        end
-    end
-    image.endDraw()
 end
 
-## ── The keyboard for a touch screen ──────────────────────────────────────────────────────────────────────────────────────────
+## The keyboard for a touch screen
 
-## The keys, row by row, as the machine has them: [what is written on the key, its name, what SYMBOL SHIFT makes of it, the keyword it gives at the start of a statement].
-const KEYS = [
-    [["1", "1", "!", ""], ["2", "2", "@", ""], ["3", "3", "#", ""], ["4", "4", "$", ""], ["5", "5", "%", ""], ["6", "6", "&", ""],
-     ["7", "7", "'", ""], ["8", "8", "(", ""], ["9", "9", ")", ""], ["0", "0", "_", ""]],
-    [["Q", "q", "<=", "PLOT"], ["W", "w", "<>", "DRAW"], ["E", "e", ">=", "REM"], ["R", "r", "<", "RUN"], ["T", "t", ">", "RAND"],
-     ["Y", "y", "AND", "RETURN"], ["U", "u", "OR", "IF"], ["I", "i", "AT", "INPUT"], ["O", "o", ";", "POKE"], ["P", "p", QUOTE, "PRINT"]],
-    [["A", "a", "STOP", "NEW"], ["S", "s", "NOT", "SAVE"], ["D", "d", "STEP", "DIM"], ["F", "f", "TO", "FOR"], ["G", "g", "THEN", "GOTO"],
-     ["H", "h", "^", "GOSUB"], ["J", "j", "-", "LOAD"], ["K", "k", "+", "LIST"], ["L", "l", "=", "LET"], ["ENTER", "return", "", ""]],
-    [["CAPS", "shift", "", ""], ["Z", "z", ":", "COPY"], ["X", "x", "£", "CLEAR"], ["C", "c", "?", "CONT"], ["V", "v", "/", "CLS"],
-     ["B", "b", "*", "BORDER"], ["N", "n", ",", "NEXT"], ["M", "m", ".", "PAUSE"], ["SYM", "symbol", "", ""], ["SPACE", "space", "", ""]]
-]
+const KEYS = touchKeys("symbol", {"return": "ENTER", "shift": "CAPS", "symbol": "SYM"}, {})
 ## The buttons of the last row: [what is written on it, the key it holds, a small word over it]. F8 and F9 are the keys of the host that keep and bring back a snapshot.
 const BUTTONS = [["KBD", "", ""], ["BREAK", "escape", ""], ["MENU", "", ""], ["F8", "", "snapshot"], ["F9", "", "go back"]]
 
-## ── The layout ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## The layout
 
 ## The picture's place: as large as the area above the keys allows, with room around it for the border, the pixels all the same size, in the middle.
 func pictureRect()
@@ -167,7 +114,7 @@ func draw()
     end
 end
 
-## ── The inputs ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## The inputs
 
 func press(id, x, y)
     pressKeyboard(id, x, y, KEYS, BUTTONS, ["shift", "symbol"])

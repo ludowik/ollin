@@ -49,4 +49,35 @@ fingerUp(1)
 fingerDown(1, "b", true)
 check("a reset forgets the fingers and the shifts", down(), "b")
 
+## The typed characters move once in a frame of the machine, however many images the host shows in it.
+keysResetState()
+func pressTyped(p, on)
+    setKey(p[1], p[2], on)
+end
+typedQueue.push([1, 0])
+var seen = []
+for image = 0, 17 do
+    pulseTick(pressTyped, image // 3)
+    seen.push(keyDown("a") and 1 or 0)
+end
+check("a typed key is down for `pressFrames` frames of the machine", seen.join(""), "111111111000000000")
+
+## The key that chose the program in the menu.
+keyTable["return"] = [6, 0]
+keyTable["space"] = [4, 0]
+var held = {"return": true}
+hostDown = func(name) return held[name] == true end
+keysResetState()
+followHost(["return", "space"], true, true)
+check("a key the host held as the machine began is not the machine's", keyDown("return"), false)
+held["space"] = true
+followHost(["return", "space"], true, true)
+check("another one is", keyDown("space"), true)
+held["return"] = false
+followHost(["return", "space"], true, true)
+held["return"] = true
+followHost(["return", "space"], true, true)
+check("and so is that one once it has been let go", keyDown("return"), true)
+hostDown = nil
+
 print("key matrix: ALL GREEN")

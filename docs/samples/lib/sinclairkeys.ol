@@ -178,3 +178,32 @@ func sinclairReset()
     keysResetState()
     beginLine()
 end
+
+const TOUCH_ROWS = [["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"], ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"],
+                    ["a", "s", "d", "f", "g", "h", "j", "k", "l", "return"], ["shift", "z", "x", "c", "v", "b", "n", "m"]]
+
+## The keys as a touch screen draws them (touchkeys.ol), row by row: [what is written on the key, its name, what `signKey` makes of it, the keyword it gives at the start of
+## a statement], from the tables that say what a typed character is made of. `ownKey` is the machine's own key, `captions` what is written on a key that is not its name, and
+## `legends` what `signKey` makes of the keys that no typed character needs.
+func touchKeys(ownKey, captions, legends)
+    var signs = legends.copy()
+    var words = {}
+    for ch, key in signKeys do
+        signs[key] = ch
+    end
+    for entry in lineWords.concat(signPairs) do
+        signs[entry[2]] = entry[1]
+    end
+    for entry in keywords do
+        if entry[3] then
+            signs[entry[2]] = entry[1]
+        else
+            words[entry[2]] = entry[1]
+        end
+    end
+    var rows = TOUCH_ROWS.copy()
+    rows[4] = rows[4].concat([ownKey, "space"])
+    return rows.map(func(row)
+        return row.map(func(name) return [captions[name] or name.upper(), name, signs[name] or "", words[name] or ""] end)
+    end)
+end

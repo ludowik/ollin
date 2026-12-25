@@ -9,6 +9,8 @@
 ## data up there (PEEK, POKE, machine code that loads and stores) and cannot run code from it. The ROM only looks for RAM up to 8000, so its RAMTOP stays there
 ## whatever the pack: what is above it is for the program's own use.
 
+import "../lib/keep.ol"
+
 global mem = [0].repeat(0x10000)
 global addrMask = 0x7FFF         ## the fetches of instructions and the video
 global dataMask = 0x7FFF         ## the loads and stores of data
@@ -62,9 +64,7 @@ func busMirror()
 end
 
 func loadRom(bytes)
-    if #bytes <> ROM_SIZE then
-        throw "the ROM is {ROM_SIZE} bytes, not {#bytes}"
-    end
+    requireSize("the ROM", bytes, ROM_SIZE)
     mem.overwrite(1, bytes)
     mem.overwrite(ROM_SIZE + 1, bytes)
 end

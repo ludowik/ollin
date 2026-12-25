@@ -21,5 +21,5 @@ end
 
 ## The bytes of the cartridge of an entry; none for the built-in game.
 func entryBytes(entry)
-    return entry[2] <> "" and file.read(entry[2]) or []
+    return entryFile(entry) or []
 end

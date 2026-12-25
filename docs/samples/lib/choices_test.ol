@@ -41,6 +41,7 @@ check("the groups of a list are the third element of its entries, blank for none
 
 var entries = [["A", ""], ["B", "choices_test.ol"], ["C", "no_such_file.bin"]]
 check("the labels of the entries", choiceLabels(entries).join(","), "A,B,C")
+check("an entry that needs no file has no bytes", entryFile(["BASIC", ""]), nil)
 check("an entry is offered when it needs no file or its file is there", choiceLabels(availableEntries(entries)).join(","), "A,B")
 
 ## A long list in groups does not run off the area: it is squeezed so that its last button ends above the hint, and the buttons never overlap.

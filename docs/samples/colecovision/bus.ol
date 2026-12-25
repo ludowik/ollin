@@ -6,6 +6,8 @@
 ##
 ## The names the Z80 core asks of a bus (../lib/z80.ol): mem, addrMask, read8, write8, read16, ioIn and ioOut.
 
+import "../lib/keep.ol"
+
 global mem = [0xFF].repeat(0x10000 + 1)
 global addrMask = 0xFFFF
 global ioIn = nil             ## function(port) -> byte
@@ -18,9 +20,7 @@ const CART_START = 0x8000
 const CART_MAX = 0x8000
 
 func loadBios(bytes)
-    if #bytes <> BIOS_SIZE then
-        throw "the BIOS is {BIOS_SIZE} bytes, not {#bytes}"
-    end
+    requireSize("the BIOS", bytes, BIOS_SIZE)
     mem.overwrite(1, bytes)
 end
 

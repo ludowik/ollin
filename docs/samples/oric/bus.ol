@@ -129,9 +129,7 @@ func busClearRam()
 end
 
 func loadRom(bytes)
-    if #bytes <> 0x4000 then
-        throw "the ROM is 16384 bytes, not {#bytes}"
-    end
+    requireSize("the ROM", bytes, 0x4000)
     mem.overwrite(ROM_BASE + 1, bytes)
     bankSeen = [BANK_BASIC, BANK_BASIC]
 end

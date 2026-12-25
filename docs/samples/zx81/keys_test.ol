@@ -126,4 +126,7 @@ for i = 1, releaseFrames + 2 do
 end
 check("until the gap is over", keysBusy(), false)
 
+var touch = touchKeys(".", {}, {})
+check("on the touch keyboard, a keyword that needs SHIFT is where the sign of its key is", touch[3][2].join(" "), "S s LPRINT SAVE")
+
 print("zx81 keys: ALL GREEN")

@@ -5,7 +5,7 @@ import "../lib/z80.ol"
 import "video.ol"
 import "../lib/emu_testlib.ol"
 
-## ── The map ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## The map
 loadRom([0xAA].repeat(ROM_SIZE))
 busClearRam()
 check("the ROM is where it was loaded", read8(0x0000), 0xAA)
@@ -27,7 +27,7 @@ check("the RAM is cleared at power-on", (busClearRam() or read8(0x8000)), 0)
 check("and so is what a write left at the top", read8(0xFFFF), 0)
 check("the wrong size of a ROM is refused", failure(func() loadRom([1, 2, 3]) end) <> nil, true)
 
-## ── The cells of the picture ─────────────────────────────────────────────────────────────────────────────────────────────────
+## The cells of the picture
 func dirtyCells()
     var list = []
     for i = 1, 768 do

@@ -58,7 +58,7 @@ func entryBytes(entry)
         end
         return tape
     end
-    return entry[2] <> "" and file.read(entry[2]) or nil
+    return entryFile(entry)
 end
 
 ## What the delete key does on that line of the menu, nil for nothing.

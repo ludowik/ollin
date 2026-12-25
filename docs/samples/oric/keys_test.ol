@@ -81,10 +81,10 @@ var held = {}
 hostDown = func(name) return held[name] == true end
 func hold(names)
     held = {}
+    keysReset()
     for n in names do
         held[n] = true
     end
-    keysReset()
     keysTick()
 end
 hold(["8"])

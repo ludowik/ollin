@@ -14,6 +14,7 @@
 ## goes on to the next block. A tape that has no block left makes the real routine wait for the pulses for ever (until BREAK), and so it does here.
 
 import "machine.ol"
+import "../lib/textscreen.ol"
 
 const LD_BYTES = 0x0556
 const SA_BYTES = 0x04C2
@@ -23,7 +24,7 @@ global tapeBytes = nil          ## the .TAP file in the drive (an array of bytes
 global tapeBlocks = []          ## where each block starts in it: its first byte (the flag), and its length
 global tapePos = 1              ## the next block (1-based)
 global tapeWritten = nil        ## function(name, bytes): a program was saved
-global recBlocks = []           ## what a SAVE has sent so far: one array of bytes (flag, data, parity) per block
+global recHeader = nil          ## the header a SAVE has sent (flag, data, parity), until the data after it come
 
 ## The blocks of a .TAP file: [first byte (1-based), length] each; a file cut short stops at the last whole block.
 func tapeParse(bytes)
@@ -45,37 +46,23 @@ func tapeInfo(bytes)
     var list = []
     for b in tapeParse(bytes) do
         if b[2] == 19 and bytes[b[1]] == 0 then
-            var name = ""
-            for k = 2, 11 do
-                name += string.fromCode(bytes[b[1] + k])
-            end
-            list.push([bytes[b[1] + 1], name.trim(), bytes[b[1] + 12] | (bytes[b[1] + 13] << 8)])
+            list.push([bytes[b[1] + 1], asciiRows(bytes, b[1] + 2, 1, 10, 0xFF)[1].trim(), word16(bytes, b[1] + 12)])
         end
     end
     return list
 end
 
-## Puts a tape in the drive, at its start.
+## Puts a tape in the drive, at its start (nil: takes out the one that is there).
 func tapeInsert(bytes)
     tapeBytes = bytes
-    tapeBlocks = tapeParse(bytes)
+    tapeBlocks = tapeParse(bytes or [])
     tapePos = 1
-end
-
-func tapeEject()
-    tapeBytes = nil
-    tapeBlocks = []
-    tapePos = 1
+    recHeader = nil
 end
 
 ## Whether the tape in the drive has been read to its end (true with no tape).
 func tapeFinished()
-    return tapeBytes == nil or tapePos > #tapeBlocks
-end
-
-## The register pair DE of the core.
-func regDE()
-    return (rg[3] << 8) | rg[4]
+    return tapePos > #tapeBlocks
 end
 
 ## Ends a routine of the tape as the ROM's end of it does, and returns to its caller.
@@ -84,8 +71,7 @@ func tapeReturn()
     border = (read8(BORDCR) >> 3) & 7
     iff1 = 1
     iff2 = 1
-    regPC = read16(regSP)
-    regSP = (regSP + 2) & 0xFFFF
+    regPC = pop16()
     regWZ = regPC
 end
 
@@ -94,7 +80,7 @@ const LOAD_OK = 0x93            ## S, H, N and C
 const LOAD_BAD = 0x42           ## Z and N: carry reset
 
 func loadTrap()
-    if tapePos > #tapeBlocks then
+    if tapeFinished() then
         return nil
     end
     var block = tapeBlocks[tapePos]
@@ -102,40 +88,29 @@ func loadTrap()
     var first = block[1]
     var n = block[2]
     var flag = rg[8]
-    var load = (rg[7] & 1) <> 0
+    var load = (rg[7] & FC) <> 0
     var ix = xy[1]
-    var de = regDE()
+    var de = getDE()
     var ok = n >= 1 and tapeBytes[first] == flag
     var parity = flag
     var done = 0
     if ok then
-        while done < de do
-            if first + done + 1 > first + n - 1 then
-                ok = false
-                break
-            end
+        var count = math.min(de, n - 1)
+        while done < count do
             var b = tapeBytes[first + 1 + done]
             if load then
-                write8((ix + done) & 0xFFFF, b)
-            elseif read8((ix + done) & 0xFFFF) <> b then
-                ok = false
+                write8(ix + done, b)
+            elseif read8(ix + done) <> b then
                 break
             end
             parity = parity ~ b
             done += 1
         end
-    end
-    if ok then
-        if first + done + 1 > first + n - 1 then
-            ok = false
-        else
-            parity = parity ~ tapeBytes[first + 1 + done]
-            ok = parity == 0
-        end
+        ## All that was asked for has come, and a byte is left, which is the parity.
+        ok = done == de and done < n - 1 and tapeBytes[first + 1 + done] == parity
     end
     xy[1] = (ix + done) & 0xFFFF
-    rg[3] = ((de - done) >> 8) & 0xFF
-    rg[4] = (de - done) & 0xFF
+    setDE(de - done)
     if ok then
         rg[8] = 0
         rg[7] = LOAD_OK
@@ -151,36 +126,27 @@ end
 func saveTrap()
     var flag = rg[8]
     var ix = xy[1]
-    var de = regDE()
+    var de = getDE()
     var block = [flag]
     var parity = flag
     for i = 0, de - 1 do
-        var b = read8((ix + i) & 0xFFFF)
+        var b = read8(ix + i)
         block.push(b)
         parity = parity ~ b
     end
     block.push(parity)
-    recBlocks.push(block)
-    if #recBlocks >= 2 and recBlocks[#recBlocks - 1][1] == 0 and #recBlocks[#recBlocks - 1] == 19 then
-        var header = recBlocks[#recBlocks - 1]
-        var name = ""
-        for k = 3, 12 do
-            name += string.fromCode(header[k])
-        end
+    var header = recHeader
+    recHeader = nil
+    if header == nil and flag == 0 and #block == 19 then
+        recHeader = block
+    elseif header <> nil and tapeWritten <> nil then
         var bytes = []
         for b in [header, block] do
-            bytes.push(#b & 0xFF)
-            bytes.push(#b >> 8)
-            for v in b do
-                bytes.push(v)
-            end
+            bytes = bytes.concat([#b & 0xFF, #b >> 8], b)
         end
-        recBlocks = []
-        if tapeWritten <> nil then
-            tapeWritten(name.trim(), bytes)
-        end
+        tapeWritten(tapeInfo(bytes)[1][2], bytes)
     end
-    rg[7] = 0x01
+    rg[7] = FC
     tapeReturn()
     return 100
 end
@@ -195,13 +161,7 @@ func tapeTrap(pc)
     return nil
 end
 
-## The two routines of the ROM are the machine's from power-on.
-func tapeTraps()
-    for i = 1, 0x600 do
-        trapTab[i] = false
-    end
-    trapTab[LD_BYTES + 1] = true
-    trapTab[SA_BYTES + 1] = true
-    trapHook = tapeTrap
-    recBlocks = []
+for a in [LD_BYTES, SA_BYTES] do
+    trapTab[a + 1] = true
 end
+trapHook = tapeTrap

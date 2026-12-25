@@ -141,7 +141,7 @@ func runSession(budget)
     if diskChanged <> nil and totalCycles - diskChanged > DISK_QUIET then
         keepDisk()
     end
-    keysTick()
+    keysTick(totalCycles // FRAME_CYCLES)
 end
 
 ## A snapshot at any moment

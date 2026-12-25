@@ -6,13 +6,13 @@ parity: a BASIC loader (`ManicMiner`, which starts itself at line 10), a block o
 what lets the machine's loader read it. The menu types `LOAD ""` at the prompt, the ROM loads the three, and the title comes up with its music; a key (Enter, held for a few frames: the
 title looks at the keyboard between its notes) brings the first cavern, Central Cavern. `spectrum_test.ol` checks that. The program was seen running in colour; no game was played through.
 
-## The games added later
+## The other games
 
 `jetsetwilly.tap`, `brucelee.tap`, `cauldron.tap` and `lordsofmidnight.tap` are .TAP files made of whole blocks, a BASIC loader first, which the ROM's own LOAD reads to their end (`spectrum_test.ol` checks that, and that no tape error is left on the screen). They were
-started from the menu and looked at as far as their first screen (the title, the menu), in the browser; **none was played**.
+started from the menu and run into the game with simulated keys; **nobody has played them through**.
 
-Jet Set Willy asks, once loaded, for a code from the code sheet that came with the game (its copy protection); that is the game's own, and the emulator does nothing about it.
+Jet Set Willy starts with Enter, and this tape asks for no code.
 Bruce Lee's menu is chosen with the letters A, B and C, and Enter begins; The Lords of Midnight and Cauldron come up with their title.
 
-**Games that were asked for and are not here.** Jetpac, Knight Lore and Sabre Wulf (Ultimate Play the Game): the pages of World of Spectrum for them hold the pictures and the notes, and no tape (the games were
+**Games that are not here.** Jetpac, Knight Lore and Sabre Wulf (Ultimate Play the Game): the pages of World of Spectrum for them hold the pictures and the notes, and no tape (the games were
 withdrawn from it); the tape was not looked for anywhere else. Elite (Firebird) is there only as a .TZX file, which this emulator does not read, and its loader is not the ROM's.

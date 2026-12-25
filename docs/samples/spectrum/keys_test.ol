@@ -16,7 +16,7 @@ func queued()
     return parts.join(" ")
 end
 
-## ── What a character is made of ──────────────────────────────────────────────────────────────────────────────────────────────
+## What a character is made of
 keysReset()
 typeText("a1 ")
 check("a letter, a digit and a space are one key each", queued(), "1,0 3,0 7,0")
@@ -31,7 +31,7 @@ check("a newline is ENTER", queued(), "6,0")
 typeText("{}~")
 check("a character the Spectrum cannot make with two keys is dropped", queued(), "")
 
-## ── A line of BASIC ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+## A line of BASIC
 typeLine("PRINT 6*7")
 check("PRINT is the P key, and the rest key by key: 6, * is SYMBOL SHIFT B, 7", queued(), "5,0 4,4 7,4s 4,3")
 typeLine("10 PRINT " + QUOTE + "Hi" + QUOTE)
@@ -49,7 +49,7 @@ check("a colon begins a new statement: PRINT is a keyword again", queued(), "0,2
 typeLine("PRINTER")
 check("a word that only begins with a keyword is not one: its letters are typed one by one, as capitals", queued(), "5,0c 2,3c 5,2c 7,3c 2,4c 2,2c 2,3c")
 
-## ── The matrix, and what the port gives ──────────────────────────────────────────────────────────────────────────────────────
+## The matrix, and what the port gives
 keysReset()
 pressKey("return", true)
 checkHex("a key down is a 0 in its half-row (ENTER, row 6, bit 0)", ioInSpectrum(0xBFFE), 0xFE)
@@ -63,7 +63,7 @@ checkHex("a port with bit 0 set is not the keyboard: the bus is not driven", ioI
 pressKey("return", false)
 pressKey("a", false)
 
-## ── The host's keys ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+## The host's keys
 var held = {}
 hostDown = func(name) return held[name] == true end
 keysReset()
@@ -107,7 +107,7 @@ held["ctrl"] = false
 keysTick()
 check("and lets go", keyDown("symbol"), false)
 
-## ── Characters typed on the host ─────────────────────────────────────────────────────────────────────────────────────────────
+## Characters typed on the host
 keysReset()
 held["o"] = true
 hostType("o")
@@ -118,7 +118,7 @@ check("one it does not hold is", queued(), "5,1")
 hostType("$")
 check("a symbol is always typed: its key is not the character", queued(), "3,3s")
 
-## ── The keys that follow the typed ones ──────────────────────────────────────────────────────────────────────────────────────
+## The keys that follow the typed ones
 keysReset()
 typeText("a")
 held["return"] = true
@@ -128,5 +128,12 @@ check("and is queued after them", queued(), "6,0")
 held["return"] = false
 keysReset()
 hostDown = nil
+
+## The keys of the touch screen
+var touch = touchKeys("symbol", {"symbol": "SYM"}, {"1": "EDIT"})
+check("a key of the touch screen says its sign and its keyword", touch[2][1].join(" "), "Q q <= PLOT")
+check("a word of SYMBOL SHIFT is on its key too", touch[3][5].join(" "), "G g THEN GOTO")
+check("the machine's own key is beside the space, under its caption", touch[4][9].join(" "), "SYM symbol  ")
+check("a legend that no typed character needs is given, a sign of the table stays", touch[1][1][3] + touch[1][2][3], "!@")
 
 print("spectrum keys: ALL GREEN")

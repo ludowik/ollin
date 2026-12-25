@@ -13,11 +13,7 @@ func tapBlock(flag, data)
         parity = parity ~ b
     end
     block.push(parity)
-    var out = [#block & 0xFF, #block >> 8]
-    for b in block do
-        out.push(b)
-    end
-    return out
+    return [#block & 0xFF, #block >> 8].concat(block)
 end
 
 func header(type, name, length, p1, p2)
@@ -32,18 +28,8 @@ func header(type, name, length, p1, p2)
     return tapBlock(0, data)
 end
 
-func join(parts)
-    var out = []
-    for p in parts do
-        for b in p do
-            out.push(b)
-        end
-    end
-    return out
-end
-
 var payload = [1, 2, 3, 4]
-var tap = join([header(3, "TESTBLOCK", 4, 0x9000, 0x8000), tapBlock(0xFF, payload)])
+var tap = header(3, "TESTBLOCK", 4, 0x9000, 0x8000).concat(tapBlock(0xFF, payload))
 
 ## The registers a program gives LD-BYTES: A the flag, the carry set to load and reset to verify, IX where to, DE how many.
 func call(flag, load, ix, de, routine)
@@ -63,19 +49,15 @@ func carry()
     return (rg[7] & 1) <> 0
 end
 
-## ── The file ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## The file
 check("two blocks", #tapeParse(tap), 2)
 check("the first has 19 bytes: flag, 17 of header, parity", tapeParse(tap)[1][2], 19)
 check("the second has the flag, the data and the parity", tapeParse(tap)[2][2], 6)
-var cut = []
-for i = 1, 25 do
-    cut.push(tap[i])
-end
-check("a file cut short stops at the last whole block", #tapeParse(cut), 1)
+check("a file cut short stops at the last whole block", #tapeParse(blockOf(tap, 1, 25)), 1)
 check("what the tape holds", tapeInfo(tap)[1].join(","), "3,TESTBLOCK,4")
 
-## ── LOAD ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-tapeEject()
+## LOAD
+tapeInsert(nil)
 check("with no tape the drive is finished", tapeFinished(), true)
 check("and the trap leaves the routine to the ROM", call(0, true, 0x8000, 17, LD_BYTES), nil)
 tapeInsert(tap)
@@ -94,7 +76,7 @@ check("the interrupts are on again", iff1, 1)
 check("the return address is off the stack", regSP, 0xF002)
 check("A is 0 (the parity of a good block)", rg[8], 0)
 checkHex("IX is past what was loaded", xy[1], 0x8000 + 17)
-check("DE is 0", regDE(), 0)
+check("DE is 0", getDE(), 0)
 check("the tape moved on to the next block", tapePos, 2)
 cycles = call(0xFF, true, 0x9000, 4, LD_BYTES)
 check("the data are in memory", read8(0x9000) + read8(0x9001) * 10 + read8(0x9002) * 100 + read8(0x9003) * 1000, 4321)
@@ -102,7 +84,7 @@ check("the carry is set", carry(), true)
 check("and the tape is finished", tapeFinished(), true)
 check("with nothing left, the routine is the ROM's again", call(0xFF, true, 0x9000, 4, LD_BYTES), nil)
 
-## ── The ways it refuses ──────────────────────────────────────────────────────────────────────────────────────────────────────
+## The ways it refuses
 tapeInsert(tap)
 call(0xFF, true, 0xA000, 17, LD_BYTES)
 check("a block with another flag is refused: carry reset", carry(), false)
@@ -119,8 +101,11 @@ broken[10] = broken[10] ~ 1
 tapeInsert(broken)
 call(0, true, 0xA000, 17, LD_BYTES)
 check("a byte that is wrong makes the parity wrong: carry reset", carry(), false)
+tapeInsert(tapBlock(0, [1, 2]).concat([0, 0]))
+call(0, true, 0xA000, 3, LD_BYTES)
+check("the byte after a block is not its parity, even when it has the right value: carry reset", carry(), false)
 
-## ── VERIFY ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## VERIFY
 tapeInsert(tap)
 call(0, true, 0x8000, 17, LD_BYTES)
 call(0xFF, true, 0x9000, 4, LD_BYTES)
@@ -134,16 +119,19 @@ tapeInsert(tap)
 call(0, false, 0x8000, 17, LD_BYTES)
 call(0xFF, false, 0x9000, 4, LD_BYTES)
 check("a byte of memory that is not the tape's: carry reset", carry(), false)
+mem[0x9000 + 1] = 0
+tapeInsert(tapBlock(0xFF, [0xFF, 1]))
+call(0xFF, false, 0x9000, 2, LD_BYTES)
+check("even when it has the value of the parity so far: carry reset", carry(), false)
 
-## ── SAVE ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## SAVE
 var written = nil
 var writtenName = nil
 tapeWritten = func(name, bytes)
     writtenName = name
     written = bytes
 end
-tapeEject()
-tapeTraps()
+tapeInsert(nil)
 check("both routines are the machine's", trapTab[LD_BYTES + 1] and trapTab[SA_BYTES + 1], true)
 check("and the hook is the tape's", trapHook == tapeTrap, true)
 mem.overwrite(0xB001, tap, 4, 17)
@@ -155,5 +143,9 @@ check("nothing is written until the data are in", written, nil)
 call(0xFF, true, 0xB100, 4, SA_BYTES)
 check("then the program is whole: its name", writtenName, "TESTBLOCK")
 check("and its .TAP file is the one it was made from", written.join(","), tap.join(","))
+
+recHeader = [0]
+tapeInsert(nil)
+check("a tape put in or taken out forgets the half of a SAVE", recHeader, nil)
 
 print("spectrum tape: ALL GREEN")

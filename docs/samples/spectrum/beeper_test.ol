@@ -21,27 +21,12 @@ func square(hz, seconds)
     end
 end
 
-## The zero crossings of a list of samples, upwards.
-func risings(samples)
-    var n = 0
-    for i = 2, #samples do
-        if samples[i - 1] < 0 and samples[i] >= 0 then
-            n += 1
-        end
-    end
-    return n
-end
-
 reset()
 var second = #beeperTake(3500000)
 assert(second >= 44099 and second <= 44100, "a second of the clock is a second of samples, to the rounding of one: {second}")
 reset()
 var silent = beeperTake(350000)
-var peak = 0
-for v in silent do
-    peak = math.max(peak, math.abs(v))
-end
-check("and the samples of silence are all 0", peak, 0)
+check("and the samples of silence are all 0", peakOf(silent), 0)
 
 reset()
 square(440, 0.5)
@@ -49,10 +34,7 @@ var tone = beeperTake(beepHz * 0.5)
 assert(#tone >= 22049 and #tone <= 22050, "half a second is 22050 samples, to the rounding of one: {#tone}")
 var heard = risings(tone)
 assert(heard >= 218 and heard <= 222, "440 Hz for half a second makes about 220 periods: {heard}")
-peak = 0
-for v in tone do
-    peak = math.max(peak, math.abs(v))
-end
+var peak = peakOf(tone)
 assert(peak > 0.4 and peak <= 1, "the square wave is loud and does not clip: {peak}")
 
 ## A tone in several calls is the tone of one: the end of a sample is kept for the next.
@@ -89,7 +71,7 @@ beeperEdge(100, 0)
 check("a speaker already low does not change when it is set low", #beepEdges, 0)
 beeperEdge(100, 1)
 beeperEdge(200, 1)
-check("nor one already high", #beepEdges, 2)
+check("nor one already high", #beepEdges, 1)
 
 ## A reset at a later clock: the samples start from there (the machine is not at zero when a snapshot is loaded in a run that has gone on for minutes).
 reset()
@@ -101,7 +83,15 @@ check("after a reset at a late clock only the time since then is made into sampl
 reset()
 check("a clock far ahead of the samples gives a second of them at most", len(beeperTake(3500000 * 600)) <= AUDIO_RATE + 1, true)
 
-## ── The speaker's filters ────────────────────────────────────────────────────────────────────────────────────────────────────
+## What nobody hears is not made into samples, and the speaker stays where the program left it.
+reset()
+beeperEdge(1000, 1)
+beeperDiscard(35000)
+var afterwards = beeperTake(70000)
+check("after a discard only the time since then is made into samples", #afterwards, 440)
+assert(afterwards[1] > 0.2, "with the speaker at the level it was left at: {afterwards[1]}")
+
+## The speaker's filters
 
 ## The level (root mean square) of a square wave of `hz` Hertz, in the second half of a second (the filters have settled), with or without the filters.
 func level(hz, filtered)
@@ -155,21 +145,14 @@ square(1000, 0.1)
 beeperTake(beepHz * 0.1)
 beeperReset(beepHz * 0.1)
 var after = beeperTake(beepHz * 0.2)
-peak = 0
-for v in after do
-    peak = math.max(peak, math.abs(v))
-end
-check("after a reset the filters are empty", peak, 0)
+check("after a reset the filters are empty", peakOf(after), 0)
 
 ## The level of a note is moderate: the square wave does not come out at the full scale.
 reset()
 beepFilter = true
 square(1000, 0.5)
 var moderate = beeperTake(beepHz * 0.5)
-peak = 0
-for v in moderate do
-    peak = math.max(peak, math.abs(v))
-end
+peak = peakOf(moderate)
 assert(peak > 0.1 and peak < 0.6, "a note of the middle of the range is at a moderate level: {peak}")
 beepFilter = true
 

@@ -13,6 +13,7 @@ global keyCount = [0].repeat(64)    ## how many sources hold each key, row by ro
 global typedQueue = []              ## what is still to press: a pulse is [row, column, ...] and the machine knows the rest
 global pulse = nil                  ## the one being pressed
 global pulseFrames = 0
+global pulseClock = nil             ## the frame of the machine in which the typed characters last moved
 global heldKeys = {}                ## name -> true while the host holds it
 global hostDown = nil               ## a function (name) -> whether the host holds the key: the keyboard module when nil (tests give their own)
 global pressHook = nil              ## a function (name, down) for a machine whose key of that name is not one key of the matrix (nil: the table's)
@@ -64,7 +65,7 @@ end
 func followHost(names, allowed, ordered)
     for name in names do
         var down = allowed and hostHolds(name)
-        var state = heldKeys[name]          ## nil or false: not down; true: down on the matrix; "queued": went down behind the typed characters
+        var state = heldKeys[name]          ## nil or false: not down; true: down on the matrix; "queued" (went down behind the typed characters) or "held over": not on the matrix until let go
         if down and not state then
             if ordered and keysBusy() then
                 var key = keyTable[name]
@@ -93,8 +94,13 @@ func anyHeld(names)
 end
 
 ## One frame of the typed characters: the one being pressed goes up when its time is over (`press(pulse, down)` is the machine's), then the next
-## one goes down.
-func pulseTick(press)
+## one goes down. `frame` is the number of the frame the machine is in: a host that shows more images a second than the machine makes comes several times in the same
+## one, which counts once, or a key would be down and up again between two scans of the ROM (nil: each call is a frame).
+func pulseTick(press, frame = nil)
+    if frame <> nil and frame == pulseClock then
+        return
+    end
+    pulseClock = frame
     if pulse <> nil then
         pulseFrames -= 1
         if pulseFrames <= 0 then
@@ -179,6 +185,7 @@ func fingerOn(name)
     return false
 end
 
+## Every key is up. The key that chose the program in the menu may still be down on the host: it is not the machine's until it has been let go (a game would take it for a jump).
 func keysResetState()
     fingerKeys = {}
     latchedShifts = []
@@ -186,6 +193,11 @@ func keysResetState()
     pulse = nil
     pulseFrames = 0
     heldKeys = {}
+    for name in ["return", "space"] do
+        if hostHolds(name) then
+            heldKeys[name] = "held over"
+        end
+    end
     keyCount = [0].repeat(64)
     clearKeys()
 end

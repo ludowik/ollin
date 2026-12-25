@@ -64,14 +64,14 @@ end
 
 ## Once a frame (without a keyboard, as in the tests, only the typed characters): the held keys follow the host, and the typed characters go down and
 ## up in turn.
-func keysTick()
+func keysTick(frame = nil)
     hostWordAge += 1
     if hostWordAge > 25 then
         flushHostWord()
     end
     followHost(["return"], true, true)
     followHost(COMBO_NAMES, true, false)
-    pulseTick(pressPulse)
+    pulseTick(pressPulse, frame)
 end
 
 func keysReset()

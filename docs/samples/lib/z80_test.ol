@@ -509,6 +509,98 @@ end
 check("the burst loop ran something in the trials", burstRan > 100000, true)
 check("and it agreed with step in all of them", burstTrials, 1500)
 
+## The same, one instruction at a time, for what the random programs seldom reach: every opcode alone, after DD and FD and on their CB page, on the bytes where the flags
+## turn, with addresses on both sides of the end of the memory.
+func oneMachine(code, value, ix, sp)
+    cpuReset()
+    for i = 1, 8 do
+        rg[i] = (value * i + 3 * i) & 0xFF
+        rg2[i] = 40 + i
+    end
+    rg[5] = 0x05
+    rg[6] = 0xFF
+    xy[1] = ix
+    xy[2] = ix
+    regSP = sp
+    regPC = 0x100
+    idxAddr = 0
+    regWZ = 0x2828
+    regQ = value
+    iff1 = 1
+    iff2 = 1
+    mem.overwrite(0x101, code)
+    for at in [0x5FF, ix + 0x12, ix - 0x7B, sp, sp + 1, sp - 1, sp - 2] do
+        mem[(at & 0xFFFF) + 1] = value
+    end
+    ioStamps = []
+    writeLog = []
+end
+
+func oneSignature(t, ix, sp)
+    var cells = []
+    for at in [0x5FF, ix + 0x12, ix - 0x7B, sp, sp + 1, sp - 1, sp - 2] do
+        cells.push(mem[(at & 0xFFFF) + 1])
+    end
+    return "{t} {rg.join(",")} {rg2.join(",")} {xy.join(",")} {regSP} {regPC} {regWZ} {regQ} {regR} {iff1} {iff2} {haltedFlag} {eiDelay} {cells.join(",")}"
+end
+
+## The stores of a log that are below `limit`: those must go through `write8`, whatever else is stored straight into the memory.
+func storesBelow(log, limit)
+    return log.filter(func(entry) return entry.split(":")[1].number() < limit end).join(",")
+end
+
+func checkOne(code, value, ix, sp, bound = 1, plainFrom = 0x10000)
+    burstPlainFrom = plainFrom
+    oneMachine(code, value, ix, sp)
+    var t = 0
+    while t < bound do
+        t += step()
+    end
+    var want = oneSignature(t, ix, sp)
+    var stores = storesBelow(writeLog, plainFrom)
+    oneMachine(code, value, ix, sp)
+    var got = oneSignature(z80Burst(bound, 0), ix, sp)
+    assert(got == want, "the burst loop differs from step on {code}, value {value}, IX {ix}, SP {sp}, {bound} T-states: {got} against {want}")
+    assert(storesBelow(writeLog, plainFrom) == stores, "and it stores otherwise on {code}, SP {sp}: {writeLog} against {stores}")
+end
+
+burstStop = []
+burstStopBelow = 0
+const TURNS = [0, 1, 0x0F, 0x10, 0x7F, 0x80, 0xFF]
+for op = 0, 255 do
+    for value in TURNS do
+        checkOne([op, 0x12, 0x03, 0x37], value, 0x440, 0x700)
+        for prefix in [0xDD, 0xFD] do
+            for d in [0x12, 0x85] do
+                checkOne([prefix, op, d, 0x9A], value, 0x440, 0x700)
+                checkOne([prefix, 0xCB, d, op], value, 0x440, 0x700)
+            end
+        end
+    end
+    checkOne([0xDD, op, 0x12, 0x9A], 0x80, 0xFFFF, 0x700)
+    checkOne([0xFD, op, 0x85, 0x9A], 0x80, 0x0010, 0x700)
+    checkOne([0xDD, 0xCB, 0x85, op], 0x80, 0x0010, 0x700)
+    checkOne([0xDD, op, 0x12, 0x9A], 0x80, 0, 0x700)
+    ## a word pushed across the address from which a store is only a store, and across the end of the memory
+    for sp in [0, 1, 2, 0x4FF, 0x500, 0x501, 0x502, 0x503, 0xFFFF] do
+        checkOne([op, 0x12, 0x03, 0x37], 0x80, 0x440, sp, 1, 0x500)
+    end
+end
+
+## A DJNZ that jumps to itself, whatever is left of it when the time is over, and one that jumps to another instruction.
+for bound = 1, 80 do
+    for value in [0, 1, 2, 3, 0xFD, 0xFE] do
+        checkOne([0x10, 0xFE, 0x37, 0x18, 0xFE], value, 0x440, 0x700, bound)
+        checkOne([0x00, 0x10, 0xFD, 0x18, 0xFE], value, 0x440, 0x700, bound)
+    end
+end
+checkOne([0x10, 0xFE, 0x18, 0xFE], 0xFE, 0x440, 0x700, 5000)
+writeLog = nil
+regPC = 0xFFFC
+check("an instruction of four bytes that ends with the memory is run", z80Burst(1, 0) > 0, true)
+regPC = 0xFFFD
+check("one that might go on past its end is left to step, which wraps", z80Burst(1, 0), 0)
+
 ## ── The state, for a snapshot ────────────────────────────────────────────────────────────────────────────────────────────────────
 cpuReset()
 rg[1] = 11

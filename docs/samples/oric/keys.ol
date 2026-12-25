@@ -97,7 +97,7 @@ func hostType(text)
 end
 
 ## Once a frame (without a keyboard, as in the tests, only the typed characters): the held keys follow the host, and the typed characters go down and up in turn.
-func keysTick()
+func keysTick(frame = nil)
     followHost(HELD, true, true)
     followHost(["space"], true, true)
     if heldKeys["space"] == true and #typedQueue > 0 then
@@ -109,7 +109,7 @@ func keysTick()
     var withKey = anyHeld(HELD)
     followHost(["shift", "alt"], withKey, false)
     followHost(["ctrl"], withKey or (ctrlChord and (anyHeld(HELD_WITH_CTRL) or anyHeld(["space"]))), false)
-    pulseTick(pressPulse)
+    pulseTick(pressPulse, frame)
 end
 
 func keysReset()

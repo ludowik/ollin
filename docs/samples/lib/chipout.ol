@@ -1,4 +1,4 @@
-## What the sound chips of the emulators (the AY-3-8912 of lib/psg.ol, the SN76489 of lib/sn76489.ol) do with the samples they make: the filter of the
+## What the sound chips of the emulators (the AY-3-8912 of lib/psg.ol, the SN76489 of lib/sn76489.ol) and the loudspeaker of the Spectrum do with the samples they make: the filter of the
 ## coupling capacitor, and the hand-over to an engine `sound.stream` that does not let the queue grow. Imported with a path relative to the importing file,
 ## "../lib/chipout.ol".
 

@@ -55,7 +55,7 @@ func runSession(budget)
     elseif #autoRun > 0 and tapeCurrent <> nil and not keysBusy() and (loadedQuietly() or atPrompt()) then
         enterLine(autoRun.dequeue())
     end
-    keysTick()
+    keysTick(totalCycles // FRAME_T)
 end
 
 ## A snapshot at any moment

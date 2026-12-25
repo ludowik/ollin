@@ -8,6 +8,8 @@
 ##
 ## The names the Z80 core asks of a bus (../lib/z80.ol): mem, addrMask, read8, write8, read16, ioIn and ioOut.
 
+import "../lib/keep.ol"
+
 global mem = [0].repeat(0x10000 + 1)
 global addrMask = 0xFFFF
 global ioIn = nil             ## function(port) -> byte
@@ -15,24 +17,24 @@ global ioOut = nil            ## function(port, byte)
 global videoDirty = [true].repeat(768)      ## cell c + 1 (row * 32 + column) has changed since the picture was last drawn
 
 const ROM_SIZE = 0x4000
+const RAM_SIZE = 0xC000
 const SCREEN_START = 0x4000
 const ATTR_START = 0x5800
 const SCREEN_END = 0x5B00       ## the first address after the attributes
 
 func loadRom(bytes)
-    if #bytes <> ROM_SIZE then
-        throw "the ROM is {ROM_SIZE} bytes, not {#bytes}"
-    end
+    requireSize("the ROM", bytes, ROM_SIZE)
     mem.overwrite(1, bytes)
 end
 
+## The whole RAM is taken from `bytes`, at the index `from`: every cell of the picture may have changed.
+func busSetRam(bytes, from)
+    mem.overwrite(ROM_SIZE + 1, bytes, from, RAM_SIZE)
+    videoDirty = [true].repeat(768)
+end
+
 func busClearRam()
-    for i = ROM_SIZE + 1, 0x10000 do
-        mem[i] = 0
-    end
-    for i = 1, 768 do
-        videoDirty[i] = true
-    end
+    busSetRam([0].repeat(RAM_SIZE), 1)
 end
 
 func read8(a)

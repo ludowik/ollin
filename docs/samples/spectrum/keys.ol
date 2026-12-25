@@ -22,12 +22,8 @@ signKeys = {
     "<": "r", ">": "t", ";": "o", "-": "j", "+": "k", "=": "l", ":": "z", "£": "x", "?": "c", "/": "v", "*": "b", ",": "n", ".": "m", "^": "h", [QUOTE]: "p"
 }
 
-const HELD_PLAIN = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z",
-                    "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "space"]
-global LETTERS = []
-for i = 1, 26 do
-    LETTERS.push(HELD_PLAIN[i])
-end
+const LETTERS = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z"]
+const HELD_PLAIN = LETTERS.concat(["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "space"])
 
 ## The keywords of BASIC: the key that gives it at the start of a statement.
 keywords = [
@@ -43,8 +39,8 @@ lineWords = [["AND", "y"], ["OR", "u"], ["AT", "i"], ["STOP", "a"], ["NOT", "s"]
 signPairs = [["<=", "q"], ["<>", "w"], [">=", "e"]]
 
 ## The arrows are the keys 5 to 8 with CAPS SHIFT, which is what the editor of BASIC wants, but a game reads them as the digit keys alone, and a CAPS SHIFT held
-## with them is a key of the bottom row, which Manic Miner takes for a jump (the player jumped without stopping while an arrow was held). So for a program that
-## is a game (`plainArrows`, set by the program that starts it) the arrows are the digit keys alone.
+## with them is a key of the bottom row, which Manic Miner takes for a jump. So for a program that is
+## a game (`plainArrows`, set by `powerOn`) the arrows are the digit keys alone.
 global plainArrows = false
 const ARROWS = ["left", "down", "up", "right"]
 
@@ -64,22 +60,22 @@ pressHook = pressSpectrum
 func hostType(text)
     for i = 1, text.len() do
         var ch = text.substr(i, 1)
-        var plain = ch == NEWLINE and "return" or (ch == " " and "space" or ch.lower())
-        if keyTable[plain] == nil or not hostHolds(plain) then
+        var plain = keyOfChar(ch, {})
+        if plain == nil or not hostHolds(plain[1]) then
             typeChar(ch)
         end
     end
 end
 
 ## Once a frame (without a keyboard, as in the tests, only the typed characters): the held keys follow the host, and the typed characters go down and up in turn.
-func keysTick()
+func keysTick(frame = nil)
     followHost(["return"], true, true)
     followHost(HELD_PLAIN, true, false)
     followHost(COMBO_NAMES, true, false)
     var withKey = anyHeld(LETTERS) or anyHeld(COMBO_NAMES)
     followHost(["shift"], withKey, false)
     followHost(["ctrl", "alt"], true, false)
-    pulseTick(pressPulse)
+    pulseTick(pressPulse, frame)
 end
 
 func keysReset()

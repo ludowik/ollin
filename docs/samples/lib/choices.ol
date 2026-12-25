@@ -155,6 +155,11 @@ func availableEntries(list)
     return found
 end
 
+## The bytes of the file of an entry, nil for one that needs none.
+func entryFile(entry)
+    return entry[2] <> "" and file.read(entry[2]) or nil
+end
+
 ## The group of every entry: its third element, or "" for an entry that has only a label and a file.
 func choiceGroups(entries)
     var groups = []

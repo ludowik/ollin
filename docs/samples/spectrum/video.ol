@@ -5,7 +5,7 @@
 ## (rows 0 to 7, 8 to 15, 16 to 23) * 2048 + the line * 256 + the row within its third * 32 + the column, and its attribute at 5800 + c: bits 0 to 2 the ink,
 ## 3 to 5 the paper, 6 the brightness, 7 the flash.
 
-import "bus.ol"
+import "machine.ol"
 import "../lib/bitruns.ol"
 import "../lib/textscreen.ol"
 
@@ -33,13 +33,48 @@ for b = 0, 1 do
     end
 end
 
+global drawnFlash = 0           ## the phase of the flash that the picture was last drawn in
+
+## Whether a cell has to be drawn again: the program wrote in it, or it flashes and the phase has turned over.
+func pictureDirty()
+    var phase = flashPhase()
+    if phase <> drawnFlash then
+        drawnFlash = phase
+        for c = 1, 768 do
+            if (mem[ATTR_START + c] & 0x80) <> 0 then
+                videoDirty[c] = true
+            end
+        end
+    end
+    return videoDirty.has(true)
+end
+
+## Hands each of those cells to `paint(cell, x, y, paper, ink)`: its place in the picture and its two entries of `COLOURS`, swapped while a cell that flashes is inverted.
+func pictureRender(paint)
+    for c = 1, 768 do
+        if videoDirty[c] then
+            videoDirty[c] = false
+            var attr = mem[ATTR_START + c]
+            var bright = ((attr >> 6) & 1) * 8 + 1
+            var ink = (attr & 7) + bright
+            var paper = ((attr >> 3) & 7) + bright
+            if (attr & 0x80) <> 0 and drawnFlash == 1 then
+                ink, paper = paper, ink
+            end
+            var cell = c - 1
+            paint(cell, (cell & 31) * 8, (cell >> 5) * 8, paper, ink)
+        end
+    end
+end
+
 ## The glyphs of the ROM's character set by their 8 lines, as a number, to find the character of a cell.
 global glyphs = nil
 
-func glyphKey(bytes)
+## The 8 lines of 8 pixels that are `stride` bytes apart from the address `at`, as one number.
+func glyphKey(at, stride)
     var k = 0
-    for b in bytes do
-        k = k * 256 + b
+    for i = 0, 7 do
+        k = (k << 8) | mem[at + i * stride + 1]
     end
     return k
 end
@@ -47,12 +82,7 @@ end
 func loadGlyphs()
     glyphs = {}
     for c = 32, 127 do
-        var lines = []
-        for i = 0, 7 do
-            lines.push(mem[CHARS_AT + (c - 32) * 8 + i + 1])
-        end
-        var ch = c == 127 and "©" or string.fromCode(c)
-        glyphs[glyphKey(lines)] = ch
+        glyphs[glyphKey(CHARS_AT + (c - 32) * 8, 1)] = c == 127 and "©" or string.fromCode(c)
     end
 end
 
@@ -65,12 +95,7 @@ func screenRows()
     for r = 0, CELL_ROWS - 1 do
         var row = ""
         for c = 0, CELL_COLS - 1 do
-            var lines = []
-            for i = 0, 7 do
-                lines.push(mem[cellAddr(r * 32 + c, i) + 1])
-            end
-            var ch = glyphs[glyphKey(lines)]
-            row += ch <> nil and ch or "?"
+            row += glyphs[glyphKey(cellAddr(r * CELL_COLS + c, 0), 256)] or "?"
         end
         rows.push(row)
     end

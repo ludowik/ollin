@@ -257,6 +257,11 @@ check("a tape in the drive is read by the LOAD that is typed at the prompt, to i
 frames(40)
 enter("LIST")
 check("and the program it holds is there", runUntil("10 PRINT", 20), true)
+powerOn(rom, saved)
+for i = 1, 200 do
+    runSession(CPU_HZ // 144)
+end
+check("the LOAD is typed whole on a host that shows 144 images a second too: the tape is read", tapePos > #saved, true)
 tapeLibrary = nil
 
 ## A LOAD of a name nothing has waits, as the machine does without a tape: nothing is loaded.
@@ -273,7 +278,7 @@ check("the menu lists BASIC, the programs that are there and the size of RAM", c
 check("they are in groups", choiceGroups(menuEntries()).join(","), ",Programs,Programs,Programs,Games,Games,Games,Games,Options")
 var expected = {"programs/hello.p": "HELLO FROM THE ZX81", "programs/squares.p": "81", "programs/plot.p": "", "games/monstermaze.p": "ANYONE THERE?", "games/zxchess.p": "ZXCHESS-II", "games/mazogs.p": "A MAZE ADVENTURE GAME", "games/flight.p": "PSION  COMPUTERS"}
 for entry in menuEntries() do
-    var bytes = entryBytes(entry)
+    var bytes = entryFile(entry)
     if bytes <> nil then
         var last = word16(bytes, 12)
         check("{entry[2]} is at least as long as its E_LINE says (a tape of someone else's may carry bytes after the end)", #bytes >= last - 0x4009, true)
@@ -489,7 +494,7 @@ check("the one before 1 goes round to 48", ramSizeAfter(1, -1), 48)
 var entries = menuEntries()
 check("the size of RAM is a setting, a program is not", "{isSetting(entries[#entries])},{isSetting(entries[1])}", "true,false")
 check("and says what its keys do", entryHint(entries[#entries]) <> nil and entryHint(entries[1]) == nil, true)
-check("BASIC puts nothing in the drive", entryBytes(entries[1]), nil)
+check("BASIC puts nothing in the drive", entryFile(entries[1]), nil)
 check("the snapshot of a program is kept under its name and its RAM", snapshotName(entries[2]), "Hello 16K")
 changeMemory(1)
 check("another size is on the line of the menu", menuEntries()[#entries][1], "Memory: 32 KB")

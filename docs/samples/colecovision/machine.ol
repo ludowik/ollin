@@ -122,24 +122,12 @@ func machineRun(budget)
     var limit = start + budget
     while totalCycles < limit do
         var t = 0
-        var bound = (vblanked and FRAME_T or VBLANK_T) - frameT
-        if fastPaths and haltedFlag and not nmiPending then
-            ## Nothing changes before the next event: the processor, halted, goes straight to it (or to the end of the budget).
-            t = bound
-            if limit - totalCycles < t then
-                t = limit - totalCycles
-            end
-            t = z80HaltAdvance(t)
-        else
-            if fastPaths and not nmiPending and eiDelay == 0 and not haltedFlag then
-                if limit - totalCycles < bound then
-                    bound = limit - totalCycles
-                end
-                t = z80Burst(bound, totalCycles)
-            end
-            if t == 0 then
-                t = step()
-            end
+        if fastPaths then
+            ## Nothing changes around the processor before the next event: the end of the picture or of the frame, or the end of the budget.
+            t = z80Together(math.min(limit - totalCycles, (vblanked and FRAME_T or VBLANK_T) - frameT), totalCycles)
+        end
+        if t == 0 then
+            t = step()
         end
         totalCycles += t
         frameT += t

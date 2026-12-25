@@ -29,7 +29,7 @@ func startProgram(i)
         return
     end
     startGuarded(func()
-        powerOn(romBytes, entryBytes(entry), entry[4])
+        powerOn(romBytes, entryFile(entry), entry[4])
         quickOpen(snapshotName(entry))
     end)
 end
@@ -80,17 +80,8 @@ end
 
 ## The keyboard for a touch screen
 
-## The keys, row by row, as the machine has them: [what is written on the key, its name, what a SHIFT makes of it, the keyword it gives at the start of a line].
-const KEYS = [
-    [["1", "1", "EDIT", ""], ["2", "2", "AND", ""], ["3", "3", "THEN", ""], ["4", "4", "TO", ""], ["5", "5", "<", ""], ["6", "6", "v", ""],
-     ["7", "7", "^", ""], ["8", "8", ">", ""], ["9", "9", "GRAPH", ""], ["0", "0", "DEL", ""]],
-    [["Q", "q", QUOTE + QUOTE, "PLOT"], ["W", "w", "OR", "UNPLOT"], ["E", "e", "STEP", "REM"], ["R", "r", "<=", "RUN"], ["T", "t", "<>", "RAND"],
-     ["Y", "y", ">=", "RETURN"], ["U", "u", "$", "IF"], ["I", "i", "(", "INPUT"], ["O", "o", ")", "POKE"], ["P", "p", QUOTE, "PRINT"]],
-    [["A", "a", "STOP", "NEW"], ["S", "s", "LPRINT", "SAVE"], ["D", "d", "SLOW", "DIM"], ["F", "f", "FAST", "FOR"], ["G", "g", "LLIST", "GOTO"],
-     ["H", "h", "**", "GOSUB"], ["J", "j", "-", "LOAD"], ["K", "k", "+", "LIST"], ["L", "l", "=", "LET"], ["ENTER", "return", "FUNC", ""]],
-    [["SHIFT", "shift", "", ""], ["Z", "z", ":", "COPY"], ["X", "x", ";", "CLEAR"], ["C", "c", "?", "CONT"], ["V", "v", "/", "CLS"],
-     ["B", "b", "*", "SCROLL"], ["N", "n", "<", "NEXT"], ["M", "m", ">", "PAUSE"], [".", ".", ",", ""], ["SPACE", "space", "£", ""]]
-]
+const KEYS = touchKeys(".", {"return": "ENTER"},
+                       {"1": "EDIT", "5": "<", "6": "v", "7": "^", "8": ">", "9": "GRAPH", "0": "DEL", "q": QUOTE + QUOTE, "return": "FUNC"})
 ## The buttons of the last row: [what is written on it, the key it holds, a small word over it]; F9 and F8 go back to a snapshot and keep one (the same keys of the keyboard).
 const BUTTONS = [["KBD", "", ""], ["BREAK", "escape", ""], ["MENU", "", ""], ["F9", "", ""], ["F8", "", ""]]
 

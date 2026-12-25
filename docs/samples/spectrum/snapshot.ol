@@ -6,13 +6,12 @@
 import "machine.ol"
 
 const SNA_HEADER = 27
-const SNA_SIZE = 27 + 49152
+const SNA_SIZE = SNA_HEADER + RAM_SIZE
 
 ## Puts the machine in the state of the snapshot `bytes`. The ROM is in place (loadRom), and the clock goes on from where it was.
 func loadSna(bytes)
-    if #bytes <> SNA_SIZE then
-        throw "a 48K snapshot is {SNA_SIZE} bytes, not {#bytes}"
-    end
+    requireSize("a 48K snapshot", bytes, SNA_SIZE)
+    cpuReset()
     regI = bytes[1]
     rg2[6] = bytes[2]
     rg2[5] = bytes[3]
@@ -38,26 +37,16 @@ func loadSna(bytes)
     regSP = word16(bytes, 24)
     imMode = bytes[26] & 3
     border = bytes[27] & 7
-    mem.overwrite(0x4001, bytes, SNA_HEADER + 1, 49152)
-    for i = 1, 768 do
-        videoDirty[i] = true
-    end
-    regPC = read16(regSP)
-    regSP = (regSP + 2) & 0xFFFF
+    busSetRam(bytes, SNA_HEADER + 1)
+    regPC = pop16()
     regWZ = regPC
-    regQ = 0
-    haltedFlag = false
-    eiDelay = 0
-    cpuPfx = 0
-    irqLine = false
-    nmiPending = false
     frameT = 0
 end
 
 ## The snapshot of the machine as it is: the program counter is put on the stack of the copy (the machine's own memory is not touched).
 func makeSna()
     var sp = (regSP - 2) & 0xFFFF
-    var ram = blockOf(mem, 0x4001, 49152)
+    var ram = blockOf(mem, ROM_SIZE + 1, RAM_SIZE)
     if sp >= 0x4000 and sp < 0xFFFF then
         ram[sp - 0x4000 + 1] = regPC & 0xFF
         ram[sp - 0x4000 + 2] = regPC >> 8

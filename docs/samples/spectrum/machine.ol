@@ -19,19 +19,25 @@ import "beeper.ol"
 
 const CPU_HZ = 3500000
 const FRAME_T = 69888           ## 312 lines
+const KEY_WAIT = 0x15DE         ## where the ROM waits for a key (`keyWaitRun`), and the T-states and the refreshes of a pass that finds none
+const KEY_WAIT_T = 223
+const KEY_WAIT_R = 25
+const CURCHL = 0x5C51           ## the system variable that says where the channel in use is described, its input routine at the third byte
+const KEY_INPUT = 0x10A8        ## that of the keyboard
 const INT_T = 32                ## how long the interrupt is held at the start of a frame
+const TRAPS_END = 0x600         ## the tape is below this address
 
 global totalCycles = 0
 global frameT = 0               ## T-states into the current frame
 global frameCount = 0
 global border = 7
-global flashPhase = 0           ## 1 for the 16 frames in which the flashing cells are inverted
-global flashChanged = false     ## the phase has changed since the picture was last drawn
 global fastPaths = true         ## a HALT is run in one go up to the next interrupt; false runs it one step at a time, which the tests compare with
-global trapTab = [false].repeat(0x600)      ## the addresses in the ROM that the machine does itself, for the tape
-global trapHook = nil           ## function(address) -> T-states, or nil when it is not its own: called at one of the addresses of trapTab
+global keyWaitAt = -1           ## the clock at the last pass by KEY_WAIT
+global trapTab = [false].repeat(KEY_WAIT + 1)       ## the addresses in the ROM that the machine does itself: those of the tape (below TRAPS_END), and KEY_WAIT
+trapTab[KEY_WAIT + 1] = true
+global trapHook = nil           ## function(address) -> T-states, or nil when the ROM is to run after all: called at one of the addresses of trapTab
 
-## ── The ports ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## The ports
 
 func ioInSpectrum(port)
     if (port & 1) == 0 then
@@ -52,7 +58,7 @@ func setClock(t)
     totalCycles = t
 end
 
-## ── The machine ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## The machine
 
 ## The machine as it is at power-on, with the ROM loaded by loadRom. The RAM is cleared.
 func machineReset()
@@ -61,7 +67,7 @@ func machineReset()
     ioOut = ioOutSpectrum
     plainReads = true
     burstStop = trapTab
-    burstStopBelow = 0x600
+    burstStopBelow = #trapTab
     burstPlainFrom = SCREEN_END
     burstClock = setClock
     cpuReset()
@@ -69,31 +75,40 @@ func machineReset()
     totalCycles = 0
     frameT = 0
     frameCount = 0
+    keyWaitAt = -1
     border = 7
-    flashPhase = 0
-    flashChanged = false
     beepHz = CPU_HZ
     beeperReset(0)
 end
 
-## The end of a frame: the flash may turn over.
-func endFrame()
-    frameCount += 1
-    if (frameCount & 15) == 0 then
-        flashPhase = 1 - flashPhase
-        flashChanged = true
-    end
+## 1 for the 16 frames in which the flashing cells are inverted, 0 for the 16 before them.
+func flashPhase()
+    return (frameCount >> 4) & 1
 end
 
 ## One instruction, or the machine's own version of a routine of the ROM.
 func stepOne()
-    if regPC < 0x600 and trapTab[regPC + 1] and trapHook <> nil then
+    if regPC < TRAPS_END and trapTab[regPC + 1] then
         var taken = trapHook(regPC)
         if taken <> nil then
             return taken
         end
     end
     return step()
+end
+
+## The ROM waits for a key, at the prompt of BASIC and in an INPUT, in a loop that asks the channel for one over and over: hundreds of times in a frame. A pass that has
+## taken KEY_WAIT_T is one that no interrupt came into and that found nothing. It leaves the registers as the one before did and stores the same return addresses, so
+## the next ones are the same up to the interrupt, and are run in one go, as a HALT is: all those that end before `bound`. Returns the T-states run, 0 for none.
+func keyWaitRun(bound)
+    var last = keyWaitAt
+    keyWaitAt = totalCycles
+    if totalCycles - last <> KEY_WAIT_T or read16(read16(CURCHL) + 2) <> KEY_INPUT then
+        return 0
+    end
+    var n = bound // KEY_WAIT_T
+    regR = (regR & 0x80) | ((regR + n * KEY_WAIT_R) & 0x7F)
+    return n * KEY_WAIT_T
 end
 
 ## Runs `budget` T-states, or a little more (the instruction that crosses the end is finished); returns what it ran.
@@ -103,32 +118,24 @@ func machineRun(budget)
     while totalCycles < limit do
         var t = 0
         irqLine = frameT < INT_T
-        if fastPaths and haltedFlag and not nmiPending and not (irqLine and iff1 == 1) then
-            ## A HALT goes through 4 T-states and one refresh at a time; nothing changes until the next frame's interrupt (if the interrupts are allowed) or the
-            ## end of the budget, so that is where the machine goes at once.
-            t = FRAME_T - frameT
-            if limit - totalCycles < t then
-                t = limit - totalCycles
-            end
-            t = z80HaltAdvance(t)
-        else
-            if fastPaths and not irqLine and eiDelay == 0 and not nmiPending and not haltedFlag then
-                ## Nothing can interrupt the processor before the frame ends: the plain instructions run in one loop (`z80Burst`).
-                var bound = FRAME_T - frameT
-                if limit - totalCycles < bound then
-                    bound = limit - totalCycles
-                end
-                t = z80Burst(bound, totalCycles)
+        if fastPaths then
+            ## Nothing changes around the processor before the next frame's interrupt or the end of the budget.
+            var bound = math.min(limit - totalCycles, FRAME_T - frameT)
+            if regPC == KEY_WAIT and not irqLine and eiDelay == 0 then
+                t = keyWaitRun(bound)
             end
             if t == 0 then
-                t = stepOne()
+                t = z80Together(bound, totalCycles)
             end
+        end
+        if t == 0 then
+            t = stepOne()
         end
         totalCycles += t
         frameT += t
         while frameT >= FRAME_T do
             frameT -= FRAME_T
-            endFrame()
+            frameCount += 1
         end
     end
     return totalCycles - start

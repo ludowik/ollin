@@ -5,12 +5,14 @@
 ##
 ## Then what the speaker does to it. The ULA gives a square wave and the machine's own speaker is a small one in a plastic case: it gives almost nothing below a few
 ## hundred Hertz and little above a few thousand, so the harshness of a pure square wave is softened. That is modelled by two filters of the second order (a
-## high-pass and a low-pass, with no peak), after the coupling. THE CUTS ARE AN APPROXIMATION of what a small speaker does, chosen by ear and from the usual figures for
+## high-pass and a low-pass, with no peak), besides the coupling. THE CUTS ARE AN APPROXIMATION of what a small speaker does, chosen by ear and from the usual figures for
 ## such speakers: no real machine was measured. `beepFilter` false gives the square wave as it is (the tests use it).
 
+import "../lib/chipout.ol"
+
 const AUDIO_RATE = 44100
-const BEEPER_CUT_HZ = 30
-const BEEPER_GAIN = 0.3
+const BEEPER_POLE = 1 - math.TAU * 30 / AUDIO_RATE         ## the coupling cuts at 30 Hz
+const BEEPER_GAIN = 0.6
 const SPEAKER_LOW_HZ = 300          ## below it the small speaker gives less and less
 const SPEAKER_HIGH_HZ = 4000        ## above it too
 const SPEAKER_Q = 0.707             ## no peak at the cut
@@ -34,12 +36,13 @@ const SPEAKER_HP = biquadCoeffs("high", SPEAKER_LOW_HZ, SPEAKER_Q)
 const SPEAKER_LP = biquadCoeffs("low", SPEAKER_HIGH_HZ, SPEAKER_Q)
 
 global beepLevel = 0            ## what the speaker is at now: 0 or 1
-global beepEdges = []           ## [clock, level, clock, level...]: the changes not yet turned into samples
+global beepEdges = []           ## the clocks of the changes not yet turned into samples: each one turns the level over
 global beepAt = 0               ## the clock up to which samples have been made, in cycles (it keeps the fraction that a sample is not a whole number of cycles)
 global beepHpIn = 0
 global beepHpOut = 0
 global beepFilter = true        ## the speaker's filters are applied
-global beepSp = [0, 0, 0, 0, 0, 0, 0, 0]    ## their memory: the last two inputs and outputs of the high-pass, then of the low-pass
+global beepHighPass = [0, 0, 0, 0]          ## the memory of each: its last two inputs, then its last two outputs
+global beepLowPass = [0, 0, 0, 0]
 global beepHz = 3500000         ## the processor's clock, set by the machine
 
 ## The speaker silent from the clock `at` on: the samples are made from there, so it is the machine's clock when the machine is not at zero (a snapshot loaded
@@ -50,16 +53,32 @@ func beeperReset(at)
     beepAt = at
     beepHpIn = 0
     beepHpOut = 0
-    beepSp = [0, 0, 0, 0, 0, 0, 0, 0]
+    beepHighPass = [0, 0, 0, 0]
+    beepLowPass = [0, 0, 0, 0]
 end
 
 ## The speaker goes to `level` at the clock `at`.
 func beeperEdge(at, level)
     if level <> beepLevel then
         beepEdges.push(at)
-        beepEdges.push(level)
         beepLevel = level
     end
+end
+
+## Runs `samples` through the filter of the coefficients `c`, in place, from where its memory `last` left it.
+func speakerFilter(samples, c, last)
+    var b0, b1, b2, a1, a2 = c[1], c[2], c[3], c[4], c[5]
+    var x1, x2, y1, y2 = last[1], last[2], last[3], last[4]
+    for i = 1, #samples do
+        var x = samples[i]
+        var y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
+        x2 = x1
+        x1 = x
+        y2 = y1
+        y1 = y
+        samples[i] = y
+    end
+    last.overwrite(1, [x1, x2, y1, y2])
 end
 
 ## The samples from the last call up to the clock `upTo`, in [-1; 1], for a stream at AUDIO_RATE. The part of the last sample that is not over yet is left for the next call.
@@ -69,37 +88,7 @@ func beeperTake(upTo)
     var edges = beepEdges
     var n = #edges
     var next = 1                    ## the next change that has not been used
-    var level = 0                   ## the level the speaker had at the start of this interval
-    if n > 0 then
-        level = 1 - edges[2]        ## the level before the first pending change: its opposite
-    else
-        level = beepLevel
-    end
-    var pole = 1 - 2 * math.PI * BEEPER_CUT_HZ / AUDIO_RATE
-    var x1 = beepHpIn
-    var y1 = beepHpOut
-    var filtered = beepFilter
-    var hp = SPEAKER_HP
-    var lp = SPEAKER_LP
-    var sp = beepSp
-    var hx1 = sp[1]
-    var hx2 = sp[2]
-    var hy1 = sp[3]
-    var hy2 = sp[4]
-    var lx1 = sp[5]
-    var lx2 = sp[6]
-    var ly1 = sp[7]
-    var ly2 = sp[8]
-    var hb0 = hp[1]
-    var hb1 = hp[2]
-    var hb2 = hp[3]
-    var ha1 = hp[4]
-    var ha2 = hp[5]
-    var lb0 = lp[1]
-    var lb1 = lp[2]
-    var lb2 = lp[3]
-    var la1 = lp[4]
-    var la2 = lp[5]
+    var level = (beepLevel + n) & 1         ## what the speaker was at before the pending changes
     var from = beepAt
     if upTo - from > beepHz then
         from = upTo - beepHz            ## never more than a second of samples at once, whatever happened to the clock
@@ -114,42 +103,14 @@ func beeperTake(upTo)
                 area += level * (at - cursor)
                 cursor = at
             end
-            level = edges[next + 1]
-            next += 2
+            level = 1 - level
+            next += 1
         end
         area += level * (to - cursor)
-        var x = area / step
-        var y = x - x1 + pole * y1
-        x1 = x
-        y1 = y
-        if filtered then
-            var h = hb0 * y + hb1 * hx1 + hb2 * hx2 - ha1 * hy1 - ha2 * hy2
-            hx2 = hx1
-            hx1 = y
-            hy2 = hy1
-            hy1 = h
-            var l = lb0 * h + lb1 * lx1 + lb2 * lx2 - la1 * ly1 - la2 * ly2
-            lx2 = lx1
-            lx1 = h
-            ly2 = ly1
-            ly1 = l
-            out.push(l * BEEPER_GAIN * 2)
-        else
-            out.push(y * BEEPER_GAIN * 2)
-        end
+        out.push(area / step)
         from = to
     end
     beepAt = from
-    beepHpIn = x1
-    beepHpOut = y1
-    sp[1] = hx1
-    sp[2] = hx2
-    sp[3] = hy1
-    sp[4] = hy2
-    sp[5] = lx1
-    sp[6] = lx2
-    sp[7] = ly1
-    sp[8] = ly2
     if next > 1 then
         var kept = []
         for i = next, n do
@@ -157,13 +118,21 @@ func beeperTake(upTo)
         end
         beepEdges = kept
     end
+    if beepFilter then
+        speakerFilter(out, SPEAKER_HP, beepHighPass)
+        speakerFilter(out, SPEAKER_LP, beepLowPass)
+    end
+    beepHpIn, beepHpOut = highPassScale(out, beepHpIn, beepHpOut, BEEPER_POLE, BEEPER_GAIN)
     return out
 end
 
-## The samples to a stream, if the host plays sound.
+## Nobody hears the time up to the clock `upTo`: the next samples are made from there.
+func beeperDiscard(upTo)
+    beepAt = upTo
+    beepEdges = []
+end
+
+## Once a frame: the samples go to a stream, if the host plays sound and the stream is not full.
 func beeperFeed(stream, upTo)
-    var samples = beeperTake(upTo)
-    if audio.isReady() and stream.queued() < AUDIO_RATE * 0.5 then
-        stream.write(samples)
-    end
+    chipFeed(stream, AUDIO_RATE, func() return beeperTake(upTo) end, func() beeperDiscard(upTo) end)
 end

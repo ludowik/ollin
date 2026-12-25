@@ -39,11 +39,6 @@ func entryHint(entry)
     return isSetting(entry) and "return or a touch: the next size; left and right: either way" or nil
 end
 
-## The tape the entry of the menu puts in the drive, nil for none.
-func entryBytes(entry)
-    return entry[2] <> "" and file.read(entry[2]) or nil
-end
-
 ## What the snapshot of a program is kept under: a machine cannot go back to one made with another RAM.
 func snapshotName(entry)
     return "{entry[1]} {ramKb}K"
