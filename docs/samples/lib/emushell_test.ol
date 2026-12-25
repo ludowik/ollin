@@ -71,6 +71,8 @@ var x, y, w, h = choiceRect(2, choiceGroups(entries))
 check("a tap on a button of the menu is for the menu", menuTap(x + 5, y + 5), true)
 check("and starts that line", started.join(","), "2")
 check("and moves the choice", choice, 2)
+check("a line that starts nothing (a setting) is not to be changed twice by one tap", changedAt, elapsedTime)
+changedAt = -1
 check("a tap in the machine is not for the menu", menuTap(x + 5, y + 5), false)
 changedAt = elapsedTime
 check("a tap in the frame of a change is ignored (taken)", menuTap(x + 5, y + 5), true)
@@ -228,6 +230,13 @@ end
 check("a loader that refuses makes it false", tryLoad("emushell_test.ol", refuse), false)
 check("and the problem", problem, "no good")
 problem = nil
+requireRom("emushell_test.ol", refuse)
+check("a ROM that its loader refuses is not kept", romBytes, nil)
+check("and no program starts", missing, "no good")
+problem = nil
+missing = nil
+requireRom("emushell_test.ol", keep)
+check("a ROM is given to its loader and kept", #romBytes, #got)
 
 ## ── One image ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 check("the budget is the time that went by", frameBudget(100000) <= 1000, true)

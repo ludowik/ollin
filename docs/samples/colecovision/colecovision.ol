@@ -13,7 +13,6 @@ import "../lib/touchkeys.ol"
 const ROM_FILE = "roms/bios.rom"
 const MAX_CYCLES_PER_FRAME = 120000     ## what one frame of the host may run: a slower machine plays in slow motion
 
-global biosBytes = nil
 global audioOut = nil
 global typedKey = nil           ## a keypad key typed on the host's keyboard (* and #, which no key of it holds), pressed for a moment
 global typedUntil = 0
@@ -25,15 +24,10 @@ const HOST_DIRS = [["up", 1], ["right", 2], ["down", 4], ["left", 8]]
 const HOST_DIGITS = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
 const HOST_KEY_NAMES = ["up", "right", "down", "left", "space", "z", "x", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
 
-func keepBios(bytes)
-    biosBytes = bytes
-    loadBios(bytes)
-end
-
 ## Starts the entry `i` of the menu from power-on.
 func startProgram(i)
     startGuarded(func()
-        powerOn(biosBytes, file.read(entries[i][2]))
+        powerOn(romBytes, file.read(entries[i][2]))
         quickOpen(snapshotName(entries[i]))
         padReset()
         holdOffKeys(HOST_KEY_NAMES)
@@ -53,7 +47,7 @@ func setup()
     setupCanvas("Ollin ColecoVision")
     loadBackdrop("menu.jpg")
     gfx.antialias(false)
-    requireFile(ROM_FILE, keepBios)
+    requireRom(ROM_FILE, loadBios)
     onActivate = startProgram
     snapshotSave = quickSave
     snapshotLoad = goBack

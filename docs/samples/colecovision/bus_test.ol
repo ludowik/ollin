@@ -1,6 +1,7 @@
 ## The memory bus of the ColecoVision (colecovision/bus.ol): the map of the console.
 
 import "bus.ol"
+import "../lib/z80.ol"
 import "../lib/emu_testlib.ol"
 
 const BIOS = [1].repeat(BIOS_SIZE)

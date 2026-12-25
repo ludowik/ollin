@@ -17,10 +17,18 @@ func frames(n)
     end
 end
 
+## Runs a machine that was just powered on to its prompt.
+func boot()
+    var guard = 0
+    while booting and guard < 100 do
+        frames(1)
+        guard += 1
+    end
+end
+
 ## Types a line as keys, and lets the machine take it: until every key has gone down and up, then a while longer (the ROM needs one).
 func enter(line)
-    typeLine(line)
-    typeText(NEWLINE)
+    enterLine(line)
     var guard = 0
     while keysBusy() and guard < 4000 do
         frames(1)
@@ -40,7 +48,7 @@ func runUntil(text, limit)
     return false
 end
 
-## ── The memory and the ports ─────────────────────────────────────────────────────────────────────────────────────────────────
+## The memory and the ports
 
 powerOn(rom, nil)
 checkHex("the ROM is at 0000", read8(0), 0xD3)
@@ -66,7 +74,7 @@ check("OUT to FE turns the NMI generator on", nmiOn, true)
 ioOutZx81(0xFD, 0)
 check("OUT to FD turns it off", nmiOn, false)
 
-## ── The line and the interrupts ──────────────────────────────────────────────────────────────────────────────────────────────
+## The line and the interrupts
 
 ## A halted processor with the NMI generator on is woken at the end of the line by a non-maskable interrupt, which pushes where it was.
 powerOn(rom, nil)
@@ -105,11 +113,11 @@ check("while bit 6 is set, it is not asked for", haltedFlag, true)
 machineRun(40)
 check("but R goes on counting through the HALT (a refresh a cycle) and reaches it", haltedFlag, false)
 
-## ── The ROM boots ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## The ROM boots
 
 powerOn(rom, nil)
 check("nothing is on the screen before the ROM has run", screenRows().len(), 0)
-frames(150)
+boot()
 check("the ROM reaches its prompt", atPrompt(), true)
 check("which is a K in the bottom line, the keyword cursor", screenRows()[24].trim(), "K")
 check("and nothing above", screenRows()[23].trim(), "")
@@ -140,15 +148,28 @@ for l = 1, PIC_H do
 end
 check("the lines drawn are marked for whoever draws them", dirty > 0, true)
 
-## ── BASIC on the keys ────────────────────────────────────────────────────────────────────────────────────────────────────────
+## BASIC on the keys
 
 enter("10 PRINT " + QUOTE + "HELLO" + QUOTE)
 check("a line typed is in the program", runUntil("10", 10), true)
+check("the picture is the 24 rows of the ROM", pictureLines(), PIC_NORMAL)
 enter("RUN")
 check("and runs", runUntil("HELLO", 300), true)
 check("it ends with the report 0/10", onScreen("0/10"), true)
 
-## ── The tape ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## The 8 bytes of the lines of row `row` of the picture, column `col`.
+func glyphAt(row, col)
+    var bytes = []
+    for l = row * 8, row * 8 + 7 do
+        bytes.push(shown[l * PIC_W + col + 1])
+    end
+    return bytes.join(",")
+end
+
+enter("PLOT 0,43")
+check("a quarter of a character is the top of its cell, in one piece", glyphAt(0, 0), "240,240,240,240,0,0,0,0")
+
+## The tape
 
 var written = []
 tapeWritten = func(name, bytes)
@@ -160,14 +181,13 @@ check("a SAVE hands its program over once, under its name", written.len(), 1)
 check("with the name that was given", written[1][1], "MINE")
 var saved = written[1][2]
 check("it begins with the system variables: VERSN, 0", saved[1], 0)
-var eLine = saved[12] | (saved[13] << 8)
+var eLine = word16(saved, 12)
 check("and holds what E_LINE says: from 4009 to the end of the program", #saved, eLine - 0x4009)
 
 enter("NEW")
 frames(150)
 check("NEW starts the machine over, as at power-on: the prompt is back", atPrompt(), true)
 check("NEW forgets the program", runUntil("10 PRINT", 5), false)
-tapeEject()
 tapeLibrary = func(name)
     if name == "MINE" then
         return saved
@@ -181,35 +201,33 @@ check("a LOAD of that name brings it back", runUntil("10 PRINT", 20), true)
 
 powerOn(rom, saved)
 var waited = 0
-while not tapeFinished() and waited < 3000 do
+while tapePos <= #saved and waited < 3000 do
     frames(10)
     waited += 10
 end
-check("a tape in the drive is read by the LOAD that is typed at the prompt, to its end", tapeFinished(), true)
+check("a tape in the drive is read by the LOAD that is typed at the prompt, to its end", tapePos > #saved, true)
 frames(40)
 enter("LIST")
 check("and the program it holds is there", runUntil("10 PRINT", 20), true)
-tapeEject()
-check("the machine has no tape", tapeBytes, nil)
 tapeLibrary = nil
 
 ## A LOAD of a name nothing has waits, as the machine does without a tape: nothing is loaded.
 powerOn(rom, nil)
-frames(150)
+boot()
 enter("LOAD " + QUOTE + "NOPE" + QUOTE)
 frames(100)
 check("nothing was loaded: there is no program to list", screenRows()[1].trim(), "")
 check("and the machine is still waiting in the LOAD", atPrompt(), false)
 
-## ── The programs of the example ──────────────────────────────────────────────────────────────────────────────────────────────
+## The programs of the example
 
-check("the menu lists BASIC and the programs that are there", choiceLabels(menuEntries()).join(","), "BASIC,Hello,Squares,Plot,3D Monster Maze,ZX Chess,Mazogs,Flight Simulation")
-check("they are in groups", choiceGroups(menuEntries()).join(","), ",Programs,Programs,Programs,Games,Games,Games,Games")
+check("the menu lists BASIC, the programs that are there and the size of RAM", choiceLabels(menuEntries()).join(","), "BASIC,Hello,Squares,Plot,3D Monster Maze,ZX Chess,Mazogs,Flight Simulation,Memory: 16 KB")
+check("they are in groups", choiceGroups(menuEntries()).join(","), ",Programs,Programs,Programs,Games,Games,Games,Games,Options")
 var expected = {"programs/hello.p": "HELLO FROM THE ZX81", "programs/squares.p": "81", "programs/plot.p": "", "games/monstermaze.p": "ANYONE THERE?", "games/zxchess.p": "ZXCHESS-II", "games/mazogs.p": "A MAZE ADVENTURE GAME", "games/flight.p": "PSION  COMPUTERS"}
 for entry in menuEntries() do
-    if entry[2] <> "" then
-        var bytes = file.read(entry[2])
-        var last = bytes[12] | (bytes[13] << 8)
+    var bytes = entryBytes(entry)
+    if bytes <> nil then
+        var last = word16(bytes, 12)
         check("{entry[2]} is at least as long as its E_LINE says (a tape of someone else's may carry bytes after the end)", #bytes >= last - 0x4009, true)
         powerOn(rom, bytes, entry[4])
         if expected[entry[2]] == "" then
@@ -226,27 +244,37 @@ for entry in menuEntries() do
             if entry[2] == "games/zxchess.p" then
                 frames(20)
                 check("ZX Chess has more than the 24 rows of the ROM's screen, and the picture keeps them (a board of 8 ranks of 3 rows)", shownLines > PIC_NORMAL, true)
+                var comma = blockOf(mem, 0x1E00 + 0x1A * 8 + 1, 8).join(",")
+                var commas = 0
+                for row = 0, 31 do
+                    for col = 0, PIC_W - 1 do
+                        commas += glyphAt(row, col) == comma and 1 or 0
+                    end
+                end
+                check("its display routine is its own, and the characters are whole too: the commas of its first question", commas, 3)
             end
         end
     end
 end
 
-## ── The fast paths ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+## The fast paths
+
+func fingerprint()
+    var h = hashOf(pix, 1, #pix, hashOf(shown, 1, #shown, hashOf(mem, 1, 0x10000)))
+    return [totalCycles, lineT, frameCount, dispLine, leadPasses, dispCol, nmiOn, regPC, regSP, regR, regI, regWZ, regQ, iff1, rg.join(","), h].join(" ")
+end
 
 ## The display file and the wait for the end of the picture are run in one go (`displayRun`, `waitLoopRun`, machine.ol); that must be the same, to the T-state
 ## and the byte, as running every instruction. The same session (boot, a line of BASIC, a program that runs) is run both ways and everything the machine keeps
 ## is compared: the clock, the registers, the memory, the picture and what is marked changed in it.
 func everything()
-    var h = hashOf(mem, 1, 0x10000)
-    h = hashOf(shown, 1, #shown, h)
-    var parts = [totalCycles, lineT, frameCount, regPC, regSP, regR, regI, regWZ, regQ, iff1, rg[7], rg[8], rg[1], rg[2], rg[3], rg[4], rg[5], rg[6], h]
-    return parts.join(" ") + " | " + dirtyLines.join(",") + " | " + shownEnds.join(",") + " | " + curEnds.join(",") + " | " + changing.join(",")
+    return fingerprint() + " | " + dirtyLines.join(",") + " | " + shownEnds.join(",") + " | " + curEnds.join(",") + " | " + changing.join(",")
 end
 
 func session(fast)
     fastPaths = fast
     powerOn(rom, nil)
-    frames(150)
+    boot()
     enter("10 LET A=A+1")
     enter("20 PRINT A")
     enter("30 GOTO 10")
@@ -261,13 +289,13 @@ var fastRun = session(true)
 var slowRun = session(false)
 check("the fast paths and the instruction-by-instruction run agree on everything", fastRun, slowRun)
 
-## ── The RAM that is plugged in ───────────────────────────────────────────────────────────────────────────────────────────────────
+## The RAM that is plugged in
 
 ## A machine with `kb` KB of RAM, booted to its prompt.
 func bootWith(kb)
     ramKb = kb
     powerOn(rom, nil)
-    frames(150)
+    boot()
 end
 
 bootWith(16)
@@ -304,31 +332,18 @@ check("1 KB: and runs BASIC", onScreen("5"), true)
 
 ramKb = 16
 
-## ── A snapshot at any moment ─────────────────────────────────────────────────────────────────────────────────────────────────────
+## A snapshot at any moment
 ## A program that is running when the snapshot is taken goes on exactly as it did, and what happened after the snapshot is gone: the processor, the RAM, the video's
 ## counters and the two pictures are all as they were.
-func fingerprint()
-    var h = 0
-    for i = 0x4001, 0x8000 do
-        h = (h * 31 + mem[i]) & 0xFFFFFFF
-    end
-    var p = 0
-    for i = 1, PIC_W * PIC_H do
-        p = (p * 31 + pix[i] * 7 + shown[i]) & 0xFFFFFFF
-    end
-    return "{totalCycles} {regPC} {regSP} {rg.join(",")} {regR} {iff1} {h} {p} {frameCount} {lineT} {dispLine} {dispCol} {nmiOn}"
-end
-
 ramKb = 16
 powerOn(rom, nil)
-frames(150)
+boot()
 quickOpen("a program that was never snapshotted")
 check("nothing is kept yet", hasQuick(), false)
 check("so there is nothing to go back to", quickLoad(), false)
 enter("10 LET A=A+1")
 enter("20 GOTO 10")
-typeLine("RUN")
-typeText(NEWLINE)
+enterLine("RUN")
 frames(30)
 quickOpen("")
 quickSave()
@@ -349,7 +364,7 @@ frames(40)
 check("as many times as it is asked", fingerprint(), reference)
 
 powerOn(rom, nil)
-frames(150)
+boot()
 enter("LET A=57")
 quickOpen("test snapshot")
 quickForget()
@@ -367,20 +382,29 @@ quickForget()
 check("forgetting it empties the store", data.get(quickKey()), nil)
 quickOpen("")
 
-## ── The text of a character code, for the screen and for the name of a program ────────────────────────────────────────────────────
-check("a letter", zxChar(0x26), "A")
-check("the last letter", zxChar(0x3F), "Z")
-check("a digit", zxChar(0x1C), "0")
-check("a space", zxChar(0), " ")
-check("a sign", zxChar(0x1B), ".")
-check("inverse video does not change the text", zxChar(0x80 + 0x26), "A")
-check("a code with no text is a question mark", zxChar(0x40), "?")
-check("a name keeps its signs (it was read back with a question mark for each)", zxName([0x26, 0x1B, 0x16, 0x1D]), "A.-1")
-
-## ── The size of RAM the menu offers ──────────────────────────────────────────────────────────────────────────────────────────
+## The size of RAM the menu offers
 check("the next size after 1 KB is 16", ramSizeAfter(1, 1), 16)
 check("the next after 48 goes round to 1", ramSizeAfter(48, 1), 1)
 check("the one before 16 is 1", ramSizeAfter(16, -1), 1)
-check("the one before 1 goes round to 48 (it was an index of 0)", ramSizeAfter(1, -1), 48)
+check("the one before 1 goes round to 48", ramSizeAfter(1, -1), 48)
+
+var entries = menuEntries()
+check("the size of RAM is a setting, a program is not", "{isSetting(entries[#entries])},{isSetting(entries[1])}", "true,false")
+check("and says what its keys do", entryHint(entries[#entries]) <> nil and entryHint(entries[1]) == nil, true)
+check("BASIC puts nothing in the drive", entryBytes(entries[1]), nil)
+check("the snapshot of a program is kept under its name and its RAM", snapshotName(entries[2]), "Hello 16K")
+changeMemory(1)
+check("another size is on the line of the menu", menuEntries()[#entries][1], "Memory: 32 KB")
+check("and the snapshot of a program is another one", snapshotName(entries[2]), "Hello 32K")
+ramKb = 16
+recallMemory()
+check("the size is the one of the last time", ramKb, 32)
+for bad in [nil, 17, "48"] do
+    data.set(MEMORY_KEY, bad)
+    ramKb = 16
+    recallMemory()
+    check("what the store holds is not a size of RAM ({bad}): the default stays", ramKb, 16)
+end
+data.delete(MEMORY_KEY)
 
 print("zx81: ALL GREEN")

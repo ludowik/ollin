@@ -10,6 +10,7 @@
 ## A LOAD with no tape that has the name waits, as it does on the machine without a tape, until the break key.
 
 import "machine.ol"
+import "video.ol"
 
 const SAVE_LEADER = 0x02FC
 const SAVE_BYTE = 0x031E
@@ -17,6 +18,7 @@ const LOAD_WAIT = 0x0347
 const LOAD_BYTE = 0x034C
 const LOAD_NAME_RETURN = 0x0369      ## where the routine that reads a byte returns to when it reads the name,
 const LOAD_DATA_RETURN = 0x037F      ## and when it reads the program
+const SAVE_NAME_RETURN = 0x030E      ## where the routine that sends a byte returns to when it sends the name
 const SAVE_DATA_START = 0x4009
 const E_LINE = 0x4014
 
@@ -25,34 +27,20 @@ global tapeLibrary = nil        ## function(name) -> the bytes of a program of t
 global tapeWritten = nil        ## function(name, bytes): a program was saved
 global tapeCurrent = nil        ## the file being read
 global tapePos = 1
-global tapeNamed = false        ## the LOAD in progress has a name
-global recName = nil            ## what a SAVE has sent so far: the name once it is whole (nil while it is being sent), then the bytes
-global recNameCodes = []
+global recName = ""             ## the name of the SAVE in progress, and the bytes of the program it has sent so far
 global recBytes = []
-global recTotal = 0
 
-## The name a program was given on the ZX81 keyboard, as text.
-func zxName(codes)
-    var s = ""
-    for c in codes do
-        s += zxChar(c)
-    end
-    return s
-end
-
-## The name in memory at `at`, up to the character that has bit 7.
+## The name a program was given on the ZX81 keyboard, which is in memory at `at`, as text: up to the character that has bit 7.
 func nameAt(at)
-    var codes = []
-    var a = at
-    while #codes < 64 do
+    var name = ""
+    for a = at, at + 63 do
         var c = read8(a)
-        codes.push(c)
+        name += zxChar(c)
         if (c & 0x80) <> 0 then
             break
         end
-        a += 1
     end
-    return zxName(codes)
+    return name
 end
 
 ## Returns from the routine the machine took over: the caller's address off the stack.
@@ -60,15 +48,15 @@ func returnFromTrap()
     regPC = pop16()
 end
 
+## The LOAD in progress has no name: it reads the tape in the drive, and not one of the library.
+func fromDrive()
+    return tapeCurrent <> nil and tapeCurrent == tapeBytes
+end
+
 func chooseTape()
-    var de = getDE()
-    tapeNamed = (rg[3] & 0x80) == 0
     tapeCurrent = tapeBytes
-    if tapeNamed then
-        tapeCurrent = nil
-        if tapeLibrary <> nil then
-            tapeCurrent = tapeLibrary(nameAt(de))
-        end
+    if (rg[3] & 0x80) == 0 then
+        tapeCurrent = tapeLibrary?(nameAt(getDE()))
     end
     tapePos = 1
 end
@@ -87,18 +75,14 @@ func tapeTrap(pc)
             return nil
         end
         var from = read16(regSP)
-        var c = 0
-        if from == LOAD_NAME_RETURN then
-            if tapeNamed then
-                c = read8(getHL())
-            else
-                c = 0x80
-            end
-        elseif from == LOAD_DATA_RETURN and tapePos <= #tapeCurrent then
+        var c = 0x80
+        if from == LOAD_DATA_RETURN and tapePos <= #tapeCurrent then
             c = tapeCurrent[tapePos]
             tapePos += 1
-        else
+        elseif from <> LOAD_NAME_RETURN then
             return nil
+        elseif not fromDrive() then
+            c = read8(getHL())
         end
         rg[2] = c
         rg[1] = 0
@@ -106,10 +90,8 @@ func tapeTrap(pc)
         returnFromTrap()
         return 40
     case SAVE_LEADER
-        recName = nil
-        recNameCodes = []
+        recName = nameAt(getHL())
         recBytes = []
-        recTotal = 0
         rg[3] = 0
         rg[4] = 0
         rg[1] = 0
@@ -117,53 +99,28 @@ func tapeTrap(pc)
         rg[7] = FZ
         regPC = 0x030B
         return 20
-    end
-    var b = read8(getHL())
-    if recName == nil then
-        recNameCodes.push(b)
-        if (b & 0x80) <> 0 then
-            recName = zxName(recNameCodes)
-            recTotal = read16(E_LINE) - SAVE_DATA_START
+    case SAVE_BYTE
+        if read16(regSP) <> SAVE_NAME_RETURN then
+            recBytes.push(read8(getHL()))
+            if #recBytes == read16(E_LINE) - SAVE_DATA_START then
+                tapeWritten?(recName, recBytes)
+            end
         end
-    else
-        recBytes.push(b)
-        if #recBytes == recTotal and tapeWritten <> nil then
-            tapeWritten(recName, recBytes)
-        end
+        rg[4] = 0
+        rg[7] = FZ | FC
+        returnFromTrap()
+        return 40
     end
-    rg[4] = 0
-    rg[7] = FZ | FC
-    returnFromTrap()
-    return 40
 end
 
-## The four routines of the ROM are the machine's from power-on.
-func tapeTraps()
-    for i = 1, 0x400 do
-        trapTab[i] = false
-    end
-    for a in [SAVE_LEADER, SAVE_BYTE, LOAD_WAIT, LOAD_BYTE] do
-        trapTab[a + 1] = true
-    end
-    trapHook = tapeTrap
-    recName = nil
-    recBytes = []
+for a in [SAVE_LEADER, SAVE_BYTE, LOAD_WAIT, LOAD_BYTE] do
+    trapTab[a + 1] = true
 end
+trapHook = tapeTrap
 
-## Puts a tape in the drive, at its start.
+## Puts a tape in the drive, at its start (nil: takes out the one that is there).
 func tapeInsert(bytes)
     tapeBytes = bytes
     tapeCurrent = nil
     tapePos = 1
-end
-
-func tapeEject()
-    tapeBytes = nil
-    tapeCurrent = nil
-    tapePos = 1
-end
-
-## Whether the tape in the drive has been read to its end (true with no tape).
-func tapeFinished()
-    return tapeBytes == nil or (tapeCurrent <> nil and tapePos > #tapeCurrent)
 end

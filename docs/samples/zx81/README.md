@@ -8,10 +8,12 @@ A ZX81 with 1, 16, 32 or 48 KB of RAM (16 by default) written entirely in Ollin,
 - `bus.ol`: the memory map: ROM at 0000 and again at 2000, RAM at 4000, the upper half of the address space showing the lower one.
 - `machine.ol`: the machine around the processor: the 207 T-state line, the NMI generator and the maskable interrupt, the keyboard half-rows, and the
   video (below).
-- `keys.ol`: the host's keyboard onto the matrix (`../lib/keymatrix.ol`, shared with the Oric), and a line of BASIC typed as the keys that make it.
+- `keys.ol`: the host's keyboard onto the matrix (`../lib/keymatrix.ol`, shared with the Oric), with what is the ZX81's own: its signs, its keywords and a word held back until it is whole. The matrix
+  the two Sinclairs share, and a line of BASIC typed as the keys that make it, are in `../lib/sinclairkeys.ol`.
+- `video.ol`: the picture as data: the text of the display file, and the lines of the last picture that changed, as rectangles to paint.
 - `tape.ol`: `.P` files, read and written (below).
 - `session.ol`: power-on and what goes on from image to image, without a screen: the tests run it as it is.
-- `programs.ol`: the program menu.
+- `programs.ol`: the lines of the program menu, the size of the RAM among them.
 - `zx81.ol`: the screen, the touch keyboard, the program menu.
 
 ## The video
@@ -20,7 +22,7 @@ The ZX81 has no video chip with a memory of its own. The picture is the display 
 runs as code from the upper half of the address space. The video chip (the ULA) sees each instruction fetched there, takes the byte for a character code,
 gives the processor a NOP instead, and draws the 8 pixels of that character for the line it is on (the character set is in the ROM at 1E00, read at the
 address the I register and the code make). A row of the screen ends with a NEWLINE (76, a HALT that is run for real), and each of the 8 lines of a row is
-one pass over it. So the emulator does the same: `../lib/z80.ol` calls a hook for every opcode fetched with address line 15 set, and `machine.ol` draws
+one pass over it. Which of the 8 lines a pass is comes from the chip's count of the lines since the vertical sync (`beginPass`), not from the display file. So the emulator does the same: `../lib/z80.ol` calls a hook for every opcode fetched with address line 15 set, and `machine.ol` draws
 from it. Nothing in the picture is read from the display file by the emulator itself: a ROM that builds its display differently, or a program that
 draws with the processor's own timing, shows up as it is. What is not modelled: the programs that draw the picture themselves (pseudo high resolution,
 WRX) beyond what falls out of the processor's own timing, and contention (the processor is never held up).
@@ -33,8 +35,7 @@ wait for a key work. A HALT is fast-forwarded to the next line or the next inter
 The ROM makes a display file of 24 rows, 192 lines, and the picture is that. A program that sets up its own display file may have more (ZX Chess has 31
 rows: seven blank ones above a board of eight ranks of three rows, then the letters of the files), and a real television shows them as far as it goes. The
 machine keeps up to 256 lines (`PIC_H`, machine.ol) and the screen draws as many whole rows as the last picture had, never fewer than the 192 of the 24
-rows (`pictureLines`, zx81.ol): the picture of BASIC is the one it always was, and a taller one makes the picture taller (and its pixels smaller, the
-whole picture being fitted to the area).
+rows (`pictureLines`, video.ol): a taller display file makes the picture taller, and its pixels smaller, the whole picture being fitted to the area.
 
 ## The memory
 
@@ -42,7 +43,7 @@ The last line of the program menu, *Memory*, is the RAM that is plugged in: retu
 and the choice is kept for the next time (the `data` module). It is read when the machine is powered on (`ramKb`, bus.ol), so it takes effect with the next program.
 
 - **1 KB**: the machine as it was sold. The RAM is repeated every 1 KB up to 7FFF, as it is on the real board, and the ROM finds its end (RAMTOP 4400).
-- **16 KB**: the pack that most programs want, and what the machine had before this choice existed.
+- **16 KB**: the pack that most programs want.
 - **32 and 48 KB**: more RAM above, at 8000 (up to BFFF for 32, to FFFF for 48), which answers the loads and stores of the program and not the fetches of
   instructions. That is how the pack is wired: an instruction fetched from the upper half is the video chip's business (it takes it for a character code),
   so the picture is still made from the lower half, and the upper RAM holds data only (PEEK and POKE, machine code that loads and stores), never code. The ROM
@@ -97,20 +98,17 @@ F8 and F9 buttons do the same. It takes about 65 KB in the store.
 `zx81_test.ol` checks that a snapshot taken while a BASIC program runs goes on exactly as the first time (the same registers, memory, clock and picture after the same number of images, and
 again after a second return), and that what the BASIC held (a variable) is back after F9.
 
-
 ## Speed
 
-The machine has to run at 3.25 million T-states a second. Two things used to take most of the time and are now done in one go, in `machine.ol`, which gave
-about 1.8 times the speed natively (8.1 to 14.5 million T-states a second on the fixed workload used to measure it: boot, then a BASIC loop) and 2.6 to 2.8 times in
-Chromium, in the same container (2.4-2.6 to 6.3-7.1 million, that is from 0.8 to about 2 times the real machine):
-- `displayRun`: the characters of a row of the display file, which the processor takes for NOPs while the video chip draws them, were half of all the
-  instructions of a picture. They are run as a run, up to the end of the row, of the line, or of the budget.
+The machine has to run at 3.25 million T-states a second. The two things that would take most of the time are done in one go, in `machine.ol`:
+- `displayRun`: the characters of a row of the display file, which the processor takes for NOPs while the video chip draws them, are half of all the
+  instructions of a picture. They are run together, up to the end of the row, of the line, or of the budget.
 - `waitLoopRun`: the ROM waits for the end of the picture in a two-instruction loop (`BIT 0,(HL)` and `JR Z` back, at 04CF), a quarter of the T-states at
   the prompt. As a HALT is, it is run in whole rounds up to the next interrupt.
 
 Both stop wherever running one instruction at a time would do something else (a line ending, an interrupt becoming possible through bit 6 of R, the budget).
 `zx81_test.ol` runs the same session both ways (`fastPaths` false is the one-by-one way) and compares the clock, the registers, the memory, the picture and what is
-marked changed in it. Trying to speed up `step` itself (reading the opcode in place instead of calling `fetchOp`) gave nothing and was dropped. The speed of a run is
+marked changed in it. Reading the opcode in place in `step`, instead of calling `fetchOp`, gains nothing. The speed of a run is
 shown over the picture, in a corner, while the machine runs slow (`../lib/speedmeter.ol`).
 
 ## What is verified
@@ -124,9 +122,10 @@ shown over the picture, in a corner, while the machine runs slow (`../lib/speedm
   was run in its own process, four at a time, from a copy of `zexdoc.cim` whose table of tests (at 013A, a list of words ended by 0) holds that one test.
   `zexall` (all the flags, the undocumented ones too) has not been run.
 - `keys_test.ol`: the keys, the keywords, SHIFT, the typing of a word.
+- `video_test.ol`: the text of the character codes, and the picture painted line by line, whole or only where it changed.
 - `zx81_test.ol`: the memory and the ports, the line and the interrupts, the boot to the `K` prompt, the picture's pixels, BASIC typed and run, SAVE and
-  LOAD, the `LOAD` of an unknown name, and the programs of the menu.
+  LOAD, the `LOAD` of an unknown name, the programs of the menu and its size of RAM.
 
 ## Limits
 
-no 56 KB pack with RAM at 2000 (the packs are 1, 16, 32 and 48 KB), no sound (the ZX81 has none), no printer, no pseudo high resolution or WRX, no contention, and a saved program is not kept.
+No 56 KB pack with RAM at 2000 (the packs are 1, 16, 32 and 48 KB), no sound (the ZX81 has none), no printer, no pseudo high resolution or WRX, no contention, and a saved program is not kept.

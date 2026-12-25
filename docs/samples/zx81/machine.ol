@@ -13,9 +13,9 @@
 ##    resolution, WRX) are not modelled beyond what falls out of the processor's own timing;
 ##  - the keyboard: 8 half-rows of 5 keys, selected by the high byte of the port address (a 0 selects), read on port FE with a 0 for a key that is down;
 ##  - the memory: 1, 16, 32 or 48 KB of RAM, the ROM twice, the lower half seen again above it for fetches (bus.ol); no contention.
-## The tape is in tape.ol: the ROM's loading and saving routines are replaced by the machine, as an emulator of the Oric does.
+## The tape is in tape.ol: the ROM's loading and saving routines are replaced by the machine.
 
-import "../lib/keymatrix.ol"
+import "../lib/sinclairkeys.ol"
 import "bus.ol"
 import "../lib/z80.ol"
 
@@ -23,7 +23,7 @@ const CPU_HZ = 3250000
 const LINE_T = 207              ## T-states in a line
 const FRAME_T = 64584           ## 312 lines: a frame a fiftieth of a second
 const PIC_W = 32                ## bytes in a line of the picture: 256 pixels
-const PIC_H = 256              ## lines of the picture that are kept: a program may draw more than the 192 of the 24 rows the ROM makes (ZX Chess has 31 rows)
+const PIC_H = 256               ## lines of the picture that are kept: a program may draw more than the 192 of the 24 rows the ROM makes (ZX Chess has 31 rows)
 const PIC_NORMAL = 192          ## the lines of the 24 rows of the ROM
 
 global nmiOn = false
@@ -39,58 +39,51 @@ global changing = [false].repeat(PIC_H)    ## line l + 1 of the picture being dr
 global shownLines = 0           ## lines the last whole picture had
 global curEnds = [0].repeat(PIC_H)      ## how many characters each line of the picture being drawn has, and each line of the last one:
 global shownEnds = [0].repeat(PIC_H)    ## a line that is shorter than it was has to be drawn again, its end is no longer there
-global dispLine = 0             ## lines of the picture drawn so far in this frame
+global dispLine = 0             ## passes over the display file so far in this frame
+global leadPasses = 0           ## how many of them came before the first line of a character: they are not lines of the picture (`beginPass`)
+global syncEnd = 0              ## when the last vertical sync ended
 global dispCol = 0              ## characters drawn in this line
 global passEnded = true         ## the last display fetch was a HALT: the next one begins a line
 global trapTab = [false].repeat(0x400)      ## the addresses in the ROM that the machine does itself, for the tape
 global fastPaths = true         ## the display and the wait loop are run in one go (`displayRun`, `waitLoopRun`); false runs everything instruction by instruction, which the tests compare with
 global waitLoopPc = -1          ## where the ROM waits for a flag with BIT 0,(HL) and JR Z,-4 (see `waitLoopRun`), or -1 when this ROM has no such loop
-global trapHook = nil           ## function(address) -> T-states, or nil when it is not its own: called at one of the addresses of trapTab
+global trapHook = nil           ## function(address) -> T-states, or nil when the ROM is to run after all: called at one of the addresses of trapTab
 
-## ── The characters ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## The video
 
-## The text of a character code of the ZX81, which is not ASCII: the letters are 26 to 3F, the digits 1C to 25, 0 is a space and the signs are in `ZX_SIGNS`; the inverse-video
-## bit (7) is ignored, and a character with no text of its own (a graphic, a keyword) is "?".
-const ZX_SIGNS = {[0x0B]: string.fromCode(34), [0x0D]: "$", [0x0E]: ":", [0x0F]: "?", [0x10]: "(", [0x11]: ")", [0x14]: "=", [0x15]: "+", [0x16]: "-", [0x17]: "*", [0x18]: "/", [0x19]: ";", [0x1A]: ",", [0x1B]: "."}
-
-func zxChar(code)
-    var v = code & 0x7F
-    if v >= 0x26 and v <= 0x3F then
-        return string.fromCode(65 + v - 0x26)
-    elseif v >= 0x1C and v <= 0x25 then
-        return string.fromCode(48 + v - 0x1C)
-    elseif v == 0 then
-        return " "
+## The first fetch after a HALT: the next pass begins. The video chip counts the lines from the end of the vertical sync, and the three low bits of that count are the
+## line of the characters it draws, so where the first pass falls in it says which passes are not yet the first line of a character. The ROM waits 55 lines and runs the
+## NEWLINE the display file begins with, on a line 7: the picture starts at the next. A program with a display routine of its own (ZX Chess) may start on a line 0.
+func beginPass()
+    if dispLine == 0 then
+        leadPasses = -((totalCycles - syncEnd) // LINE_T) & 7
     end
-    return ZX_SIGNS[v] or "?"
+    passEnded = false
+    dispLine += 1
+    dispCol = 0
 end
-
-## ── The video ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 ## Called for every opcode fetched from the upper half of the address space. A character code (bit 6 clear) is drawn, and the processor is given a
 ## NOP; anything else (the NEWLINE that ends a row) is run for real.
 func videoFetch(a, op)
     if passEnded then
-        passEnded = false
-        dispLine += 1
-        dispCol = 0
+        beginPass()
     end
     if op == 0x76 then
         passEnded = true
-        var l = dispLine - 1
-        if l < PIC_H then
-            curEnds[l + 1] = dispCol
-            if shownEnds[l + 1] > dispCol then
-                changing[l + 1] = true
+        var ended = dispLine - leadPasses
+        if ended >= 1 and ended <= PIC_H then
+            curEnds[ended] = dispCol
+            if shownEnds[ended] > dispCol then
+                changing[ended] = true
             end
         end
-        return op
     end
     if (op & 0x40) <> 0 then
         return op
     end
-    var line = dispLine - 1
-    if line < PIC_H and dispCol < PIC_W then
+    var line = dispLine - 1 - leadPasses
+    if line >= 0 and line < PIC_H and dispCol < PIC_W then
         var byte = mem[((((regI & 0xFE) << 8) | ((op & 0x3F) << 3) | (line & 7)) & addrMask) + 1]
         if (op & 0x80) <> 0 then
             byte = byte ~ 0xFF
@@ -106,7 +99,7 @@ func videoFetch(a, op)
 end
 
 ## A run of characters of the display file, which the processor takes for NOPs while the video chip draws them: the same as `step` and `videoFetch` do for
-## each one, done for all of them at once, which is where half the instructions of a picture go. It runs only what cannot be told from the one-by-one way:
+## each one, done for all of them at once, since they are half of the instructions of a picture. It runs only what cannot be told from the one-by-one way:
 ## it stops before the line ends (the interrupt that line brings is taken by the next `step`), before the budget `limitT` is spent, before R lets the
 ## maskable interrupt in when the interrupts are allowed (the display routine keeps bit 6 of R set for a row), and at the first byte that is not a
 ## character (the NEWLINE that ends the row). Returns the T-states it ran, or 0 when the processor is not at a character of the display file.
@@ -118,65 +111,47 @@ func displayRun(limitT)
     if (mem[(a & addrMask) + 1] & 0x40) <> 0 then
         return 0
     end
-    var n = (limitT + 3) >> 2
-    var toLine = (LINE_T - lineT + 3) >> 2
-    if toLine < n then
-        n = toLine
-    end
-    var r7 = regR & 0x7F
+    var n = math.min((math.min(limitT, LINE_T - lineT) + 3) >> 2, 0x10000 - a)
     if iff1 == 1 then
         if (regR & 0x40) == 0 then
             return 0
         end
-        if 0x80 - r7 < n then
-            n = 0x80 - r7
-        end
-    end
-    if 0x10000 - a < n then
-        n = 0x10000 - a
+        n = math.min(n, 0x80 - (regR & 0x7F))
     end
     if passEnded then
-        passEnded = false
-        dispLine += 1
-        dispCol = 0
+        beginPass()
     end
-    var line = dispLine - 1
+    var line = dispLine - 1 - leadPasses
+    var glyphs = ((regI & 0xFE) << 8) | (line & 7)
+    var base = line * PIC_W + 1
+    var cols = 0                    ## the columns that are kept: none above the first line of the picture nor below the last
+    if line >= 0 and line < PIC_H then
+        cols = PIC_W
+    end
+    var changed = false
     var col = dispCol
     var k = 0
-    if line < PIC_H then
-        var glyphs = ((regI & 0xFE) << 8) | (line & 7)
-        var base = line * PIC_W + 1
-        var changed = false
-        while k < n do
-            var op = mem[((a + k) & addrMask) + 1]
-            if (op & 0x40) <> 0 then
-                break
-            end
-            if col < PIC_W then
-                var byte = mem[((glyphs | ((op & 0x3F) << 3)) & addrMask) + 1]
-                if (op & 0x80) <> 0 then
-                    byte = byte ~ 0xFF
-                end
-                var at = base + col
-                if shown[at] <> byte then
-                    changed = true
-                end
-                pix[at] = byte
-            end
-            col += 1
-            k += 1
+    while k < n do
+        var op = mem[((a + k) & addrMask) + 1]
+        if (op & 0x40) <> 0 then
+            break
         end
-        if changed then
-            changing[line + 1] = true
-        end
-    else
-        while k < n do
-            if (mem[((a + k) & addrMask) + 1] & 0x40) <> 0 then
-                break
+        if col < cols then
+            var byte = mem[((glyphs | ((op & 0x3F) << 3)) & addrMask) + 1]
+            if (op & 0x80) <> 0 then
+                byte = byte ~ 0xFF
             end
-            col += 1
-            k += 1
+            var at = base + col
+            if shown[at] <> byte then
+                changed = true
+            end
+            pix[at] = byte
         end
+        col += 1
+        k += 1
+    end
+    if changed then
+        changing[line + 1] = true
     end
     dispCol = col
     regPC = (a + k) & 0xFFFF
@@ -192,7 +167,8 @@ end
 ## `limitT` is spent, and before R lets the maskable interrupt in when the interrupts are allowed. It starts only at a steady state, the one where the
 ## last jump has brought the processor back here (MEMPTR is then the address of the loop, and a round leaves everything but R and the clock as it was).
 ## Returns the T-states run, or 0 when it is not the loop, not the steady state, or not a whole round.
-const WAIT_ROUND_T = 24                 ## BIT n,(HL) takes 12 and the JR that is taken 12
+const WAIT_ROUND_T = 24         ## BIT n,(HL) takes 12 and the JR that is taken 12
+const WAIT_ROUND_R = 3          ## and they are three fetches for R: BIT is two bytes
 func waitLoopRun(limitT)
     if regWZ <> waitLoopPc or nmiPending or haltedFlag or eiDelay <> 0 then
         return 0
@@ -200,32 +176,26 @@ func waitLoopRun(limitT)
     if (mem[(((rg[5] << 8) | rg[6]) & addrMask) + 1] & 1) <> 0 then
         return 0
     end
-    var n = (LINE_T - 1 - lineT) // WAIT_ROUND_T
-    var byBudget = (limitT - 1) // WAIT_ROUND_T
-    if byBudget < n then
-        n = byBudget
-    end
+    var n = (math.min(limitT, LINE_T - lineT) - 1) // WAIT_ROUND_T
     var r7 = regR & 0x7F
     if iff1 == 1 then
-        if (regR & 0x40) == 0 or r7 > 0x7D then
+        if (regR & 0x40) == 0 then
             return 0
         end
-        var byIrq = (0x7F - r7 - 2) // 3 + 1
-        if byIrq < n then
-            n = byIrq
-        end
+        n = math.min(n, (0x80 - r7) // WAIT_ROUND_R)
     end
     if n < 1 then
         return 0
     end
-    regR = (regR & 0x80) | ((r7 + 3 * n) & 0x7F)
+    regR = (regR & 0x80) | ((r7 + WAIT_ROUND_R * n) & 0x7F)
     return n * WAIT_ROUND_T
 end
 
 ## The picture is whole: it is shown, and the next one starts blank.
 func presentFrame()
     if dispLine > 0 then
-        for l = dispLine + 1, shownLines do
+        var lines = math.clamp(dispLine - leadPasses, 0, PIC_H)
+        for l = lines + 1, shownLines do
             dirtyLines[l] = true
         end
         for l = 1, PIC_H do
@@ -234,7 +204,7 @@ func presentFrame()
                 changing[l] = false
             end
         end
-        shownLines = math.min(dispLine, PIC_H)
+        shownLines = lines
         shownEnds = curEnds
         curEnds = [0].repeat(PIC_H)
         shown = pix
@@ -247,7 +217,7 @@ func presentFrame()
     lastPresent = totalCycles
 end
 
-## ── The ports ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## The ports
 
 ## IN: any port with bit 0 clear is the keyboard (and starts the vertical sync when the NMI generator is off, which is when the picture is whole).
 func ioInZx81(port)
@@ -256,14 +226,7 @@ func ioInZx81(port)
             vsyncOn = true
             presentFrame()
         end
-        var sel = (port >> 8) & 0xFF
-        var down = 0
-        for r = 0, 7 do
-            if (sel & (1 << r)) == 0 then
-                down = down | keyRows[r + 1]
-            end
-        end
-        return 0xE0 | (~down & 0x1F)
+        return halfRows(port)
     end
     return 0xFF
 end
@@ -276,10 +239,13 @@ func ioOutZx81(port, v)
     elseif low == 0xFE then
         nmiOn = true
     end
-    vsyncOn = false
+    if vsyncOn then
+        vsyncOn = false
+        syncEnd = totalCycles
+    end
 end
 
-## ── The machine ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## The machine
 
 ## The machine as it is at power-on, with the ROM loaded by loadRom. The RAM is cleared.
 func machineReset()
@@ -297,12 +263,16 @@ func machineReset()
     lastPresent = 0
     pix = [0].repeat(PIC_W * PIC_H)
     shown = [0].repeat(PIC_W * PIC_H)
+    shownLines = 0
+    dirtyLines = [true].repeat(PIC_H)
     frameCount = 0
     dispLine = 0
+    leadPasses = 0
+    syncEnd = 0
     dispCol = 0
     passEnded = true
     waitLoopPc = -1
-    if fastPaths and mem[0x4CF + 1] == 0xCB and mem[0x4D0 + 1] == 0x46 and mem[0x4D1 + 1] == 0x28 and mem[0x4D2 + 1] == 0xFC then
+    if fastPaths and read16(0x4CF) == 0x46CB and read16(0x4D1) == 0xFC28 then
         waitLoopPc = 0x4CF
     end
 end
@@ -322,39 +292,24 @@ func machineRun(budget)
             ## A HALT goes through 4 T-states and one refresh at a time; nothing changes until the next line (if the NMI generator is on) or
             ## until R reaches the values that ask for the interrupt (if the interrupts are allowed), so that is where the machine goes at once.
             t = limit - totalCycles
-            if nmiOn and LINE_T - lineT < t then
-                t = LINE_T - lineT
+            if nmiOn then
+                t = math.min(t, LINE_T - lineT)
             end
             if iff1 == 1 then
-                var r7 = regR & 0x7F
-                var toInt = 4
-                if r7 >= 0x40 then
-                    toInt = (0x80 - r7) * 4
-                end
-                if toInt < t then
-                    t = toInt
-                end
+                t = math.min(t, (0x80 - (regR & 0x7F)) * 4)
             end
             t = z80HaltAdvance(t)
-        else
-            var taken = nil
-            if regPC < 0x400 and trapTab[regPC + 1] and trapHook <> nil then
-                taken = trapHook(regPC)
+        elseif (regPC & 0x8000) <> 0 then
+            if fastPaths then
+                t = displayRun(limit - totalCycles)
             end
-            if taken == nil then
-                if (regPC & 0x8000) <> 0 then
-                    if fastPaths then
-                        t = displayRun(limit - totalCycles)
-                    end
-                elseif regPC == waitLoopPc then
-                    t = waitLoopRun(limit - totalCycles)
-                end
-                if t == 0 then
-                    t = step()
-                end
-            else
-                t = taken
-            end
+        elseif regPC == waitLoopPc then
+            t = waitLoopRun(limit - totalCycles)
+        elseif regPC < 0x400 and trapTab[regPC + 1] then
+            t = trapHook(regPC) or 0
+        end
+        if t == 0 then
+            t = step()
         end
         totalCycles += t
         lineT += t
@@ -371,26 +326,28 @@ func machineRun(budget)
     return totalCycles - start
 end
 
-## ── The state, for a snapshot of the machine ─────────────────────────────────────────────────────────────────────────────────────
+## The state, for a snapshot of the machine
 
 ## The machine as it is: the processor, the RAM that is plugged in, the video's counters and the two pictures (the one being drawn and the last whole one). The ROM is
 ## not part of it, and neither are the keys, which are read again.
 func machineState()
-    return {cpu: cpuState(), ramKb: ramKb, ram: blockOf(mem, ramLo + 1, ramHi - ramLo + 1), pix: pix.copy(), shown: shown.copy(), nmiOn: nmiOn, vsyncOn: vsyncOn, passEnded: passEnded, lineT: lineT,
-            total: totalCycles, lastPresent: lastPresent, frames: frameCount, dispLine: dispLine, dispCol: dispCol, shownLines: shownLines}
+    return {cpu: cpuState(), ramKb: ramKb, ram: blockOf(mem, RAM_START + 1, ramHi - RAM_START + 1), pix: pix.copy(), shown: shown.copy(), nmiOn: nmiOn, vsyncOn: vsyncOn, passEnded: passEnded, lineT: lineT,
+            total: totalCycles, lastPresent: lastPresent, frames: frameCount, dispLine: dispLine, dispCol: dispCol, shownLines: shownLines,
+            leadPasses: leadPasses, syncEnd: syncEnd}
 end
 
 ## Whether `s` is what `machineState` gives for the RAM that is plugged in now.
 func machineStateValid(s)
-    return typeof(s) == "map" and cpuStateValid(s.cpu) and s.ramKb == ramKb and isBytes(s.ram, ramHi - ramLo + 1) and isBytes(s.pix, PIC_W * PIC_H)
+    return typeof(s) == "map" and cpuStateValid(s.cpu) and s.ramKb == ramKb and isBytes(s.ram, ramHi - RAM_START + 1) and isBytes(s.pix, PIC_W * PIC_H)
         and isBytes(s.shown, PIC_W * PIC_H)
         and isShaped(s, ["nmiOn", "vsyncOn", "passEnded"], {lineT: [0, 100000], total: [0, 1 << 60], lastPresent: [0, 1 << 60], frames: [0, 1 << 40], dispLine: [0, 100000],
             dispCol: [0, 100000], shownLines: [0, PIC_H]}, {})
+        and (s.leadPasses == nil or isWhole(s.leadPasses, 0, 7)) and (s.syncEnd == nil or isWhole(s.syncEnd, 0, 1 << 60))
 end
 
 ## Puts the machine back as `machineState` gave it (valid: `machineStateValid`), with the ROM it has. What the picture last showed is drawn again.
 func machineRestore(s)
-    mem.overwrite(ramLo + 1, s.ram)
+    mem.overwrite(RAM_START + 1, s.ram)
     cpuRestore(s.cpu)
     pix.overwrite(1, s.pix)
     shown.overwrite(1, s.shown)
@@ -404,11 +361,15 @@ func machineRestore(s)
     dispLine = s.dispLine
     dispCol = s.dispCol
     shownLines = s.shownLines
-    for l = 1, PIC_H do
-        dirtyLines[l] = true
-        changing[l] = true
-        curEnds[l] = 0
-        shownEnds[l] = 0
+    ## A snapshot kept before these were known: the picture in progress is put right by the next one.
+    leadPasses = s.leadPasses or 0
+    syncEnd = s.total
+    if s.syncEnd <> nil then
+        syncEnd = s.syncEnd
     end
+    dirtyLines = [true].repeat(PIC_H)
+    changing = [true].repeat(PIC_H)
+    curEnds = [0].repeat(PIC_H)
+    shownEnds = [0].repeat(PIC_H)
     clearKeys()
 end

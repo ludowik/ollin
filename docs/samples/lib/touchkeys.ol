@@ -65,6 +65,11 @@ func fitClearOfHide(picW, picH, room, inset = 0)
     return fitLargest(picW, picH, [rectOf(side, inset, W - 2 * side, tall), rectOf(inset, inset + top, W - 2 * inset, tall - top)])
 end
 
+## The height left for the picture above the keys of the screen, which take `taken` while they are out.
+func roomAbove(taken)
+    return visibleH() - (keysOut() and taken or 0)
+end
+
 ## The start of a press on the screen of a machine that has a keyboard: what `find(x, y)` says is under it, nil when the press is already dealt with. The menu and the button that
 ## puts the keys away come first, and anywhere that is not a key raises the system keyboard.
 func keyPressed(x, y, find)
@@ -151,6 +156,29 @@ func keyAt(keys, buttons, x, y)
     return nil
 end
 
+## A press on the screen of a machine with this keyboard: a key is held while the finger is down, with the shifts touched before it, the keys of `shifts` latch and the
+## buttons act (KBD raises the system keyboard, and so does a press that is on no key). The program imports emushell.ol and keymatrix.ol, and gives `fingerUp` for the release.
+func pressKeyboard(id, x, y, keys, buttons, shifts)
+    var hit = keyPressed(x, y, func(px, py) return keyAt(keys, buttons, px, py) end)
+    if hit == nil then
+        return
+    end
+    var name = hit[2][2]
+    if hit[1] == "button" then
+        if hit[2][1] == "KBD" then
+            keyboard.show()
+        elseif not shellButton(hit[2][1]) then
+            fingerDown(id, name)
+        end
+    elseif shifts.has(name) then
+        if firstThisFrame(name) then
+            latchShift(name)
+        end
+    else
+        fingerDown(id, name, true)
+    end
+end
+
 func drawTouchKey(x, y, w, h, text, legend, keyword, lit, legendColour)
     gfx.strokeSize(1)
     gfx.fill(lit and Color(0.35) or Color(0.1))
@@ -168,14 +196,14 @@ func drawTouchKey(x, y, w, h, text, legend, keyword, lit, legendColour)
     end
 end
 
-## Draws the keys and the buttons; `isLit(key)` says whether a key is latched.
-func drawKeyboard(keys, buttons, isLit, legendColour)
+## Draws the keys and the buttons, a latched shift lit.
+func drawKeyboard(keys, buttons, legendColour)
     var g = keyGrid()
     for row = 1, 4 do
         for n = 1, 10 do
             var k = keys[row][n]
             var x, y, w, h = keyRect(g, buttons, row, n)
-            drawTouchKey(x, y, w, h, k[1], k[3], k[4], isLit(k), legendColour)
+            drawTouchKey(x, y, w, h, k[1], k[3], k[4], shiftLatched(k[2]), legendColour)
         end
     end
     for n = 1, #buttons do

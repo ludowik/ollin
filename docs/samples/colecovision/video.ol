@@ -33,12 +33,7 @@ func paintRows(x, y, bits, ink, paper, width, height)
     gfx.rect(x, y, width, height)
     if bits <> 0 then
         gfx.fill(shade(ink))
-        var runs = width == 8 and RUNS8[bits + 1] or RUNS6[(bits >> 2) + 1]
-        var i = 1
-        while i <= #runs do
-            gfx.rect(x + runs[i], y, runs[i + 1], height)
-            i += 2
-        end
+        drawRuns(width == 8 and RUNS8[bits + 1] or RUNS6[(bits >> 2) + 1], x, y, height)
     end
 end
 

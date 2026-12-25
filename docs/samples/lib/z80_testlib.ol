@@ -26,8 +26,3 @@ end
 func read16(a)
     return mem[(a & 0xFFFF) + 1] | (mem[((a + 1) & 0xFFFF) + 1] << 8)
 end
-
-func write16(a, v)
-    write8(a, v & 0xFF)
-    write8((a + 1) & 0xFFFF, v >> 8)
-end

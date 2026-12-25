@@ -7,7 +7,8 @@ A Sinclair ZX Spectrum 48K written entirely in Ollin, running the machine's own 
 - `machine.ol`: the machine as a whole: the frame of 69,888 T-states with its interrupt, the keyboard and the other ports, the border, the flash, and `machineRun`.
 - `beeper.ol`: the loudspeaker: the changes of bit 4 of port FE, turned into the samples of a stream.
 - `video.ol`: the picture as data (where the lines of a cell are, the colours, the runs of pixels of a byte) and the text on the screen, read back through the ROM's character set, for the tests.
-- `keys.ol`: the host's keyboard onto the matrix (`../lib/keymatrix.ol`, shared with the Oric and the ZX81), and a line of BASIC typed as the keys that make it.
+- `keys.ol`: the host's keyboard onto the matrix (`../lib/keymatrix.ol`, shared with the Oric and the ZX81), with what is the Spectrum's own: its signs, its keywords, the keys a game holds. The matrix the two
+  Sinclairs share, and a line of BASIC typed as the keys that make it, are in `../lib/sinclairkeys.ol`.
 - `tape.ol`: the .TAP cassette, read and written by the machine in place of the ROM's two routines.
 - `snapshot.ol`: the .SNA snapshots of a 48K machine, loaded and made.
 - `session.ol`: power-on and what goes on from image to image, without a screen: the tests run it as it is.

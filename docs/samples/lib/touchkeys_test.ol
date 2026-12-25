@@ -1,6 +1,7 @@
 ## Where the touch keys go, and the button that puts them away in landscape (docs/samples/lib/touchkeys.ol).
 
 import "touchkeys.ol"
+import "keymatrix.ol"
 
 W = 800
 H = 400
@@ -61,6 +62,53 @@ assert(hit[1] == "button" and hit[2][2] == "escape", "the middle of the second b
 assert(kw > W / 3, "a button is wider than a key")
 assert(keyAt(TEST_KEYS, TEST_BUTTONS, 5, 5) == nil, "a point above the keys is on none")
 assert(keyboardHeight() == 5 * keyH() + 6, "five rows and a margin")
+
+## A press on that keyboard: what is under the finger decides who gets it. The shell's part is a record of what it was given.
+global shellPressed = []
+global keyboardShown = 0
+func menuTap(x, y)
+    return false
+end
+func shellButton(name)
+    if name == "MENU" then
+        shellPressed.push(name)
+        return true
+    end
+    return false
+end
+keyboard = {show: func() keyboardShown += 1 end}
+keyTable = {"e": [2, 2], "shift": [0, 0], "escape": [7, 0]}
+const PRESS_BUTTONS = [["KBD", "", ""], ["BREAK", "escape", ""], ["MENU", "", ""]]
+func pressOn(id, row, n)
+    var x, y, w, h = keyRect(keyGrid(), PRESS_BUTTONS, row, n)
+    pressKeyboard(id, x + w / 2, y + h / 2, SHIFT_KEYS, PRESS_BUTTONS, ["shift"])
+end
+global SHIFT_KEYS = TEST_KEYS.copy()
+SHIFT_KEYS[4] = TEST_KEYS[4].copy()
+SHIFT_KEYS[4][1] = ["SHIFT", "shift", "", ""]
+elapsedTime += 1
+pressOn(1, 4, 1)
+pressOn("mouse", 4, 1)
+assert(latchedShifts.has("shift") and not keyDown("shift"), "a shift latches, once for a touch that also comes as the mouse")
+pressOn(1, 5, 2)
+assert(keyDown("escape") and latchedShifts.has("shift"), "a button holds its key and leaves the shift")
+fingerUp(1)
+pressOn(1, 2, 3)
+assert(keyDown("e") and keyDown("shift"), "a key goes down with it")
+fingerUp(1)
+assert(not keyDown("e") and not keyDown("shift"), "and both go up with the finger")
+pressOn(1, 5, 3)
+assert(shellPressed.join(",") == "MENU" and fingerKeys[1] == nil, "a button of the shell holds nothing")
+pressOn(1, 5, 1)
+assert(keyboardShown == 1, "KBD raises the system keyboard")
+pressKeyboard(1, 5, 5, SHIFT_KEYS, PRESS_BUTTONS, ["shift"])
+assert(keyboardShown == 2 and fingerKeys[1] == nil, "and so does a press beside the keys")
+keyboard = nil
+
+assert(roomAbove(100) == visibleH() - 100, "the picture stands above the keys")
+touchSeen = false
+assert(roomAbove(100) == visibleH(), "and takes their place when they are not out")
+touchSeen = true
 
 ## The picture beside the button that puts the keys away: with its border it is clear of it, whatever the shape of the area.
 W = 700

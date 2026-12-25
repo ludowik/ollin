@@ -11,17 +11,8 @@ const ROM_FILE = "roms/spectrum.rom"
 const MAX_CYCLES_PER_FRAME = 140000     ## what one frame of the host may run: a slower machine plays in slow motion
 const BOOT_CYCLES = 500000              ## while the machine boots, which takes 3 million T-states, it runs faster than it would
 
-global romBytes = nil
 global audioOut = nil
 global vidImage = nil
-global capsLatched = false          ## CAPS SHIFT of the touch keyboard was touched: the next key goes with it
-global symLatched = false           ## and SYMBOL SHIFT
-global holding = {}                 ## finger -> [key name, whether CAPS SHIFT goes with it, whether SYMBOL SHIFT does]
-
-func keepRom(bytes)
-    romBytes = bytes
-    loadRom(bytes)
-end
 
 ## Starts the entry `i` of the menu from power-on: a .sna file is a snapshot, any other a tape.
 func startProgram(i)
@@ -37,8 +28,6 @@ func startProgram(i)
         powerOn(romBytes, tape, snapshot)
         plainArrows = file_name <> ""
         quickOpen(file_name == "" and "basic" or file_name)
-        capsLatched = false
-        symLatched = false
     end)
 end
 
@@ -46,7 +35,7 @@ func setup()
     setupCanvas("Ollin Spectrum")
     loadBackdrop("menu.jpg")
     gfx.antialias(false)
-    requireFile(ROM_FILE, keepRom)
+    requireRom(ROM_FILE, loadRom)
     onActivate = startProgram
     snapshotSave = quickSave
     snapshotLoad = quickLoad
@@ -116,12 +105,7 @@ func renderPicture()
             for line = 0, 7 do
                 var v = mem[cellAddr(cell, line) + 1]
                 if v <> 0 then
-                    var runs = RUNS[v + 1]
-                    var i = 1
-                    while i <= #runs do
-                        gfx.rect(x + runs[i], y + line, runs[i + 1], 1)
-                        i += 2
-                    end
+                    drawRuns(RUNS[v + 1], x, y + line)
                 end
             end
         end
@@ -145,10 +129,6 @@ const KEYS = [
 ## The buttons of the last row: [what is written on it, the key it holds, a small word over it]. F8 and F9 are the keys of the host that keep and bring back a snapshot.
 const BUTTONS = [["KBD", "", ""], ["BREAK", "escape", ""], ["MENU", "", ""], ["F8", "", "snapshot"], ["F9", "", "go back"]]
 
-func keyLit(k)
-    return (k[2] == "shift" and capsLatched) or (k[2] == "symbol" and symLatched)
-end
-
 ## ── The layout ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 ## The picture's place: as large as the area above the keys allows, with room around it for the border, the pixels all the same size, in the middle.
@@ -158,11 +138,7 @@ end
 
 ## The height the picture may use: the area, less the keys of the screen when they are out.
 func roomHeight()
-    var room = visibleH()
-    if keysOut() then
-        room -= keyboardHeight()
-    end
-    return room
+    return roomAbove(keyboardHeight())
 end
 
 ## The border colour is the machine's: it fills a band round the picture, as wide as the room the picture was left (`pictureRect`), and not the whole screen.
@@ -185,7 +161,7 @@ func draw()
     drawOverPicture(y)
     drawHideKeys()
     if keysOut() then
-        drawKeyboard(KEYS, BUTTONS, keyLit, Color(1, 0.5, 0.4))
+        drawKeyboard(KEYS, BUTTONS, Color(1, 0.5, 0.4))
     else
         drawHelp("type on the keyboard (P is PRINT); tab is the program menu")
     end
@@ -193,55 +169,8 @@ end
 
 ## ── The inputs ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-## A press on the machine's screen: a key holds its key while it is down (with the shifts that were touched first), the shifts latch, the buttons act; anything else
-## raises the system keyboard.
 func press(id, x, y)
-    var hit = keyPressed(x, y, func(px, py) return keyAt(KEYS, BUTTONS, px, py) end)
-    if hit == nil then
-        return
-    end
-    var k = hit[2]
-    if hit[1] == "button" then
-        if k[1] == "KBD" then
-            keyboard.show()
-        elseif not shellButton(k[1]) then
-            holding[id] = [k[2], false, false]
-            pressKey(k[2], true)
-        end
-    elseif k[2] == "shift" then
-        if firstThisFrame("caps") then
-            capsLatched = not capsLatched
-        end
-    elseif k[2] == "symbol" then
-        if firstThisFrame("symbol") then
-            symLatched = not symLatched
-        end
-    else
-        holding[id] = [k[2], capsLatched, symLatched]
-        pressKey(k[2], true)
-        if capsLatched then
-            pressKey("shift", true)
-            capsLatched = false
-        end
-        if symLatched then
-            pressKey("symbol", true)
-            symLatched = false
-        end
-    end
-end
-
-func release(id)
-    var held = holding[id]
-    if held <> nil then
-        pressKey(held[1], false)
-        if held[2] then
-            pressKey("shift", false)
-        end
-        if held[3] then
-            pressKey("symbol", false)
-        end
-        holding[id] = nil
-    end
+    pressKeyboard(id, x, y, KEYS, BUTTONS, ["shift", "symbol"])
 end
 
 func keyboard.pressed(key)
@@ -258,4 +187,4 @@ func keyboard.typed(text)
 end
 
 ## The mouse and the fingers (lib/emushell.ol): installed once the functions above exist.
-followScreenPointers(press, release, nil)
+followScreenPointers(press, fingerUp, nil)

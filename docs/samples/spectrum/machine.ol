@@ -12,7 +12,7 @@
 ## Not modelled: the contention (the video chip slowing the processor down for the memory it shares, 4000-7FFF), the floating bus, the border of a picture changed
 ## during the frame, the tape pulses (the tape is read by the machine, tape.ol) and the 128 KB machine.
 
-import "../lib/keymatrix.ol"
+import "../lib/sinclairkeys.ol"
 import "bus.ol"
 import "../lib/z80.ol"
 import "beeper.ol"
@@ -35,14 +35,7 @@ global trapHook = nil           ## function(address) -> T-states, or nil when it
 
 func ioInSpectrum(port)
     if (port & 1) == 0 then
-        var sel = (port >> 8) & 0xFF
-        var down = 0
-        for r = 0, 7 do
-            if (sel & (1 << r)) == 0 then
-                down = down | keyRows[r + 1]
-            end
-        end
-        return 0xE0 | (~down & 0x1F)
+        return halfRows(port)
     end
     return 0xFF
 end

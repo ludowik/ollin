@@ -7,8 +7,8 @@
 ## opcodes, "(HL)", would be: that code never indexes the array), so an opcode is decoded to a register by `rg[code + 1]`. IX and IY are `xy[1]`
 ## and `xy[2]`, which a DD or an FD prefix selects by `cpuPfx`. The flags are the byte F, built from the tables SZ53 and SZ53P.
 ##
-## The bus is the machine's, and its file comes first: the core uses `mem` (the 64 KB, from which an opcode is fetched at `a & addrMask`), `read8`, `write8`, `read16`,
-## `write16` and the two port functions `ioIn` and `ioOut` (each a variable that holds a function, or nil).
+## The bus is the machine's, and its file comes first: the core uses `mem` (the 64 KB, from which an opcode is fetched at `a & addrMask`), `read8`, `write8`, `read16`
+## and the two port functions `ioIn` and `ioOut` (each a variable that holds a function, or nil).
 ##
 ## What is not modelled: the contention of the memory (the ZX81 has none), the exact moment inside an instruction at which a read or a write
 ## happens (the machine sees the whole instruction at once), and the interrupt mode 0 with anything but RST 38 on the bus.
@@ -217,6 +217,11 @@ func setRP2(p, v)
 end
 
 ## ── Memory and the instruction stream ─────────────────────────────────────────────────────────────────────────────────────────
+
+func write16(a, v)
+    write8(a, v & 0xFF)
+    write8((a + 1) & 0xFFFF, v >> 8)
+end
 
 func push16(v)
     regSP = (regSP - 1) & 0xFFFF

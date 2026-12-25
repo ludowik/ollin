@@ -1,6 +1,7 @@
 ## The bus of the Spectrum (docs/samples/spectrum/bus.ol): what is ROM and what is RAM, the word accesses, and which cell of the picture a write to the screen marks.
 
 import "bus.ol"
+import "../lib/z80.ol"
 import "video.ol"
 import "../lib/emu_testlib.ol"
 

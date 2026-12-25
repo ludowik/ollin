@@ -1,6 +1,6 @@
 ## What the keyboards of the emulators (Spectrum, Oric, ZX81) have in common: a matrix of 8 rows by 8 columns, the key at row r and column c being bit c of
 ## keyRows[r + 1]; the keys held by several sources at once (the host's key, a typed character, a button of a touch screen), each press matched by
-## its own release; the characters waiting to be typed, each pressed for a few frames; and the host's keys followed by name. What each machine adds
+## its own release; the characters waiting to be typed, each pressed for a few frames; the fingers of a touch screen; and the host's keys followed by name. What each machine adds
 ## is its table of keys (`keyTable`: name -> [row, column]), the way a character is made of keys, and what the matrix is read for.
 
 ## The two characters a string literal cannot hold on its own: a double quote ends it, and a newline is written by its code.
@@ -131,7 +131,57 @@ func keyOfChar(ch, shifted)
     return nil
 end
 
+## The fingers on the keys of a touch screen: each holds a key until it goes up. A shift is not held, it latches: touched, it goes with the next key.
+global fingerKeys = {}              ## finger -> the names of the keys it holds
+global latchedShifts = []
+
+## A shift is touched: it latches, or lets go if it was.
+func latchShift(name)
+    if latchedShifts.remove(name) == nil then
+        latchedShifts.push(name)
+    end
+end
+
+func shiftLatched(name)
+    return latchedShifts.has(name)
+end
+
+## A finger is on the key `name`; with `shifted`, the latched shifts go down with it and are used up.
+func fingerDown(id, name, shifted = false)
+    var names = [name]
+    if shifted then
+        names = names.concat(latchedShifts)
+        latchedShifts = []
+    end
+    fingerKeys[id] = names
+    for key in names do
+        pressKey(key, true)
+    end
+end
+
+func fingerUp(id)
+    var names = fingerKeys[id]
+    if names <> nil then
+        fingerKeys[id] = nil
+        for key in names do
+            pressKey(key, false)
+        end
+    end
+end
+
+## Whether a finger holds the key `name`.
+func fingerOn(name)
+    for names in fingerKeys.values() do
+        if names.has(name) then
+            return true
+        end
+    end
+    return false
+end
+
 func keysResetState()
+    fingerKeys = {}
+    latchedShifts = []
     typedQueue = []
     pulse = nil
     pulseFrames = 0

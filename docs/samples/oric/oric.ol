@@ -13,15 +13,8 @@ const MAX_CYCLES_PER_FRAME = 100000 ## what one frame of the host may run: a slo
 
 const COLORS = [Color(0, 0, 0), Color(1, 0, 0), Color(0, 1, 0), Color(1, 1, 0), Color(0, 0, 1), Color(1, 0, 1), Color(0, 1, 1), Color(1, 1, 1)]
 
-global romBytes = nil
 global audioOut = nil
 global vidImage = nil
-global holding = {}                 ## finger -> the button it holds
-
-func keepRom(bytes)
-    romBytes = bytes
-    loadRom(bytes)
-end
 
 ## Starts the entry `i` of the menu from power-on.
 func startProgram(i)
@@ -51,7 +44,7 @@ func setup()
     setupCanvas("Ollin Oric")
     loadBackdrop("menu.jpg")
     gfx.antialias(false)
-    requireFile(ROM_FILE, keepRom)
+    requireRom(ROM_FILE, loadRom)
     onActivate = startProgram
     snapshotSave = quickSave
     snapshotLoad = quickLoad
@@ -108,22 +101,17 @@ func buttonAt(x, y)
 end
 
 func drawStrip()
-    var held = holding.values()
     for row = 1, 2 do
         for n, r in stripRow(row) do
             var key = ROWS[row][n]
-            drawTouchKey(r.x, r.y, r.w, r.h, key[1], "", "", key[2] <> "" and held.has(key[2]), nil)
+            drawTouchKey(r.x, r.y, r.w, r.h, key[1], "", "", fingerOn(key[2]), nil)
         end
     end
 end
 
 ## The picture's place: as large as the area above the controls allows, the pixels all the same size, in the middle.
 func pictureRect()
-    var room = visibleH()
-    if keysOut() then
-        room -= 2 * stripHeight() + 10
-    end
-    return fitClearOfHide(SCREEN_W, SCREEN_H, room)
+    return fitClearOfHide(SCREEN_W, SCREEN_H, roomAbove(2 * stripHeight() + 10))
 end
 
 func draw()
@@ -163,16 +151,7 @@ func press(id, x, y)
             toggleCaps()
         end
     elseif not shellButton(b[1]) then
-        holding[id] = b[2]
-        pressKey(b[2], true)
-    end
-end
-
-func release(id)
-    var name = holding[id]
-    if name <> nil then
-        pressKey(name, false)
-        holding[id] = nil
+        fingerDown(id, b[2])
     end
 end
 
@@ -197,4 +176,4 @@ func keyboard.typed(text)
 end
 
 ## The mouse and the fingers (lib/emushell.ol): installed once the functions above exist.
-followScreenPointers(press, release, nil)
+followScreenPointers(press, fingerUp, nil)

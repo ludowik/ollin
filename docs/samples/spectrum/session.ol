@@ -8,8 +8,6 @@ import "tape.ol"
 import "snapshot.ol"
 import "../lib/quicksave.ol"
 
-const LOAD_TEXT = "LOAD " + QUOTE + QUOTE      ## the command that loads the tape in the drive, whatever its name
-
 global booting = false
 global autoText = nil           ## what is typed once the machine is at its prompt
 
@@ -43,8 +41,7 @@ func runSession(budget)
     if booting and atPrompt() then
         booting = false
         if autoText <> nil then
-            typeLine(autoText)
-            typeText(NEWLINE)
+            enterLine(autoText)
             autoText = nil
         end
     end

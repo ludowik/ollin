@@ -58,6 +58,16 @@ func requireFile(name, loader)
     missing = problem
 end
 
+global romBytes = nil           ## the ROM of the machine, which it is given again at each power-on
+
+## The same for that ROM, kept in `romBytes` once `loader` has taken it.
+func requireRom(name, loader)
+    requireFile(name, func(bytes)
+        loader(bytes)
+        romBytes = bytes
+    end)
+end
+
 ## ── The state ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 ## Back to the menu, whatever the machine was doing: an error does not keep the player from choosing again.
@@ -115,6 +125,7 @@ end
 ## when it was last played (none, or one that would undo what the game saved after it, and it begins at power-on).
 func startEntry(i)
     onActivate(i)
+    changedAt = elapsedTime         ## for a line that is a setting, which starts nothing: one tap must not change it twice
     if not playing() or snapshotLoad == nil then
         return
     end

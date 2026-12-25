@@ -10,13 +10,13 @@ import "../lib/emu_testlib.ol"
 func queued()
     var parts = []
     for p in typedQueue do
-        parts.push("{p[1]},{p[2]}" + (p[3] and "+" or ""))
+        parts.push("{p[1]},{p[2]}" + (p[4] and "+" or ""))
     end
     typedQueue = []
     return parts.join(" ")
 end
 
-## ── What a character is made of ──────────────────────────────────────────────────────────────────────────────────────────────
+## What a character is made of
 
 keysReset()
 typeText("a1 ")
@@ -30,7 +30,7 @@ check("and so are the operators (L, K, J, B, V, N, M, the full stop and SPACE)",
 typeText("a" + NEWLINE + "~{}")
 check("ENTER is a key, and what the ZX81 cannot make is dropped", queued(), "1,0 6,0")
 
-## ── A line of BASIC ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+## A line of BASIC
 
 typeLine("10 PRINT " + QUOTE + "HI " + "A" + QUOTE)
 check("the digits of the line number, PRINT as its one key, the string key by key (the space inside it too)", queued(), "3,0 4,0 5,0 5,0+ 6,4 5,2 7,0 1,0 5,0+")
@@ -40,6 +40,9 @@ typeLine("20 GOTO 10")
 check("the spaces outside a string are left out", queued(), "3,1 4,0 1,4 3,0 4,0")
 typeLine("30 IF A=1 THEN PRINT A")
 check("THEN is SHIFT and 3, and a keyword after it is a key again", queued(), "3,2 4,0 5,3 1,0 6,1+ 3,0 3,2+ 5,0 1,0")
+
+typeLine("40 IF A THEN GOTO10")
+check("a digit right after a word ends it", queued(), "3,3 4,0 5,3 1,0 3,2+ 1,4 3,0 4,0")
 
 ## What the host's keyboard types: the same keys, with a word held back until it is whole.
 keysReset()
@@ -62,8 +65,17 @@ hostType("10 if a then print ")
 check("a line with a number, an IF, a THEN and a PRINT", queued(), "3,0 4,0 5,3 1,0 3,2+ 5,0")
 keysReset()
 check("a reset forgets a half-typed word", hostWord, "")
+enterLine("RUN")
+hostType("list ")
+check("a line entered for the program leaves the next one to begin with a keyword", queued(), "2,3 6,0 6,2")
+keysReset()
+typeLine("20 FOR I=1 TO 9 STEP 2")
+check("TO and STEP are one key each", queued().split(" ").filter(func(k) return k == "3,3+" or k == "2,2+" end).join(" "), "3,3+ 2,2+")
+keysReset()
+typeLine("IF A<>B**2")
+check("so are the signs of two characters", queued(), "5,3 1,0 2,4+ 7,4 6,4+ 3,1")
 
-## ── The keys that need SHIFT, and the host's ─────────────────────────────────────────────────────────────────────────────────
+## The keys that need SHIFT, and the host's
 
 keysReset()
 pressKey("left", true)

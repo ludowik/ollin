@@ -59,7 +59,7 @@ events to them by hand.
 
 What the programs of the emulators (Spectrum, Oric, ZX81, Vectrex, ColecoVision, Game Boy) share in the file that shows them: the menu and its choice, the screen of an error, the way back to the
 menu, the keys and the taps that act on them (`menuKey`, `menuTap`), the mouse and the fingers (`followScreenPointers`, called once at the end of the program: the menu takes its share of each gesture, and a touch sets `touchSeen`, which lives in `touchscreen.ol`), the keys the host held as the machine began (`holdOffKeys`, `hostKeyHeld`), a message over the picture, the keys F8 and F9 of the snapshots (`snapshotKey`), and one image of the machine
-under the speed meter (`runMachine`), a file the machine cannot do without (`requireFile`: no program starts while one is missing), and the photograph of the console behind the menu (`loadBackdrop("menu.jpg")` in `setup()`: the file lies beside the program, and its name is written in the program so that the web app fetches it). The program keeps its picture, its own keys and what starting a line does.
+under the speed meter (`runMachine`), a file the machine cannot do without (`requireFile`: no program starts while one is missing; `requireRom` also keeps it in `romBytes`), and the photograph of the console behind the menu (`loadBackdrop("menu.jpg")` in `setup()`: the file lies beside the program, and its name is written in the program so that the web app fetches it). The program keeps its picture, its own keys and what starting a line does.
 
 ### Wiring it
 

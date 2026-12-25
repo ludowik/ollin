@@ -37,8 +37,7 @@ end
 
 ## Types a line and lets the machine run it.
 func enter(text, images)
-    typeLine(text)
-    typeText(NEWLINE)
+    enterLine(text)
     var guard = 0
     while keysBusy() and guard < 2000 do
         runSession(70000)
