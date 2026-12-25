@@ -17,6 +17,7 @@ CONDITION = {"nz": 0, "z": 1, "nc": 2, "c": 3}
 ALU = {"add": 0, "adc": 1, "sub": 2, "sbc": 3, "and": 4, "xor": 5, "or": 6, "cp": 7}
 SHIFT = {"rlc": 0, "rrc": 1, "rl": 2, "rr": 3, "sla": 4, "sra": 5, "srl": 7}
 BIT = {"bit": 1, "res": 2, "set": 3}
+OPERANDS = dict({op: 1 for op in ("inc", "dec", "push", "pop", "ret", "djnz")}, **{op: 1 for op in SHIFT}, swap=1)     # two for the others, at most
 JUMP = {"jp": (0xC3, 0xC2), "call": (0xCD, 0xC4)}
 
 
@@ -32,11 +33,17 @@ class Z80Family(Assembler):
         self.at_hl = self.brackets[0] + "hl" + self.brackets[1]
         self.reg = {"b": 0, "c": 1, "d": 2, "e": 3, "h": 4, "l": 5, self.at_hl: 6, "a": 7}
 
+    def plain(self, text):
+        """The value of an operand that is a number: one in brackets would be the memory there, which the instruction does not take."""
+        if self.in_memory(text) is not None:
+            raise Refused("no memory here: " + text)
+        return self.value(text)
+
     def byte(self, text):
-        return self.number(self.value(text), 1)
+        return self.number(self.plain(text), 1)
 
     def word(self, text):
-        return self.number(self.value(text), 2)[::-1]
+        return self.number(self.plain(text), 2)[::-1]
 
     def in_memory(self, text):
         """What is between the brackets, None when there are none. An address is taken in the Z80's too, for a source the two processors share."""
@@ -72,6 +79,8 @@ class Z80Family(Assembler):
         if op == "dw":
             return b"".join(self.word(v) for v in operand.split(","))
         args = [a.strip() for a in operand.split(",")] if operand else []
+        if len(args) > OPERANDS.get(op, 2):
+            raise Refused("too many operands: %s %s" % (op, operand))
         code = self.own(op, args)
         if code is not None:
             return code
@@ -82,6 +91,8 @@ class Z80Family(Assembler):
         if op == "add" and args[0] == "hl":
             return bytes([0x09 | PAIR[args[1]] << 4])
         if op in ALU:
+            if len(args) == 2 and args[0] != "a":
+                raise Refused("not a sum the processor makes: %s %s" % (op, operand))
             source = args[-1]
             if source in self.reg:
                 return bytes([0x80 | ALU[op] << 3 | self.reg[source]])

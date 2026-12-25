@@ -29,8 +29,10 @@ func bandColours()
 end
 
 powerOn(file.read("roms/bios.rom"), file.read(menuEntries()[1][2]))
+vdpRam.overwrite(1, [0x55].repeat(#vdpRam))    ## a console's RAM holds anything when it is switched on
 check("the BIOS starts the cartridge", runUntil(func() return not booting() end, 100), true)
 check("the name is drawn to its last block", runUntil(func() return dotAt(29 * 8, 40) == 1 end, 60), true)
+check("there are no sprites: the first ends their list", vdpRam[0x1B00 + 1], 0xD0)
 check("a letter to a colour", [16, 56, 104, 152, 200].map(func(x) return colourAt(x, 40) end).join(","), FIVE.join(","))
 check("a gap between two letters is dark", dotAt(48, 40), 0)
 

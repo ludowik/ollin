@@ -22,9 +22,9 @@ LINES = [
     (Asm6809, {"lda <$04": "9604", "leax -1,x": "3088ff", "lbne $4": "10260000"},
      ["frob", "lda nowhere", "lda #300", "bra $400", "lda [1,x]", "ldb 200,x", "leax #1", "lda 1,+x"]),
     (AsmZ80, {"ld a,(hl)": "7e", "ld ($7000),a": "320070", "out ($BE),a": "d3be", "in a,($BF)": "dbbf", "djnz 2": "1000", "dw $1234": "3412"},
-     ["ld a,[hl]", "ldh ($40),a", "swap a", "ld hl,($7000)", "jr $400"]),
+     ["ld a,[hl]", "ldh ($40),a", "swap a", "ld hl,($7000)", "jr $400", "add b,c", "add de,5", "cp (5)", "inc a,b", "ret nz,z", "in a,(5),c", 'fcc "A;B"', 'fcc "A']),
     (AsmSm83, {"ld a,[hl+]": "2a", "ld [$C000],a": "ea00c0", "bit 7,h": "cb7c", "jr nz,2": "2000", "sub c": "91", "ldh [$40],a": "e040"},
-     ["frob", "ld a,nowhere", "ld b,300", "jr $400", "ld [hl],[hl]", "ld b,[$C000]", "bit 8,a", "push sp", 'row "#"', "ld a", "djnz 2"]),
+     ["frob", "ld a,nowhere", "ld b,300", "jr $400", "ld [hl],[hl]", "ld b,[$C000]", "bit 8,a", "push sp", 'row "#"', 'row "########"', "ld a", "djnz 2"]),
 ]
 fails = 0
 sources = 0

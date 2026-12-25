@@ -86,13 +86,13 @@ func typeText(text)
     end
 end
 
-## The word of `words` (entries of [word, key...]) that `text` has at `at`, and stands alone there: not followed by a letter.
+## The word of `words` (entries of [word, key...]) that `text` has at `at`, and stands alone there: not followed by a letter, unless its own end tells (CHR$).
 func wordAt(text, at, words)
     for entry in words do
         var n = entry[1].len()
         if text.substr(at, n) == entry[1] then
             var after = text.substr(at + n, 1).lower()
-            if after == "" or not (after >= "a" and after <= "z") then
+            if after == "" or entry[1].endsWith("$") or not (after >= "a" and after <= "z") then
                 return entry
             end
         end

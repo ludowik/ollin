@@ -46,6 +46,8 @@ check("a digit right after a word ends it", queued(), "3,3 4,0 5,3 1,0 3,2+ 1,4 
 
 typeLine("60 LET B=COS PI")
 check("a function is SHIFT and ENTER, then its key", queued(), "4,4 4,0 6,1 7,4 6,1+ 6,0+ 2,1 6,0+ 7,2")
+typeLine("60 PRINT CHR$X")
+check("nothing has to come between a dollar and a letter", queued(), "4,4 4,0 5,0 6,0+ 5,3 0,2")
 beginLine()
 hostType("50 let a$=chr$ x")
 flushHostWord()

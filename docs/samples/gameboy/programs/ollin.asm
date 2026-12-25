@@ -44,6 +44,7 @@ start:  di
         call images             ; the screen can only be put out between two images
         xor a
         ldh [lcd_control],a
+        ld [turn],a             ; the RAM holds anything at power-on
         ld hl,$9FFF
 clear:  ld [hl-],a
         bit 7,h

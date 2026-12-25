@@ -59,6 +59,8 @@ cells:  out (vdp),a
         inc a
         jr nz,cells
         djnz cells
+        ld a,$D0                ; the first height of the sprites, which follow the names: there are none
+        out (vdp),a
         ld a,$C0                ; the display on
         out (vdp_control),a
         ld a,$81

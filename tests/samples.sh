@@ -8,8 +8,8 @@
 # Usage: bash tests/samples.sh                       all of them
 #        bash tests/samples.sh docs/samples/sudoku docs/samples/foo_test.ol      a directory, or test files
 #        bash tests/samples.sh --affected PATH...    the tests a change to these files can break: all of them
-#            when the engine, the build, this runner or docs/samples/lib/ changed; those of the directory for a
-#            sample in a folder; <name>_test.ol for a flat sample <name>.ol; none otherwise (the pre-commit hook)
+#            when the engine, the build, this runner or docs/samples/lib/ changed; those of its folder for a
+#            sample that has one, wherever the file is in it; <name>_test.ol for a flat sample <name>.ol; none otherwise (the pre-commit hook)
 # (the ./build/ollin binary must be compiled)
 set -u
 here=$(dirname "$0")
@@ -25,7 +25,9 @@ if [ "${1:-}" = "--affected" ]; then
     for f in "$@"; do
         case "$f" in
             docs/samples/lib/*|src/*|libs/*|CMakeLists.txt|tests/samples.sh|tests/lib.sh) all=1 ;;
-            docs/samples/*/*) scope="$scope ${f%/*}" ;;
+            docs/samples/*/*)
+                inside=${f#docs/samples/}
+                scope="$scope docs/samples/${inside%%/*}" ;;
             docs/samples/*.ol)
                 stem=${f%.ol}
                 scope="$scope ${stem%_test}_test.ol" ;;

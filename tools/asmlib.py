@@ -1,4 +1,4 @@
-"""What the small assemblers of tools/ share (asm6809.py, asm_sm83.py): the lines, the names, the expressions and the data. A processor is an `Assembler` with its `instruction`.
+"""What the small assemblers of tools/ share (asm6809.py, asm_z80.py, asm_sm83.py): the lines, the names, the expressions and the data. A processor is an `Assembler` with its `instruction`.
 
 A line is "label: instruction operand ; comment". A name stands for the address of its line, or for a value with `name equ value`; an operand is numbers ($ for hexadecimal), names and Python's
 operators. What is not known is refused, with the number of the line.
@@ -60,7 +60,9 @@ class Assembler:
         if op == "fcb":
             return b"".join(self.number(self.value(v), 1) for v in operand.split(","))
         if op == "fcc":
-            return operand.strip('"').encode("ascii")
+            if not re.fullmatch(r'"[^"]*"', operand):
+                raise Refused("not a text between quotes, without a semicolon: " + operand)
+            return operand[1:-1].encode("ascii")
         if op == "sines":
             size = self.value(operand)
             return bytes(round(size * math.sin(i * math.tau / 256)) & 0xFF for i in range(256))
@@ -98,10 +100,14 @@ class Assembler:
                             raise Refused("org comes before the first byte")
                         self.start = self.value(operand)
                         continue
+                    if self.rows and op != "row":
+                        raise Refused("the picture before this has not a multiple of 8 rows")
                     data = self.data(op, operand)
                     out += self.instruction(op, operand) if data is None else data
             except (Refused, KeyError, IndexError, TypeError, ValueError, SyntaxError) as e:
                 sys.exit("%s:%d: %s" % (path, number, e))
+        if self.rows:
+            sys.exit("%s: the last picture has not a multiple of 8 rows" % path)
         return out
 
 

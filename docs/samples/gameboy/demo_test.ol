@@ -23,6 +23,7 @@ func runUntil(done, images)
 end
 
 powerOn(file.read(menuEntries()[1][2]), "demo test")
+wram.overwrite(1, [0x55].repeat(#wram))        ## a console's RAM holds anything when it is switched on
 check("the name is drawn to its last block", runUntil(func() return ppuOn and grey(148, 36) == 1 and grey(0, 24) == 0 end, 60), true)
 check("in three greys, on black", [[3, 20], [43, 20], [75, 20], [107, 20], [123, 20], [35, 20]].map(func(p) return grey(p[1], p[2]) end).join(","), "0,1,2,0,1,3")
 check("the net is complete: its last line goes up the right side", runUntil(func() return net(150, 70) <> 3 and net(1, 21) <> 3 end, 300), true)
@@ -46,6 +47,6 @@ var notes = valuesOf(func() return chFreq[1] end, 200, func()
     greys[read8(0xFF47)] = true
 end)
 check("and goes on: C D E C, C D E C, E F G", notes.join(",").startsWith("1547,1602,1651,1547,1602,1651,1547,1651,1673,1714"), true)
-check("the greys turn with it", greys.len(), 3)
+check("the three greys turn with it", greys.keys().sort().join(","), "39,75,147")
 check("then it all begins again", runUntil(func() return net(5, 91) <> 3 end, 600), true)
 print("gameboy demo: ALL GREEN")
