@@ -21,7 +21,7 @@ const FC = 0x10
 
 global rg = [0].repeat(8)       ## B C D E H L F A
 global regSP = 0
-global jumpedBack = false        ## a relative jump went back: a loop may be turning (the machine looks at it, and clears it)
+global jumpedBack = 0            ## a jump went back a little: a loop may be turning (the machine looks at it, and clears it). The offset byte of a relative jump, 1 for JP, 0 when none did
 global regPC = 0
 global ime = 0                  ## the master interrupt switch
 global eiDelay = 0              ## 1 right after an EI: the switch goes on after the NEXT instruction
@@ -346,8 +346,8 @@ end
 func jumpRelative()
     var e = fetch8()
     if e >= 0x80 then
+        jumpedBack = e
         e -= 0x100
-        jumpedBack = true
     end
     cpuT += 4
     regPC = (regPC + e) & 0xFFFF
@@ -560,6 +560,9 @@ func execMain(op)
             var a = fetch16()
             if condition(y) then
                 cpuT += 4
+                if a < regPC and a > regPC - 32 then
+                    jumpedBack = 1
+                end
                 regPC = a
             end
         end
@@ -568,6 +571,9 @@ func execMain(op)
         case 0
             var a = fetch16()
             cpuT += 4
+            if a < regPC and a > regPC - 32 then
+                jumpedBack = 1
+            end
             regPC = a
         case 1
             execCB(fetch8())

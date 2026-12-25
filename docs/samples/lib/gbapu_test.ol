@@ -426,7 +426,7 @@ end
 apuWrite(0xFF1A, 0x80)
 apuWrite(0xFF1C, 0x20)
 apuWrite(0xFF1E, 0x80)
-check("the wave voice plays a high nibble of 0 as 0, not as the low nibble", levelOf(3), 0)
+check("the wave voice plays a high nibble of 0 as 0, not as the low nibble", waveLevels(0)[chPos[3] + 1], 0)
 
 apuReset()
 apuBoot()

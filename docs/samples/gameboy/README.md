@@ -20,9 +20,9 @@ A Game Boy (the original, DMG) written entirely in Ollin: the processor, the pic
 ## How the machine is made
 
 **Time is the T-state**, 4,194,304 a second, and the processor sets the pace. The chips are lazy: the picture chip, the timers and the serial port are brought up to a moment only when something needs them, which is an access
-of the processor to one of them (at the exact cycle of the access, and a cycle is counted before the access, as the real one's is) or the start of an instruction, when the interrupt requests they raised must be there to be seen. A halted
-processor goes straight to the next event of any chip. So does a game that waits in a loop instead: a turn of the loop that changed nothing
-and read nothing that moves by itself will be followed by the same turn until that event, so the clock is moved by whole turns (`skipWait` in `machine.ol`, held to an instruction-by-instruction run by `wait_test.ol`). This is what keeps a machine of four million events a second affordable, and what makes the picture exact to the dot where the
+of the processor to one of them (at the exact cycle of the access, and a cycle is counted before the access, as the real one's is) or the start of an instruction, when an interrupt request that the game has allowed must be there to be seen. A halted
+processor goes straight to the next event that can ask for such an interrupt. So does a game that waits in a loop instead: a turn of the loop that changed nothing
+and read nothing that moves by itself will be followed by the same turn until that event, so the clock is moved by whole turns, and so are the delays counted in a register (`skipWait` in `machine.ol`, held to an instruction-by-instruction run by `wait_test.ol`). This is what keeps a machine of four million events a second affordable, and what makes the picture exact to the dot where the
 games' tricks need it: a register written in the middle of a line takes effect at the dot it was written at.
 
 **The picture is drawn when a frame is complete** (`machineRunShowing` stops at the end of each frame, while `lcd` is whole), whatever the host's own frame falls on, so there is no tearing. The boot picture is not

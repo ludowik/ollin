@@ -1,6 +1,6 @@
 ## The Game Boy: the processor, the bus and the chips put together, and the clock that runs them. The processor sets the pace; the chips (the video chip, the timers, the serial port)
 ## are lazy, that is brought up to a moment only when something needs them: an access of the processor that touches them (`busSync`, called by the bus at the exact cycle of the
-## access) or the start of an instruction, when the interrupt requests they raised must be there to be seen (`syncTo`, when the time of the next event of any chip has been reached).
+## access) or the start of an instruction, when an interrupt request the game has allowed must be there to be seen (`syncTo`, when the time `nextEvt` has been reached).
 ## A halted processor goes straight to that next event, and so does a loop that only waits (`skipWait`).
 ##
 ## Time is the T-state, 4194304 a second; `clockT` is the time at which the instruction being run began, and the machine keeps no other clock.
@@ -23,14 +23,15 @@ const PAD_B = 32
 const PAD_SELECT = 64
 const PAD_START = 128
 
-global nextEvt = 0              ## the time of the next event of a chip (0: look again)
+global chipEvt = 0              ## the time of the next event of any chip, whether or not it can ask for an interrupt the game has allowed (`nextEvt`, bus.ol, is of those)
+global lyEvt = 0                ## the time at which LY next changes
 
 const NO_REGS = -1              ## no registers pack into it: the low four bits of F are 0
 
 ## The loop being watched, with `waitPC` (bus.ol): what the last of its turns ended with.
 global waitT = 0
-global waitEvt = 0              ## the next event of a chip, which has not come while this has not changed
-global waitChip = false         ## whether an access has brought the chips up to date since
+global waitChipEvt = 0          ## `chipEvt` and `lyEvt` as they were: the event has not come while they have not changed
+global waitLyEvt = 0
 global waitRegs = NO_REGS
 global waitSP = 0
 
@@ -181,6 +182,15 @@ func machineIoRead(a)
         if a == 0xFF46 then
             return dmaReg
         end
+        if a == 0xFF44 then
+            if waitSees == 0 then
+                waitSees = 1
+            end
+            return lyReg
+        end
+        if a == 0xFF41 then
+            waitSees = 2
+        end
         return ppuRead(a)
     end
     if a >= 0xFF10 and a < 0xFF40 then
@@ -192,8 +202,10 @@ func machineIoRead(a)
     case 0xFF00
         return 0xC0 | (padSelect & 0x30) | padNibble()
     case 0xFF01
+        waitSees = 2
         return sb
     case 0xFF02
+        waitSees = 2
         return sc | 0x7E
     case 0xFF04
         waitPC = -1
@@ -206,6 +218,7 @@ func machineIoRead(a)
     case 0xFF07
         return tac | 0xF8
     case 0xFF0F
+        waitSees = 2
         return regIF | 0xE0
     end
     return 0xFF
@@ -219,9 +232,11 @@ func machineIoWrite(a, v)
         else
             ppuWrite(a, v, t)
         end
+        ppuEvt = 0
     elseif a >= 0xFF10 and a < 0xFF40 then
         apuRun(t)
         apuWrite(a, v)
+        return
     else
         switch a
         case 0xFF00
@@ -267,18 +282,61 @@ end
 
 ## ── The clock of the chips ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-func nextEvent()
-    var n = timerNext()
-    if serialEnd <> 0 and serialEnd < n then
-        n = serialEnd
+## How long from the start of the current line to the start of the line `line`, the one being run counting as gone once `gone`.
+func dotsToLine(line, gone)
+    var d = (line - ppuLine + FRAME_LINES) % FRAME_LINES
+    if d == 0 and gone then
+        d = FRAME_LINES
+    end
+    return d * LINE_DOTS
+end
+
+## The times of what comes next. An event that asks for no interrupt the game has allowed changes nothing until an access looks at the chips, which brings them up to date: `nextEvt`
+## leaves it out, and so many lines go by in one go. The start of the vertical blank is always in it, since a frame ends there.
+func nextEvents()
+    var timer = timerNext()
+    var serial = serialEnd <> 0 and serialEnd or NEVER
+    var n = NEVER
+    if dmaUntil <> 0 then
+        n = dmaUntil
+    end
+    if (regIE & 4) <> 0 and timer < n then
+        n = timer
+    end
+    if (regIE & 8) <> 0 and serial < n then
+        n = serial
+    end
+    if serial < timer then
+        timer = serial
     end
     if ppuOn then
-        var p = lineT + phaseDot()
+        ppuEvt = lineT + phaseDot()
+        lyEvt = lineT
+        if ppuLine == FRAME_LINES - 1 and phase == 1 then
+            lyEvt += 4
+        elseif phase <> 0 then
+            lyEvt += LINE_DOTS
+        end
+        var p = lineT + dotsToLine(LCD_H, phase <> 0)
+        if (regIE & 2) <> 0 and statEn <> 0 then
+            if statEn == 0x40 then
+                if lyc < FRAME_LINES then
+                    p = math.min(p, lineT + 4 + dotsToLine(lyc, phase > 1))
+                end
+            else
+                p = ppuEvt
+            end
+        end
         if p < n then
             n = p
         end
+        chipEvt = ppuEvt < timer and ppuEvt or timer
+    else
+        ppuEvt = NEVER
+        lyEvt = NEVER
+        chipEvt = timer
     end
-    return n
+    nextEvt = n
 end
 
 ## Brings every chip up to the time `t`.
@@ -289,11 +347,10 @@ func syncTo(t)
     if dmaUntil <> 0 and t >= dmaUntil then
         dmaUntil = 0
     end
-    nextEvt = nextEvent()
+    nextEvents()
 end
 
 func machineSync()
-    waitChip = true
     var f = frames
     syncTo(clockT + cpuT)
     if frames <> f then
@@ -326,6 +383,7 @@ func machineReset(bytes)
     serialText = ""
     dmaReg = 0xFF
     reloadT = -100
+    ppuEvt = 0
     busSync = machineSync
     ioRead = machineIoRead
     ioWrite = machineIoWrite
@@ -338,6 +396,11 @@ end
 ## nothing that moves by itself and met no event (or asked nothing of a chip: only an interrupt can reach it then, and it writes) will be followed by the same turn until the next
 ## event: the clock is moved by as many whole turns as fit before it and before `stop`. A transfer into sprite memory closes and opens the memory under the loop: no watch then.
 func skipWait(stop)
+    var back = jumpedBack
+    jumpedBack = 0
+    if back == 0xFD and skipCount8(stop) then
+        return
+    end
     if dmaUntil <> 0 then
         waitPC = -1
         return
@@ -348,19 +411,85 @@ func skipWait(stop)
         return
     end
     var regs = packedRegs()
-    if waitRegs == regs and waitSP == regSP and (waitEvt == nextEvt or not waitChip) then
+    if waitRegs == regs and waitSP == regSP and (waitSees == 0 or (waitSees == 1 and waitLyEvt == lyEvt) or waitChipEvt == chipEvt) then
+        var to = math.min(stop, nextEvt)
+        if waitSees == 1 then
+            to = math.min(to, lyEvt)
+        elseif waitSees == 2 then
+            to = math.min(to, chipEvt)
+        end
         var turn = clockT - waitT
-        var turns = (math.min(stop, nextEvt) - clockT) // turn
+        var turns = (to - clockT) // turn
         if turns > 0 then
             clockT += turns * turn
         end
     else
+        if back >= 0xF6 and back <= 0xFB and waitRegs <> NO_REGS then
+            skipCount16(stop, back)
+            regs = packedRegs()
+        end
         waitRegs = regs
         waitSP = regSP
-        waitEvt = nextEvt
-        waitChip = false
+        waitChipEvt = chipEvt
+        waitLyEvt = lyEvt
+        waitSees = 0
     end
     waitT = clockT
+end
+
+## A delay counted in a register, DEC r; JR NZ,-3: the turns that end before the next event are taken off the register at once. In the high RAM it is the wait for the end of a
+## transfer into sprite memory, which does not reach that memory.
+func skipCount8(stop)
+    if regPC < 0xFF80 and (dmaUntil <> 0 or regPC >= 0x8000) then
+        return false
+    end
+    var op = read8(regPC)
+    if (op & 0xC7) <> 5 or op == 0x35 or read8(regPC + 1) <> 0x20 then
+        return false
+    end
+    var r = (op >> 3) + 1
+    var turns = math.min(rg[r] - 1, (math.min(stop, nextEvt) - clockT) >> 4)
+    if turns > 0 then
+        rg[r] = dec8(rg[r] - turns + 1)
+        clockT += turns << 4
+    end
+    return true
+end
+
+## The same with a pair: NOPs if any, DEC rr; LD A,r; OR r; JR NZ.
+func skipCount16(stop, back)
+    if regPC >= 0x8000 then
+        return
+    end
+    var pc = regPC
+    var nops = 0xFB - back
+    for i = 1, nops do
+        if read8(pc) <> 0 then
+            return
+        end
+        pc += 1
+    end
+    var op = read8(pc)
+    if (op <> 0x0B and op <> 0x1B and op <> 0x2B) or read8(pc + 3) <> 0x20 then
+        return
+    end
+    var hi = (op >> 4) * 2 + 1
+    var load = read8(pc + 1) - 0x77
+    var other = read8(pc + 2) - 0xAF
+    if not ((load == hi and other == hi + 1) or (load == hi + 1 and other == hi)) then
+        return
+    end
+    var turn = 28 + 4 * nops
+    var count = (rg[hi] << 8) | rg[hi + 1]
+    var turns = math.min(count - 1, (math.min(stop, nextEvt) - clockT) // turn)
+    if turns > 0 then
+        count -= turns
+        rg[hi] = count >> 8
+        rg[hi + 1] = count & 0xFF
+        rg[8] = rg[hi] | rg[hi + 1]
+        rg[7] = 0
+        clockT += turns * turn
+    end
 end
 
 ## Runs instructions until the time `limit`, or, with `stopAtFrame`, until the video chip has finished a frame (or a frame's time has passed with the screen off).
@@ -382,8 +511,7 @@ func runLoop(limit, stopAtFrame)
             end
         end
         clockT += step()
-        if jumpedBack then
-            jumpedBack = false
+        if jumpedBack <> 0 then
             skipWait(stop)
         end
         if haltedFlag and (regIF & regIE & 0x1F) == 0 then
@@ -483,6 +611,8 @@ func machineRestore(s)
     dmaFrom = s.dmaFrom
     dmaUntil = s.dmaUntil
     clockT = s.clock
+    ppuEvt = 0
+    nextEvt = 0
 end
 
 ## ── The sound ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────

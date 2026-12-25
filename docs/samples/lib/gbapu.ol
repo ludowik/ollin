@@ -24,6 +24,9 @@ const APU_CUT_HZ = 20
 const APU_POLE = math.exp(-math.TAU * APU_CUT_HZ / APU_RATE)
 
 const DUTY = [[0, 0, 0, 0, 0, 0, 0, 1], [1, 0, 0, 0, 0, 0, 0, 1], [1, 0, 0, 0, 0, 1, 1, 1], [0, 1, 1, 1, 1, 1, 1, 0]]
+const SILENT_WAVE = [0].repeat(32)
+const NO_SOUND = [0].repeat(APU_STEP_SAMPLES)
+const MIX_FULL = 120 * 8 * APU_CYCLES_PER_SAMPLE      ## what the mean of the two sides, 0 to 1, is out of in `mixBuf`: (left + right) / 120, volumes in eighths
 ## What a read of a register gives besides its value: the bits that cannot be read, FF10-FF26.
 const READ_OR = [0x80, 0x3F, 0x00, 0xFF, 0xBF, 0xFF, 0x3F, 0x00, 0xFF, 0xBF, 0x7F, 0xFF, 0x9F, 0xFF, 0xBF, 0xFF, 0xFF, 0x00, 0x00, 0xBF, 0x00, 0x00, 0x70]
 
@@ -213,120 +216,156 @@ end
 
 ## ── The samples ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-## The level of a voice (0-15) as it stands.
-func levelOf(ch)
-    if not chOn[ch] then
-        return 0
-    end
-    if ch <= 2 then
-        return DUTY[(apuReg(ch == 1 and 0xFF11 or 0xFF16) >> 6) + 1][chPos[ch] + 1] * chVol[ch]
-    end
-    if ch == 3 then
-        var code = (apuReg(0xFF1C) >> 5) & 3
-        if code == 0 then
-            return 0
-        end
-        var b = waveRam[(chPos[3] >> 1) + 1]
-        var s = b & 15
-        if (chPos[3] & 1) == 0 then
-            s = b >> 4
-        end
-        return s >> (code - 1)
-    end
-    return (lfsr & 1) == 0 and chVol[4] or 0
-end
+## The voices are run one after the other over a block of samples, during which no register and no step of the sequencer changes them: each adds its levels to `mixBuf`, times the 128
+## T-states of a sample, times its weight, the sum of the volumes (1-8) of the sides it is sent to. Whole numbers all along, so the order does not matter and nothing is rounded.
+global mixBuf = [0].repeat(APU_STEP_SAMPLES)
 
-## Moves a square or the wave voice on by `n` T-states and gives the mean of its level over them (the noise voice has `advanceNoise`).
-func advanceVoice(ch, n)
-    if not chOn[ch] then
-        return 0.0
-    end
-    var timer = chTimer[ch]
-    if timer > n then
-        chTimer[ch] = timer - n
-        return levelOf(ch)
-    end
-    var acc = 0.0
-    var left = n
+## A square voice, or the wave voice, whose level goes through `levels` one step at a time from the position it is at. `weight` is 0 when nobody hears it: only its position moves then.
+func runVoice(ch, count, levels, weight)
     var period = chPeriod(ch)
-    while left > 0 do
-        var dt = math.min(left, timer)
-        acc += levelOf(ch) * dt
-        left -= dt
-        timer -= dt
-        if timer <= 0 then
-            timer = period
-            if ch == 3 then
-                chPos[3] = (chPos[3] + 1) & 31
-            else
-                chPos[ch] = (chPos[ch] + 1) & 7
+    var timer = chTimer[ch]
+    var pos = chPos[ch]
+    var last = #levels - 1
+    if weight == 0 then
+        var over = count * APU_CYCLES_PER_SAMPLE - timer
+        if over < 0 then
+            chTimer[ch] = -over
+        else
+            chPos[ch] = (pos + 1 + over // period) & last
+            chTimer[ch] = period - over % period
+        end
+        return
+    end
+    var buf = mixBuf
+    var level = levels[pos + 1] * weight
+    for s = 1, count do
+        if timer > APU_CYCLES_PER_SAMPLE then
+            timer -= APU_CYCLES_PER_SAMPLE
+            buf[s] += level * APU_CYCLES_PER_SAMPLE
+        else
+            var acc = level * timer
+            var left = APU_CYCLES_PER_SAMPLE - timer
+            pos = (pos + 1) & last
+            level = levels[pos + 1] * weight
+            while left >= period do
+                acc += level * period
+                left -= period
+                pos = (pos + 1) & last
+                level = levels[pos + 1] * weight
             end
+            timer = period - left
+            buf[s] += acc + level * left
         end
     end
     chTimer[ch] = timer
-    return acc / n
+    chPos[ch] = pos
 end
 
-## The noise voice moved on by `n` T-states: the mean of its level over them. The same walk as `advanceVoice`, with what does not change over `n` read once and the level
-## worked out inline (the shifting register steps thousands of times a frame at the shortest periods, which makes this the dearest of the voices).
-func advanceNoise(n)
+func runNoise(count, weight)
     var r = apuRegs[0x13]
     var period = noisePeriod()
     var stepping = (r >> 4) < 14
     var narrow = (r & 8) <> 0
     var timer = chTimer[4]
+    if not stepping and weight == 0 then
+        var over = count * APU_CYCLES_PER_SAMPLE - timer
+        chTimer[4] = over < 0 and -over or period - over % period
+        return
+    end
     var state = lfsr
-    var zero = 0
-    var left = n
-    while left > 0 do
-        var dt = math.min(left, timer)
-        if (state & 1) == 0 then
-            zero += dt
-        end
-        left -= dt
-        timer -= dt
-        if timer <= 0 then
-            timer = period
-            if stepping then
-                var x = (state & 1) ~ ((state >> 1) & 1)
-                state = (state >> 1) | (x << 14)
-                if narrow then
-                    state = (state & 0x7FBF) | (x << 6)
+    var buf = mixBuf
+    for s = 1, count do
+        if timer > APU_CYCLES_PER_SAMPLE then
+            timer -= APU_CYCLES_PER_SAMPLE
+            if (state & 1) == 0 then
+                buf[s] += weight * APU_CYCLES_PER_SAMPLE
+            end
+        else
+            var zero = 0
+            var left = APU_CYCLES_PER_SAMPLE
+            while timer <= left do
+                if (state & 1) == 0 then
+                    zero += timer
+                end
+                left -= timer
+                timer = period
+                if stepping then
+                    var x = (state ~ (state >> 1)) & 1
+                    state = (state >> 1) | (x << 14)
+                    if narrow then
+                        state = (state & 0x7FBF) | (x << 6)
+                    end
                 end
             end
+            timer -= left
+            if (state & 1) == 0 then
+                zero += left
+            end
+            buf[s] += zero * weight
         end
     end
     lfsr = state
     chTimer[4] = timer
-    return chVol[4] * zero / n
 end
 
-func mixSample()
+## The 32 levels of the wave voice.
+func waveLevels(shift)
+    var list = []
+    for b in waveRam do
+        list.push((b >> 4) >> shift)
+        list.push((b & 15) >> shift)
+    end
+    return list
+end
+
+## Puts `count` samples at the end of `out`: no register changes and the sequencer does not step within them.
+func mixBlock(out, count)
     var nr50 = apuRegs[0x15]
     var nr51 = apuRegs[0x16]
-    var left = 0.0
-    var right = 0.0
+    var heard = false
     for ch = 1, 4 do
         if chOn[ch] then
-            var v = 0.0
-            if ch == 4 then
-                v = advanceNoise(APU_CYCLES_PER_SAMPLE)
-            else
-                v = advanceVoice(ch, APU_CYCLES_PER_SAMPLE)
+            var weight = 0
+            if (nr51 & (0x10 << (ch - 1))) <> 0 then
+                weight = ((nr50 >> 4) & 7) + 1
             end
-            if v <> 0.0 then
-                if (nr51 & (0x10 << (ch - 1))) <> 0 then
-                    left += v
+            if (nr51 & (1 << (ch - 1))) <> 0 then
+                weight += (nr50 & 7) + 1
+            end
+            var levels = DUTY[1]
+            if ch == 3 then
+                var code = (apuRegs[0x0D] >> 5) & 3
+                if code == 0 then
+                    weight = 0
                 end
-                if (nr51 & (1 << (ch - 1))) <> 0 then
-                    right += v
+                levels = weight == 0 and SILENT_WAVE or waveLevels(code - 1)
+            else
+                weight *= chVol[ch]
+                if ch < 3 then
+                    levels = DUTY[(apuRegs[ch == 1 and 2 or 7] >> 6) + 1]
                 end
+            end
+            if weight <> 0 and not heard then
+                heard = true
+                mixBuf.overwrite(1, NO_SOUND)
+            end
+            if ch == 4 then
+                runNoise(count, weight)
+            else
+                runVoice(ch, count, levels, weight)
             end
         end
     end
-    left = left * (((nr50 >> 4) & 7) + 1) / 8
-    right = right * ((nr50 & 7) + 1) / 8
-    return (left + right) / 120
+    if heard then
+        var buf = mixBuf
+        for s = 1, count do
+            out.push(buf[s] / MIX_FULL)
+        end
+    else
+        for s = 1, count do
+            out.push(0.0)
+        end
+    end
 end
 
 ## Runs the chip up to the time `t` (T-states of the machine): the whole samples that have gone by since the last call.
@@ -338,22 +377,26 @@ func apuRun(t)
     if #apuOut > APU_RATE then
         apuOut = []
     end
-    var seq = apuStepSample
+    apuClock += n * APU_CYCLES_PER_SAMPLE
     var out = apuOut
-    for s = 1, n do
-        if apuOn then
-            seq += 1
-            if seq == APU_STEP_SAMPLES then
-                seq = 0
-                sequencerStep()
-            end
-            out.push(mixSample())
-        else
+    if not apuOn then
+        for s = 1, n do
             out.push(0.0)
         end
+        return
+    end
+    var seq = apuStepSample
+    while n > 0 do
+        if seq == APU_STEP_SAMPLES - 1 then
+            sequencerStep()
+            seq = -1
+        end
+        var count = math.min(n, APU_STEP_SAMPLES - 1 - seq)
+        mixBlock(out, count)
+        seq += count
+        n -= count
     end
     apuStepSample = seq
-    apuClock += n * APU_CYCLES_PER_SAMPLE
 end
 
 ## ── The registers ──────────────────────────────────────────────────────────────────────────────────────────────────────────────

@@ -31,6 +31,9 @@ global dmaFrom = 0              ## the time (in T-states of the machine) at whic
 global dmaUntil = 0             ## and the time at which it ends, 0 when none runs
 global dmaReg = 0               ## the last value written to the transfer register: its source address is this times 256
 global waitPC = -1              ## where the loop being watched begins (`skipWait` in machine.ol), -1 when none is: a write ends the watch
+global waitSees = 0             ## what the loop being watched has read of the chips: 0 nothing that an event changes, 1 LY alone, 2 anything else
+global nextEvt = 0              ## the time of the next event that an instruction must not begin after without the chips being brought up to it (0: look again)
+global ppuEvt = 0               ## the time of the next event of the video chip: until then its registers and its locks stay as they are, and nothing has to be brought up to date
 global clockT = 0               ## the time at which the instruction being run began: with `cpuT` it is the moment of an access
 
 ## Whether the transfer into sprite memory holds the processor off at the moment of the access being made.
@@ -56,23 +59,6 @@ end
 
 ## ── The transfer itself ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-## What the transfer reads, whatever the processor can reach at that moment: the bus' own arrays.
-func dmaRead(a)
-    if a < 0x4000 then
-        return rom[a + romOffset0 + 1]
-    end
-    if a < 0x8000 then
-        return rom[a + romOffset1 + 1]
-    end
-    if a < 0xA000 then
-        return vram[a - 0x8000 + 1]
-    end
-    if a < 0xC000 then
-        return cartReadRam(a)
-    end
-    return wram[(a & 0x1FFF) + 1]
-end
-
 ## The 160 bytes are copied at once, and the processor is held off the memory they use for as long as the real transfer takes: 160 machine cycles, from the second after the write.
 func dmaStart(v, t)
     dmaReg = v
@@ -80,8 +66,18 @@ func dmaStart(v, t)
     if src >= 0xE000 then
         src -= 0x2000
     end
-    for i = 0, 159 do
-        oam[i + 1] = dmaRead(src + i)
+    if src < 0x4000 then
+        oam.overwrite(1, rom, src + romOffset0 + 1, 160)
+    elseif src < 0x8000 then
+        oam.overwrite(1, rom, src + romOffset1 + 1, 160)
+    elseif src < 0xA000 then
+        oam.overwrite(1, vram, src - 0x8000 + 1, 160)
+    elseif src < 0xC000 then
+        for i = 0, 159 do
+            oam[i + 1] = cartReadRam(src + i)
+        end
+    else
+        oam.overwrite(1, wram, (src & 0x1FFF) + 1, 160)
     end
     dmaFrom = t + 8
     dmaUntil = t + 4 + 4 + 640
@@ -120,11 +116,16 @@ func read8(a)
         return wram[(a & 0x1FFF) + 1]
     end
     if a >= 0xFF00 then
-        busSync()
+        if a < 0xFF40 or clockT + cpuT >= ppuEvt then
+            busSync()
+        end
         return ioRead(a)
     end
     if a < 0xA000 then
-        busSync()
+        waitSees = 2
+        if clockT + cpuT >= ppuEvt then
+            busSync()
+        end
         if vramLocked or (dmaUntil <> 0 and dmaBlocksVideo()) then
             return 0xFF
         end
@@ -136,7 +137,10 @@ func read8(a)
     if a < 0xC000 then
         return cartReadRam(a)
     end
-    busSync()
+    waitSees = 2
+    if clockT + cpuT >= ppuEvt then
+        busSync()
+    end
     if oamLocked or (dmaUntil <> 0 and dmaHolds()) then
         return 0xFF
     end
@@ -151,18 +155,23 @@ func write8(a, v)
     if a >= 0xFF80 then
         if a == 0xFFFF then
             regIE = v
+            nextEvt = 0             ## an event left out until now may be one of those the game allows
         else
             hram[a - 0xFF80 + 1] = v
         end
         return
     end
     if a >= 0xFF00 then
-        busSync()
+        if a < 0xFF10 or a >= 0xFF40 then
+            busSync()
+        end
         ioWrite(a, v)
         return
     end
     if a >= 0x8000 and a < 0xA000 then
-        busSync()
+        if clockT + cpuT >= ppuEvt then
+            busSync()
+        end
         if not vramLocked and not (dmaUntil <> 0 and dmaBlocksVideo()) then
             vram[a - 0x8000 + 1] = v
         end
@@ -183,7 +192,9 @@ func write8(a, v)
         cartWriteRam(a, v)
         return
     end
-    busSync()
+    if clockT + cpuT >= ppuEvt then
+        busSync()
+    end
     if a < 0xFEA0 and not oamLocked and not (dmaUntil <> 0 and dmaHolds()) then
         oam[a - 0xFE00 + 1] = v
     end
