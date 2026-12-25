@@ -11,8 +11,6 @@ import "../lib/touchkeys.ol"
 const MAX_CYCLES_PER_FRAME = 140000     ## what one frame of the host may run (two frames of the console): a slower machine plays in slow motion
 const FAST_RATE = 4             ## fast forward: the machine runs this many times as fast as the real one, and without sound
 
-global audioOut = nil
-
 ## What the host's keys hold: [key, button].
 const HOST_KEYS = [["right", PAD_RIGHT], ["left", PAD_LEFT], ["up", PAD_UP], ["down", PAD_DOWN], ["c", PAD_A], ["x", PAD_B], ["backspace", PAD_SELECT], ["return", PAD_START]]
 
@@ -21,12 +19,8 @@ const HOST_KEY_NAMES = HOST_KEYS.map(func(k) return k[1] end).concat(["f"])
 
 global fast = false             ## fast forward is on: a finger on its button or its key held
 
-## Starts the entry `i` of the menu from power-on, or turns the setting over when it is the setting.
+## Starts the entry `i` of the menu from power-on.
 func startProgram(i)
-    if isSetting(entries[i]) then
-        entries[i][1] = toggleBootSetting()
-        return
-    end
     startGuarded(entryKey(entries[i]), func()
         powerOn(file.read(entries[i][2]), entryKey(entries[i]), bootWanted())
         padReset()
@@ -78,15 +72,13 @@ func setup()
     chooseTitle("Tetris")
     vidImage = image.create(PIC_W, PIC_H)
     renderLcd()
-    audioOut = sound.stream(APU_RATE)
-    audioOut.start()
-    afterRun = func()
+    startSound(APU_RATE, func(stream)
         if fast then
             machineSilence()
         else
-            machineAudio(audioOut)
+            machineAudio(stream)
         end
-    end
+    end)
 end
 
 ## The keys that are down now are not the game's until they have been let go: the one that started the cartridge or cut the boot ROM short is still down when the game begins.
@@ -143,9 +135,6 @@ end
 
 ## A press the menu did not take: the boot ROM is cut short; the program's own buttons act, and the rest is what the fingers hold.
 func press(id, x, y)
-    if menuTap(x, y) then
-        return
-    end
     var button = padPress(id, x, y)
     if button <> nil then
         programButton(button)

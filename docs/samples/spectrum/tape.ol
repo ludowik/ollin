@@ -23,7 +23,7 @@ const BORDCR = 0x5C48           ## the system variable the ROM puts the border f
 global tapeBytes = nil          ## the .TAP file in the drive (an array of bytes), or nil
 global tapeBlocks = []          ## where each block starts in it: its first byte (the flag), and its length
 global tapePos = 1              ## the next block (1-based)
-global tapeWritten = nil        ## function(name, bytes): something was saved, under what `tapeKey` makes of its name
+global tapeWritten = nil        ## function(key, bytes, name): something was saved; `key` is what `tapeKey` makes of its name
 global tapeLibrary = nil        ## function(name) -> the .TAP file that was saved under that name, or nil
 global tapeDrive = nil          ## while a file of the library is read in its place: the tape in the drive, and the block it was at ([bytes, position]), nil otherwise
 global recHeader = nil          ## the header a SAVE has sent (flag, data, parity), until the data after it come
@@ -48,13 +48,13 @@ func headerName(bytes, at)
     return ("|" + asciiRows(bytes, at, 1, 10, 0xFF)[1]).trim().substr(2)
 end
 
-## What a tape holds, block by block: [type, name, length] for each header ("Program", "Number array", "Character array", "Bytes" are types 0 to 3).
+## What a tape holds, block by block: [type, name, length, first parameter] for each header ("Program", "Number array", "Character array", "Bytes" are types 0 to 3).
 ## `from` is the first block looked at.
 func tapeInfo(bytes, from = 1)
     var list = []
     for i, b in tapeParse(bytes) do
         if i >= from and b[2] == 19 and bytes[b[1]] == 0 then
-            list.push([bytes[b[1] + 1], headerName(bytes, b[1] + 2), word16(bytes, b[1] + 12)])
+            list.push([bytes[b[1] + 1], headerName(bytes, b[1] + 2), word16(bytes, b[1] + 12), word16(bytes, b[1] + 14)])
         end
     end
     return list
@@ -90,17 +90,17 @@ end
 
 ## What a program (type 0) or something else (arrays and bytes, types 1 to 3) is saved under: a program and its data often have the same name, which is two files of a tape.
 func tapeKey(type, name)
-    return type == 0 and name or name + string.fromCode(10) + type
+    return type == 0 and name or name + NEWLINE + type
 end
 
 func isProgramKey(key)
-    return key.find(string.fromCode(10)) == nil
+    return key.find(NEWLINE) == nil
 end
 
 ## Whether a tape starts by itself: it does not begin with a program, or with one that was saved to start (with a LINE, which is less than 32768).
 func startsItself(bytes)
     var info = tapeInfo(bytes)
-    return #info == 0 or info[1][1] <> 0 or word16(bytes, tapeParse(bytes)[1][1] + 14) < 0x8000
+    return #info == 0 or info[1][1] <> 0 or info[1][4] < 0x8000
 end
 
 ## The ROM looks for a header, the one it was asked for being in memory at `wanted` (a type, and a name that begins with FF when none was given). A name the tape in the drive does not
@@ -144,8 +144,12 @@ const LOAD_OK = 0x93            ## S, H, N and C
 const LOAD_BAD = 0x42           ## Z and N: carry reset
 
 func loadTrap()
-    if rg[8] == 0 and getDE() == 17 and (rg[7] & FC) <> 0 then
-        chooseTape(xy[1] - 17)
+    var flag = rg[8]
+    var load = (rg[7] & FC) <> 0
+    var ix = xy[1]
+    var de = getDE()
+    if flag == 0 and de == 17 and load then
+        chooseTape(ix - 17)
     end
     if tapeFinished() then
         return nil
@@ -154,10 +158,6 @@ func loadTrap()
     tapePos += 1
     var first = block[1]
     var n = block[2]
-    var flag = rg[8]
-    var load = (rg[7] & FC) <> 0
-    var ix = xy[1]
-    var de = getDE()
     var ok = n >= 1 and tapeBytes[first] == flag
     var parity = flag
     var done = 0
@@ -189,7 +189,7 @@ func loadTrap()
     return 100
 end
 
-## A block the ROM sends: the machine keeps it, and once a header and the data after it are in, calls `tapeWritten(name, bytes)` with the .TAP file that holds them.
+## A block the ROM sends: the machine keeps it, and once a header and the data after it are in, calls `tapeWritten(key, bytes, name)` with the .TAP file that holds them.
 func saveTrap()
     var flag = rg[8]
     var ix = xy[1]
@@ -212,7 +212,7 @@ func saveTrap()
             bytes = bytes.concat([#b & 0xFF, #b >> 8], b)
         end
         var info = tapeInfo(bytes)[1]
-        tapeWritten(tapeKey(info[1], info[2]), bytes)
+        tapeWritten(tapeKey(info[1], info[2]), bytes, info[2])
     end
     rg[7] = FC
     tapeReturn()

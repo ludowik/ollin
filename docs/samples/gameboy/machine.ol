@@ -457,13 +457,15 @@ func skipWait(stop)
         return
     end
     var regs = packedRegs()
-    if waitRegs == regs and waitSP == regSP and (waitSees == 0 or (waitSees == 1 and waitLyEvt == lyEvt) or waitChipEvt == chipEvt) then
-        var to = math.min(stop, nextEvt)
-        if waitSees == 1 then
-            to = math.min(to, lyEvt)
-        elseif waitSees == 2 then
-            to = math.min(to, chipEvt)
-        end
+    ## The event of what the turn has read, as it began and now.
+    var before, now = NEVER, NEVER
+    if waitSees == 1 then
+        before, now = waitLyEvt, lyEvt
+    elseif waitSees == 2 then
+        before, now = waitChipEvt, chipEvt
+    end
+    if waitRegs == regs and waitSP == regSP and before == now then
+        var to = math.min(stop, nextEvt, now)
         var turn = clockT - waitT
         var turns = (to - clockT) // turn
         if turns > 0 then

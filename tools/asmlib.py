@@ -45,6 +45,10 @@ class Assembler:
             raise Refused("%d does not fit in %d bits" % (n, bits))
         return (n & ((1 << bits) - 1)).to_bytes(size, "big")
 
+    def relative(self, target):
+        """The distance of a short branch, an instruction of two bytes."""
+        return self.number(self.value(target) - self.here - 2, 1, True)
+
     def picture(self, operand):
         row = operand.strip('"')
         if not re.fullmatch(r"([.#]{8})+", row) or (self.rows and len(row) != len(self.rows[0])):

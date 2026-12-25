@@ -53,7 +53,7 @@ would on the machine.
 
 ## A snapshot at any moment
 
-F10, or RESET on a touch screen, starts the program over once the player has said yes. F8 keeps the machine as it is and F9 puts it back, as in the other emulators (`../lib/quicksave.ol`). The
+F8, F9 and F10 are those of all the emulators (`../lib/README.md`). The
 snapshot is the state of the processor, of the VIA with the clock, of the sound chip and of the 48 KB of RAM, with the drive and the 16 KB of RAM under the ROM when there is a disk (`machineState`, `machine.ol`), with the images the session has counted, the
 text it still has to type and where the tape in the drive was. The ROM is not in it, and neither are the keys. The tape in the drive is the one the program was started with: a program
 started from the saved ones keeps its own snapshot, and a CLOAD of another saved program after the snapshot is not looked for again.

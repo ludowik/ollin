@@ -21,12 +21,12 @@ end
 ## The lines of the menu: [label, file, group], the group being the title it is listed under; the setting is the last, with no file.
 func menuEntries()
     var list = [DEMO].concat(LIBRARY)
-    list.push([bootSettingLabel(), "", SETTINGS_GROUP])
+    list.push([bootSettingLabel(), "", SETTINGS_GROUP, toggleBootSetting])
     return list
 end
 
-## Turns the setting over and returns the new label of its line.
-func toggleBootSetting()
+## Turns the setting over, whatever the `step`, and returns the new label of its line.
+func toggleBootSetting(step)
     data.set(BOOT_SETTING_KEY, not bootWanted())
     return bootSettingLabel()
 end

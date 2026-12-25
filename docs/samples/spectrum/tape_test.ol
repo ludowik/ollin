@@ -54,7 +54,7 @@ check("two blocks", #tapeParse(tap), 2)
 check("the first has 19 bytes: flag, 17 of header, parity", tapeParse(tap)[1][2], 19)
 check("the second has the flag, the data and the parity", tapeParse(tap)[2][2], 6)
 check("a file cut short stops at the last whole block", #tapeParse(blockOf(tap, 1, 25)), 1)
-check("what the tape holds", tapeInfo(tap)[1].join(","), "3,TESTBLOCK,4")
+check("what the tape holds", tapeInfo(tap)[1].join(","), "3,TESTBLOCK,4,36864")
 
 ## LOAD
 tapeInsert(nil)

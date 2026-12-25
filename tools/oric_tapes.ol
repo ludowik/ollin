@@ -2,22 +2,8 @@
 ## them in memory (tools/gen_tapes.py wraps them into .tap files). Run by that script, not by hand.
 
 import "../docs/samples/oric/session.ol"
-
-## Types a line, lets the machine run it for a while, and makes sure that the screen, which wraps it after 38 characters, shows it as it was meant.
-func typeLine(text)
-    typeText(text + NEWLINE)
-    var guard = 0
-    while keysBusy() and guard < 20000 do
-        runSession(FRAME_CYCLES)
-        guard += 1
-    end
-    for i = 1, 30 do
-        runSession(FRAME_CYCLES)
-    end
-    if screenRows().map(func(row) return row.substr(3) end).join("").find(text) == nil then
-        throw "the machine did not take the line: {text}"
-    end
-end
+import "../docs/samples/lib/emu_testlib.ol"
+import "typed_tapes.ol"
 
 const Q = QUOTE
 
@@ -57,18 +43,30 @@ const PROGRAMS = [
         "420 DATA 1,7,1,9,1,7,1,5,2,4,2,0,1,7,1,9,1,7,1,5,2,4,2,0",
         "430 DATA 2,0,2,-5,4,0,2,0,2,-5,4,0"]]
 ]
+
+func image()
+    runSession(FRAME_CYCLES)
+end
+
+## Types a line and lets the machine run it for a while. The screen, which wraps it after 38 characters, must show it as it was meant.
+func take(line)
+    typeText(line + NEWLINE)
+    waitFor(func() return not keysBusy() end, 20000, image)
+    for i = 1, 30 do
+        image()
+    end
+    return screenRows().map(func(row) return row.substr(3) end).join("").find(line) <> nil
+end
+
 var rom = file.read("../docs/samples/oric/roms/atmos.rom")
 
-func extract()
-    return bytesToHex(memCopy(0x501, word16(mem, 0x9C + 1) - 0x501))
-end
-for p in PROGRAMS do
+func start()
     powerOn(rom, nil)
-    while booting do
-        runSession(FRAME_CYCLES)
-    end
-    for l in p[2] do
-        typeLine(l)
-    end
-    print("PROGRAM " + p[1] + " " + extract())
+    waitFor(func() return not booting end, 1000, image)
 end
+
+func finish(name)
+    return memCopy(0x501, word16(mem, 0x9C + 1) - 0x501)
+end
+
+makeTapes(PROGRAMS, start, take, finish)

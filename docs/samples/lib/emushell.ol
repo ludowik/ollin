@@ -27,6 +27,7 @@ global notice = ""              ## a short message over the picture, for NOTICE_
 global noticeUntil = 0
 global onActivate = nil         ## function(i): what choosing the entry `i` of the menu does
 global afterRun = nil           ## function(): called after the machine has run an image, in the time the speed meter counts
+global audioOut = nil           ## the stream the sound goes to, nil for a machine that is silent
 global onRestored = nil         ## function(): called once a snapshot was put back, for what the program holds around the machine
 global question = nil           ## what the player is asked (`ask`), nil for nothing
 global onAnswered = nil         ## function(): called once a question was answered, for the keys that the program follows by other means than `hostKeyHeld`
@@ -171,16 +172,25 @@ end
 ## The entry `i` of the menu is chosen: the program starts it, and a program that was started goes on from its last snapshot, the one kept in the store
 ## when it was last played (none, and it begins at power-on). When the game has a save of its own as well, the player says which to go on from, the later one standing out.
 func startEntry(i)
+    if isSetting(entries[i]) then
+        changeSetting(entries[i], 1)
+        return
+    end
     onActivate(i)
-    changedAt = elapsedTime         ## for a line that is a setting, which starts nothing: one tap must not change it twice
     if not playing() then
         return
     end
     if hasQuick() and gameSaved <> nil and gameSaved() then
         askWhichSave()
-    elseif restoreSnapshot() then
-        showNotice("back to the last snapshot")
+    elseif hasQuick() then
+        goBackToSnapshot()
     end
+end
+
+## A line of the menu that is a setting starts nothing: it goes to its next value, or to the one before for `step` -1.
+func changeSetting(entry, step)
+    entry[1] = entry[4](step)
+    changedAt = elapsedTime         ## one tap must not change it twice
 end
 
 func askWhichSave()
@@ -188,8 +198,7 @@ func askWhichSave()
     ask({title: "GO ON FROM?", labels: ["The snapshot", "The game's own save"], chosen: older and 2 or 1, hint: older and "the game has saved since the snapshot" or nil,
         onAnswer: func(i)
             if i == 1 then
-                restoreSnapshot()
-                showNotice("back to the last snapshot")
+                goBackToSnapshot()
             else
                 showNotice("from the game's save - " + loadWord() + " for the snapshot")
             end
@@ -290,7 +299,7 @@ func menuScroll(dy)
 end
 
 ## A key on the menu, on an error, or the key that leaves the machine for the menu (one of `backKeys`). Returns whether it was taken: a key for the machine is not.
-## Return and escape leave an error; up and down move in the menu, and return or space start the line.
+## Return and escape leave an error; up and down move in the menu, return or space start the line, left and right change a setting.
 func menuKey(key, backKeys)
     if problem <> nil then
         if key == "return" or key == "escape" or backKeys.has(key) then
@@ -304,6 +313,8 @@ func menuKey(key, backKeys)
             choice = moved
         elseif key == "return" or key == "space" then
             startEntry(choice)
+        elseif isSetting(entries[choice]) and (key == "left" or key == "right") then
+            changeSetting(entries[choice], key == "right" and 1 or -1)
         end
         return true
     end
@@ -315,7 +326,7 @@ func menuKey(key, backKeys)
 end
 
 ## A press on the menu may be the start of a scroll, which a release without movement turns into a tap; a wheel scrolls it too. A program that has a menu of this kind
-## calls `menuPressDown` first in its `press`, `menuDragTo` from its moves, `menuLift` in its `release` and `menuWheel` from `mouse.scrolled`.
+## has them called by `followScreenPointers`.
 const DRAG_MIN = 8              ## a press that moves by less than this many pixels is a tap
 const WHEEL_STEP = 60
 global menuDrag = nil           ## a finger or the mouse down on the menu: {id, x, y (where it went down), scroll (how far the list had gone), moved}
@@ -410,14 +421,17 @@ func startGuarded(name, begin)
 end
 
 ## The mouse and the fingers. A program gives `press(id, x, y)`, `release(id)` and, if it follows a finger, `move(id, x, y)` (nil if not), and calls this once in `setup()`: the menu
-## takes its share of each gesture first (the press that starts a scroll, the drag, the lift that is a tap, the wheel), the rest goes to the program, and a touch is noted in
+## takes its share of each gesture first (the press that starts a scroll, the drag, the lift that is a tap, the wheel), and so do a question and an error; the rest goes to the program, and a touch is noted in
 ## `touchSeen`. The callbacks are installed by a function and not declared here, since `mouse` is nil where there is no screen and a test must be able to import this file. A
 ## finger on a single point also comes as the mouse, in the same frame: the program's gestures must not mind getting both.
 func followScreenPointers(press, release, move)
-    mouse.pressed = func(x, y)
-        if not menuPressDown("mouse", x, y) then
-            press("mouse", x, y)
+    var pressed = func(id, x, y)
+        if not menuPressDown(id, x, y) and not menuTap(x, y) then
+            press(id, x, y)
         end
+    end
+    mouse.pressed = func(x, y)
+        pressed("mouse", x, y)
     end
     mouse.moved = func(x, y)
         if move <> nil then
@@ -434,9 +448,7 @@ func followScreenPointers(press, release, move)
     end
     touch.pressed = func(id, x, y)
         touchSeen = true
-        if not menuPressDown(id, x, y) then
-            press(id, x, y)
-        end
+        pressed(id, x, y)
     end
     touch.moved = func(id, x, y)
         if move <> nil then
@@ -507,13 +519,21 @@ func runMachine(budget)
     speedEnd(totalCycles, CPU_HZ)
 end
 
-## One image of the host, the machine being given at most `most` cycles, for a program that has nothing else to do in it.
-func updateMachine(most)
+## One image of the host, the machine being given at most `most` cycles. `readInputs`, if there is one, is called before the machine runs.
+func updateMachine(most, readInputs = nil)
     if playing() then
+        readInputs?()
         runMachine(frameBudget(most))
     else
         speedReset()
     end
+end
+
+## The sound of the machine goes out at `rate`: `feed(stream)` is called after each image.
+func startSound(rate, feed)
+    audioOut = sound.stream(rate)
+    audioOut.start()
+    afterRun = func() feed(audioOut) end
 end
 
 ## ── The screen ───────────────────────────────────────────────────────────────────────────────────────────────────────────────

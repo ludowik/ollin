@@ -70,12 +70,9 @@ func roomAbove(taken)
     return visibleH() - (keysOut() and taken or 0)
 end
 
-## The start of a press on the screen of a machine that has a keyboard: what `find(x, y)` says is under it, nil when the press is already dealt with. The menu and the button that
-## puts the keys away come first, and anywhere that is not a key raises the system keyboard.
+## The start of a press on the screen of a machine that has a keyboard: what `find(x, y)` says is under it, nil when the press is already dealt with. The button that
+## puts the keys away comes first, and anywhere that is not a key raises the system keyboard.
 func keyPressed(x, y, find)
-    if menuTap(x, y) then
-        return nil
-    end
     if hideKeysAt(x, y) then
         hideKeysToggle()
         return nil

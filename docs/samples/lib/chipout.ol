@@ -1,5 +1,5 @@
 ## What the sound chips of the emulators (the AY-3-8912 of lib/psg.ol, the SN76489 of lib/sn76489.ol) and the loudspeaker of the Spectrum do with the samples they make: the filter of the
-## coupling capacitor, and the hand-over to an engine `sound.stream` that does not let the queue grow. Imported with a path relative to the importing file,
+## coupling capacitor, the hand-over to an engine `sound.stream` that does not let the queue grow, and a counter moved ahead at once. Imported with a path relative to the importing file,
 ## "../lib/chipout.ol".
 
 ## How much sound a stream may hold before a machine stops feeding it, in seconds. Before the first gesture of a browser nobody plays the sound, and what piled up
@@ -27,4 +27,13 @@ func chipFeed(stream, rate, take, discard)
     else
         discard()
     end
+end
+
+## A counter that goes down from `period`, `ticks` ticks later: what is left of it and how many times it came to zero.
+func skipCounter(count, period, ticks)
+    if ticks < count then
+        return count - ticks, 0
+    end
+    var over = ticks - math.max(count, 1)
+    return period - over % period, 1 + over // period
 end

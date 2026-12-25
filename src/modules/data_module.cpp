@@ -225,8 +225,8 @@ static Value data_has(int scope, Value* args, int argc) {
 static Value data_delete(int scope, Value* args, int argc) {
     if (argc < 1 || !args[0].is_string())
         throw std::runtime_error("data.delete: expected a string key");
-    s_store[scope].erase(args[0].as_string());
-    persist(scope);
+    if (s_store[scope].erase(args[0].as_string()) != 0)
+        persist(scope);
     return Value();
 }
 static Value data_keys(int scope, Value* args, int argc) {

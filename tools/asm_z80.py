@@ -17,7 +17,7 @@ CONDITION = {"nz": 0, "z": 1, "nc": 2, "c": 3}
 ALU = {"add": 0, "adc": 1, "sub": 2, "sbc": 3, "and": 4, "xor": 5, "or": 6, "cp": 7}
 SHIFT = {"rlc": 0, "rrc": 1, "rl": 2, "rr": 3, "sla": 4, "sra": 5, "srl": 7}
 BIT = {"bit": 1, "res": 2, "set": 3}
-OPERANDS = dict({op: 1 for op in ("inc", "dec", "push", "pop", "ret", "djnz")}, **{op: 1 for op in SHIFT}, swap=1)     # two for the others, at most
+ONE_OPERAND = {"inc", "dec", "push", "pop", "ret", "djnz", "swap", *SHIFT}      # the others have two, at most
 JUMP = {"jp": (0xC3, 0xC2), "call": (0xCD, 0xC4)}
 
 
@@ -68,9 +68,6 @@ class Z80Family(Assembler):
             return bytes([0x06 | self.reg[to] << 3]) + self.byte(source)
         raise Refused("not a load: ld %s,%s" % (to, source))
 
-    def relative(self, target):
-        return self.number(self.value(target) - self.here - 2, 1, True)
-
     def own(self, op, args):
         """The instructions of the one processor, None for the others."""
         return None
@@ -79,7 +76,7 @@ class Z80Family(Assembler):
         if op == "dw":
             return b"".join(self.word(v) for v in operand.split(","))
         args = [a.strip() for a in operand.split(",")] if operand else []
-        if len(args) > OPERANDS.get(op, 2):
+        if len(args) > (1 if op in ONE_OPERAND else 2):
             raise Refused("too many operands: %s %s" % (op, operand))
         code = self.own(op, args)
         if code is not None:

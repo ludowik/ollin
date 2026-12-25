@@ -28,8 +28,7 @@ and read nothing that moves by itself will be followed by the same turn until th
 games' tricks need it: a register written in the middle of a line takes effect at the dot it was written at.
 
 **The picture is drawn when a frame is complete** (`machineRunShowing` stops at the end of each frame, while `lcd` is whole), whatever the host's own frame falls on, so there is no tearing. 
-**The console starts on a boot ROM of our own** (the maker's is not ours to ship), which the processor runs from address 0 as the real one does: it clears the video RAM, puts the name "Ollin" in tiles, brings it down the screen with the
-scroll register, rings two notes on the first voice, leaves the registers as the maker's ROM leaves them and writes to FF50, which takes it off the bus and gives the cartridge its first 256 bytes back (`mapBoot` in `machine.ol`).
+**The console starts on a boot ROM of our own** (the maker's is not ours to ship), which the processor runs from address 0 as the real one does (`roms/boot.asm`).
 It does not check the cartridge's header, as the maker's does. Any key or touch cuts it short, and the last line of the menu turns it off for good: the machine then starts as it would have been left (the processor at 0100). `boot_test.ol` runs it.
 
 **A cartridge's battery RAM is kept** in the store under the file name (`session.ol`: at most once in two seconds while a game writes it) and put back at the next power-on. A snapshot (S or F8, and L or F9 to go back to it; the buttons SAVE and LOAD on a touch screen) is the whole

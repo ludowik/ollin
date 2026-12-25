@@ -52,8 +52,7 @@ end
 func hostType(text)
     for i = 1, text.len() do
         var ch = text.substr(i, 1)
-        var letter = (ch >= "a" and ch <= "z") or (ch >= "A" and ch <= "Z")
-        if (letter or (ch == "$" and hostWord <> "")) and not lineInString then
+        if (isLetter(ch) or (ch == "$" and hostWord <> "")) and not lineInString then
             hostWord += ch
             hostWordAge = 0
         else

@@ -77,7 +77,7 @@ one key; KBD raises the system keyboard instead, which gives the picture the roo
 
 ## A snapshot at any moment
 
-F10, or RESET on a touch screen, starts the program over once the player has said yes. F8 keeps the machine as it is and F9 puts it back, as in the other emulators (`../lib/quicksave.ol`). The
+F8, F9 and F10 are those of all the emulators (`../lib/README.md`). The
 snapshot is the state of the processor, of the RAM that is plugged in, of the video's counters (the line, the NMI generator, the vertical sync) and the two pictures (`machineState`,
 `machine.ol`), with the text the session still has to type and where the tape was; the picture is drawn again whole after F9. The ROM is not in it, and neither are the keys. It is kept under
 the name of the program and of the RAM it runs with (a snapshot made with 16 KB is not offered to a run with 48). A program loaded by name from the saved ones is not looked for again.

@@ -12,7 +12,7 @@ const MAX_SAVED = 24
 const MAX_SAVED_IN_MENU = 5         ## the menu has room for a few: the others are still there for a LOAD of their name
 
 global tapeValid = nil          ## function(bytes) -> bool: whether they are a file of the machine
-global tapeSnapshots = nil      ## function(label) -> the names its snapshots are kept under, nil when the label is the only one
+global tapeSnapshots = func(label) return [label] end       ## the names the snapshots of the program are kept under
 
 ## The value of each hexadecimal digit, capital or small, and the two digits of each byte.
 const HEX_VALUE = {}
@@ -69,22 +69,26 @@ func savedLabel(name)
     return "{name} (saved)"
 end
 
-## Throws away what is kept for the program saved under `name`: the program, and the snapshots of the machine that ran it (a program saved again under the
-## name would otherwise start from the memory of the old one, and the store would fill with snapshots of programs that are gone).
-func dropTape(name)
-    data.delete(TAPE_KEY + name)
-    if tapeSnapshots == nil then
-        quickForgetOf(savedLabel(name))
-        return
-    end
+## Forgets the snapshots of the machine that ran the program `name`: a program saved again under the name would otherwise start from the memory of the old one, and the store would
+## fill with snapshots of programs that are gone.
+func dropTapeSnapshots(name)
     for snapshot in tapeSnapshots(savedLabel(name)) do
         quickForgetOf(snapshot)
     end
 end
 
+func dropTape(name)
+    data.delete(TAPE_KEY + name)
+    dropTapeSnapshots(name)
+end
+
+func otherNames(name)
+    return savedNames().filter(func(n) return n <> name end)
+end
+
 func forgetTape(name)
     dropTape(name)
-    var kept = savedNames().filter(func(n) return n <> name end)
+    var kept = otherNames(name)
     if #kept == 0 then
         data.delete(INDEX_KEY)
     else
@@ -92,15 +96,15 @@ func forgetTape(name)
     end
 end
 
-## Keeps a program under its name, as the newest.
+## Keeps a program under its name, as the newest. What the name held is replaced and not deleted first: each change writes the whole store again.
 func saveTape(name, bytes)
-    forgetTape(name)
-    var names = savedNames()
+    var names = otherNames(name)
     names.push(name)
     while #names > MAX_SAVED do
         dropTape(names.dequeue())
     end
     data.set(TAPE_KEY + name, bytesToHex(bytes))
+    dropTapeSnapshots(name)
     data.set(INDEX_KEY, names)
 end
 

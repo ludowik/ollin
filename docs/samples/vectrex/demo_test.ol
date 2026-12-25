@@ -21,12 +21,10 @@ end
 
 loadBios(file.read("roms/bios.rom"))
 powerOn(entryBytes(menuEntries()[2]))
-var waited = 0
-while (regPC >= CART_END or imagesDrawn() == 0) and waited < 3000 do
+func image()
     images(1)
-    waited += 1
 end
-check("the ROM accepts the cartridge and starts it", waited < 3000, true)
+check("the ROM accepts the cartridge and starts it", waitFor(func() return regPC < CART_END and imagesDrawn() > 0 end, 3000, image), true)
 images(20)
 
 for i = 1, 4 do
@@ -50,11 +48,15 @@ for i = 1, 4 do
 end
 check("after the last, the first again", read8(SOLID), 0)
 
-var heard = false
-for i = 1, 1200 do
-    runSession(30000)
-    heard = heard or (psgRegs[1] | (psgRegs[2] << 8)) == MIDDLE_C or (psgRegs[3] | (psgRegs[4] << 8)) == MIDDLE_C or (psgRegs[5] | (psgRegs[6] << 8)) == MIDDLE_C
+func middleC()
+    for i in [1, 3, 5] do
+        if (psgRegs[i] | (psgRegs[i + 1] << 8)) == MIDDLE_C then
+            return true
+        end
+    end
+    return false
 end
-check("its tune has a middle C", heard, true)
+check("its tune has a middle C", waitFor(middleC, 1200, image), true)
+images(1200)
 check("and is played again and again: the console still draws, and the tune is on", #beamLines > 0 and read8(0xC856) <> 0, true)
 print("vectrex demo: ALL GREEN")

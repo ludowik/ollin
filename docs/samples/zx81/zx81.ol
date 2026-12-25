@@ -16,19 +16,9 @@ const INK = Color(0.05)
 
 global vidImage = nil               ## as high as the picture last drawn (`pictureLines`)
 
-## The setting of the RAM goes to the next size, or to the one before, and its line of the menu says so.
-func changeSetting(step)
-    changeMemory(step)
-    entries = menuEntries()
-end
-
-## Starts the entry `i` of the menu from power-on, or changes the setting when it is the setting.
+## Starts the entry `i` of the menu from power-on.
 func startProgram(i)
     var entry = entries[i]
-    if isSetting(entry) then
-        changeSetting(1)
-        return
-    end
     startGuarded(snapshotName(entry), func()
         var tape = entryBytes(entry)
         powerOn(romBytes, tape, entryLines(entry, tape))
@@ -113,9 +103,7 @@ func press(id, x, y)
 end
 
 func keyboard.pressed(key)
-    if choosing() and isSetting(entries[choice]) and (key == "left" or key == "right") then
-        changeSetting(key == "right" and 1 or -1)
-    elseif not forgetKey(key) then
+    if not forgetKey(key) then
         shellKey(key, ["tab"])
     end
 end

@@ -38,7 +38,7 @@ now a small solid disc (`DOT_WIDTH` of the width of the picture, 1.5 pixels at l
 
 ## A snapshot at any moment
 
-F10, or RESET on a touch screen, starts the program over once the player has said yes. F8 keeps the console as it is and F9 puts it back, as in the other emulators (`../lib/quicksave.ol`). The snapshot is the
+F8, F9 and F10 are those of all the emulators (`../lib/README.md`). The snapshot is the
 state of the processor, of the VIA with the clock, of the sound chip, of the beam and of the 1 KB of RAM (`machineState`, `machine.ol`). The cartridge and the system ROM are not in it, and
 neither are the controls, which are read again; the picture is empty after F9 and drawn again within an image. It is kept under the cartridge's file.
 

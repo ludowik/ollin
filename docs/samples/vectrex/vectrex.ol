@@ -9,8 +9,6 @@ import "../lib/area.ol"
 
 const BIOS_FILE = "roms/bios.rom"
 
-global audioOut = nil          ## the stream the chip's samples go to
-
 ## Puts a cartridge in the slot and starts the console from power-on.
 func startProgram(i)
     startGuarded(entryKey(entries[i]), func()
@@ -26,9 +24,7 @@ func setup()
     onActivate = startProgram
     requireFile(BIOS_FILE, loadBios)
     entries = menuEntries()
-    audioOut = sound.stream(psgRate)
-    audioOut.start()
-    afterRun = func() psgFeed(audioOut) end
+    startSound(psgRate, psgFeed)
 end
 
 ## Joystick 1 from the keyboard (the arrows, and A S D F for the four buttons) and from the touch pad: what the keyboard says wins on
@@ -58,7 +54,7 @@ end
 
 ## A press the menu did not take: the buttons of the corner act, the rest is what the fingers hold. A finger also comes as the mouse, which has no part in the controls.
 func press(id, x, y)
-    if menuTap(x, y) or shellButton(cornerButtonAt(x, y)) then
+    if shellButton(cornerButtonAt(x, y)) then
         return
     end
     if id <> "mouse" then
@@ -71,12 +67,7 @@ func keyboard.pressed(key)
 end
 
 func update()
-    if not playing() then
-        speedReset()
-        return
-    end
-    readControls()
-    runMachine(frameBudget(MAX_CYCLES_PER_FRAME))
+    updateMachine(MAX_CYCLES_PER_FRAME, readControls)
 end
 
 ## One grey for each brightness a line can have (1 to 127), built once: a colour is an object, and a frame draws hundreds of lines.

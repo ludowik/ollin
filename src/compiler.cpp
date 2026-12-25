@@ -416,8 +416,6 @@ const Value* Compiler::known_const(const std::string& name) const {
             const ConstInfo* known = it->scopes.consts.find(name);
             return known != nullptr && known->reg == *reg ? &known->value : nullptr;
         }
-        if (it == fn_stack_.rbegin() && func_table.count(name) != 0)
-            return nullptr;
     }
     return nullptr;
 }

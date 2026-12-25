@@ -11,7 +11,6 @@ import "../lib/touchkeys.ol"
 const ROM_FILE = "roms/spectrum.rom"
 const MAX_CYCLES_PER_FRAME = 140000     ## what one frame of the host may run: a slower machine plays in slow motion
 
-global audioOut = nil
 global vidImage = nil
 
 ## Starts the entry `i` of the menu from power-on.
@@ -32,9 +31,7 @@ func setup()
     entries = menuEntries()
     tapeWritten = programSaved
     machineReset()
-    audioOut = sound.stream(AUDIO_RATE)
-    audioOut.start()
-    afterRun = func() beeperFeed(audioOut, totalCycles) end
+    startSound(AUDIO_RATE, func(stream) beeperFeed(stream, totalCycles) end)
     vidImage = image.create(256, 192)
 end
 

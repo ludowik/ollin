@@ -1486,6 +1486,7 @@ func z80Burst(bound)
     var sp = regSP
     var wz = regWZ
     var q = regQ
+    var noPoll = -1            ## a loop that was seen not to wait: a search or a copy would be looked at again at each of its turns
     while acc < bound do
         if pc > lastOk then
             break
@@ -1667,7 +1668,7 @@ func z80Burst(bound)
                 pc = (pc + d) & m16
                 wz = pc
                 t = 12
-                if d < -3 and d > -20 and pc >= stopBelow then
+                if d < -3 and d > -20 and pc <> noPoll and pc >= stopBelow then
                     var first = ram[pc + 1]
                     if first == 0x3A or first == 0x7E then
                         var turn, fetches = z80PollTurn(pc, pc - d - 2)
@@ -1677,6 +1678,8 @@ func z80Burst(bound)
                                 rc += k * fetches
                                 t += k * turn
                             end
+                        else
+                            noPoll = pc
                         end
                     end
                 end

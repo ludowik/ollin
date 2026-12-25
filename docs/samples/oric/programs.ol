@@ -39,9 +39,3 @@ end
 func entryHint(entry)
     return savedHint(entry) or (diskWritten(entry[2]) and "delete forgets what the game has saved" or nil)
 end
-
-func forgetEntry(entry)
-    if not forgetSaved(entry) then
-        forgetDisk(entry[2])
-    end
-end

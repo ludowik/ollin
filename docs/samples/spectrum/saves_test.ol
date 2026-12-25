@@ -78,7 +78,7 @@ var last = menuEntries()[#menuEntries() - 1]
 check("the newest is first in the menu", last[1], "AUTO (saved)")
 var media = entryMedia(last)
 check("its line gives the tape", media.join(",") == savedTape("AUTO").join(","), true)
-forgetEntry(last)
+forgetSaved(last)
 check("the delete key forgets it", savedTape("AUTO"), nil)
 forgetAll()
 check("the test leaves nothing", data.keys().len(), 0)

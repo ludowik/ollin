@@ -33,11 +33,6 @@ func isSnapshotFile(name)
     return name.lower().endsWith(".sna")
 end
 
-## What the delete key does on a line of the menu.
-func forgetEntry(entry)
-    forgetSaved(entry)
-end
-
 ## What the file of an entry holds, as the tape and the snapshot `powerOn` takes: a .sna file is a snapshot, any other a tape; nil for what it is not.
 func entryMedia(entry)
     var bytes = entryBytes(entry)

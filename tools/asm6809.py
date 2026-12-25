@@ -49,13 +49,17 @@ class Asm6809(Assembler):
         # One size for both passes, whatever the offset turns out to be.
         return bytes([0x88 | code]) + self.number(self.value(offset), 1, True)
 
-    def memory(self, code, operand):
-        """An instruction on the memory, `code` being its opcode with an immediate operand."""
+    def memory(self, direct, indexed, extended, operand):
+        """An instruction on the memory, from its opcode for each way to give the address."""
         if "," in operand:
-            return self.opcode(code + 0x20) + self.indexed(operand)
+            return self.opcode(indexed) + self.indexed(operand)
         if operand.startswith("<"):
-            return self.opcode(code + 0x10) + self.number(self.value(operand[1:]) & 0xFF, 1)
-        return self.opcode(code + 0x30) + self.number(self.value(operand), 2)
+            return self.opcode(direct) + self.number(self.value(operand[1:]) & 0xFF, 1)
+        return self.opcode(extended) + self.number(self.value(operand), 2)
+
+    def memory_after(self, code, operand):
+        """The same, `code` being its opcode with an immediate operand."""
+        return self.memory(code + 0x10, code + 0x20, code + 0x30, operand)
 
     def instruction(self, op, operand):
         if op == "fdb":
@@ -66,26 +70,22 @@ class Asm6809(Assembler):
             return bytes([FOR_A_B[op[:-1]] | (0x40 if op[-1] == "a" else 0x50)])
         if op in ON_MEMORY:
             code = ON_MEMORY[op]
-            if "," in operand:
-                return bytes([0x60 | code]) + self.indexed(operand)
-            if operand.startswith("<"):
-                return bytes([code]) + self.number(self.value(operand[1:]) & 0xFF, 1)
-            return bytes([0x70 | code]) + self.number(self.value(operand), 2)
+            return self.memory(code, 0x60 | code, 0x70 | code, operand)
         if op in BRANCHES:
-            return bytes([BRANCHES[op]]) + self.number(self.value(operand) - self.here - 2, 1, True)
+            return bytes([BRANCHES[op]]) + self.relative(operand)
         if op == "lbra" or op == "lbsr":
             return bytes([0x16 if op == "lbra" else 0x17]) + self.number((self.value(operand) - self.here - 3) & 0xFFFF, 2)
         if op == "bsr":
-            return bytes([0x8D]) + self.number(self.value(operand) - self.here - 2, 1, True)
+            return bytes([0x8D]) + self.relative(operand)
         if op[:1] == "l" and op[1:] in BRANCHES:
             return bytes([0x10, BRANCHES[op[1:]]]) + self.number((self.value(operand) - self.here - 4) & 0xFFFF, 2)
         if op in WITH_OPERAND:
             code, size = WITH_OPERAND[op]
             if operand.startswith("#"):
                 return self.opcode(code) + self.number(self.value(operand[1:]), size)
-            return self.memory(code, operand)
+            return self.memory_after(code, operand)
         if op in STORES:
-            return self.memory(STORES[op], operand)
+            return self.memory_after(STORES[op], operand)
         if op in LEA:
             return bytes([LEA[op]]) + self.indexed(operand)
         if op in STACK:

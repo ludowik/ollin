@@ -118,22 +118,13 @@ func snSetTone(n, value)
     end
 end
 
-## A counter that goes down from `period`, `ticks` ticks later: what is left of it and how many times it came to zero.
-func snSkip(count, period, ticks)
-    if ticks < count then
-        return count - ticks, 0
-    end
-    var over = ticks - math.max(count, 1)
-    return period - over % period, 1 + over // period
-end
-
 func snSkipTone(count, bit, period, ticks)
-    var left, turns = snSkip(count, period, ticks)
+    var left, turns = skipCounter(count, period, ticks)
     return left, bit ~ (turns & 1)
 end
 
 func snSkipNoise(count, bit, lfsr, period, white, ticks)
-    var left, turns = snSkip(count, period, ticks)
+    var left, turns = skipCounter(count, period, ticks)
     var rises = (turns + 1 - bit) // 2
     if white then
         for i = 1, rises do

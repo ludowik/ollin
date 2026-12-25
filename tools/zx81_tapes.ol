@@ -5,7 +5,8 @@
 ## is loaded, so the GOTO is what makes it run by itself once loaded, and the STOP is what keeps it from running into the SAVE when it ends.
 
 import "../docs/samples/zx81/session.ol"
-import "../docs/samples/lib/tapestore.ol"
+import "../docs/samples/lib/saves_testlib.ol"
+import "typed_tapes.ol"
 
 ## The Spectrum's demo on this machine: no colour (a letter in two is grey), no sound, and a picture of 64 by 28 points, of which each turn of the loops makes two, or four.
 const PROGRAMS = [
@@ -61,53 +62,23 @@ const LISTING_LIMIT = 1500      ## frames the ROM may take, after a line, to lis
 
 var rom = file.read("../docs/samples/zx81/roms/zx81.rom")
 
-func frames(n)
-    for i = 1, n do
-        runSession(65000)
-    end
-end
-
-func enter(line)
-    enterLine(line)
-    while keysBusy() do
-        frames(1)
-    end
-end
-
 ## Types a line of the program, and waits for the cursor alone: the ROM has taken it, and sees the next key.
-func enterProgram(line)
-    enter(line)
-    for i = 1, LISTING_LIMIT // 10 do
-        frames(10)
-        var rows = screenRows()
-        if #rows == 24 and rows[24].trim() == "K" then
-            return
-        end
-    end
-    throw "the machine did not take the line: {line}"
+func take(line)
+    enter(line, 10)
+    return runUntil(atPrompt, LISTING_LIMIT)
 end
 
-for entry in PROGRAMS do
+func start()
     powerOn(rom, nil)
-    frames(150)
-    var saved = nil
-    tapeWritten = func(name, bytes)
-        saved = bytes
-    end
-    for line in entry[2] do
-        enterProgram(line)
-    end
-    enterProgram("{STOP_LINE} STOP")
-    enterProgram("{SAVE_LINE} SAVE " + QUOTE + entry[1] + QUOTE)
-    enterProgram("{SAVE_LINE + 5} GOTO 10")
-    enter("RUN {SAVE_LINE}")
-    var waited = 0
-    while saved == nil and waited < 12000 do
-        frames(10)
-        waited += 10
-    end
-    if saved == nil then
-        throw "the program {entry[1]} was not saved"
-    end
-    print("PROGRAM {entry[1]} {bytesToHex(saved)}")
+    images(150)
 end
+
+func finish(name)
+    enterLines(["{STOP_LINE} STOP", "{SAVE_LINE} SAVE " + QUOTE + name + QUOTE, "{SAVE_LINE + 5} GOTO 10"], take)
+    savedBytes = nil
+    enter("RUN {SAVE_LINE}", 0)
+    return waitForSave(12000)
+end
+
+tapeWritten = func(name, bytes) savedBytes = bytes end
+makeTapes(PROGRAMS, start, take, finish)

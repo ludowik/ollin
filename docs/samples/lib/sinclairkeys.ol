@@ -91,8 +91,7 @@ func wordAt(text, at, words)
     for entry in words do
         var n = entry[1].len()
         if text.substr(at, n) == entry[1] then
-            var after = text.substr(at + n, 1).lower()
-            if after == "" or entry[1].endsWith("$") or not (after >= "a" and after <= "z") then
+            if entry[1].endsWith("$") or not isLetter(text.substr(at + n, 1)) then
                 return entry
             end
         end
@@ -110,8 +109,7 @@ end
 
 ## The entry of `lineWords` or of `signPairs` that `text` has at `at`, nil for none.
 func signAt(text, at)
-    var before = at > 1 and text.substr(at - 1, 1).lower() or " "
-    if not (before >= "a" and before <= "z") then
+    if at == 1 or not isLetter(text.substr(at - 1, 1)) then
         var word = wordAt(text, at, lineWords)
         if word <> nil then
             return word

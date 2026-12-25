@@ -66,9 +66,6 @@ assert(keyboardHeight() == 5 * keyH() + 6, "five rows and a margin")
 ## A press on that keyboard: what is under the finger decides who gets it. The shell's part is a record of what it was given.
 global shellPressed = []
 global keyboardShown = 0
-func menuTap(x, y)
-    return false
-end
 func shellButton(name)
     if name == "MENU" then
         shellPressed.push(name)

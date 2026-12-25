@@ -127,6 +127,10 @@ func pulseTick(press, frame = nil, shifts = nil)
     end
 end
 
+func isLetter(ch)
+    return (ch >= "a" and ch <= "z") or (ch >= "A" and ch <= "Z")
+end
+
 ## Whether the key of that name is down on the matrix.
 func keyDown(name)
     var key = keyTable[name]

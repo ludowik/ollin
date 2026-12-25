@@ -5,37 +5,10 @@
 
 import "session.ol"
 import "programs.ol"
+import "../lib/saves_testlib.ol"
 import "../lib/quicksave_testlib.ol"
 
 var rom = file.read("roms/spectrum.rom")
-
-func runImages(n)
-    for i = 1, n do
-        runSession(70000)
-    end
-end
-
-## Runs until `text` is on the screen, at most `images` images; returns whether it came.
-func runUntil(text, images)
-    for i = 1, images do
-        runSession(70000)
-        if onScreen(text) then
-            return true
-        end
-    end
-    return false
-end
-
-## Runs until the tape in the drive has been read to its end, at most `images` images; returns whether it was.
-func runUntilTapeRead(images)
-    for i = 1, images do
-        runSession(70000)
-        if tapeFinished() then
-            return true
-        end
-    end
-    return false
-end
 
 func boot(tape, snapshot)
     powerOn(rom, tape, snapshot)
@@ -47,21 +20,10 @@ func boot(tape, snapshot)
     end
 end
 
-## Types a line and lets the machine run it.
-func enter(text, images)
-    enterLine(text)
-    var guard = 0
-    while keysBusy() and guard < 2000 do
-        runSession(70000)
-        guard += 1
-    end
-    runImages(images)
-end
-
 ## Starts with `tape` in the drive and lets the machine load it; returns whether it was read to its end.
 func loadsTape(tape)
     boot(tape, nil)
-    return tapeFinished() or runUntilTapeRead(3000)
+    return tapeFinished() or runUntil(tapeFinished, 3000)
 end
 
 ## The ROM boots
@@ -82,7 +44,7 @@ boot(nil, nil)
 ## The interrupt of the frame
 var f0 = read8(0x5C78) | (read8(0x5C79) << 8)
 var c0 = frameCount
-runImages(50)
+images(50)
 var f1 = read8(0x5C78) | (read8(0x5C79) << 8)
 check("the ROM's own frame counter (FRAMES) goes up once for each frame the machine ran", f1 - f0, frameCount - c0)
 assert(frameCount - c0 >= 49 and frameCount - c0 <= 51, "50 images of 70,000 cycles are about 50 frames: {frameCount - c0}")
@@ -116,7 +78,7 @@ func pauseSession(fast)
     boot(nil, nil)
     enter("PRINT 1", 3)
     enter("PAUSE 100", 0)
-    runImages(250)
+    images(250)
     enter("PRINT 2", 3)
     var f = fingerprint()
     fastPaths = true
@@ -196,18 +158,14 @@ enter("10 PRINT " + QUOTE + "HI THERE" + QUOTE, 2)
 enter("SAVE " + QUOTE + "TEST" + QUOTE, 5)
 check("the ROM asks to start the tape", onScreen("Start tape"), true)
 typeText(" ")
-var guard = 0
-while saved == nil and guard < 400 do
-    runSession(70000)
-    guard += 1
-end
+runUntil(func() return saved <> nil end, 400)
 check("a program is saved by the ROM's own SAVE: its name", savedName, "TEST")
 check("it is a header and a block of the program", #tapeParse(saved), 2)
 check("the header says a program", tapeInfo(saved)[1][1], 0)
 
 tapeWritten = nil
 check("the machine loads the tape by itself", loadsTape(saved), true)
-check("and runs it, since it does not start by itself: what it prints is on the screen", runUntil("HI THERE", 200), true)
+check("and runs it, since it does not start by itself: what it prints is on the screen", runUntil(func() return onScreen("HI THERE") end, 200), true)
 
 ## A snapshot
 boot(nil, nil)
@@ -228,7 +186,7 @@ boot(nil, sna)
 check("loading it gives back the screen", onScreen("42"), true)
 check("and the border", border, 2)
 checkHex("and the program counter, taken from the stack", regPC, pc)
-runImages(10)
+images(10)
 enter("PRINT 100", 5)
 check("and the machine goes on from there: it takes a line", onScreen("100"), true)
 haltedFlag = true
@@ -265,7 +223,7 @@ check("a .tap file is a tape and not a snapshot", noSnapshot, nil)
 check("a .sna file is a snapshot", isSnapshotFile("games/x.SNA") and not isSnapshotFile("games/x.tap"), true)
 check("kept under the name of its file, and BASIC under a name of its own", entryKey(entries[3]) + "," + entryKey(entries[1]), "games/manicminer.tap,BASIC")
 check("the tape of the game is read to its end by the ROM's own loader", loadsTape(gameTape), true)
-runImages(60)
+images(60)
 var drawn = 0
 for cell = 0, 767 do
     for line = 0, 7 do
@@ -278,8 +236,8 @@ end
 assert(drawn > 100, "the title screen is drawn: {drawn} cells have something in them")
 pressFrames = 40
 typeText(NEWLINE)
-check("a key at the title brings the first cavern", runUntil("Central Cavern", 400), true)
-runImages(5)
+check("a key at the title brings the first cavern", runUntil(func() return onScreen("Central Cavern") end, 400), true)
+images(5)
 check("with the score", onScreen("High Score 000000"), true)
 check("and the air", onScreen("AIR"), true)
 pressFrames = 4
@@ -296,22 +254,22 @@ func walk(frames)
         airborne += read8(0x806B)
     end
     pressSpectrum("right", false)
-    runImages(40)
+    images(40)
     return [read8(0x806C) - x0, airborne]
 end
-runImages(100)
+images(100)
 check("the program of a tape has the arrows of a game", plainArrows, true)
 var walked = walk(40)
 check("a game's arrow walks the miner", walked[1] > 0, true)
 check("without a jump", walked[2], 0)
 plainArrows = false
-runImages(100)
+images(100)
 check("with CAPS SHIFT it is the jump key: the miner is in the air", walk(40)[2] > 0, true)
 plainArrows = true
 
 ## A snapshot at any moment
 quickOpen("test snapshot")
-runImages(100)
+images(100)
 machineRun(1234)
 border = 5
 var xSaved = read8(0x806C)
@@ -331,9 +289,9 @@ checkSpoiled("nor one whose processor is not whole", func(s) s.machine.cpu.halte
 checkSpoiled("nor one whose border is not a colour", func(s) s.machine.border = 8 end)
 checkSpoiled("nor one whose place on the tape is not a number", func(s) s.tapePos = "x" end)
 powerOn(rom, [1, 0, 0], nil)
-runImages(2)
+images(2)
 quickSave()
-runImages(5)
+images(5)
 recHeader = [0]
 booting = false
 tapePos = 3
@@ -341,7 +299,7 @@ quickLoad()
 check("one taken while the machine boots goes back to the boot", booting, true)
 check("with the tape where it was", tapePos, 1)
 check("and forgets the half of a SAVE", recHeader, nil)
-runImages(100)
+images(100)
 check("after which the tape is still loaded by itself", tapeFinished(), true)
 quickForget()
 quickName = ""
@@ -357,7 +315,7 @@ for name in ["games/jetsetwilly.tap", "games/brucelee.tap", "games/cauldron.tap"
     end
     check("{name} is made of whole blocks", used, #bytes)
     check("{name} is read to its end by the ROM's own LOAD", loadsTape(bytes), true)
-    runImages(30)
+    images(30)
     check("without a tape error", onScreen("Tape loading error"), false)
 end
 

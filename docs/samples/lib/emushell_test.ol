@@ -71,8 +71,6 @@ var x, y, w, h = choiceRect(2, choiceGroups(entries))
 check("a tap on a button of the menu is for the menu", menuTap(x + 5, y + 5), true)
 check("and starts that line", started.join(","), "2")
 check("and moves the choice", choice, 2)
-check("a line that starts nothing (a setting) is not to be changed twice by one tap", changedAt, elapsedTime)
-changedAt = -1
 check("a tap in the machine is not for the menu", menuTap(x + 5, y + 5), false)
 changedAt = elapsedTime
 check("a tap in the frame of a change is ignored (taken)", menuTap(x + 5, y + 5), true)
@@ -184,6 +182,15 @@ mouse.moved(32, 42)
 check("a move is the program's too", moved.join(" "), "t@31,41 mouse@32,42")
 mouse.released(32, 42)
 check("the mouse's lift is told with its name", released.join(","), "0,mouse")
+
+var answered = 0
+ask({title: "?", labels: ["A", "B"], chosen: 1, onAnswer: func(i) answered = i end})
+changedAt = -5
+x, y, w, h = choiceRect(2, nil)
+touch.pressed("t", x + 5, y + 5)
+mouse.pressed(x + 5, y + 5)
+check("a question takes the press, and neither the finger nor the click that comes with it is the program's", "{answered},{#pressed}", "2,2")
+changedAt = -5
 
 followScreenPointers(onPress, onRelease, nil)
 mouse.moved(1, 1)
@@ -297,6 +304,29 @@ saveLabel = "F8"
 loadLabel = "F9"
 touchSeen = false
 
+## ── A line that is a setting ─────────────────────────────────────────────────────────────────────────────────────────────────
+var programs = entries
+var level = 1
+entries = [["Level: 1", "", SETTINGS_GROUP, func(step)
+    level += step
+    return "Level: {level}"
+end]]
+inMenu = true
+changedAt = -1
+started = []
+x, y, w, h = choiceRect(1, choiceGroups(entries))
+menuTap(x + 5, y + 5)
+menuTap(x + 5, y + 5)
+check("a tap changes it, once in an image, and its line says so", entries[1][1], "Level: 2")
+menuKey("right", ["m"])
+menuKey("left", ["m"])
+menuKey("left", ["m"])
+menuKey("return", ["m"])
+check("left and right go either way, return goes to the next", entries[1][1], "Level: 2")
+check("and it starts nothing", [#started, choosing()].join(","), "0,true")
+entries = programs
+changedAt = -1
+
 ## ── Starting an entry goes on from its last snapshot ───────────────────────────────────────────────────────────────────────
 inMenu = true
 notice = ""
@@ -306,7 +336,7 @@ check("a program without a snapshot begins at power-on", notice, "")
 inMenu = true
 quickSave()
 startEntry(1)
-check("one with a snapshot goes back to it", notice, "back to the last snapshot")
+check("one with a snapshot goes back to it", notice, "back to the snapshot")
 inMenu = true
 
 global newer = false

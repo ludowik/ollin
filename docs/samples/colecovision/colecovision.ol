@@ -13,13 +13,12 @@ import "../lib/touchkeys.ol"
 const ROM_FILE = "roms/bios.rom"
 const MAX_CYCLES_PER_FRAME = 120000     ## what one frame of the host may run: a slower machine plays in slow motion
 
-global audioOut = nil
 global typedKey = nil           ## a keypad key typed on the host's keyboard (* and #, which no key of it holds), pressed for a moment
 global typedUntil = 0
 
 const HOST_DIRS = [["up", 1], ["right", 2], ["down", 4], ["left", 8]]
 const HOST_DIGITS = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
-const HOST_KEY_NAMES = ["up", "right", "down", "left", "space", "z", "x", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
+const HOST_KEY_NAMES = HOST_DIRS.map(func(k) return k[1] end).concat(["space", "z", "x"], HOST_DIGITS)
 
 ## Starts the entry `i` of the menu from power-on.
 func startProgram(i)
@@ -42,9 +41,7 @@ func setup()
     machineReset()
     vidImage = image.create(PIC_W, PIC_H)
     vblankHook = renderTiles
-    audioOut = sound.stream(snRate)
-    audioOut.start()
-    afterRun = func() snFeed(audioOut) end
+    startSound(snRate, snFeed)
 end
 
 ## Once a frame: the controllers are what the host's keys and the fingers hold together.
@@ -65,12 +62,7 @@ func controllersTick()
 end
 
 func update()
-    if not playing() then
-        speedReset()
-        return
-    end
-    controllersTick()
-    runMachine(frameBudget(MAX_CYCLES_PER_FRAME))
+    updateMachine(MAX_CYCLES_PER_FRAME, controllersTick)
 end
 
 func draw()
@@ -97,9 +89,6 @@ end
 
 ## A press the menu did not take: the program's own buttons act, and the rest is what the fingers hold.
 func press(id, x, y)
-    if menuTap(x, y) then
-        return
-    end
     var button = padPress(id, x, y)
     if button == "KEYPAD" then
         if firstThisFrame("keypad") then

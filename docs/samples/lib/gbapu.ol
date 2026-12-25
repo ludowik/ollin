@@ -227,13 +227,9 @@ func runVoice(ch, count, levels, weight)
     var pos = chPos[ch]
     var last = #levels - 1
     if weight == 0 then
-        var over = count * APU_CYCLES_PER_SAMPLE - timer
-        if over < 0 then
-            chTimer[ch] = -over
-        else
-            chPos[ch] = (pos + 1 + over // period) & last
-            chTimer[ch] = period - over % period
-        end
+        var left, steps = skipCounter(timer, period, count * APU_CYCLES_PER_SAMPLE)
+        chTimer[ch] = left
+        chPos[ch] = (pos + steps) & last
         return
     end
     var buf = mixBuf
@@ -268,8 +264,8 @@ func runNoise(count, weight)
     var narrow = (r & 8) <> 0
     var timer = chTimer[4]
     if not stepping and weight == 0 then
-        var over = count * APU_CYCLES_PER_SAMPLE - timer
-        chTimer[4] = over < 0 and -over or period - over % period
+        var left = skipCounter(timer, period, count * APU_CYCLES_PER_SAMPLE)
+        chTimer[4] = left
         return
     end
     var state = lfsr

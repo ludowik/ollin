@@ -19,33 +19,19 @@ end
 
 ## Runs a machine that was just powered on to its prompt.
 func boot()
-    var guard = 0
-    while booting and guard < 100 do
-        frames(1)
-        guard += 1
-    end
+    waitFor(func() return not booting end, 100, func() frames(1) end)
 end
 
 ## Types a line as keys, and lets the machine take it: until every key has gone down and up, then a while longer (the ROM needs one).
 func enter(line)
     enterLine(line)
-    var guard = 0
-    while keysBusy() and guard < 4000 do
-        frames(1)
-        guard += 1
-    end
+    waitFor(func() return not keysBusy() end, 4000, func() frames(1) end)
     frames(50)
 end
 
 ## Runs until `text` is on the screen, looking every ten images, at most `limit` of them; returns whether it came.
 func runUntil(text, limit)
-    for i = 1, limit // 10 do
-        frames(10)
-        if onScreen(text) then
-            return true
-        end
-    end
-    return false
+    return waitFor(func() return onScreen(text) end, limit // 10, func() frames(10) end)
 end
 
 ## The 8 bytes of the lines of row `row` of the picture, column `col`.
@@ -252,12 +238,7 @@ enter("LIST")
 check("a LOAD of that name brings it back", runUntil("10 PRINT", 20), true)
 
 powerOn(rom, saved)
-var waited = 0
-while tapePos <= #saved and waited < 3000 do
-    frames(10)
-    waited += 10
-end
-check("a tape in the drive is read by the LOAD that is typed at the prompt, to its end", tapePos > #saved, true)
+check("a tape in the drive is read by the LOAD that is typed at the prompt, to its end", waitFor(func() return tapePos > #saved end, 300, func() frames(10) end), true)
 frames(40)
 enter("LIST")
 check("and the program it holds is there", runUntil("10 PRINT", 20), true)
@@ -286,7 +267,7 @@ for entry in menuEntries() do
     if bytes <> nil then
         var last = word16(bytes, 12)
         check("{entry[2]} is at least as long as its E_LINE says (a tape of someone else's may carry bytes after the end)", #bytes >= last - 0x4009, true)
-        powerOn(rom, bytes, entry[4])
+        powerOn(rom, bytes, entryLines(entry, bytes))
         if expected[entry[2]] == "" then
             frames(700)
             var inked = 0

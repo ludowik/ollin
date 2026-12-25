@@ -14,7 +14,6 @@ const MAX_CYCLES_PER_FRAME = 100000 ## what one frame of the host may run: a slo
 
 const COLORS = [Color(0, 0, 0), Color(1, 0, 0), Color(0, 1, 0), Color(1, 1, 0), Color(0, 0, 1), Color(1, 0, 1), Color(0, 1, 1), Color(1, 1, 1)]
 
-global audioOut = nil
 global vidImage = nil
 
 ## Starts the entry `i` of the menu from power-on.
@@ -41,10 +40,9 @@ func setup()
     diskKept = diskSaved
     entries = menuEntries()
     tapeWritten = programSaved
+    forgetOther = func(entry) forgetDisk(entry[2]) end
     machineReset()
-    audioOut = sound.stream(psgRate)
-    audioOut.start()
-    afterRun = func() psgFeed(audioOut) end
+    startSound(psgRate, psgFeed)
     vidImage = image.create(SCREEN_W, SCREEN_H)
 end
 

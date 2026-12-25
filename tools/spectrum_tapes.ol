@@ -2,7 +2,8 @@
 ## tools/gen_tapes.py writes what is printed here into .TAP files. Run by that script, not by hand.
 
 import "../docs/samples/spectrum/session.ol"
-import "../docs/samples/lib/tapestore.ol"
+import "../docs/samples/lib/saves_testlib.ol"
+import "typed_tapes.ol"
 
 const Q = QUOTE
 
@@ -39,49 +40,26 @@ const PROGRAMS = [
 ]
 const IMAGES_AFTER_LINE = 30
 
-func images(n)
-    for i = 1, n do
-        runSession(FRAME_T)
-    end
-end
-
-## The last line of the screen: the cursor alone once the ROM has taken what was typed.
-func bottomText()
+## The last line of the screen is the cursor alone once the ROM has taken what was typed.
+func take(line)
+    enter(line, IMAGES_AFTER_LINE)
     var rows = screenRows()
-    return rows[#rows].trim()
-end
-
-func enter(line)
-    enterLine(line)
-    while keysBusy() do
-        images(1)
-    end
-    images(IMAGES_AFTER_LINE)
+    return rows[#rows].trim() == "K"
 end
 
 var rom = file.read("../docs/samples/spectrum/roms/spectrum.rom")
-for entry in PROGRAMS do
-    var saved = nil
-    tapeWritten = func(name, bytes)
-        saved = bytes
-    end
+
+func start()
     powerOn(rom, nil, nil)
-    while booting do
-        images(1)
-    end
-    for line in entry[2] do
-        enter(line)
-        if bottomText() <> "K" then
-            throw "the machine did not take the line: {line}"
-        end
-    end
-    enter("SAVE " + Q + entry[1] + Q + " LINE 10")
-    typeText(" ")
-    for i = 1, 500 do
-        images(1)
-    end
-    if saved == nil then
-        throw "the program {entry[1]} was not saved"
-    end
-    print("PROGRAM {entry[1]} {bytesToHex(saved)}")
+    runUntil(func() return not booting end)
 end
+
+func finish(name)
+    savedBytes = nil
+    enter("SAVE " + Q + name + Q + " LINE 10", IMAGES_AFTER_LINE)
+    typeText(" ")
+    return waitForSave(500)
+end
+
+tapeWritten = func(key, bytes) savedBytes = bytes end
+makeTapes(PROGRAMS, start, take, finish)

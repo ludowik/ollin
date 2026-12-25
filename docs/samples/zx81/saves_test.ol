@@ -35,13 +35,17 @@ check("a LOAD of its name brings it back", onScreen("ONE"), true)
 
 boot(entryBytes(entry), entryLines(entry, mine))
 check("its line of the menu loads it and runs it", runUntil(func() return onScreen("ONE") end), true)
-check("a tape of the menu types what the list says", entryLines(PROGRAMS[3], file.read(PROGRAMS[3][2])).join(","), "RUN")
+func linesOf(program)
+    var lines = entryLines(program, file.read(program[2]))
+    return lines and lines.join(",") or "none"
+end
+check("a tape is run when it does not start by itself, and ZX Chess types its own lines", PROGRAMS.filter(func(p) return p[2] <> "" end).map(linesOf).join(" "), "none RUN 3,FAST,RUN none RUN")
 check("nothing is typed after BASIC", entryLines(PROGRAMS[1], nil), nil)
 
 saveTape("BAD", [1, 2, 3])
 check("what is not a program is refused", savedTape("BAD"), nil)
 data.set(quickKeyOf(snapshotName(entry)), {any: "state"})
-forgetEntry(entry)
+forgetSaved(entry)
 check("the delete key forgets the program, and its snapshot with the RAM it was made with", [savedTape("MINE") == nil, data.has(quickKeyOf(snapshotName(entry)))].join(","), "true,false")
 forgetAll()
 check("the test leaves nothing", data.keys().len(), 0)

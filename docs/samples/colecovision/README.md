@@ -68,8 +68,7 @@ container the tests run in) the speed meter reads a margin of about 3: the emula
 
 ## A snapshot at any moment
 
-F8 keeps the console as it is and F9 puts it back (on a touch screen, the F8 and F9 buttons of the row); F10, or RESET, starts the cartridge over once the player has said yes. The snapshot is kept in the `data` store under the name of the cartridge's file (two lines of the menu can share a title, never a file), so the next run of the same game can go back to it
-(`../lib/quicksave.ol`); a snapshot read back from the store is only trusted when `sessionStateValid` accepts its shape. It holds the processor, the video RAM and registers, the sound chip, the 1 KB of RAM, the place in the frame and whether the BIOS's title is over.
+F8, F9 and F10 are those of all the emulators (`../lib/README.md`). The snapshot holds the processor, the video RAM and registers, the sound chip, the 1 KB of RAM, the place in the frame and whether the BIOS's title is over.
 
 ## Not modelled
 
