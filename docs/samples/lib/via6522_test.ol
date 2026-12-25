@@ -8,7 +8,7 @@ func flagSet(bit)
     return (viaRead(REG_IFR) & bit) <> 0
 end
 
-## ── T1, one-shot: the flag rises on the cycle after the counter reaches 0 ────────────────────────────────────────────────────
+## T1, one-shot: the flag rises on the cycle after the counter reaches 0
 viaReset()
 viaWrite(REG_T1CL, 10)
 viaWrite(REG_T1CH, 0)
@@ -42,7 +42,7 @@ viaWrite(REG_T1LH, 0x12)
 check("T1 latch low", viaRead(REG_T1LL), 0x34)
 check("T1 latch high", viaRead(REG_T1LH), 0x12)
 
-## ── The chip follows the console's clock, and is brought up to it only when something is due or touched ─────────────────────────
+## The chip follows the console's clock, and is brought up to it only when something is due or touched
 viaReset()
 viaWrite(REG_T1CL, 10)
 viaWrite(REG_T1CH, 0)
@@ -67,7 +67,7 @@ totalCycles = 20
 check("a read after the due time brings the flag up", viaRead(REG_IFR) & IRQ_T1, IRQ_T1)
 totalCycles = 0
 
-## ── T1, free-running: a period of the latch + 2 ──────────────────────────────────────────────────────────────────────────────
+## T1, free-running: a period of the latch + 2
 viaReset()
 viaWrite(REG_ACR, 0x40)
 viaWrite(REG_T1CL, 10)
@@ -85,7 +85,7 @@ viaRead(REG_T1CL)
 viaAdvance(24)
 check("two periods in one go", flagSet(IRQ_T1), true)
 
-## ── PB7 follows T1 when ACR bit 7 asks for it ────────────────────────────────────────────────────────────────────────────────
+## PB7 follows T1 when ACR bit 7 asks for it
 viaReset()
 viaWrite(REG_ACR, 0x80)
 viaWrite(REG_T1CL, 4)
@@ -107,7 +107,7 @@ viaWrite(REG_DDRB, 0x80)
 viaWrite(REG_ORB, 0x80)
 check("without ACR bit 7 PB7 is a plain port pin", viaPinsB() >> 7, 1)
 
-## ── T2, one-shot ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## T2, one-shot
 viaReset()
 viaWrite(REG_T2CL, 5)
 viaWrite(REG_T2CH, 0)
@@ -127,7 +127,7 @@ viaWrite(REG_T2CL, 0x34)
 viaWrite(REG_T2CH, 0x12)
 check("T2 loads high and latch low", viaT2, 0x1234)
 
-## ── Interrupt enable and the IRQ line ────────────────────────────────────────────────────────────────────────────────────────
+## Interrupt enable and the IRQ line
 viaReset()
 viaWrite(REG_T1CL, 1)
 viaWrite(REG_T1CH, 0)
@@ -145,7 +145,7 @@ check("the IRQ goes with it", viaIrq(), false)
 viaWrite(REG_IER, 0x40)
 check("IER bit 7 clear: the 1s disable", viaRead(REG_IER), 0x80)
 
-## ── The ports ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## The ports
 viaReset()
 viaWrite(REG_DDRA, 0x0F)
 viaWrite(REG_ORA, 0xFF)
@@ -161,7 +161,7 @@ check("DDRB reads back", viaRead(REG_DDRB), 0xFF)
 viaInA = 0
 viaInB = 0
 
-## ── The shift register, shifting out under the system clock (ACR mode 110) ──────────────────────────────────────────────────
+## The shift register, shifting out under the system clock (ACR mode 110)
 viaReset()
 viaWrite(REG_ACR, 0x18)
 viaWrite(REG_SR, 0xA5)                     ## 1 0 1 0 0 1 0 1
@@ -198,7 +198,7 @@ viaWrite(REG_SR, 0xFF)
 viaAdvance(100)
 check("with the shift register disabled nothing shifts", flagSet(IRQ_SR), false)
 
-## ── CB2 and CA2 by PCR when the shift register is not using CB2 ────────────────────────────────────────────────────────────
+## CB2 and CA2 by PCR when the shift register is not using CB2
 viaReset()
 viaWrite(REG_PCR, 0xC0)
 check("CB2 low", viaCb2(), 0)
@@ -209,7 +209,7 @@ check("CA2 low", viaCa2(), 0)
 viaWrite(REG_PCR, 0x0E)
 check("CA2 high", viaCa2(), 1)
 
-## ── The time a byte has been shifting does not depend on how the time is cut ───────────────────────────────────────────────
+## The time a byte has been shifting does not depend on how the time is cut
 ## The mode is changed mid-byte (nothing shifts), time goes by, the mode comes back: the phase of the bit must be the same whether the
 ## time went by in one piece or one cycle at a time.
 func srPhaseAfter(parts)
@@ -226,7 +226,7 @@ func srPhaseAfter(parts)
 end
 check("the shift register, in one piece or cycle by cycle", srPhaseAfter([1, 1, 1]), srPhaseAfter([3]))
 
-## ── The state, for a snapshot ────────────────────────────────────────────────────────────────────────────────────────────────────
+## The state, for a snapshot
 viaReset()
 viaWrite(REG_DDRB, 0xFF)
 viaWrite(REG_ORB, 0x5A)
@@ -274,5 +274,12 @@ bad = viaState()
 bad.srCycles = 500
 check("nor a shift register that has waited longer than a bit", viaStateValid(bad), false)
 check("something that is not a map is not valid", viaStateValid([1, 2]), false)
+viaReset()
+viaWrite(REG_T2CL, 5)
+viaWrite(REG_T2CH, 0)
+totalCycles = 100
+viaSync()
+check("a chip with nothing left to wait for is due after NEVER", viaDue > NEVER, true)
+check("and its state is valid", viaStateValid(viaState()), true)
 
 print("via6522: ALL GREEN")

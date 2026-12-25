@@ -52,7 +52,7 @@ func flags()
     return (flag(CC_N) and "N" or "-") + (flag(CC_Z) and "Z" or "-") + (flag(CC_V) and "V" or "-") + (flag(CC_C) and "C" or "-")
 end
 
-## ── Loads, and the flags they set ────────────────────────────────────────────────────────────────────────────────────────────
+## Loads, and the flags they set
 boot([0x86, 0x42, 0x86, 0x00, 0x86, 0x80, 0xC6, 0x7F])        ## LDA #$42, LDA #0, LDA #$80, LDB #$7F
 cycles("LDA #", 2)
 checkHex("LDA", regA, 0x42)
@@ -76,7 +76,7 @@ check("LDY flags", flags(), "-Z--")
 cycles("LDU #", 3)
 checkHex("LDU", rg[RU], 0x8000)
 
-## ── Addition and subtraction: the carry, the overflow, the half carry ────────────────────────────────────────────────────────
+## Addition and subtraction: the carry, the overflow, the half carry
 boot([0x86, 0x01, 0x8B, 0x7F])                                 ## LDA #1, ADDA #$7F
 step()
 cycles("ADDA #", 2)
@@ -146,7 +146,7 @@ step()
 cycles("CMPD #", 5)
 check("CMPD flags", flags(), "-Z--")
 
-## ── Logic ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## Logic
 boot([0x86, 0xF0, 0x84, 0x3C, 0x8A, 0x01, 0x88, 0xFF, 0x85, 0x80])   ## ANDA, ORA, EORA, BITA
 step()
 step()
@@ -165,7 +165,7 @@ check("ORCC", regCC & 3, 3)
 cycles("ANDCC", 3)
 check("ANDCC", regCC & 3, 2)
 
-## ── One-operand operations on the registers ──────────────────────────────────────────────────────────────────────────────────
+## One-operand operations on the registers
 boot([0x86, 0x01, 0x40, 0x86, 0x00, 0x40])                     ## NEGA
 step()
 cycles("NEGA", 2)
@@ -257,7 +257,7 @@ step()
 checkHex("INCB wraps", regB, 0)
 check("INCB zero flags", flags(), "-Z--")
 
-## ── Memory: direct, extended and indexed addresses, and what each costs ──────────────────────────────────────────────────────
+## Memory: direct, extended and indexed addresses, and what each costs
 boot([0x86, 0x5A, 0xB7, 0xC9, 0x00, 0x96, 0x00, 0xB6, 0xC9, 0x00])   ## STA ext, LDA direct (DP 0), LDA ext
 step()
 cycles("STA extended", 5)
@@ -327,7 +327,7 @@ boot([0xA6, 0x8C, 0x03, 0x12, 0x12, 0x12, 0x44])               ## LDA n,PC: from
 cycles("LDA n,PC", 5)
 checkHex("LDA n,PC", regA, 0x44)
 
-## ── LEA ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## LEA
 boot([0x8E, 0x00, 0x10, 0x30, 0x01, 0x30, 0x1F, 0x31, 0x84, 0x32, 0x62, 0x33, 0x41])   ## LEAX 1,X  LEAX -1,X  LEAY ,X  LEAS 2,S  LEAU 1,U
 step()
 cycles("LEAX 1,X", 5)
@@ -346,7 +346,7 @@ step()
 step()
 check("LEAX zero flag", flag(CC_Z), true)
 
-## ── Stores and the 16-bit registers ──────────────────────────────────────────────────────────────────────────────────────────
+## Stores and the 16-bit registers
 boot([0xCC, 0xAB, 0xCD, 0xFD, 0xC9, 0x00, 0x8E, 0x01, 0x02, 0xBF, 0xC9, 0x02, 0x10, 0x8E, 0x03, 0x04, 0x10, 0xBF, 0xC9, 0x04])
 step()
 cycles("STD extended", 6)
@@ -367,7 +367,7 @@ checkHex("STS", read16(SCRATCH), 0xCB00)
 cycles("LDU extended", 6)
 checkHex("LDU", rg[RU], 0xCB00)
 
-## ── Memory read-modify-write ─────────────────────────────────────────────────────────────────────────────────────────────────
+## Memory read-modify-write
 boot([0x7C, 0xC9, 0x00, 0x7A, 0xC9, 0x00, 0x7F, 0xC9, 0x00, 0x7D, 0xC9, 0x00])   ## INC, DEC, CLR, TST extended
 write8(SCRATCH, 0x7F)
 cycles("INC extended", 7)
@@ -383,16 +383,13 @@ check("TST extended flags", flags(), "-Z--")
 boot([0x8E, 0xC9, 0x00, 0x6C, 0x84, 0x0C, 0x00])               ## INC ,X (indexed 6) ; INC direct (6)
 regDP = 0xC9
 cycles("LDX", 3)
-step()
 write8(SCRATCH, 1)
-rg[RX] = SCRATCH
-regPC = START + 3
 cycles("INC ,X", 6)
 checkHex("INC ,X", read8(SCRATCH), 2)
 cycles("INC direct", 6)
 checkHex("INC direct", read8(SCRATCH), 3)
 
-## ── Branches, jumps, subroutines ─────────────────────────────────────────────────────────────────────────────────────────────
+## Branches, jumps, subroutines
 boot([0x20, 0x02, 0x86, 0x11, 0x86, 0x22])                     ## BRA over a load
 cycles("BRA", 3)
 checkHex("BRA target", regPC, START + 4)
@@ -486,7 +483,7 @@ regDP = 0xC8
 cycles("JMP direct", 3)
 checkHex("JMP direct", regPC, 0xC840)
 
-## ── The stack ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## The stack
 boot([0x86, 0x11, 0xC6, 0x22, 0x34, 0x06, 0x4F, 0x5F, 0x35, 0x06])   ## PSHS A,B ... PULS A,B
 step()
 step()
@@ -521,7 +518,7 @@ boot([0x34, 0x80])                                             ## PSHS PC pushes
 cycles("PSHS PC", 7)
 checkHex("PSHS PC", read16(rg[RS]), START + 2)
 
-## ── Inherent operations ──────────────────────────────────────────────────────────────────────────────────────────────────────
+## Inherent operations
 boot([0x86, 0x03, 0xC6, 0x05, 0x3D])                           ## MUL
 step()
 step()
@@ -603,13 +600,10 @@ assert(failure(step) <> nil, "TFR to a register that does not exist is refused")
 boot([0x12])
 cycles("NOP", 2)
 
-## ── Interrupts ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## Interrupts
 ## IRQ: refused while I is set, taken when it is clear. Everything is stacked, E is set, and RTI brings it back.
-func handler(at, code)
-    place(at, code)
-end
 boot([0x86, 0x11, 0x86, 0x22, 0x86, 0x33])
-handler(0xCA00, [0x3B])                                        ## RTI
+place(0xCA00, [0x3B])                                        ## RTI
 regCC = CC_I
 irqLine = true
 cycles("an IRQ while masked is not taken", 2)
@@ -647,7 +641,7 @@ check("RTI restores the flags", regCC & CC_I, 0)
 
 ## FIRQ saves only the PC and the flags, with E clear.
 boot([0x86, 0x11, 0x86, 0x22])
-handler(0xCA10, [0x3B])
+place(0xCA10, [0x3B])
 step()
 firqLine = true
 sBefore = rg[RS]
@@ -674,7 +668,7 @@ checkHex("a masked IRQ is not taken", regPC, START + 2)
 
 ## NMI cannot be masked, and takes the edge once.
 boot([0x12, 0x12])
-handler(0xCA50, [0x3B])
+place(0xCA50, [0x3B])
 regCC = CC_I | CC_F
 nmiPending = true
 cycles("NMI entry", 19)
@@ -705,7 +699,7 @@ irqLine = true
 cycles("SYNC released by a masked IRQ runs the next instruction", 2)
 checkHex("the instruction after SYNC runs", regA, 0x42)
 boot([0x13])
-handler(0xCA00, [0x12])
+place(0xCA00, [0x12])
 step()
 irqLine = true
 cycles("SYNC released by an IRQ that is taken", 19)
@@ -713,7 +707,7 @@ checkHex("the IRQ handler runs", regPC, 0xCA00)
 
 ## CWAI stacks the state at once and waits; the interrupt then only names its vector.
 boot([0x3C, 0xEF, 0x86, 0x42])
-handler(0xCA00, [0x3B])
+place(0xCA00, [0x3B])
 sBefore = rg[RS]
 regCC = CC_I
 cycles("CWAI", 20)
@@ -729,7 +723,7 @@ checkHex("RTI after CWAI", regPC, START + 2)
 
 ## The VIA's interrupt reaches the processor, and time passes in the VIA as instructions run.
 boot([0x86, 0xC0, 0xB7, 0xD0, 0x0E, 0x86, 0x04, 0xB7, 0xD0, 0x04, 0x7F, 0xD0, 0x05, 0x12, 0x12])   ## enable T1, load 4, start, NOPs
-handler(0xCA00, [0x3B])
+place(0xCA00, [0x3B])
 step()
 step()
 step()
@@ -740,7 +734,7 @@ check("the instruction's cycles moved the VIA on: T1 has underflowed", viaIrq(),
 cycles("the VIA's IRQ is taken before the next instruction", 19)
 checkHex("the IRQ vector", regPC, 0xCA00)
 
-## ── Waiting loops are skipped without changing the outcome ────────────────────────────────────────────────────────────────────
+## Waiting loops are skipped without changing the outcome
 ## The same program run instruction by instruction and through cpuRun, which skips idle and delay loops, must end alike: the same
 ## registers, the same memory and the same clock.
 func finalState()
@@ -763,7 +757,6 @@ func bothWays(name, program, budget, handlerCode = nil)
     skippedCycles = 0
     cpuRun(budget)
     check(name + ": cpuRun ends where stepping ends", finalState(), slow)
-    return slow
 end
 
 ## NOP, DECB, BNE: a delay loop; B counts 200 down, and the program then stores a marker
@@ -772,6 +765,15 @@ assert(skippedCycles > 1000, "the delay loop was skipped, not run: {skippedCycle
 bothWays("delay loop of DECA", [0x86, 77, 0x4A, 0x26, 0xFD, 0xC6, 0x42, 0xF7, 0xC9, 0x00, 0x20, 0xFE], 3000)
 bothWays("a delay loop cut short by the end of the run", [0xC6, 250, 0x12, 0x5A, 0x26, 0xFC, 0x20, 0xFE], 500)
 bothWays("a delay count across the sign boundary", [0xC6, 0x90, 0x5A, 0x26, 0xFD, 0x86, 0x42, 0x20, 0xFE], 2000)
+
+## The waits of the system ROM and of the games: LDA #, NOP, DECB, BNE (its text), INCB, BPL (its pause) and BITB <IFR, BEQ (a timer).
+bothWays("a delay loop that loads a constant", [0xC6, 200, 0x86, 0x81, 0x12, 0x5A, 0x26, 0xFA, 0xB7, 0xC9, 0x00, 0x20, 0xFE], 3000)
+assert(skippedCycles > 1500, "it was skipped, not run: {skippedCycles}")
+bothWays("a delay loop that counts up from 0", [0xC6, 0x55, 0x86, 0xFF, 0x4C, 0x2A, 0xFD, 0xB7, 0xC9, 0x00, 0x20, 0xFE], 3000)
+assert(skippedCycles > 400, "it was skipped, not run: {skippedCycles}")
+bothWays("a constant that looks like the step of a loop", [0xC6, 9, 0x86, 0x5A, 0x26, 0xFC, 0x20, 0xFE], 500)
+bothWays("BITB of the flags, BEQ", [0x86, 0xD0, 0x1F, 0x8B, 0x86, 0xF0, 0x97, 0x04, 0x86, 0x03, 0x97, 0x05, 0xC6, 0x40, 0xD5, 0x0D, 0x27, 0xFC, 0xF7, 0xC9, 0x00, 0x20, 0xFE], 2000)
+assert(skippedCycles > 900, "it was skipped, not run: {skippedCycles}")
 
 ## polling T2: start it, then BITA the flag register until it is up
 var pollT2 = [0x86, 0x05, 0xB7, 0xD0, 0x08, 0x7F, 0xD0, 0x09, 0x86, 0x20, 0xB5, 0xD0, 0x0D, 0x27, 0xFB, 0x86, 0x42, 0xB7, 0xC9, 0x00, 0x20, 0xFE]
@@ -839,9 +841,7 @@ end
 checkHex("a loop sees an input changed between two runs", idlePollRun(true), 0x20)
 checkHex("as when run an instruction at a time", idlePollRun(false), 0x20)
 
-## ── The opcodes written out in execute give what the general path gives ─────────────────────────────────────────────────────────
-## Each is run on the same random machine through execute and through the dispatch of the general path (written again here), and the
-## registers, the flags, the PC, the cycles and the RAM must come out alike, errors included.
+## The loop that runs the program gives what execute gives
 global seed = 4242
 
 func rnd(n)
@@ -881,47 +881,6 @@ func signature(cycles, err)
     return "{sum} {err} {viaOrb} {viaOra} {viaT1} {viaSr}"
 end
 
-## The dispatch of execute for the opcodes it does not write out, on an opcode already fetched.
-func generalPath(op)
-    if op < 0x10 then
-        return memoryOp(op)
-    elseif op < 0x40 then
-        return miscOp(op)
-    elseif op < 0x60 then
-        return registerOp(op)
-    elseif op < 0x80 then
-        return memoryOp(op)
-    end
-    return alu(op, 0)
-end
-
-var writtenOut = [0x12, 0x86, 0xC6, 0x97, 0xD7, 0xA6, 0xD5, 0xB6, 0xCC, 0x5A]
-for op in writtenOut do
-    for trial = 1, 200 do
-        var state = seed
-        randomMachine(op)
-        var fast = ""
-        try
-            fast = signature(execute(), "")
-        catch e
-            fast = signature(-1, "{e}")
-        end
-        seed = state
-        randomMachine(op)
-        var general = ""
-        try
-            instrPC = regPC
-            extraCycles = 0
-            var fetched = fetch8()
-            general = signature(generalPath(fetched), "")
-        catch e
-            general = signature(-1, "{e}")
-        end
-        assert(fast == general, "opcode 0x{op:02X} written out in execute differs from the general path (trial {trial}): {fast} against {general}")
-    end
-end
-
-## ── The loop that runs the program gives what execute gives ────────────────────────────────────────────────────────────────────
 ## cpuRun does most instructions itself (cpuFast) with the registers in local variables. For every opcode it does, the same random machine is
 ## run one instruction through it and through cpuRun with `fastCpu` off (which sends every instruction to execute): the registers, the flags,
 ## the PC, the clock, the RAM, the VIA and the count of bus writes must come out alike, errors included. The program is in the cartridge's
@@ -970,6 +929,17 @@ func runOnce(op, fast, at)
     return result
 end
 
+## Runs `trials` random machines with the opcode at `at` both ways, which must end alike.
+func checkFastLoop(op, at, trials)
+    for trial = 1, trials do
+        var state = seed
+        var fast = runOnce(op, true, at)
+        seed = state
+        var general = runOnce(op, false, at)
+        assert(fast == general, "opcode 0x{op:02X} at 0x{at:04X} in the fast loop differs from execute (trial {trial}): {fast} against {general}")
+    end
+end
+
 var fastOps = []
 for op = 0, 255 do
     if FAST[op + 1] <> 0 then
@@ -983,29 +953,17 @@ for op in fastOps do
     if kind >= Fk.CMP and kind <= Fk.ADD or kind == Fk.SUBD or kind == Fk.ADDD or kind == Fk.CMPX or kind == Fk.NEGM or kind == Fk.ASL or kind == Fk.DEC or kind == Fk.INC then
         trials = 200
     end
-    for trial = 1, trials do
-        var state = seed
-        var fast = runOnce(op, true, CODE)
-        seed = state
-        var general = runOnce(op, false, CODE)
-        assert(fast == general, "opcode 0x{op:02X} in the fast loop differs from execute (trial {trial}): {fast} against {general}")
-    end
+    checkFastLoop(op, CODE, trials)
 end
 
 ## An instruction whose bytes are not all in ROM (the last bytes of the cartridge's space, the last of the address space) is left to execute.
 for at in [0x7FFC, 0x7FFD, 0x7FFE, 0x7FFF, 0xFFFC, 0xFFFD, 0xFFFE, 0xFFFF, 0xC800, 0xD000] do
     for op in [0xB6, 0xCC, 0x86, 0x26, 0x7E] do
-        for trial = 1, 10 do
-            var state = seed
-            var fast = runOnce(op, true, at)
-            seed = state
-            var general = runOnce(op, false, at)
-            assert(fast == general, "opcode 0x{op:02X} at 0x{at:04X} in the fast loop differs from execute (trial {trial}): {fast} against {general}")
-        end
+        checkFastLoop(op, at, 10)
     end
 end
 
-## ── Reset, and what is refused ───────────────────────────────────────────────────────────────────────────────────────────────
+## Reset, and what is refused
 boot([0x12])
 cpuReset()
 check("reset masks I and F", regCC, CC_I | CC_F)
@@ -1040,7 +998,7 @@ rg[RU] = 0xCB00
 failure(step)
 check("also for ,-R indirect", rg[RU], 0xCB00)
 
-## ── The cycle counter ────────────────────────────────────────────────────────────────────────────────────────────────────────
+## The cycle counter
 boot([0x86, 0x01, 0x8B, 0x01, 0x12])
 check("cpuRun runs whole instructions", cpuRun(5), 6)
 check("totalCycles", totalCycles, 6)

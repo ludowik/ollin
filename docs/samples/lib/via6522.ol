@@ -72,7 +72,7 @@ global viaClock = 0
 global viaDue = NEVER
 global viaTimedReads = 0     ## reads of a register whose value moves with time (counters, shift register): see skipIdleLoop in cpu.ol
 
-## What the outside drives on the ports' input pins: the Vectrex's controllers, the comparator on PB5. Owned by controls.ol, which sets and
+## What the outside drives on the ports' input pins: the Vectrex's controllers, the comparator on PB5. Owned by the machine, which sets and
 ## resets them: viaReset leaves them alone.
 global viaInA = 0
 global viaInB = 0
@@ -104,7 +104,7 @@ func viaReset()
     viaDue = NEVER
 end
 
-## ── The pins ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## The pins
 
 ## A byte as a signed number, -128 to 127; shared by every file that imports via6522.ol.
 func signed8(v)
@@ -150,7 +150,7 @@ func viaCa2()
     return 1
 end
 
-## ── Interrupts ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## Interrupts
 
 func viaIrq()
     return (viaIfr & viaIer & 0x7F) <> 0
@@ -164,7 +164,7 @@ func clearFlags(bits)
     viaIfr = viaIfr & ~bits & 0x7F
 end
 
-## ── Time ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## Time
 
 ## T1 counts down once per cycle. The cycle after 0 is the underflow: the flag rises there, and the counter goes to 0xFFFF and keeps
 ## counting (one-shot) or, a cycle later, takes the latch again (free-running): a period of the latch + 2.
@@ -211,13 +211,9 @@ end
 global viaTickHook = nil
 global viaWriteHook = nil
 
-## Whether the ramp is on: PB7 low. With ACR driving PB7 from T1 this reads the T1 state directly, which is what the loop of viaAdvance
-## needs; otherwise it is the pin as viaPinsB gives it.
+## Whether the ramp is on: PB7 low.
 func viaRampOn()
-    if (viaAcr & 0x80) <> 0 then
-        return viaPb7 == 0
-    end
-    return (viaPinsB() & 0x80) == 0
+    return viaPinsB() < 0x80
 end
 
 ## Cycles gone by since the tick hook last heard of the pins: while nothing the beam sees can change (a shifted bit only matters while the
@@ -269,17 +265,23 @@ func viaAdvance(n)
             var sr = viaSr
             var out = viaCb2Out
             var debt = viaDebt
-            for i = 1, bits do
-                var b = (sr >> 7) & 1
-                if ramp and b <> out and viaTickHook <> nil then
-                    viaCb2Out = out
-                    viaTickHook(debt + perBit)
-                    debt = 0
-                else
-                    debt += perBit
+            if not ramp or sr == 0xFF * out then        ## no bit is a change the beam sees: the byte only rotates
+                debt += bits * perBit
+                sr = ((sr << bits) | (sr >> (8 - bits))) & 0xFF
+                out = sr & 1
+            else
+                for i = 1, bits do
+                    var b = (sr >> 7) & 1
+                    if b <> out and viaTickHook <> nil then
+                        viaCb2Out = out
+                        viaTickHook(debt + perBit)
+                        debt = 0
+                    else
+                        debt += perBit
+                    end
+                    out = b
+                    sr = ((sr << 1) & 0xFF) | b
                 end
-                out = b
-                sr = ((sr << 1) & 0xFF) | b
             end
             var cycles = bits * perBit
             viaSr = sr
@@ -341,7 +343,7 @@ func viaAdvance(n)
                 end
             end
             if pb7Moves then
-                ramp = viaRampOn()
+                ramp = viaPb7 == 0
             end
             n -= step
         end
@@ -360,7 +362,7 @@ func viaCyclesToEvent()
     if viaT2Armed then
         t = math.min(t, viaT2 + 1)
     end
-    if viaSrLeft > 0 and ((viaAcr >> 2) & 7) == 6 then       ## shiftsOut, written out: this runs at every event
+    if viaSrLeft > 0 and (viaIer & IRQ_SR) <> 0 and shiftsOut() then     ## the end of a byte that interrupts nobody waits for the next access (viaRead)
         t = math.min(t, SR_CYCLES_PER_BIT * viaSrLeft - viaSrCycles)
     end
     return t
@@ -385,7 +387,7 @@ func viaCatchUp()
     viaFlush()
 end
 
-## ── The registers ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## The registers
 
 ## Reading or writing the shift register starts a byte going out and clears its flag.
 func startShift()
@@ -400,6 +402,9 @@ const TIMED_READ_REGS = (1 << REG_T1CL) | (1 << REG_T1CH) | (1 << REG_T2CL) | (1
 ## register, whose value moves with time.
 func viaRead(reg)
     if ((1 << reg) & TIMED_READ_REGS) <> 0 then
+        viaTimedReads += 1
+        viaSync()
+    elseif reg == REG_IFR and viaSrLeft > 0 then      ## the end of the byte is no event: its flag may have risen, and will rise before viaDue
         viaTimedReads += 1
         viaSync()
     elseif totalCycles >= viaDue then
@@ -448,7 +453,7 @@ func viaRead(reg)
     end
 end
 
-const TIMER_REGS = (1 << REG_T1CH) | (1 << REG_T2CH) | (1 << REG_SR) | (1 << REG_ACR)
+const TIMER_REGS = (1 << REG_T1CH) | (1 << REG_T2CH) | (1 << REG_SR) | (1 << REG_ACR) | (1 << REG_IER)
 
 func viaWrite(reg, v)
     var late = totalCycles - viaClock       ## viaSync and viaFlush written out: a write is made at every few instructions of a program that draws
@@ -520,7 +525,7 @@ func viaWrite(reg, v)
     end
 end
 
-## ── The state, for a snapshot of the machine ─────────────────────────────────────────────────────────────────────────────────────
+## The state, for a snapshot of the machine
 
 ## The chip as it is, with the console's clock: the cycles the beam has not been told of are handed over first (viaFlush), so that nothing is left in `viaDebt`.
 func viaState()
@@ -534,18 +539,13 @@ end
 ## make the first image after it run the chip for as long as the state asks.
 const VIA_MAX_LAG = 1 << 20
 
-## Whether the chip's state `via` and the sound chip's state `psg` (given with it by a machine that has both) are in step: the sound chip is run up to the console's clock at the
-## end of every image, so it is never further behind than one image.
-func viaPsgInStep(via, psg)
-    return via.total - psg.clock >= 0 and via.total - psg.clock <= VIA_MAX_LAG
-end
-
-## Whether `s` is what `viaState` gives, as far as a program can tell: every field there and in its range, and the clocks in step with each other.
+## Whether `s` is what `viaState` gives, as far as a program can tell: every field there and in its range, and the clocks in step with each other. A chip with
+## nothing to wait for is due NEVER cycles after its clock.
 func viaStateValid(s)
     return isShaped(s, ["t1Armed", "t1Reload", "t2Armed"],
         {orb: [0, 255], ora: [0, 255], ddrb: [0, 255], ddra: [0, 255], t1Latch: [0, 0xFFFF], t1: [-0x10000, 0xFFFF], pb7: [0, 1], t2Latch: [0, 255],
          t2: [-0x10000, 0xFFFF], sr: [0, 255], srLeft: [0, 8], srCycles: [0, SR_CYCLES_PER_BIT], cb2Out: [0, 1], acr: [0, 255], pcr: [0, 255], ifr: [0, 255], ier: [0, 127],
-         clock: [0, NEVER], due: [0, NEVER], inA: [0, 255], inB: [0, 255], total: [0, NEVER]}, {})
+         clock: [0, NEVER], due: [0, 2 * NEVER], inA: [0, 255], inB: [0, 255], total: [0, NEVER]}, {})
         and s.total - s.clock >= 0 and s.total - s.clock <= VIA_MAX_LAG and s.due >= s.clock
 end
 

@@ -5,7 +5,7 @@
 import "bus.ol"
 import "../lib/emu_testlib.ol"
 
-## ── RAM: 1 KB at C800, seen again at CC00 ────────────────────────────────────────────────────────────────────────────────
+## RAM: 1 KB at C800, seen again at CC00
 busReset()
 write8(0xC800, 0x12)
 write8(0xCBFF, 0x34)
@@ -20,7 +20,7 @@ assert(read8(0xC7FF) == UNMAPPED, "below the RAM nothing answers")
 busReset()
 assert(read8(0xC800) == 0 and read8(0xCBFF) == 0 and read8(0xC805) == 0)
 
-## ── The cartridge: 0000-7FFF, read only ──────────────────────────────────────────────────────────────────────────────────
+## The cartridge: 0000-7FFF, read only
 loadCartridge([0xAA, 0xBB, 0xCC])
 assert(read8(0) == 0xAA and read8(1) == 0xBB and read8(2) == 0xCC)
 assert(read8(3) == 0xFF and read8(0x7FFF) == 0xFF, "past the end of a short cartridge, the unprogrammed 0xFF")
@@ -31,7 +31,7 @@ assert(read8(0) == 0xFF, "a new cartridge replaces the old one")
 assert(failure(func() loadCartridge([0].repeat(0x8001)) end) <> nil, "more than 32 KB is refused")
 loadCartridge([0].repeat(0x8000))
 
-## ── The system ROM: E000-FFFF ────────────────────────────────────────────────────────────────────────────────────────────
+## The system ROM: E000-FFFF
 var bios = [0].repeat(BIOS_SIZE)
 bios[1] = 0xCC
 bios[BIOS_SIZE - 1] = 0xF0
@@ -43,12 +43,12 @@ write8(0xE000, 0)
 assert(read8(0xE000) == 0xCC, "the system ROM is not written either")
 assert(failure(func() loadBios([0, 1]) end) <> nil, "a system ROM is exactly 8 KB")
 
-## ── Where nothing is wired ───────────────────────────────────────────────────────────────────────────────────────────────
+## Where nothing is wired
 assert(read8(0x8000) == UNMAPPED and read8(0xBFFF) == UNMAPPED and read8(0xC000) == UNMAPPED)
 write8(0x9000, 0x42)
 assert(read8(0x9000) == UNMAPPED, "a write to nowhere is lost")
 
-## ── The VIA: D000-DFFF, sixteen registers that repeat ────────────────────────────────────────────────────────────────────
+## The VIA: D000-DFFF, sixteen registers that repeat
 busReset()
 write8(0xD003, 0xFF)       ## DDRA: port A all output
 write8(0xD001, 0x5A)
@@ -58,7 +58,7 @@ write8(0xD81F, 0x00)       ## D81F is register F: port A again
 assert(read8(0xD001) == 0x00, "and the repeats are the same registers")
 assert(read8(0xCFFF) == 0x00 and read8(0xE000) == 0xCC, "the neighbours are not the VIA")
 
-## ── Sixteen bits, big endian ─────────────────────────────────────────────────────────────────────────────────────────────
+## Sixteen bits, big endian
 write16(0xC900, 0xBEEF)
 assert(read8(0xC900) == 0xBE and read8(0xC901) == 0xEF and read16(0xC900) == 0xBEEF)
 write16(0xCBFF, 0x1234)

@@ -34,7 +34,7 @@ func hold(select, value)
     viaWrite(REG_ORB, 0x81)                     ## and disabled again: the hold keeps the value
 end
 
-## ── The mux ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## The mux
 powerOn()
 hold(0, 30)
 hold(1, 0xFB)                                   ## -5
@@ -49,7 +49,7 @@ viaWrite(REG_ORB, 0x80)                         ## enabled, selecting Y: it foll
 viaWrite(REG_ORA, 7)
 check("an enabled mux follows the DAC", beamYHold, 7)
 
-## ── A line: X velocity 3, Y velocity 4, for 11 cycles (T1 = 10: it underflows on the eleventh) ────────────────────────────────
+## A line: X velocity 3, Y velocity 4, for 11 cycles (T1 = 10: it underflows on the eleventh)
 powerOn()
 hold(0, 4)
 hold(1, 0)
@@ -75,7 +75,7 @@ end
 check("the lines drawn add up to the beam's path", length, 33)
 check("at brightness 100", beamLines[1][5], 100)
 
-## ── Blanked or dark: the beam moves, and leaves nothing ──────────────────────────────────────────────────────────────────────
+## Blanked or dark: the beam moves, and leaves nothing
 powerOn()
 hold(0, 4)
 hold(2, 100)
@@ -98,7 +98,7 @@ advance(11)
 check("brightness 0: the beam moved", beamX, 33)
 check("brightness 0: and drew nothing", #beamLines, 0)
 
-## ── The zero offset is subtracted, and CA2 centres the beam ─────────────────────────────────────────────────────────────────
+## The zero offset is subtracted, and CA2 centres the beam
 powerOn()
 hold(1, 2)
 hold(0, 6)
@@ -113,7 +113,7 @@ advance(1)
 check("CA2 low centres X", beamX, 0)
 check("CA2 low centres Y", beamY, 0)
 
-## ── The shift register draws a dashed line: the beam is unblanked only while its bits are 1 ──────────────────────────────────
+## The shift register draws a dashed line: the beam is unblanked only while its bits are 1
 powerOn()
 hold(0, 0)
 hold(2, 100)
@@ -129,14 +129,14 @@ for ln in beamLines do
 end
 check("CB2 is high on cycles 3-4, 7-8, 11-12 and 15 of the ramp (bit 7 goes out at the end of cycle 2)", drawn, 7)
 
-## ── What is forgotten ────────────────────────────────────────────────────────────────────────────────────────────────────────
+## What is forgotten
 beamLines = [[0, 0, 1, 1, 50, 10], [0, 0, 2, 2, 50, 90]]
 beamTime = 100
 beamForget(50)
 check("a line that ended before the window goes", #beamLines, 1)
 check("and the recent one stays", beamLines[1][3], 2)
 
-## ── The ghosts: what the phosphor still shows ───────────────────────────────────────────────────────────────────────────────────
+## The ghosts: what the phosphor still shows
 check("a ghost as old as nothing is as bright as its lines", ghostFactor(0), 1)
 check("one half-life old, half", ghostFactor(GHOST_HALF_LIFE), 0.5)
 check("two, a quarter", ghostFactor(2 * GHOST_HALF_LIFE), 0.25)
@@ -166,7 +166,7 @@ check("after a long time only the present picture is left", #beamGhosts, 1)
 beamReset()
 check("a reset forgets them", #beamGhosts, 0)
 
-## ── A dot: the beam on and standing still (the ramp off), as the system ROM's Dot routines hold it ───────────────────────────────
+## A dot: the beam on and standing still (the ramp off), as the system ROM's Dot routines hold it
 func dotAfter(cycles)
     powerOn()
     hold(0, 0)

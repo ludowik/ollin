@@ -65,18 +65,6 @@ func fitClearOfHide(picW, picH, room, inset = 0)
     return fitLargest(picW, picH, [rectOf(side, inset, W - 2 * side, tall), rectOf(inset, inset + top, W - 2 * inset, tall - top)])
 end
 
-global actedAt = {}             ## name -> when it last acted (elapsedTime)
-
-## Whether the key or button `name` has not yet acted in this frame, and from now on it has. A touch on a single finger comes as a touch and as a click both,
-## in the same frame: a key that toggles (SHIFT, CAPS, SYM, the button that puts the keys away) would be undone by the second, so it acts only for the first.
-func firstThisFrame(name)
-    if actedAt[name] == elapsedTime then
-        return false
-    end
-    actedAt[name] = elapsedTime
-    return true
-end
-
 ## The start of a press on the screen of a machine that has a keyboard: what `find(x, y)` says is under it, nil when the press is already dealt with. The menu and the button that
 ## puts the keys away come first, and anywhere that is not a key raises the system keyboard.
 func keyPressed(x, y, find)

@@ -1,30 +1,20 @@
 ## A Vectrex console in Ollin, work in progress: this file is the screen, the keyboard and the sound output; README.md says what the
 ## other files are, which ROMs it runs on and what is verified.
 
-import "bus.ol"
-import "beam.ol"
-import "controls.ol"
-import "../lib/psg.ol"
-import "touchpad.ol"
 import "session.ol"
+import "programs.ol"
+import "touchpad.ol"
 import "../lib/emushell.ol"
 import "../lib/area.ol"
 
 const BIOS_FILE = "roms/bios.rom"
 
 global audioOut = nil          ## the stream the chip's samples go to
-global biosLoaded = false
-
-## The console runs once it has its system ROM, a cartridge has been chosen and nothing has gone wrong.
-func running()
-    return biosLoaded and playing()
-end
 
 ## Puts a cartridge in the slot and starts the console from power-on.
 func startProgram(i)
     startGuarded(func()
-        powerOn(entries[i])
-        quickOpen(entries[i][1])
+        powerOn(entryBytes(entries[i]), entries[i][1])
     end)
 end
 
@@ -36,7 +26,7 @@ func setup()
     onActivate = startProgram
     snapshotSave = quickSave
     snapshotLoad = quickLoad
-    biosLoaded = tryLoad(BIOS_FILE, loadBios)
+    requireFile(BIOS_FILE, loadBios)
     entries = menuEntries()
     audioOut = sound.stream(psgRate)
     audioOut.start()
@@ -62,62 +52,30 @@ func readControls()
     if keyboard.isDown("up") then
         y += 127
     end
-    joystick(1, x <> 0 and x or stickX(), y <> 0 and y or stickY())
+    joystick(1, x or stickX(), y or stickY())
     for i = 1, #BUTTON_KEYS do
         button(1, i, keyboard.isDown(BUTTON_KEYS[i]) or buttonHeld(i))
     end
 end
 
-## The button of the corner that a point is on, by its name, or nil.
-func touchButtonAt(x, y)
-    if not touchSeen then
-        return nil
-    end
-    for n = 1, #TOUCH_BUTTONS do
-        if inRect(x, y, rectOf(touchButtonRect(n))) then
-            return TOUCH_BUTTONS[n]
-        end
-    end
-    return nil
-end
-
-## A tap or a click: the menu and the errors have it, a game has the buttons of the corner.
-func tap(x, y)
-    if menuTap(x, y) then
+## A press the menu did not take: the buttons of the corner act, the rest is what the fingers hold. A finger also comes as the mouse, which has no part in the controls.
+func press(id, x, y)
+    if menuTap(x, y) or shellButton(cornerButtonAt(x, y)) then
         return
     end
-    shellButton(touchButtonAt(x, y))
-end
-
-func mouse.pressed(x, y)
-    tap(x, y)
-end
-
-func keyboard.pressed(key)
-    if not menuKey(key, ["m", "escape"]) and running() then
-        snapshotKey(key)
-    end
-end
-
-func touch.pressed(id, x, y)
-    touchSeen = true
-    if inMenu or problem <> nil or touchButtonAt(x, y) <> nil then
-        tap(x, y)
-    else
+    if id <> "mouse" then
         padPressed(id, x, y)
     end
 end
 
-func touch.moved(id, x, y)
-    padMoved(id, x, y)
-end
-
-func touch.released(id, x, y)
-    padReleased(id)
+func keyboard.pressed(key)
+    if not menuKey(key, ["m", "escape"]) then
+        snapshotKey(key)
+    end
 end
 
 func update()
-    if not running() then
+    if not playing() then
         speedReset()
         return
     end
@@ -157,59 +115,27 @@ func drawBeam()
     var dotRadius = math.max(1.5, w * DOT_WIDTH)
     var cx = left + w / 2
     var cy = top + h / 2
-    var alive = beamTime - PERSISTENCE      ## a line that ended after this is still in the picture, and is drawn at full brightness below: its ghost would only be drawn under it
     gfx.strokeSize(2)
-    for g in beamGhosts do
-        var factor = ghostFactor(beamTime - g[1])
-        for ln in g[2] do
-            if ln[6] < alive then
-                drawLine(ln, math.floor(ln[5] * factor), cx, cy, k, dotRadius)
-            end
-        end
-    end
-    for ln in beamLines do
-        drawLine(ln, ln[5], cx, cy, k, dotRadius)
-    end
-    ghostsKeep()
-end
-
-func drawTouchButtons()
-    gfx.strokeSize(1)
-    for n, name in TOUCH_BUTTONS do
-        var x, y, w, h = touchButtonRect(n)
-        gfx.fill(Color(0.08))
-        gfx.stroke(Color(0.5))
-        gfx.rect(x, y, w, h, 8)
-        gfx.noStroke()
-        label(name, x + w / 2, y + h / 2, 14, Color(0.75), "center")
-    end
+    beamPicture(func(ln, level) drawLine(ln, level, cx, cy, k, dotRadius) end)
 end
 
 func draw()
     gfx.clear(palette.BLACK)
-    if running() then
-        drawBeam()
-        drawPad()
-        if touchSeen then
-            ## Under the buttons, which take half the width of a phone.
-            var x, y, w, h = touchButtonRect(#TOUCH_BUTTONS)
-            drawOverPicture(y + h, W - x)
-            drawTouchButtons()
-        else
-            var left, top = picturePlace(SCREEN_W, SCREEN_H)
-            drawOverPicture(top)
-            drawHelp("arrows and A S D F, or touch the screen; M is the menu")
-        end
+    if drawFront("OLLIN VECTREX") then
         return
     end
-    if biosLoaded and problem == nil then
-        drawMenu("OLLIN VECTREX")
-        return
-    end
-    label("OLLIN VECTREX", CX, 90, 32, palette.WHITE, "center")
-    label("system ROM ({BIOS_FILE}): {biosLoaded and "loaded" or "not found"}", CX, 230, 18, biosLoaded and palette.GREEN or palette.ORANGE, "center")
-    if problem <> nil then
-        label("{problem}", CX, 330, 14, palette.RED, "center")
-        label("press M or touch the screen for the menu", CX, 380, 14, palette.GRAY, "center")
+    drawBeam()
+    drawPad()
+    if touchSeen then
+        ## Under the buttons, which take half the width of a phone.
+        var corner = cornerRow()[1]
+        drawOverPicture(corner.y + corner.h, W - corner.x)
+    else
+        var left, top = picturePlace(SCREEN_W, SCREEN_H)
+        drawOverPicture(top)
+        drawHelp("arrows and A S D F, or touch the screen; M is the menu")
     end
 end
+
+## The mouse and the fingers (lib/emushell.ol): installed once the functions above exist.
+followScreenPointers(press, padReleased, padMoved)

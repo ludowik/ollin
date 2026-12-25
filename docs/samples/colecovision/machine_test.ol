@@ -5,6 +5,7 @@
 import "session.ol"
 import "programs.ol"
 import "../lib/emu_testlib.ol"
+import "../lib/quicksave_testlib.ol"
 
 const BIOS = file.read("roms/bios.rom")
 const ZAXXON = file.read("games/zaxxon-usa-europe.col")
@@ -239,21 +240,9 @@ check("and brings the console back", fingerprint(), later)
 quickOpen("another game")
 check("a snapshot belongs to its game", hasQuick(), false)
 quickOpen("test snapshot")
-var stored = data.get(quickKey())
-stored.cpu.pc = 0x10000
-data.set(quickKey(), stored)
-quick = nil
-check("a snapshot of the store that is not valid is not trusted", hasQuick(), false)
-stored.cpu.pc = 100
-stored.ram = [1, 2, 3]
-data.set(quickKey(), stored)
-quick = nil
-check("neither is one whose RAM has the wrong size", hasQuick(), false)
-stored.ram = [0].repeat(0x400)
-stored.vdp.reg = [0, 0, 0]
-data.set(quickKey(), stored)
-quick = nil
-check("nor one whose video chip is not whole", hasQuick(), false)
+checkSpoiled("a snapshot of the store that is not valid is not trusted", func(s) s.cpu.pc = 0x10000 end)
+checkSpoiled("neither is one whose RAM has the wrong size", func(s) s.ram = [1, 2, 3] end)
+checkSpoiled("nor one whose video chip is not whole", func(s) s.vdp.reg = [0, 0, 0] end)
 quickForget()
 check("forgetting it empties the store", data.get(quickKey()), nil)
 quickOpen("")

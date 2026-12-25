@@ -31,8 +31,10 @@ func comparator()
 end
 
 func comparatorPins(b, a)
-    var pot = joyPot[((b >> 1) & 3) + 1]
-    if pot > signed8(a) then
+    if a >= 0x80 then                       ## signed8
+        a -= 0x100
+    end
+    if joyPot[((b >> 1) & 3) + 1] > a then
         viaInB = viaInB | 0x20
     else
         viaInB = viaInB & ~0x20 & 0xFF
@@ -42,9 +44,9 @@ end
 ## What a write to a port means to the controls, given the pins of port B (b) and port A (a). The sound chip may drive port A, so it hands
 ## back the pins A the comparator is to see.
 func controlsPins(b, a)
-    var onBus = psgBusStep((b >> 3) & 3, a, buttons, totalCycles)
-    if onBus <> nil then
-        viaInA = onBus
+    var state = (b >> 3) & 3
+    if state <> psgBus then                 ## psgBusStep does nothing otherwise, and that is nearly every write
+        viaInA = psgBusStep(state, a, buttons, totalCycles)
         a = viaPinsA()
     end
     comparatorPins(b, a)

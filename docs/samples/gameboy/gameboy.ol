@@ -54,7 +54,7 @@ end
 
 ## The buttons of the screen that are not the console's: the shell's (menu, snapshots) and the program's own.
 func programButton(name)
-    if not firstThisFrame(name) or shellButton(name) then
+    if shellButton(name) or not firstThisFrame(name) then
         return
     end
     if name == "PAUSE" then

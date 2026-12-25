@@ -45,7 +45,7 @@ func higher(channel, dac)
     return (viaRead(REG_ORB) & 0x20) <> 0
 end
 
-## ── The joystick axes ────────────────────────────────────────────────────────────────────────────────────────────────────────
+## The joystick axes
 powerOn()
 joystick(1, 64, -30)
 check("X of joystick 1 is above 10", higher(0, 10), true)
@@ -70,7 +70,7 @@ check("centre, DAC 20: not above", (viaRead(REG_ORB) & 0x20) <> 0, false)
 joystick(1, 50, 0)
 check("the stick moves: now above", (viaRead(REG_ORB) & 0x20) <> 0, true)
 
-## ── The buttons: register 14 of the sound chip, a 0 for pressed ─────────────────────────────────────────────────────────────
+## The buttons: register 14 of the sound chip, a 0 for pressed
 powerOn()
 check("no button: all ones", psgReadReg(14), 0xFF)
 button(1, 1, true)
@@ -85,7 +85,7 @@ button(1, 4, false)
 button(2, 3, false)
 check("all released", psgReadReg(14), 0xFF)
 
-## ── The sound chip's registers ───────────────────────────────────────────────────────────────────────────────────────────────
+## The sound chip's registers
 powerOn()
 psgWrite(2, 0x55)
 psgWrite(7, 0x3F)

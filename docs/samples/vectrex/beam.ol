@@ -33,9 +33,10 @@ global beamLines = []         ## [x0, y0, x1, y1, brightness, the time it ended,
 ## which flickers on the real console too) would show, with lines that vanish a frame after they were drawn, a picture with whole parts missing in turns. So the picture
 ## is kept as it was at a few earlier moments (the ghosts), and drawn under the present one with a brightness that halves every GHOST_HALF_LIFE cycles. A game that redraws at
 ## 50 Hz is not changed (its lines are redrawn on top of their ghosts); a moving shape leaves a trail that fades. THE DECAY IS AN APPROXIMATION: no real screen was measured.
-const GHOST_HALF_LIFE = 8000    ## cycles for the brightness of a ghost to halve (5 ms at 1.5 MHz)
+const GHOST_HALF_LIFE = 8000    ## cycles for the brightness of a ghost to halve (5 ms at 1.5 MHz); 20000, over a span of 60000, was too long a persistence for the user
 const GHOST_SPACING = 10000     ## a ghost is kept at most this often: a fast host does not keep hundreds of them, and each is drawn again every image
 const GHOST_SPAN = 30000        ## older, a ghost is under a tenth of its brightness and is dropped
+const PERSISTENCE = 30000       ## cycles a line stays lit: one frame of the console's 50 Hz
 global beamGhosts = []          ## [[the time, the lines then]], oldest first
 
 ## The brightness of a ghost that is `age` cycles old, as a fraction of the brightness of its lines.
@@ -43,14 +44,9 @@ func ghostFactor(age)
     return 0.5 ^ (age / GHOST_HALF_LIFE)
 end
 
-## Keeps the picture as it is now as a ghost, unless the last one is too recent, and drops the ghosts that are too old. Called once an image has been drawn.
+## Keeps the picture as it is now as a ghost, unless the last one is too recent, and drops the ghosts that are too old. Called once an image, before the beam moves on.
 func ghostsKeep()
-    var kept = []
-    for g in beamGhosts do
-        if beamTime - g[1] <= GHOST_SPAN then
-            kept.push(g)
-        end
-    end
+    var kept = beamGhosts.filter(func(g) return beamTime - g[1] <= GHOST_SPAN end)
     if #kept == 0 or beamTime - kept[#kept][1] >= GHOST_SPACING then
         kept.push([beamTime, beamLines.copy()])
     end
@@ -113,52 +109,52 @@ func beamRun(ticks)
         end
         if cb2 == 1 then
             var n = #beamLines
-            if n > 0 then
-                var last = beamLines[n]
-                if last[3] == beamX and last[4] == beamY and last[5] == beamBright and last[7] == dx and last[8] == dy then
-                    last[3] = x1
-                    last[4] = y1
-                    last[6] = beamTime
-                    beamX = x1
-                    beamY = y1
-                    return
-                end
+            var last = n > 0 and beamLines[n]
+            if last and last[3] == beamX and last[4] == beamY and last[5] == beamBright and last[7] == dx and last[8] == dy then
+                last[3] = x1
+                last[4] = y1
+                last[6] = beamTime
+            else
+                beamLines.push([beamX, beamY, x1, y1, beamBright, beamTime, dx, dy])
             end
-            beamLines.push([beamX, beamY, x1, y1, beamBright, beamTime, dx, dy])
         end
     end
     beamX = x1
     beamY = y1
 end
 
+## The picture that the phosphor shows: `paint(line, level)` is called for every line, `level` being its brightness (1 to 127), the ghosts first. A line of a ghost that is still lit is
+## left out, since it comes after them at full brightness.
+func beamPicture(paint)
+    var alive = beamTime - PERSISTENCE
+    for g in beamGhosts do
+        var factor = ghostFactor(beamTime - g[1])
+        for ln in g[2] do
+            if ln[6] < alive then
+                paint(ln, math.floor(ln[5] * factor))
+            end
+        end
+    end
+    for ln in beamLines do
+        paint(ln, ln[5])
+    end
+end
+
 ## Forgets the lines older than `cycles`, which the phosphor has stopped showing.
 func beamForget(cycles)
     var oldest = beamTime - cycles
-    var n = 0
-    while n < #beamLines and beamLines[n + 1][6] < oldest do
-        n += 1
+    var first = 1
+    while first <= #beamLines and beamLines[first][6] < oldest do
+        first += 1
     end
-    if n > 0 then
-        var kept = []
-        for i = n + 1, #beamLines do
-            kept.push(beamLines[i])
-        end
-        beamLines = kept
-    end
+    beamLines = blockOf(beamLines, first, #beamLines - first + 1)
 end
 
 func beamReset()
-    beamGhosts = []
-    beamX = 0
-    beamY = 0
-    beamYHold = 0
-    beamZero = 0
-    beamBright = 0
-    beamTime = 0
-    beamLines = []
+    beamRestore({x: 0, y: 0, yHold: 0, zero: 0, bright: 0, time: 0})
 end
 
-## ── The state, for a snapshot of the machine ─────────────────────────────────────────────────────────────────────────────────────
+## The state, for a snapshot of the machine
 
 ## Where the beam is and what the holds say. The picture is not part of it: the lines are drawn again by the program within an image.
 func beamState()

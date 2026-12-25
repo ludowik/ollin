@@ -216,6 +216,10 @@ check("and is not an error", problem, nil)
 requireFile("emushell_absent.bin", keep)
 check("a required one is", problem, "emushell_absent.bin not found")
 problem = nil
+startGuarded(func() assert(false, "nothing starts without it") end)
+check("and the player is told again when a program is started", problem, "emushell_absent.bin not found")
+problem = nil
+missing = nil
 check("a file that is there is loaded", tryLoad("emushell_test.ol", keep), true)
 check("with its bytes", #got > 100, true)
 func refuse(bytes)
@@ -307,6 +311,8 @@ check("a button that is not the shell's is left to the program", shellButton("KB
 check("and so is no button at all", shellButton(nil), false)
 check("F8 is the shell's", shellButton("F8"), true)
 check("it keeps the machine", kept, 5)
+check("a finger that also comes as a click is still on it", shellButton("F8"), true)
+check("and does not keep a second snapshot", kept, 5)
 check("F9 is the shell's", shellButton("F9"), true)
 check("it goes back", notice, "back to the snapshot")
 inMenu = false

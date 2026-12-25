@@ -18,23 +18,21 @@ func fresh()
     pad.release()
 end
 
-## ── The buttons ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## The buttons
 for size in [[390, 844], [844, 390], [480, 640]] do
     area(size[1], size[2])
-    var r = buttonRadius()
     for n = 1, 4 do
-        var x, y = buttonCenter(n)
-        assert(x - r >= 0 and x + r <= W and y - r >= 0 and y + r <= H, "button {n} is inside a {W} x {H} area")
-        check("a finger at the centre of button {n} is on it ({W} x {H})", buttonAt(x, y), n)
+        var c = buttonDisc(n)
+        assert(discInside(c), "button {n} is inside a {W} x {H} area")
+        check("a finger at the centre of button {n} is on it ({W} x {H})", buttonAt(c.x, c.y), n)
         for m = n + 1, 4 do
-            var ox, oy = buttonCenter(m)
-            assert(math.hypot(x - ox, y - oy) > 2 * r, "buttons {n} and {m} do not overlap ({W} x {H})")
+            assert(apart(c, buttonDisc(m)), "buttons {n} and {m} do not overlap ({W} x {H})")
         end
     end
     check("a finger far from them is on none", buttonAt(10, 10), nil)
 end
 
-## ── The picture ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## The picture
 
 area(970, 1250)
 touchSeen = false
@@ -49,30 +47,35 @@ for size in [[970, 1250], [1366, 922], [1024, 660], [390, 740], [844, 340], [100
     check("{W} x {H}: it keeps its shape", math.abs(pw / ph - 33 / 41) < 0.001, true)
     check("{W} x {H}: the stick is clear of it", discClearOf({x: pad.cx(), y: pad.cy(), r: pad.radius()}, rectOf(px, py, pw, ph)), true)
     for n = 1, 4 do
-        var bx, by = buttonCenter(n)
-        check("{W} x {H}: and button {n}", discClearOf({x: bx, y: by, r: buttonRadius()}, rectOf(px, py, pw, ph)), true)
+        check("{W} x {H}: and button {n}", discClearOf(buttonDisc(n), rectOf(px, py, pw, ph)), true)
     end
-    var cx, cy, cw, ch = touchButtonRect(3)
-    check("{W} x {H}: and the corner's buttons", cx >= px + pw or cy + ch <= py, true)
+    var corner = cornerRow()
+    check("{W} x {H}: and the corner's buttons", corner[1].x >= px + pw or corner[1].y + corner[1].h <= py, true)
+    for n, r in corner do
+        check("{W} x {H}: a finger on the corner's button {n} is on it", cornerButtonAt(r.x + r.w / 2, r.y + r.h / 2), TOUCH_BUTTONS[n])
+    end
+    check("{W} x {H}: and the last is in the area", inside(corner[3]), true)
 end
 fresh()
+check("the corner's buttons are not there before the first touch", cornerButtonAt(cornerRow()[1].x + 5, cornerRow()[1].y + 5), nil)
 
 area(390, 844)
-var x4, y4 = buttonCenter(4)
-var x3, y3 = buttonCenter(3)
+var x4 = buttonDisc(4).x
+var y4 = buttonDisc(4).y
+var x3 = buttonDisc(3).x
+var y3 = buttonDisc(3).y
 assert(x4 > x3 and y4 == y3, "button 4 is to the right of 3, on the same row")
-var x1, y1 = buttonCenter(1)
-assert(y1 < y3 and x1 == x3, "the first row is above the second")
+var first = buttonDisc(1)
+assert(first.y < y3 and first.x == x3, "the first row is above the second")
 check("a finger just outside the drawn disc still takes the button", buttonAt(x4 + buttonRadius() * 1.1, y4), 4)
 check("but not one well outside it", buttonAt(x4 + buttonRadius() * 1.4, y4), nil)
 
-## ── Fingers and buttons ──────────────────────────────────────────────────────────────────────────────────────────────────────
+## Fingers and buttons
 fresh()
 check("nothing is held at first", buttonHeld(4), false)
 padPressed(7, x4, y4)
 check("a finger on a button holds it", buttonHeld(4), true)
 check("only that one", buttonHeld(3), false)
-check("the controls show from the first touch", touchSeen, true)
 padMoved(7, x3, y3)
 check("sliding to another button moves the hold", buttonHeld(3), true)
 check("and lets go of the first", buttonHeld(4), false)
@@ -88,7 +91,7 @@ check("and frees the first", buttonHeld(3), false)
 padReleased(9)
 check("all let go", buttonHeld(4), false)
 
-## ── The stick ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## The stick
 fresh()
 area(390, 844)
 check("the stick rests at zero", stickX() + stickY(), 0)
@@ -121,8 +124,7 @@ check("and lifting it does not free the stick", padId, 3)
 
 fresh()
 padPressed(5, 60, 600)
-var bx, by = buttonCenter(1)
-padPressed(6, bx, by)
+padPressed(6, first.x, first.y)
 check("the stick and a button work together", buttonHeld(1), true)
 check("with the stick still held", padId, 5)
 

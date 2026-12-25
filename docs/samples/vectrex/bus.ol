@@ -2,28 +2,24 @@
 ##
 ## The map is vecx's: the cartridge at 0000-7FFF, one kilobyte of RAM at C800-CFFF seen twice, the 6522 VIA at D000-DFFF whose 16 registers
 ## repeat, the 8 KB system ROM at E000-FFFF, and 0xFF where nothing answers (UNMAPPED). vecx also maps RAM at D800-DFFF; README.md says so.
-## cpu.ol reads `mem` directly for the cartridge and the system ROM (execute, eaFor, miscOp, fetch): those two ranges must stay plain bytes.
+## cpuFast (cpu.ol) reads and writes `mem` directly for the cartridge, the system ROM and the RAM: those ranges must stay plain bytes.
 
 const CART_END   = 0x8000      ## the cartridge ROM takes 0000-7FFF, 32 KB at most
 const RAM_BASE   = 0xC800
 const RAM_SIZE   = 0x400       ## 1 KB, repeated at CC00
-const RAM_END    = 0xD000
-const VIA_BASE   = 0xD000
-const VIA_END    = 0xE000
+const VIA_BASE   = 0xD000      ## the RAM ends where the VIA begins, and the VIA where the system ROM does
 const BIOS_BASE  = 0xE000
 const BIOS_SIZE  = 0x2000
 const UNMAPPED   = 0xFF        ## what the bus gives where nothing is wired: not known
 
 import "../lib/via6522.ol"
 
-global mem = [0].repeat(0x10000 + 1)
+global mem = [0].repeat(0x10000)
 global busWrites = 0          ## writes so far, which a waiting loop must not have made (cpu.ol)
 
 ## Power on: the RAM stands at zero and the VIA is reset (which zeroes the console's clock); the ROMs stay where they were loaded.
 func busReset()
-    for i = RAM_BASE, RAM_BASE + RAM_SIZE - 1 do
-        mem[i + 1] = 0
-    end
+    mem.overwrite(RAM_BASE + 1, [0].repeat(RAM_SIZE))
     viaReset()
 end
 
@@ -38,9 +34,7 @@ func loadCartridge(bytes)
     if #bytes > CART_END then
         throw "a cartridge is {CART_END} bytes at most, not {#bytes}: banked ones are not supported"
     end
-    for i = 0, CART_END - 1 do
-        mem[i + 1] = 0xFF
-    end
+    mem.overwrite(1, [0xFF].repeat(CART_END))
     mem.overwrite(1, bytes)
 end
 
@@ -48,20 +42,20 @@ func read8(a)
     if a < CART_END or a >= BIOS_BASE then
         return mem[a + 1]
     end
-    if a >= RAM_BASE and a < RAM_END then
-        return mem[RAM_BASE + (a & (RAM_SIZE - 1)) + 1]
-    end
-    if a >= VIA_BASE and a < VIA_END then
+    if a >= VIA_BASE then
         return viaRead(a & 0xF)
+    end
+    if a >= RAM_BASE then
+        return mem[RAM_BASE + (a & (RAM_SIZE - 1)) + 1]
     end
     return UNMAPPED
 end
 
 func write8(a, value)
     busWrites += 1
-    if a >= RAM_BASE and a < RAM_END then
+    if a >= RAM_BASE and a < VIA_BASE then
         mem[RAM_BASE + (a & (RAM_SIZE - 1)) + 1] = value
-    elseif a >= VIA_BASE and a < VIA_END then
+    elseif a >= VIA_BASE and a < BIOS_BASE then
         viaWrite(a & 0xF, value)
     end
 end

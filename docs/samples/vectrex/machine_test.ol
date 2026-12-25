@@ -4,7 +4,7 @@
 import "machine.ol"
 import "../lib/emu_testlib.ol"
 
-## ── The reset takes everything to its start ─────────────────────────────────────────────────────────────────────────────────
+## The reset takes everything to its start
 machineReset()
 write8(0xC900, 5)
 totalCycles = 12345
@@ -17,14 +17,14 @@ check("and the VIA is at the same time", viaClock, 0)
 check("no line is left on the screen", #beamLines, 0)
 check("no button is held", buttons, 0xFF)
 
-## ── A DAC value through the mux reaches the beam ───────────────────────────────────────────────────────────────────────────
+## A DAC value through the mux reaches the beam
 viaWrite(REG_DDRA, 0xFF)
 viaWrite(REG_DDRB, 0xFF)
 viaWrite(REG_ORA, 30)
 viaWrite(REG_ORB, 0x80)            ## mux enabled, selecting the Y hold
 check("the beam took the DAC value into its Y hold", beamYHold, 30)
 
-## ── Time reaches the beam: a ramp moves it ────────────────────────────────────────────────────────────────────────────────
+## Time reaches the beam: a ramp moves it
 machineReset()
 viaWrite(REG_DDRA, 0xFF)
 viaWrite(REG_DDRB, 0xFF)
@@ -35,7 +35,7 @@ totalCycles += 5
 viaCatchUp()
 check("five cycles of ramp at velocity 3", beamX, 15)
 
-## ── A button reaches the sound chip's port, through the controls' hook ─────────────────────────────────────────────────────
+## A button reaches the sound chip's port, through the controls' hook
 machineReset()
 viaWrite(REG_DDRB, 0x9F)
 viaWrite(REG_DDRA, 0xFF)
@@ -47,7 +47,7 @@ button(1, 1, true)
 viaWrite(REG_ORB, 0x89)            ## BC1 alone: read
 check("button 1 reads as a 0 in bit 0", viaRead(REG_ORA), 0xFE)
 
-## ── The comparator answers through the same hook ───────────────────────────────────────────────────────────────────────────
+## The comparator answers through the same hook
 machineReset()
 viaWrite(REG_DDRB, 0x9F)
 viaWrite(REG_DDRA, 0xFF)
@@ -58,7 +58,7 @@ check("the stick (50) is above the DAC (10): PB5 is up", viaRead(REG_ORB) & 0x20
 viaWrite(REG_ORA, 100)
 check("and not above 100", viaRead(REG_ORB) & 0x20, 0)
 
-## ── The fast loop changes nothing the machine can tell ─────────────────────────────────────────────────────────────────────────
+## The fast loop changes nothing the machine can tell
 ## The system ROM and a cartridge run for a while through the loop that keeps the registers in local variables (cpuFast) and through the
 ## general one (fastCpu off): the registers, the clock, the memory, the VIA, the beam and the skipped cycles must be the same, which also
 ## checks the waiting loops it skips and the writes to the VIA it makes.

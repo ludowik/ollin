@@ -2,7 +2,7 @@
 ## file of the list below that exists. To add one, put its .bin file in games/ beside the program (in the browser, a resource of the project) and
 ## add a line to the list: a cartridge of up to 32 KB, no banking. The name of a file that is not there leaves the menu without that line.
 
-import "bus.ol"
+import "../lib/choices.ol"
 
 const CARTRIDGES = [
     ["Mine Storm", ""],
@@ -19,11 +19,7 @@ func menuEntries()
     return availableEntries(CARTRIDGES)
 end
 
-## Puts `entry` in the slot; the next machineReset starts it. A refused file (too big) throws.
-func insertCartridge(entry)
-    var bytes = []
-    if entry[2] <> "" then
-        bytes = file.read(entry[2])
-    end
-    loadCartridge(bytes)
+## The bytes of the cartridge of an entry; none for the built-in game.
+func entryBytes(entry)
+    return entry[2] <> "" and file.read(entry[2]) or []
 end

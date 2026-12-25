@@ -17,6 +17,7 @@ const HELP_SECONDS = 8
 const HELP_LINE = 20            ## as high as the ground of a line of 13, so that the lines touch
 
 global problem = nil            ## what went wrong, shown until the player goes back to the menu: a file that is missing, an error of the machine
+global missing = nil            ## the problem of a file that the machine cannot do without: no program starts, and the player is told again
 global entries = []             ## the lines of the menu
 global choice = 1               ## the line the menu stands on
 global inMenu = true
@@ -48,9 +49,13 @@ end
 
 ## The same for a file that the machine cannot do without: a missing one is a problem.
 func requireFile(name, loader)
-    if not tryLoad(name, loader) and problem == nil then
+    if tryLoad(name, loader) then
+        return
+    end
+    if problem == nil then
         problem = "{name} not found"
     end
+    missing = problem
 end
 
 ## ── The state ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -122,14 +127,18 @@ end
 
 ## A button of the screen that every emulator has: MENU, the one that keeps a snapshot and the one that goes back to it; whether `name` was one of them.
 func shellButton(name)
+    if name == nil or not ["MENU", saveLabel, loadLabel].has(name) then
+        return false
+    end
+    if not firstThisFrame(name) then
+        return true
+    end
     if name == "MENU" then
         backToMenu()
     elseif name == saveLabel then
         takeSnapshot()
-    elseif name == loadLabel then
-        goBackToSnapshot()
     else
-        return false
+        goBackToSnapshot()
     end
     return true
 end
@@ -274,6 +283,9 @@ end
 ## Starts a program: `begin` powers the machine on, and the menu gives way to it unless that fails (`problem`).
 func startGuarded(begin)
     try
+        if missing <> nil then
+            throw missing
+        end
         begin()
         inMenu = false
     catch e

@@ -5,6 +5,7 @@
 import "session.ol"
 import "programs.ol"
 import "../lib/emu_testlib.ol"
+import "../lib/quicksave_testlib.ol"
 
 var rom = file.read("roms/zx81.rom")
 
@@ -359,21 +360,9 @@ check("the snapshot of the store is trusted when it is valid", quickLoad(), true
 enter("PRINT A*2")
 check("it brings back the variable of the BASIC", onScreen("114"), true)
 quickOpen("test snapshot")
-var stored = data.get(quickKey())
-stored.machine.cpu.pc = 0x10000
-data.set(quickKey(), stored)
-quick = nil
-check("a snapshot of the store that is not valid is not trusted", hasQuick(), false)
-stored.machine.cpu.pc = 100
-stored.machine.ram = [1, 2, 3]
-data.set(quickKey(), stored)
-quick = nil
-check("neither is one whose RAM has the wrong size", hasQuick(), false)
-stored.machine.ram = [0].repeat(0x4000)
-stored.machine.ramKb = 48
-data.set(quickKey(), stored)
-quick = nil
-check("nor one made with another RAM", hasQuick(), false)
+checkSpoiled("a snapshot of the store that is not valid is not trusted", func(s) s.machine.cpu.pc = 0x10000 end)
+checkSpoiled("neither is one whose RAM has the wrong size", func(s) s.machine.ram = [1, 2, 3] end)
+checkSpoiled("nor one made with another RAM", func(s) s.machine.ramKb = 48 end)
 quickForget()
 check("forgetting it empties the store", data.get(quickKey()), nil)
 quickOpen("")

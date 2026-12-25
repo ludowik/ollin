@@ -34,7 +34,7 @@ global nmiPending = false    ## an edge: taken once
 global syncing = false       ## SYNC: waiting for any interrupt line
 global waitingCwai = false   ## CWAI: the state is already stacked, waiting for an interrupt
 global attention = false     ## cpuRun's one-test summary of irqLine, firqLine, nmiPending, syncing and waitingCwai: set when SYNC or CWAI starts
-                             ## waiting, recomputed by cpuRun after each interrupt step. A hook that raised a line during cpuRun would not be seen
+                             ## waiting, recomputed at the start of cpuRun and after each interrupt step. A hook that raised a line during cpuRun would not be seen
                              ## before the next cpuRun; none does, the VIA's own line being read through viaIfr and viaIer.
 global extraCycles = 0       ## what an indexed address adds, set by indexedEA and cleared by every instruction
 global instrPC = 0           ## where the instruction being run began: for the error messages and for recognising a loop
@@ -50,23 +50,20 @@ func cpuReset()
     nmiPending = false
     syncing = false
     waitingCwai = false
-    idleBranch = -1
-    idleRegs1 = -1
     skippedCycles = 0
     regPC = read16(0xFFFE)
 end
 
-## ── The state, for a snapshot of the machine ─────────────────────────────────────────────────────────────────────────────────
+## The state, for a snapshot of the machine
 
 ## The processor as it is: its registers and the lines it is waiting on. What it has learnt about a loop it is in (the idle loops below) is not part of it.
 func cpuState()
-    return {a: regA, b: regB, dp: regDP, cc: regCC, pc: regPC, rg: rg.copy(), irq: irqLine, firq: firqLine, nmi: nmiPending, sync: syncing, cwai: waitingCwai,
-            attention: attention}
+    return {a: regA, b: regB, dp: regDP, cc: regCC, pc: regPC, rg: rg.copy(), irq: irqLine, firq: firqLine, nmi: nmiPending, sync: syncing, cwai: waitingCwai}
 end
 
 ## Whether `s` is what `cpuState` gives, as far as a program can tell.
 func cpuStateValid(s)
-    return isShaped(s, ["irq", "firq", "nmi", "sync", "cwai", "attention"], {a: [0, 255], b: [0, 255], dp: [0, 255], cc: [0, 255], pc: [0, 0xFFFF]}, {})
+    return isShaped(s, ["irq", "firq", "nmi", "sync", "cwai"], {a: [0, 255], b: [0, 255], dp: [0, 255], cc: [0, 255], pc: [0, 0xFFFF]}, {})
         and isWholes(s.rg, 4, 0, 0xFFFF)
 end
 
@@ -83,31 +80,20 @@ func cpuRestore(s)
     nmiPending = s.nmi
     syncing = s.sync
     waitingCwai = s.cwai
-    attention = s.attention
-    extraCycles = 0
-    idleBranch = -1
-    idleRegs1 = -1
 end
 
-## ── The pieces every instruction is made of ──────────────────────────────────────────────────────────────────────────────────
+## The pieces every instruction is made of
 
-## The byte at the PC, and the PC on. A byte of the cartridge or of the system ROM, which is nearly every one, is read from memory
-## directly instead of through the bus.
+## The byte, or the word, at the PC, and the PC on.
 func fetch8()
     var a = regPC
     regPC = (a + 1) & 0xFFFF
-    if a < CART_END or a >= BIOS_BASE then
-        return mem[a + 1]
-    end
     return read8(a)
 end
 
 func fetch16()
     var a = regPC
     regPC = (a + 2) & 0xFFFF
-    if a < CART_END - 1 or (a >= BIOS_BASE and a < 0xFFFF) then
-        return (mem[a + 1] << 8) | mem[a + 2]
-    end
     return read16(a)
 end
 
@@ -144,7 +130,7 @@ func pull16(stack)
     return read16(sp)
 end
 
-## ── Flags ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## Flags
 
 func setNZ8(v)
     regCC = regCC & 0xF3
@@ -152,16 +138,6 @@ func setNZ8(v)
         regCC = regCC | CC_Z
     end
     if v >= 0x80 then
-        regCC = regCC | CC_N
-    end
-end
-
-func setNZ16(v)
-    regCC = regCC & 0xF3
-    if v == 0 then
-        regCC = regCC | CC_Z
-    end
-    if v >= 0x8000 then
         regCC = regCC | CC_N
     end
 end
@@ -251,7 +227,7 @@ func logicFlags16(v)
     return v
 end
 
-## ── The effective address ────────────────────────────────────────────────────────────────────────────────────────────────
+## The effective address
 
 func illegalIndexed(pb)
     throw "illegal indexed post-byte 0x{pb:02X} at 0x{instrPC:04X}"
@@ -345,12 +321,7 @@ func eaFor(mode, size)
         return ea
     end
     if mode == 1 then
-        var pc = regPC
-        regPC = (pc + 1) & 0xFFFF
-        if pc < CART_END or pc >= BIOS_BASE then
-            return (regDP << 8) | mem[pc + 1]
-        end
-        return (regDP << 8) | read8(pc)
+        return (regDP << 8) | fetch8()
     end
     if mode == 2 then
         return indexedEAFrom(fetch8())
@@ -358,7 +329,7 @@ func eaFor(mode, size)
     return fetch16()
 end
 
-## ── Conditions and branches ──────────────────────────────────────────────────────────────────────────────────────────────
+## Conditions and branches
 
 ## The sixteen conditions, by the low nibble of the branch opcode: eight tests, each followed by its opposite.
 func condition(n)
@@ -385,11 +356,19 @@ func condition(n)
     return holds == ((n & 1) == 0)
 end
 
-## ── The one-operand operations (NEG, COM, LSR, ROR, ASR, ASL, ROL, DEC, INC, TST, CLR) ────────────────────────────────────────
+## The one-operand operations (NEG, COM, LSR, ROR, ASR, ASL, ROL, DEC, INC, TST, CLR)
 
 func illegal(op, prefix)
     var shown = prefix == 0 and "0x{op:02X}" or "0x{prefix:02X}{op:02X}"
     throw "illegal opcode {shown} at 0x{instrPC:04X}"
+end
+
+## `v` one bit to the right, `top` coming in at bit 7 and bit 0 going to C; V is left alone.
+func shiftRight(v, top)
+    var r = top | (v >> 1)
+    regCC = (regCC & 0xFE) | (v & 1)
+    setNZ8(r)
+    return r
 end
 
 ## `low` is the low nibble of the opcode: the same nibble means the same operation in the direct, indexed, extended and register forms.
@@ -403,21 +382,12 @@ func unary8(low, v, op)
         setNZ8(r)
         regCC = (regCC & 0xFD) | CC_C
         return r
-    case 4                      ## LSR: N is cleared and V is left alone
-        var lsr = v >> 1
-        regCC = (regCC & 0xFE) | (v & 1)
-        setNZ8(lsr)
-        return lsr
-    case 6                      ## ROR: V left alone
-        var ror = ((regCC & 1) << 7) | (v >> 1)
-        regCC = (regCC & 0xFE) | (v & 1)
-        setNZ8(ror)
-        return ror
-    case 7                      ## ASR: the sign stays, V left alone
-        var asr = (v & 0x80) | (v >> 1)
-        regCC = (regCC & 0xFE) | (v & 1)
-        setNZ8(asr)
-        return asr
+    case 4                      ## LSR
+        return shiftRight(v, 0)
+    case 6                      ## ROR
+        return shiftRight(v, (regCC & 1) << 7)
+    case 7                      ## ASR: the sign stays
+        return shiftRight(v, v & 0x80)
     case 8, 9                   ## ASL, ROL: V is bit 7 xor bit 6 of the old value
         var shifted = ((v << 1) | (low == 9 and (regCC & 1) or 0)) & 0xFF
         regCC = (regCC & 0xFC) | (v >> 7) | ((((v >> 7) ~ (v >> 6)) & 1) << 1)
@@ -473,7 +443,7 @@ func registerOp(op)
     return 2
 end
 
-## ── The two-operand operations, 0x80-0xFF: immediate, direct, indexed, extended ──────────────────────────────────────────────
+## The two-operand operations, 0x80-0xFF: immediate, direct, indexed, extended
 
 ## Cycles by mode (immediate, direct, indexed, extended), before what an indexed address adds. The 16-bit operations cost 2 more
 ## (ADDD, SUBD, the compares), or 1 more (the loads and stores), and JSR 3 more; BSR is 7.
@@ -600,11 +570,7 @@ func alu(op, prefix)
     return cost + extraCycles
 end
 
-## ── Registers by their number in EXG and TFR ─────────────────────────────────────────────────────────────────────────────────
-
-func regIs16(n)
-    return n <= 5
-end
+## Registers by their number in EXG and TFR
 
 ## The register numbers of EXG and TFR: 0 D, 1 to 4 X Y U S (the numbers of rg), 5 PC, 8 A, 9 B, 10 CC, 11 DP.
 func regGet(n)
@@ -629,6 +595,7 @@ func regGet(n)
     end
 end
 
+## `n` is a number that regGet has accepted.
 func regSet(n, v)
     if n >= 1 and n <= 4 then
         rg[n] = v
@@ -647,8 +614,6 @@ func regSet(n, v)
         regCC = v
     case 0xB
         regDP = v
-    else
-        throw "illegal register number {n} in EXG/TFR at 0x{instrPC:04X}"
     end
 end
 
@@ -659,7 +624,7 @@ func transfer(exchange)
     var dst = pb & 0xF
     var a = regGet(src)
     var b = regGet(dst)
-    if regIs16(src) <> regIs16(dst) then
+    if (src < 8) <> (dst < 8) then
         throw "EXG/TFR between an 8-bit and a 16-bit register at 0x{instrPC:04X}"
     end
     regSet(dst, a)
@@ -668,7 +633,7 @@ func transfer(exchange)
     end
 end
 
-## ── The stack: PSHS, PULS, PSHU, PULU, and the state an interrupt saves ──────────────────────────────────────────────────────
+## The stack: PSHS, PULS, PSHU, PULU, and the state an interrupt saves
 
 ## The registers a post-byte names, bit 7 down to bit 0 in the order they are pushed. `other` is the stack whose pointer bit 6 names.
 func pushRegs(stack, other, pb)
@@ -732,7 +697,7 @@ func pushedBytes(pb)
     return NIBBLE_BITS[(pb & 0xF) + 1] + 2 * NIBBLE_BITS[(pb >> 4) + 1]
 end
 
-## ── Interrupts ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## Interrupts
 
 const VEC_SWI3 = 0xFFF2
 const VEC_SWI2 = 0xFFF4
@@ -741,30 +706,18 @@ const VEC_IRQ  = 0xFFF8
 const VEC_SWI  = 0xFFFA
 const VEC_NMI  = 0xFFFC
 
-## Saves the whole state (E set) and jumps through `vector`, masking what `masks` names. Returns the cycles taken.
-func enterFull(vector, masks, cycles)
-    regCC = regCC | CC_E
-    pushRegs(RS, RU, 0xFF)
+## Jumps through `vector`, the state being stacked, and masks what `masks` names. Returns `cycles`, those of the whole entry.
+func enter(vector, masks, cycles)
     regCC = regCC | masks
     regPC = read16(vector)
     return cycles
 end
 
-## FIRQ saves only the return address and the condition codes, with E clear: RTI sees that and pulls no more.
-func enterFast()
-    regCC = regCC & 0x7F
-    pushRegs(RS, RU, 0x81)
-    regCC = regCC | CC_I | CC_F
-    regPC = read16(VEC_FIRQ)
-    return 10
-end
-
-## After CWAI the state is already stacked: the interrupt only has to name its vector.
-func resumeFromCwai(vector, masks)
-    regCC = regCC | masks
-    regPC = read16(vector)
-    waitingCwai = false
-    return 7
+## Saves the whole state (E set) first.
+func enterFull(vector, masks, cycles)
+    regCC = regCC | CC_E
+    pushRegs(RS, RU, 0xFF)
+    return enter(vector, masks, cycles)
 end
 
 const INT_NONE = 0
@@ -797,16 +750,19 @@ func takeInterrupt(kind)
         vector = VEC_FIRQ
         masks = CC_I | CC_F
     end
-    if waitingCwai then
-        return resumeFromCwai(vector, masks)
+    if waitingCwai then              ## CWAI has already stacked the state
+        waitingCwai = false
+        return enter(vector, masks, 7)
     end
-    if kind == INT_FIRQ then
-        return enterFast()
+    if kind == INT_FIRQ then         ## only the return address and the condition codes, with E clear: RTI sees that and pulls no more
+        regCC = regCC & 0x7F
+        pushRegs(RS, RU, 0x81)
+        return enter(vector, masks, 10)
     end
     return enterFull(vector, masks, 19)
 end
 
-## ── The rest of the instruction set ──────────────────────────────────────────────────────────────────────────────────────────
+## The rest of the instruction set
 
 ## The register LEAX, LEAY, LEAS and LEAU load, by the low two bits of the opcode.
 const LEA_TARGET = [RX, RY, RS, RU]
@@ -841,7 +797,7 @@ func mul()
     end
 end
 
-## 0x10-0x3F, but for the two prefixes.
+## 0x10-0x1F and 0x30-0x3F, but for the two prefixes.
 func miscOp(op)
     switch op
     case 0x12                   ## NOP
@@ -870,7 +826,7 @@ func miscOp(op)
         return 3
     case 0x1D                   ## SEX
         regA = (regB & 0x80) <> 0 and 0xFF or 0
-        setNZ16(regD())
+        setNZ8(regB)            ## of the word: its high byte only repeats the sign of B
         return 2
     case 0x1E                   ## EXG
         transfer(true)
@@ -913,9 +869,7 @@ func miscOp(op)
         regPC = pull16(RS)
         return 6
     case 0x3C                   ## CWAI: AND the mask in, stack everything, and wait
-        var mask = fetch8()
-        regCC = regCC & mask
-        regCC = regCC | CC_E
+        regCC = (regCC & fetch8()) | CC_E
         pushRegs(RS, RU, 0xFF)
         waitingCwai = true
         attention = true
@@ -953,7 +907,7 @@ func prefixedOp(prefix)
     illegal(op, prefix)
 end
 
-## ── Waiting loops ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+## Waiting loops
 
 ## A program spends much of its time in a short loop that polls the VIA for a flag (`BITA flags; BEQ`). When one trip round such a loop
 ## leaves every register and all of memory as it found them, the next trip is the same, and so is every trip until something
@@ -963,9 +917,10 @@ end
 ## done the work: the cycles are counted as the loop would have counted them. The loop is recognised at a taken short backward branch
 ## whose registers, memory-write count and next VIA event are the same as at the previous visit of the same branch (an event in between may have
 ## changed what the loop reads, so the trip that follows it is not known to repeat).
+const VIA_PAGE = 0xD0          ## the DP with which the programs reach the VIA
 global skippedCycles = 0       ## the cycles moved over without running them, for the tests and for curiosity
 global runLimit = 0            ## the clock value at which cpuRun stops; 0 outside cpuRun, which forbids skipping
-global idleBranch = -1
+global idleBranch = -1        ## the branch of the last visit; none at the start of a run
 global idleRegs1 = 0
 global idleRegs2 = 0
 global idleWrites = 0
@@ -973,66 +928,82 @@ global idleReads = 0
 global idleDue = 0
 global idleTime = 0
 
-## A delay loop counts a register down to zero and does nothing else: `NOP`s and one DECA or DECB, closed by a BNE. Its trips are all
-## alike but for the register, so they are skipped the same way, the register being set to what it would hold: the last trips are
-## left to run, so the flags and the exit are the loop's own. The branch has just been taken, with the register already decremented.
+## The whole trips of `cost` cycles that can be skipped from the branch that has just been taken: every one ends before the next VIA event and before the end of the run.
+func tripsBefore(cost)
+    return (math.min(viaDue, runLimit) - 1 - totalCycles) // cost
+end
+
+func skipTrips(trips, cost)
+    if trips > 0 then
+        totalCycles += trips * cost
+        skippedCycles += trips * cost
+    end
+end
+
+## A delay loop steps a register and does nothing else: `NOP`s, loads of a constant in A (while B counts) and a last DECA, DECB, INCA or INCB, closed by a BNE or a BPL. Its
+## trips are all alike but for the register, so they are skipped the same way, the register being set to what it would hold: the last trip is
+## left to run, so the flags and the exit are the loop's own. The branch has just been taken, with the register already stepped.
 func skipDelayLoop()
-    var decs = 0
-    var onA = false
-    for a = regPC, instrPC - 1 do
+    var op = read8(instrPC - 1)
+    if (op & 0xEF) <> 0x4A and (op & 0xEF) <> 0x4C then
+        return
+    end
+    var cost = 5                                ## the branch and the step
+    var a = regPC
+    while a < instrPC - 1 do
         var b = read8(a)
-        if b == 0x4A or b == 0x5A then
-            decs += 1
-            onA = b == 0x4A
+        if b == 0x86 and op >= 0x50 then
+            a += 1
         elseif b <> 0x12 then
             return
         end
+        a += 1
+        cost += 2
     end
-    if decs <> 1 then
+    if a <> instrPC - 1 then                    ## what looked like the step was the constant of a load
         return
     end
-    var cost = 3 + 2 * (instrPC - regPC)        ## a trip: the branch, and 2 cycles for each NOP and for the DEC
+    var low = op & 0xF
     var value = regB
-    if onA then
+    if op < 0x50 then
         value = regA
     end
-    var room = math.min(viaDue, runLimit) - totalCycles - 3 - cost
-    var trips = math.min(value - 1, room // cost)
+    var left = value - 1                        ## the trips before the one that leaves the loop, at 0 for a BNE and at 0x80 for a BPL
+    if low == 0xC then
+        left = (read8(instrPC) == 0x26 and 0xFF or 0x7F) - value
+    elseif read8(instrPC) <> 0x26 then
+        return
+    end
+    var trips = math.min(left, tripsBefore(cost))
     if trips < 1 then
         return
     end
-    totalCycles += trips * cost
-    skippedCycles += trips * cost
-    value = unary8(0xA, value - trips + 1, 0)   ## the DEC that leaves `value - trips`, with its flags
-    if onA then
+    skipTrips(trips, cost)
+    var before = low == 0xC and trips - 1 or 1 - trips
+    value = unary8(low, value + before, 0)      ## the last step skipped, with its flags
+    if op < 0x50 then
         regA = value
     else
         regB = value
     end
 end
 
-## The registers of the visit, packed in two integers: cheap to compare, but not to build, so they are only built once the cheaper tests
+## The registers of the visit are packed in two integers: cheap to compare, but not to build, so they are only built once the cheaper tests
 ## say a loop may be idle (the same branch, no write, no read of a counter, no VIA event since the last visit). idleRegs1 is -1 while there is no visit to compare to.
-func packedRegs1()
-    return regA | (regB << 8) | (regDP << 16) | (regCC << 24) | (rg[RX] << 32)
-end
-
-func packedRegs2()
-    return rg[RY] | (rg[RU] << 16) | (rg[RS] << 32)
-end
-
 func skipIdleLoop()
+    if regPC == instrPC - 2 and read8(regPC) == 0xD5 and regDP == VIA_PAGE and read8(regPC + 1) == REG_IFR and read8(instrPC) == 0x27 then
+        ## `BITB <IFR; BEQ`, the wait of the system ROM and of the games for a timer: it is known to repeat at its first trip.
+        if (viaIfr & regB) == 0 and (regB & IRQ_SR) == 0 and viaIer == 0 then
+            skipTrips(tripsBefore(7), 7)
+            return
+        end
+    end
     if instrPC == idleBranch and busWrites == idleWrites and viaTimedReads == idleReads and viaDue == idleDue then
-        var regs1 = packedRegs1()
-        var regs2 = packedRegs2()
+        var regs1 = regA | (regB << 8) | (regDP << 16) | (regCC << 24) | (rg[RX] << 32)
+        var regs2 = rg[RY] | (rg[RU] << 16) | (rg[RS] << 32)
         if regs1 == idleRegs1 and regs2 == idleRegs2 then
             var period = totalCycles - idleTime
-            var room = math.min(viaDue, runLimit) - totalCycles - period
-            if room >= period then
-                var skipped = (room // period) * period
-                totalCycles += skipped
-                skippedCycles += skipped
-            end
+            skipTrips(tripsBefore(period), period)
         end
         idleRegs1 = regs1
         idleRegs2 = regs2
@@ -1079,73 +1050,46 @@ func stepWithInterrupts()
     return execute()
 end
 
-## Fetches the instruction at the PC and runs it; returns its cycles. The fetch is fetch8 written out, as in eaFor and miscOp. The switch writes out NOP and the short
-## branches, which live only here (the idle-loop skipping is in them); everything else goes through the general path below, which is what cpu_test.ol compares the
-## fast loop (`cpuFast`) with on random machines.
+## Fetches the instruction at the PC and runs it; returns its cycles. This is the general path, which does every opcode: cpuFast hands it what it does not do itself,
+## and cpu_test.ol compares the two on random machines.
 func execute()
-    var pc = regPC
-    instrPC = pc
+    instrPC = regPC
     extraCycles = 0
-    regPC = (pc + 1) & 0xFFFF
-    var op = 0
-    if pc < CART_END or pc >= BIOS_BASE then
-        op = mem[pc + 1]
-    else
-        op = read8(pc)
+    var op = fetch8()
+    if op == 0x10 or op == 0x11 then
+        return prefixedOp(op)
+    elseif op < 0x10 then
+        return memoryOp(op)
+    elseif op < 0x20 then
+        return miscOp(op)
+    elseif op < 0x30 then
+        return shortBranch(op)
+    elseif op < 0x40 then
+        return miscOp(op)
+    elseif op < 0x60 then
+        return registerOp(op)
+    elseif op < 0x80 then
+        return memoryOp(op)
     end
-    switch op
-    case 0x12                   ## NOP
-        return 2
-    case 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x29, 0x2A, 0x2B, 0x2C, 0x2D, 0x2E, 0x2F
-        var p = regPC
-        regPC = (p + 1) & 0xFFFF
-        var rel = 0
-        if p < CART_END or p >= BIOS_BASE then
-            rel = mem[p + 1]
-        else
-            rel = read8(p)
-        end
-        if rel >= 0x80 then
-            rel -= 0x100
-        end
-        var holds = false
-        if op == 0x26 then
-            holds = (regCC & CC_Z) == 0
-        elseif op == 0x27 then
-            holds = (regCC & CC_Z) <> 0
-        elseif op == 0x2A then
-            holds = (regCC & CC_N) == 0
-        else
-            holds = condition(op & 0xF)
-        end
-        if holds then
-            regPC = (regPC + rel) & 0xFFFF
-            if rel < 0 and rel >= -8 then
-                if op == 0x26 then
-                    skipDelayLoop()
-                end
-                skipIdleLoop()
-            end
-        end
-        return 3
-    else
-        if op == 0x10 or op == 0x11 then
-            return prefixedOp(op)
-        elseif op < 0x10 then
-            return memoryOp(op)
-        elseif op < 0x40 then
-            return miscOp(op)
-        elseif op < 0x60 then
-            return registerOp(op)
-        elseif op < 0x80 then
-            return memoryOp(op)
-        end
-        return alu(op, 0)
-    end
+    return alu(op, 0)
 end
 
+## 0x20-0x2F. One that goes back by a few bytes may close a loop that only waits.
+func shortBranch(op)
+    var rel = signed8(fetch8())
+    if condition(op & 0xF) then
+        regPC = (regPC + rel) & 0xFFFF
+        if rel < 0 and rel >= -8 then
+            if op == 0x26 or op == 0x2A then
+                skipDelayLoop()
+            end
+            skipIdleLoop()
+        end
+    end
+    return 3
+end
 
-## ── The loop that runs the program ───────────────────────────────────────────────────────────────────────────────────────────
+## The loop that runs the program
 ## What costs time in Ollin is a call, a global variable and every copy of a value, so `cpuFast` keeps the registers, the clock and the
 ## tables in local variables and does the instructions that make most of a run itself, from a decoded table (`FAST`); every other
 ## instruction, and every interrupt, is handed to `execute` and `stepWithInterrupts` with the registers written back to the globals first
@@ -1161,7 +1105,7 @@ enum Fm
     DIR,
     EXT,
     IDX,
-    REL,
+    REL
 end
 
 enum Fk
@@ -1198,14 +1142,14 @@ enum Fk
     ASL,
 end
 
-## The word of an opcode the fast loop does: its addressing mode (bits 0-2), whether it reads memory (bit 3), its cycles before what an
+## The word of an opcode the fast loop does: its addressing mode (bits 0-2), whether it reads a byte of memory (bit 3) or a word (bit 17), its cycles before what an
 ## indexed address adds (bits 4-7), what it does (bits 8-15) and whether it works on B (bit 16). Zero is an opcode it leaves to `execute`.
 const READS = 8
 const ON_B = 0x10000
-const WIDE = 0x20000                ## the operand is a word
+const READS_WORD = 0x20000
 global FAST = [0].repeat(256)
 global NZ = [0].repeat(256)     ## the N and Z bits of an 8-bit result
-global IDX_OK = [0].repeat(256) ## the post-bytes of an indexed address the fast loop computes: a 5-bit offset, `,R`, `A,X` and `,U+`
+global IDX_OK = [0].repeat(256) ## the post-bytes of an indexed address the fast loop computes: a 5- or an 8-bit offset, `,R`, `A,R`, `B,R`, `,R+` and `,R++`
 
 func fastDef(op, mode, cycles, kind, flags)
     FAST[op + 1] = mode | (cycles << 4) | (kind << 8) | flags
@@ -1217,7 +1161,7 @@ for v = 0, 255 do
     elseif v >= 0x80 then
         NZ[v + 1] = CC_N
     end
-    if v < 0x80 or (v & 0x9F) == 0x84 or v == 0x86 or v == 0xC0 then
+    if v < 0x80 or [0x80, 0x81, 0x84, 0x85, 0x86, 0x88].has(v & 0x9F) then
         IDX_OK[v + 1] = 1
     end
 end
@@ -1231,10 +1175,7 @@ for op = 0x80, 0xFF do
     var mode = [Fm.IMM8, Fm.DIR, Fm.IDX, Fm.EXT][((op >> 4) & 3) + 1]
     var cycles = T8[((op >> 4) & 3) + 1]
     var side = op >= 0xC0 and ON_B or 0
-    var reads = READS
-    if mode == Fm.IMM8 then
-        reads = 0               ## an immediate operand is read by the decoding
-    end
+    var reads = mode <> Fm.IMM8 and READS or 0      ## an immediate operand is read by the decoding
     switch low
     case 0
         fastDef(op, mode, cycles, Fk.SUB, side | reads)
@@ -1262,11 +1203,7 @@ end
 func fastDef16(base, kind, extra)
     for m = 0, 3 do
         var mode = [Fm.IMM16, Fm.DIR, Fm.IDX, Fm.EXT][m + 1]
-        var flags = WIDE
-        if m > 0 then
-            flags = flags | READS
-        end
-        fastDef(base + (m << 4), mode, T8[m + 1] + extra, kind, flags)
+        fastDef(base + (m << 4), mode, T8[m + 1] + extra, kind, m > 0 and READS_WORD or 0)
     end
 end
 
@@ -1280,24 +1217,16 @@ for op = 0x30, 0x33 do
     fastDef(op, Fm.IDX, 4, Fk.LEA, 0)
 end
 fastDef(0x39, Fm.NONE, 5, Fk.RTS, 0)
+fastDef(0x8D, Fm.REL, 7, Fk.JSR, 0)
 fastDef(0x9D, Fm.DIR, 7, Fk.JSR, 0)
 fastDef(0xAD, Fm.IDX, 7, Fk.JSR, 0)
 fastDef(0xBD, Fm.EXT, 8, Fk.JSR, 0)
 fastDef(0x0E, Fm.DIR, 3, Fk.JMP, 0)
 fastDef(0x6E, Fm.IDX, 3, Fk.JMP, 0)
 fastDef(0x7E, Fm.EXT, 4, Fk.JMP, 0)
-fastDef(0x00, Fm.DIR, 6, Fk.NEGM, READS)
-fastDef(0x60, Fm.IDX, 6, Fk.NEGM, READS)
-fastDef(0x70, Fm.EXT, 7, Fk.NEGM, READS)
-fastDef(0x48, Fm.NONE, 2, Fk.ASL, 0)
-fastDef(0x58, Fm.NONE, 2, Fk.ASL, ON_B)
 
-for side = 0, 1 do
-    var base = side == 0 and 0x40 or 0x50
-    var flag = 0
-    if side == 1 then
-        flag = ON_B
-    end
+for base, flag in {[0x40]: 0, [0x50]: ON_B} do
+    fastDef(base | 8, Fm.NONE, 2, Fk.ASL, flag)
     fastDef(base | 0xA, Fm.NONE, 2, Fk.DEC, flag)
     fastDef(base | 0xC, Fm.NONE, 2, Fk.INC, flag)
     fastDef(base | 0xD, Fm.NONE, 2, Fk.TST, flag)
@@ -1307,6 +1236,7 @@ for mode = 0, 2 do
     var high = [0x00, 0x60, 0x70][mode + 1]
     var fm = [Fm.DIR, Fm.IDX, Fm.EXT][mode + 1]
     var cycles = mode == 2 and 7 or 6
+    fastDef(high, fm, cycles, Fk.NEGM, READS)
     fastDef(high | 0xA, fm, cycles, Fk.DECM, READS)
     fastDef(high | 0xC, fm, cycles, Fk.INCM, READS)
     fastDef(high | 0xD, fm, cycles, Fk.TSTM, READS)
@@ -1323,9 +1253,7 @@ func cpuFast()
     var cartEnd = CART_END
     var biosBase = BIOS_BASE
     var ramBase = RAM_BASE
-    var ramEnd = RAM_END
     var viaBase = VIA_BASE
-    var viaEnd = VIA_END
     var romLow = CART_END - 3        ## below it and from BIOS_BASE to romHigh, an instruction and its operand bytes are all in ROM
     var romHigh = 0xFFFD
     var wideEnd = CART_END - 1
@@ -1366,13 +1294,7 @@ func cpuFast()
             due = viaDue
             pend = attention or (viaIfr & viaIer & 0x7F) <> 0
         end
-        lim = limit
         if pend then
-            lim = 0
-        elseif due < lim then
-            lim = due
-        end
-        if pend and t < limit then
             totalCycles = t
             regA = a
             regB = b
@@ -1393,6 +1315,7 @@ func cpuFast()
             pend = attention or (viaIfr & viaIer & 0x7F) <> 0
             continue
         end
+        lim = due < limit and due or limit
         while t < lim do
             var slow = false
             var cycles = 0
@@ -1412,22 +1335,28 @@ func cpuFast()
                     cc = (cc & mNZV) | nz[b + 1]
                     pc += 2
                     cycles = 2
-                case 0x97, 0xD7
+                case 0x97, 0xD7, 0x0F       ## STA, STB, CLR
                     var v = a
+                    cycles = 4
                     if op == 0xD7 then
                         v = b
+                    elseif op == 0x0F then
+                        v = 0
+                        cc = cc & 0xFE
+                        cycles = 6
                     end
                     cc = (cc & mNZV) | nz[v + 1]
                     var ea = (dp << s8) | ram[pc + 2]
                     pc += 2
-                    cycles = 4
                     bw += 1
-                    if ea >= ramBase and ea < ramEnd then
+                    if ea >= ramBase and ea < viaBase then
                         ram[ramBase + (ea & mRam) + 1] = v
-                    elseif ea >= viaBase and ea < viaEnd then
+                    elseif ea >= viaBase and ea < biosBase then
                         totalCycles = t
                         viaWrite(ea & mF, v)
-                        lim = 0
+                        if viaDue <> due or viaIer <> 0 then      ## nothing else that the loop holds can have changed
+                            lim = 0
+                        end
                     end
                 case 0x5A
                     var res = (b - 1) & m8
@@ -1461,7 +1390,7 @@ func cpuFast()
                                 regPC = pc
                                 busWrites = bw
                                 instrPC = ip
-                                if op == 0x26 then
+                                if op == 0x26 or op == 0x2A then
                                     skipDelayLoop()
                                 end
                                 skipIdleLoop()
@@ -1481,7 +1410,6 @@ func cpuFast()
                     else
                         cycles = (w >> s4) & mF
                         var kind = (w >> s8) & m8
-                        var ip = pc
                         var ea = 0
                         var m = 0
                         switch w & m7
@@ -1510,28 +1438,39 @@ func cpuFast()
                                 end
                                 ea = (xs[rn] + off) & m16
                                 cycles += 1
-                            elseif pb == 0xC0 then
-                                ea = xs[ru]
-                                xs[ru] = (ea + 1) & m16
-                                cycles += 2
-                            elseif pb == 0x86 then
-                                var sa = a
-                                if sa >= h80 then
-                                    sa -= 0x100
-                                end
-                                ea = (xs[rx] + sa) & m16
-                                cycles += 1
                             else
                                 ea = xs[rn]
+                                var form = pb & mF
+                                if form < 2 then
+                                    xs[rn] = (ea + form + 1) & m16
+                                    cycles += form + 2
+                                elseif form <> s4 then
+                                    var off = b
+                                    if form == 6 then
+                                        off = a
+                                    elseif form == 8 then
+                                        off = ram[pc + 1]
+                                        pc += 1
+                                    end
+                                    if off >= h80 then
+                                        off -= 0x100
+                                    end
+                                    ea = (ea + off) & m16
+                                    cycles += 1
+                                end
                             end
                         case Fm.REL
                             m = ram[pc + 2]
                             pc += 2
+                            if m >= h80 then
+                                m -= 0x100
+                            end
+                            ea = (pc + m) & m16
                         end
-                        if (w & WIDE) <> 0 and (w & READS) <> 0 then
+                        if (w & READS_WORD) <> 0 then
                             if ea < wideEnd or (ea >= biosBase and ea < 0xFFFF) then
                                 m = (ram[ea + 1] << s8) | ram[ea + 2]
-                            elseif ea >= ramBase and ea < ramEnd - 1 then
+                            elseif ea >= ramBase and ea < viaBase - 1 then
                                 m = (ram[ramBase + (ea & mRam) + 1] << s8) | ram[ramBase + ((ea + 1) & mRam) + 1]
                             else
                                 totalCycles = t
@@ -1541,12 +1480,14 @@ func cpuFast()
                         elseif (w & READS) <> 0 then
                             if ea < cartEnd or ea >= biosBase then
                                 m = ram[ea + 1]
-                            elseif ea >= ramBase and ea < ramEnd then
+                            elseif ea >= ramBase and ea < viaBase then
                                 m = ram[ramBase + (ea & mRam) + 1]
-                            elseif ea >= viaBase and ea < viaEnd then
+                            elseif ea >= viaBase then
                                 totalCycles = t
                                 m = viaRead(ea & mF)
-                                lim = 0
+                                if viaDue <> due or viaIer <> 0 then      ## nothing else that the loop holds can have changed
+                                    lim = 0
+                                end
                             else
                                 m = 0xFF
                             end
@@ -1558,12 +1499,9 @@ func cpuFast()
                         var out = -1                    ## the byte to write back to `ea`
                         var store = false               ## the result goes back to the accumulator
                         switch kind
-                        case Fk.NOP
                         case Fk.BRANCH
                             var holds = false
                             switch op
-                            case 0x21
-                                holds = false
                             case 0x22
                                 holds = (cc & 5) == 0
                             case 0x23
@@ -1588,12 +1526,9 @@ func cpuFast()
                                 holds = (cc & s4) <> 0 or (((cc >> 3) ~ (cc >> 1)) & k1) <> 0
                             end
                             if holds then
-                                var rel = m
-                                if rel >= h80 then
-                                    rel -= 0x100
-                                end
-                                pc = (pc + rel) & m16
-                                if rel < 0 and rel >= -8 then
+                                var ip = pc - 2
+                                pc = ea
+                                if m < 0 and m >= -8 then
                                     totalCycles = t
                                     regA = a
                                     regB = b
@@ -1729,7 +1664,7 @@ func cpuFast()
                         case Fk.RTS
                             var sp = xs[rs]
                             xs[rs] = (sp + 2) & m16
-                            if sp >= ramBase and sp < ramEnd - 1 then
+                            if sp >= ramBase and sp < viaBase - 1 then
                                 pc = (ram[ramBase + (sp & mRam) + 1] << s8) | ram[ramBase + ((sp + 1) & mRam) + 1]
                             else
                                 totalCycles = t
@@ -1739,7 +1674,7 @@ func cpuFast()
                         case Fk.JSR
                             var sp = (xs[rs] - 2) & m16
                             xs[rs] = sp
-                            if sp >= ramBase and sp < ramEnd - 1 then
+                            if sp >= ramBase and sp < viaBase - 1 then
                                 bw += 2
                                 ram[ramBase + (sp & mRam) + 1] = pc >> s8
                                 ram[ramBase + ((sp + 1) & mRam) + 1] = pc & m8
@@ -1772,12 +1707,14 @@ func cpuFast()
                         end
                         if out >= 0 then
                             bw += 1
-                            if ea >= ramBase and ea < ramEnd then
+                            if ea >= ramBase and ea < viaBase then
                                 ram[ramBase + (ea & mRam) + 1] = out
-                            elseif ea >= viaBase and ea < viaEnd then
+                            elseif ea >= viaBase and ea < biosBase then
                                 totalCycles = t
                                 viaWrite(ea & mF, out)
-                                lim = 0
+                                if viaDue <> due or viaIer <> 0 then      ## nothing else that the loop holds can have changed
+                                    lim = 0
+                                end
                             end
                         end
                     end
@@ -1828,19 +1765,9 @@ func cpuRun(budget)
     try
         if fastCpu then
             cpuFast()
-        end
-        while totalCycles < runLimit do
-            ## the body of step, written out: this is the loop that runs for the whole of the program
-            var cycles = 0
-            if attention or (viaIfr & viaIer & 0x7F) <> 0 then
-                cycles = stepWithInterrupts()
-                attention = irqLine or firqLine or nmiPending or syncing or waitingCwai
-            else
-                cycles = execute()
-            end
-            totalCycles += cycles
-            if totalCycles >= viaDue then
-                viaSync()
+        else
+            while totalCycles < runLimit do
+                step()
             end
         end
     catch e

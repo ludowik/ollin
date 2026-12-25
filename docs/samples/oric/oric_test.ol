@@ -4,6 +4,7 @@
 
 import "programs.ol"
 import "oric_testlib.ol"
+import "../lib/quicksave_testlib.ol"
 
 ## Power-on, with the tape of that file in the drive (nil for none).
 func boot(tapeFile)
@@ -430,26 +431,10 @@ check("the snapshot of the store is trusted when it is valid", quickLoad(), true
 enter("PRINT A*2", 5)
 check("it brings back the variable of the BASIC", onScreen("114"), true)
 quickOpen("test snapshot")
-var stored = data.get(quickKey())
-stored.machine.cpu.pc = 0x10000
-data.set(quickKey(), stored)
-quick = nil
-check("a snapshot of the store that is not valid is not trusted", hasQuick(), false)
-stored.machine.cpu.pc = 100
-stored.machine.via.t1 = "x"
-data.set(quickKey(), stored)
-quick = nil
-check("neither is one with a timer that is not a number", hasQuick(), false)
-stored.machine.via.t1 = 5
-stored.machine.via.total += 5000000
-data.set(quickKey(), stored)
-quick = nil
-check("nor one whose console clock is far ahead of the VIA's", hasQuick(), false)
-stored.machine.via.total -= 5000000
-stored.frameClock = 1 << 30
-data.set(quickKey(), stored)
-quick = nil
-check("nor one with more cycles waiting for a frame than a frame holds", hasQuick(), false)
+checkSpoiled("a snapshot of the store that is not valid is not trusted", func(s) s.machine.cpu.pc = 0x10000 end)
+checkSpoiled("neither is one with a timer that is not a number", func(s) s.machine.via.t1 = "x" end)
+checkSpoiled("nor one whose console clock is far ahead of the VIA's", func(s) s.machine.via.total += 5000000 end)
+checkSpoiled("nor one with more cycles waiting for a frame than a frame holds", func(s) s.frameClock = 1 << 30 end)
 quickForget()
 check("forgetting it empties the store", data.get(quickKey()), nil)
 quickOpen("")

@@ -202,7 +202,7 @@ end
 
 func machineStateValid(s)
     return typeof(s) == "map" and cpuStateValid(s.cpu) and viaStateValid(s.via) and psgStateValid(s.psg) and isBytes(s.ram, ROM_BASE)
-        and viaPsgInStep(s.via, s.psg) and (diskBytes == nil and s.disk == nil or diskBytes <> nil and diskStateValid(s.disk) and isBytes(s.disk.ram, 2 * HALF))
+        and psgInStep(s.psg, s.via.total) and (diskBytes == nil and s.disk == nil or diskBytes <> nil and diskStateValid(s.disk) and isBytes(s.disk.ram, 2 * HALF))
 end
 
 ## Puts the machine back as `machineState` gave it (valid: `machineStateValid`), with the ROM it has.

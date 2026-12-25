@@ -32,7 +32,7 @@ import "chipout.ol"
 const PSG_CYCLES_PER_SAMPLE = 32
 const PSG_GAIN = 1 / 3          ## the sum of three channels at full level is 3: scaled so that the step it makes when the coupling sees it first is 1
 
-global psgRate = 46875          ## output samples a second
+global psgRate = nil            ## output samples a second (psgSetClock)
 global psgHighPass = 0.0        ## the pole of the high pass, per sample
 
 ## Tells the chip the frequency of the console clock `hz` and the cut `cutHz` of the capacitor that couples its output.
@@ -40,8 +40,6 @@ func psgSetClock(hz, cutHz)
     psgRate = hz // PSG_CYCLES_PER_SAMPLE
     psgHighPass = math.exp(-math.TAU * cutHz / psgRate)
 end
-
-psgSetClock(1500000, 90)          ## the Vectrex's clock and cut, until a machine tells the chip its own
 
 ## The 16 volume levels: steps of 3 dB, 2^((level - 15) / 2) with level 0 silent, as figure 9 of the data manual draws them (1 V, 0.707, 0.5,
 ## 0.354, 0.25, 0.177, 0.125...). A real chip's converter is not exactly this: it is the nominal curve, not a measurement.
@@ -212,6 +210,12 @@ func psgSkipNoise(ticks)
     psgLfsr = lfsr
 end
 
+## A tone `ticks` ticks later: its counter and its level.
+func psgSkipTone(count, tone, period, ticks)
+    var left, turns = psgSkip(count, period, ticks)
+    return left, tone ~ (turns & 1)
+end
+
 func psgSkipEnvelope(ticks)
     if psgEnvHolding then
         return
@@ -238,8 +242,8 @@ end
 
 ## Runs `n` output samples with the registers as they are, and appends them to psgOut. The state is taken into locals and given back at
 ## the end: this loop is the hot code of the emulator, and a global is dearer to read than a local. A sample with no event in it (no counter
-## reaches its period) costs one comparison per counter and adds the same level four times; one with an event is run tick by tick. The noise and the envelope that no voice uses, whose
-## periods are often the shortest ones, would make an event in every sample: they are moved on in one go.
+## reaches its period) costs one comparison per counter and adds the same level four times; one with an event is run tick by tick. The noise and the envelope that no voice uses, and the tone
+## of a voice that is silent or does not play it, whose periods are often the shortest ones, would make an event in every sample: they are moved on in one go.
 func psgRender(n)
     var regs = psgRegs
     var dac = PSG_DAC
@@ -264,14 +268,32 @@ func psgRender(n)
     if not noiseUsed then
         psgSkipNoise(2 * n)
     end
-    var pA = psgPeriodA
-    var pB = psgPeriodB
-    var pC = psgPeriodC
+    var pA = NEVER_COUNTED
+    var pB = NEVER_COUNTED
+    var pC = NEVER_COUNTED
+    var heardA = volA <> 0 and dtA == 0
+    var heardB = volB <> 0 and dtB == 0
+    var heardC = volC <> 0 and dtC == 0
+    if heardA then
+        pA = psgPeriodA
+    else
+        psgCountA, psgToneA = psgSkipTone(psgCountA, psgToneA, psgPeriodA, 4 * n)
+    end
+    if heardB then
+        pB = psgPeriodB
+    else
+        psgCountB, psgToneB = psgSkipTone(psgCountB, psgToneB, psgPeriodB, 4 * n)
+    end
+    if heardC then
+        pC = psgPeriodC
+    else
+        psgCountC, psgToneC = psgSkipTone(psgCountC, psgToneC, psgPeriodC, 4 * n)
+    end
     var np = noiseUsed and psgNoisePeriod or NEVER_COUNTED
     var ep = psgEnvPeriod
-    var tcA = psgCountA
-    var tcB = psgCountB
-    var tcC = psgCountC
+    var tcA = heardA and psgCountA or 0
+    var tcB = heardB and psgCountB or 0
+    var tcC = heardC and psgCountC or 0
     var toA = psgToneA
     var toB = psgToneB
     var toC = psgToneC
@@ -367,12 +389,18 @@ func psgRender(n)
         end
         out.push(amp)
     end
-    psgCountA = tcA
-    psgCountB = tcB
-    psgCountC = tcC
-    psgToneA = toA
-    psgToneB = toB
-    psgToneC = toC
+    if heardA then
+        psgCountA = tcA
+        psgToneA = toA
+    end
+    if heardB then
+        psgCountB = tcB
+        psgToneB = toB
+    end
+    if heardC then
+        psgCountC = tcC
+        psgToneC = toC
+    end
     if noiseUsed then
         psgNoiseCount = nc
         psgLfsr = lfsr
@@ -434,6 +462,13 @@ func psgStateValid(s)
         {clock: [0, 1 << 60], countA: [0, 0xFFFFFF], countB: [0, 0xFFFFFF], countC: [0, 0xFFFFFF], toneA: [0, 1], toneB: [0, 1], toneC: [0, 1], noiseCount: [0, 0xFFFFFF],
          lfsr: [0, 0x1FFFF], envCount: [0, 0xFFFFFFF], envStep: [0, 15], envAttack: [0, 15], latch: [0, 15], bus: [0, 255]}, {hpIn: [-1000, 1000], hpOut: [-1000, 1000]})
         and isBytes(s.regs, 16)
+end
+
+const PSG_MAX_LAG = 1 << 20
+
+## Whether the chip's state `s` is in step with a machine whose clock is at `cycle`: the chip is run up to it at the end of every image, so it is never further behind than one image.
+func psgInStep(s, cycle)
+    return isWhole(cycle - s.clock, 0, PSG_MAX_LAG)
 end
 
 ## Puts the chip back as `psgState` gave it (valid: `psgStateValid`): the sound that was not taken yet is forgotten.

@@ -472,4 +472,11 @@ bad = psgState()
 bad.hpIn = "x"
 check("a filter value that is not a number is not valid", psgStateValid(bad), false)
 
+## A machine's clock is at most an image ahead of the chip, never behind it.
+var clocked = psgState()
+check("a state is in step with its own clock", psgInStep(clocked, clocked.clock), true)
+check("and with a clock that is a little ahead", psgInStep(clocked, clocked.clock + 30000), true)
+check("not with one that is behind", psgInStep(clocked, clocked.clock - 1), false)
+check("nor with one that is far ahead", psgInStep(clocked, clocked.clock + PSG_MAX_LAG + 1), false)
+
 print("psg: ALL GREEN")
