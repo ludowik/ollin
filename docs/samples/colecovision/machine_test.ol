@@ -1,4 +1,4 @@
-## The ColecoVision as a whole (colecovision/machine.ol, session.ol): the real BIOS (bios.rom) is run, with no cartridge and with Zaxxon (games/), and the screen it
+## The ColecoVision as a whole (colecovision/machine.ol, session.ol): the real BIOS (roms/bios.rom) is run, with no cartridge and with Zaxxon (games/), and the screen it
 ## makes is read back from the video chip's tables. The test is the check that the console, the chips and the controllers work together: the BIOS tests the
 ## cartridge's first bytes, sets the video chip up, waits for the picture to end and takes the interrupt, and a game starts from the keypad.
 

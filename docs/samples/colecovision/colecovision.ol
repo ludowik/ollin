@@ -1,4 +1,4 @@
-## A ColecoVision in Ollin: the Z80, the TMS9918A video chip, the SN76489 sound chip and the two controllers, running the console's own BIOS (bios.rom) and the
+## A ColecoVision in Ollin: the Z80, the TMS9918A video chip, the SN76489 sound chip and the two controllers, running the console's own BIOS (roms/bios.rom) and the
 ## cartridges of the No-Intro set (library.ol). This file is the screen, the controllers and the sound output; README.md says what the other files are, which ROMs
 ## it runs and what is verified.
 

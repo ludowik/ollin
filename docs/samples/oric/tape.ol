@@ -6,7 +6,7 @@
 ## opcode is planted at the start of each, the processor calls `tapeTrap` when it reaches one, and the trap does what the routine would have
 ## done, from the bytes, in a few cycles. The ROM's own CLOAD does the rest: the name, the load into memory, the messages.
 ##
-## The addresses are those of the BASIC 1.1 ROM (atmos.rom): the sync routine at E735 ends with the RTS at E759, the byte routine at E6C9 with
+## The addresses are those of the BASIC 1.1 ROM (roms/atmos.rom): the sync routine at E735 ends with the RTS at E759, the byte routine at E6C9 with
 ## the RTS at E6FB, and leaves the byte in A and at 002F, a zero at 02B1 and the carry set.
 
 import "cpu6502.ol"

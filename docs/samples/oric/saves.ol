@@ -142,6 +142,8 @@ func diskWritten(name)
     return data.has(DISK_KEY + name)
 end
 
+## The snapshot goes too: it would bring back a game that had its saves, and hide the next ones (`savedSinceQuick`, session.ol).
 func forgetDisk(name)
     data.delete(DISK_KEY + name)
+    quickForgetOf(name)
 end

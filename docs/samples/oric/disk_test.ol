@@ -215,8 +215,12 @@ check("nor what is not a sector", savedDisk("test"), nil)
 saveDisk("test", {count: 1, sectors: [[#disk, [1, 2]], [9, [7]]]})
 powerOn(TEST_ROM, makeDisk([0x4C, 0x02, 0xB9]), "test")
 check("a place that is not in the tracks is left out", [#diskBytes, diskBytes[9], #changedSectors()].join(","), "{#disk},2,0")
+quickOpen("test")
+quickSave()
 forgetDisk("test")
 check("and it can be forgotten", [savedDisk("test") == nil, diskWritten("test")].join(","), "true,false")
+check("with the snapshot of the game that had it", hasQuick(), false)
+quickOpen("")
 diskKept = nil
 powerOn(TEST_ROM, disk)
 
