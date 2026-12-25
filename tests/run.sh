@@ -44,6 +44,7 @@ checks=(
     "guard: function ceiling|tests/check_func_limit.sh"
     "guard: disassembler|tests/check_dump.sh"
     "guard: sample catalogue|tests/check_samples.sh"
+    "guard: assembled cartridges|tests/check_cartridges.sh"
     "guard: trace animations|tests/check_trace_source.sh"
     "guard: constant operands|tests/check_const_operands.sh"
     "guard: upvalue ceiling|tests/check_upval_limit.sh"

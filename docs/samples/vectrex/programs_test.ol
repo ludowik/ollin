@@ -8,9 +8,9 @@ import "../lib/emu_testlib.ol"
 ## The menu lists what is there
 var entries = menuEntries()
 check("the built-in game is always first", entries[1][1], "Mine Storm")
-check("a cartridge whose file is there is listed", entries[2][1], "Vexpawn")
-check("so are the commercial ones of games/, in the order of the list", entries.map(func(e) return e[1] end).join(","), "Mine Storm,Vexpawn,Berzerk,Scramble,Star Trek: The Motion Picture,Web Wars,Fortress of Narzod")
-check("and nothing else", #entries, 7)
+check("a cartridge whose file is there is listed", entries[3][1], "Vexpawn")
+check("so are ours and the commercial ones of games/, in the order of the list", entries.map(func(e) return e[1] end).join(","), "Mine Storm,Ollin,Vexpawn,Berzerk,Scramble,Star Trek: The Motion Picture,Web Wars,Fortress of Narzod")
+check("and nothing else", #entries, 8)
 
 ## A cartridge of the console begins with the copyright line the system ROM reads, "g GCE" and the year: the dumps of games/ all do (a file that was cut or was not a cartridge would not).
 for entry in entries do
@@ -22,7 +22,7 @@ for entry in entries do
 end
 
 ## The slot
-loadCartridge(entryBytes(entries[2]))
+loadCartridge(entryBytes(entries[3]))
 var game = file.read("games/vexpawn.bin")
 check("the cartridge is on the bus", read8(0), game[1])
 check("up to its last byte", read8(#game - 1), game[#game])
@@ -49,6 +49,6 @@ func lowestPc(entry)
 end
 
 check("with no cartridge the system ROM stays in its own addresses", lowestPc(entries[1]) >= BIOS_BASE, true)
-check("with Vexpawn the cartridge runs", lowestPc(entries[2]) < CART_END, true)
+check("with Vexpawn the cartridge runs", lowestPc(entries[3]) < CART_END, true)
 
 print("vectrex programs: ALL GREEN")
