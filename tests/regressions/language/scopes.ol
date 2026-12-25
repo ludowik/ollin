@@ -269,6 +269,17 @@ func callWith(shadowed)
 end
 assert(callWith(func() return "the parameter" end) == "the parameter")
 
+## And as a VALUE in a function inside: the parameter, the local and the loop variable of the enclosing function, not the function of the top level.
+func readInside(shadowed)
+    return [1].map(func(i) return "{shadowed} {i}" end)[1]
+end
+assert(readInside("P") == "P 1")
+func localInside()
+    var shadowed = "L"
+    return (func() return shadowed end)()
+end
+assert(localInside() == "L" and shadowed() == "the global one")
+
 ## A closure declared in a NESTED block keeps the value it captured. The block's locals die at
 ## its end, so the upvalues opened on them are closed there — without that, the register went
 ## back to the temporaries and the next statement overwrote the captured value. One case per

@@ -1564,16 +1564,7 @@ void Compiler::visit(const VarExpr& e) {
             return;
         }
     }
-    auto fit = func_table.find(e.name);
-    if (fit != func_table.end()) {
-        last_reg_ = alloc_reg();
-        if (fit->second.is_closure) {
-            chunk.emit(make_abx(Op::LOAD_GLOBAL, last_reg_, chunk.add_identifier(e.name)));
-        } else {
-            chunk.emit(make_abx(Op::LOAD_FUNC, last_reg_, fit->second.func_idx));
-        }
-        return;
-    }
+    // The enclosing functions come before the functions of the top level: a parameter of one may have the name of such a function.
     // A constant of an enclosing function: its value, and nothing to capture.
     if (const Value* known = known_const(e.name)) {
         last_reg_ = alloc_reg();
@@ -1588,6 +1579,16 @@ void Compiler::visit(const VarExpr& e) {
             chunk.emit(make_abc(Op::GET_UPVAL, last_reg_, uv, 0));
             return;
         }
+    }
+    auto fit = func_table.find(e.name);
+    if (fit != func_table.end()) {
+        last_reg_ = alloc_reg();
+        if (fit->second.is_closure) {
+            chunk.emit(make_abx(Op::LOAD_GLOBAL, last_reg_, chunk.add_identifier(e.name)));
+        } else {
+            chunk.emit(make_abx(Op::LOAD_FUNC, last_reg_, fit->second.func_idx));
+        }
+        return;
     }
     if (!declared_globals_.count(e.name) && !global_funcs_.count(e.name))
         throw std::runtime_error(sloc().str(chunk.source_files) + ": undeclared variable '" + e.name + "'");
