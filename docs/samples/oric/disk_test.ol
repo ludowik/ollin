@@ -82,7 +82,7 @@ func seek(track)
     waitFor(ended)
 end
 
-check("a tape is not a disk", isDisk(file.read("programs/colours.tap")), false)
+check("a tape is not a disk", isDisk(file.read("programs/ollin.tap")), false)
 check("nor is a short file with the mark", isDisk([77, 70, 77, 95, 68, 73, 83, 75]), false)
 powerOn(TEST_ROM, nil)
 check("without a drive its registers are the open bus", ioRead(0x0314), 0xFF)
@@ -351,7 +351,7 @@ regPC = 0xE000
 var said = "{failure(func() machineRun(10) end)}"
 check("another call of that ROM is told", said.find("needs the ROM of the drive") <> nil, true)
 
-powerOn(TEST_ROM, file.read("programs/colours.tap"))
+powerOn(TEST_ROM, file.read("programs/ollin.tap"))
 ioWrite(0x0311, 5)
 check("a tape afterwards finds no drive", ioRead(0x0311), 0xFF)
 quickSave()

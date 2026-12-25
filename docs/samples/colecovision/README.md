@@ -12,6 +12,8 @@ A ColecoVision written entirely in Ollin, running the console's own 8 KB BIOS (O
 - `video.ol`: the picture on the host's screen: the cells that changed are drawn into an image, and the sprites over it, row by row.
 - `touchpad.ol`: the controllers on a touch screen: a joystick, two fire buttons, a keypad and a row of buttons, several fingers at once.
 - `programs.ol` and `library.ol`: the menu. `library.ol` is written by `tools/fetch_colecovision.py` and is not edited.
+- `programs/ollin.col`: a demo of ours, the Spectrum's one in this console's machine code: the name in five colours, a net of lines, circles and a tune. Its source is `programs/ollin.asm`, and
+  `python3 tools/asm_z80.py docs/samples/colecovision/programs/ollin.asm docs/samples/colecovision/programs/ollin.col` makes the cartridge of it (`tests/check_cartridges.sh` checks that the two agree). `demo_test.ol` runs it.
 - `colecovision.ol`: the screen, the keys, the menu and the sound output (`../lib/emushell.ol`, shared with the other emulators).
 
 ## How the machine is made

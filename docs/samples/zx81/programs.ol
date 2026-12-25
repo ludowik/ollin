@@ -2,7 +2,7 @@
 ## the program (in the browser, a resource of the project); to add one, add a line to the list. Starting a tape types LOAD "" once the machine is at its
 ## prompt, and the program runs by itself when it was saved to (with a GOTO after its SAVE).
 ##
-## The programs of programs/ were typed into the emulated BASIC and saved by its own SAVE (tools/zx81_tapes.ol); their listings are in README.md. The tapes of
+## The program of programs/ was typed into the emulated BASIC and saved by its own SAVE (tools/zx81_tapes.ol, which has its listing). The tapes of
 ## games/ are described in games/README.md; credits: docs/THIRD_PARTY.md.
 
 import "bus.ol"
@@ -12,9 +12,7 @@ import "../lib/tapestore.ol"
 
 const PROGRAMS = [
     ["BASIC", "", ""],
-    ["Hello", "programs/hello.p", "Programs"],
-    ["Squares", "programs/squares.p", "Programs"],
-    ["Plot", "programs/plot.p", "Programs"],
+    ["Ollin", "programs/ollin.p", "Demos"],
     ["3D Monster Maze", "games/monstermaze.p", "Games", ["RUN"]],
     ["ZX Chess", "games/zxchess.p", "Games", ["3", "FAST", "RUN"]],
     ["Mazogs", "games/mazogs.p", "Games"],

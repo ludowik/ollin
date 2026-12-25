@@ -26,33 +26,18 @@ func enter(text, after)
     runFrames(after)
 end
 
+func runUntilTrue(done, limit)
+    return waitFor(done, limit, func() runFrames(1) end)
+end
+
 ## Runs until `text` is on the screen, at most `frames` images; returns whether it came.
 func runUntil(text, frames)
-    for i = 1, frames do
-        runFrames(1)
-        if onScreen(text) then
-            return true
-        end
-    end
-    return false
+    return runUntilTrue(func() return onScreen(text) end, frames)
 end
 
 ## Runs until the tape in the drive has been read to its end, at most `frames` images; returns whether it was.
 func runUntilTapeRead(frames)
-    for i = 1, frames do
-        runFrames(1)
-        if tapeFinished() then
-            return true
-        end
-    end
-    return false
-end
-
-## Boots with a tape, which the session loads by itself, and waits for it to be read and for what it runs to settle.
-func loadTape(tapeFile)
-    boot(tapeFile)
-    check("the tape {tapeFile} is read to its end", runUntilTapeRead(3000), true)
-    runFrames(100)
+    return runUntilTrue(tapeFinished, frames)
 end
 
 ## The tape file
@@ -127,67 +112,56 @@ check("with it on, letters are capitals", onScreen("  BB"), true)
 check("no key stays down", keyRows.join(","), "0,0,0,0,0,0,0,0")
 
 ## The tapes
-boot("programs/colours.tap")
+const DEMO = "programs/ollin.tap"
+
+## The high resolution screen's cell of column `col` (from 0) in the line `y`.
+func hiresCell(col, y)
+    return mem[HIRES_SCREEN + 40 * y + col + 1]
+end
+
+## The first row of the name is there: the blocks are paper attributes, one letter to a colour.
+func nameDrawn()
+    return [7, 11, 17, 23, 29].map(func(col) return hiresCell(col, 8) end).join(",") == "17,19,18,22,21"
+end
+
+boot(DEMO)
 check("the traps are planted in the ROM", mem[GETSYNC + 1], HALT)
 check("the tape is read to its end", runUntilTapeRead(3000), true)
-runFrames(100)
-check("the program of the tape runs by itself, its header asking for it", runUntil("COLOUR  7", 600), true)
-var seenInks = []
-for r = 0, 26 do
-    for c = 2, 30 do
-        var at = TEXT_SCREEN + r * 40 + c + 1
-        if mem[at] < 8 and mem[at + 1] == 0x43 and mem[at + 2] == 0x4F then
-            seenInks.push(mem[at])
+check("the program of the tape runs by itself, its header asking for it", runUntilTrue(nameDrawn, 600), true)
+check("its notes reach the sound chip", runUntilTrue(func() return (psgRegs[9] & 31) <> 0 and psgRegs[1] + psgRegs[2] <> 0 end, 1200), true)
+
+func dotsInLine(y)
+    var n = 0
+    for col = 1, 39 do
+        if (hiresCell(col, y) & 0x3F) <> 0 then
+            n += 1
         end
     end
+    return n
 end
-check("each line of it is in its own ink: an attribute cell before the text", seenInks.join(","), "1,2,3,4,5,6,7")
+check("the lines reach from side to side", runUntilTrue(func() return dotsInLine(197) == 39 and dotsInLine(58) == 39 end, 1500), true)
+check("then the circles, whose largest has nothing at that height", runUntilTrue(func() return dotsInLine(197) == 0 and dotsInLine(127) >= 14 end, 3000), true)
+var inks = [1, 3, 2, 6, 5]
+check("each band has its colour, in the first column", [58, 86, 114, 142, 170].map(func(y) return hiresCell(0, y) end).join(","), inks.join(","))
+check("which changes with the notes of the tune", runUntilTrue(func() return hiresCell(0, 58) <> 1 end, 600), true)
+check("the demo begins again: the lines are back", runUntilTrue(func() return dotsInLine(197) == 39 end, 4000), true)
+check("without an error", onScreen("ERROR"), false)
 
 ## A BASIC program that does not run by itself is run once it is loaded, after a pause.
-var plain = file.read("programs/colours.tap")
+var plain = file.read(DEMO)
 plain[8] = AUTO_NONE
 powerOn(TEST_ROM, plain)
 check("a tape without the auto-run flag is read to its end", runUntilTapeRead(3000), true)
-check("and its program is not running yet", onScreen("COLOUR"), false)
-check("until a RUN is typed for it", runUntil("COLOUR  7", 800), true)
+check("and its program is not running yet", nameDrawn(), false)
+check("until a RUN is typed for it", runUntilTrue(nameDrawn, 900), true)
 
-boot("programs/music.tap")
+boot(DEMO)
 for i = 1, 200 do
     runSession(CPU_HZ // 144)
 end
 check("the CLOAD is typed whole on a host that shows 144 images a second: the tape has begun", tapePos > 1, true)
-loadTape("programs/music.tap")
-var volume = 0
-var period = 0
-for i = 1, 1200 do
-    runFrames(1)
-    if (psgRegs[9] & 15) <> 0 and psgRegs[1] + psgRegs[2] <> 0 then
-        volume = psgRegs[9] & 15
-        period = psgRegs[1] + psgRegs[2] * 256
-        break
-    end
-end
-check("the music program sets a note on the sound chip", volume <> 0, true)
-check("with a period", period <> 0, true)
-
-loadTape("programs/circles.tap")
-var inked = 0
-for i = 1, 3000 do
-    runFrames(1)
-    inked = 0
-    for a = HIRES_SCREEN + 40 * 100, HIRES_SCREEN + 40 * 101 - 1 do
-        if (mem[a + 1] & 0x3F) <> 0 then
-            inked += 1
-        end
-    end
-    if inked > 4 then
-        break
-    end
-end
-check("the circles program draws in the hires screen", inked > 4, true)
-check("and ends cleanly: nothing runs on past its last line", runUntil("Ready", 3000), true)
-check("without an error", onScreen("ERROR"), false)
-var tape = file.read("programs/circles.tap")
+runUntilTrue(nameDrawn, 900)
+var tape = file.read(DEMO)
 check("the end of the program is where the tape's header put it", mem[0x9C + 1] + mem[0x9D + 1] * 256, tape[9] * 256 + tape[10])
 
 ## A tape that is not ours: the adventure game L'Aigle d'Or (Loriciels, 1984), two BASIC files, the first of which loads the second and runs.
@@ -334,7 +308,7 @@ keyRows[5] = 0
 check("and goes away when it is released", (read8(0x300) >> 3) & 1, 0)
 
 ## A halting opcode of the program, not the tape's, is still refused while a tape is in the drive.
-boot("programs/colours.tap")
+boot(DEMO)
 regPC = 0x0200
 mem[0x0201] = 0x02
 check("a halting opcode that is not a tape routine is refused with a tape in", failure(step), "illegal opcode 02 at 0200")
@@ -467,26 +441,26 @@ tapeBytes = nil
 for name in savedNames() do
     forgetTape(name)
 end
-check("with nothing saved, the menu is the fixed programs", choiceLabels(menuEntries()).join(","), "BASIC,Colours,Circles,Music,L'Aigle d'Or,Manic Miner,3D Fongus,Le Diamant de l'Ile Maudite,Attack of the PETSCII Robots,Boulder Dash,Impossible Mission,Oricium,Rush Hour 4K,Stormlord,Space 1999,1337,Athanor,Athanor 2,Blake's 7")
-saveTape("OLD", file.read("programs/colours.tap"))
-saveTape("NEW", file.read("programs/circles.tap"))
+check("with nothing saved, the menu is the fixed programs", choiceLabels(menuEntries()).join(","), "BASIC,Ollin,L'Aigle d'Or,Manic Miner,3D Fongus,Le Diamant de l'Ile Maudite,Attack of the PETSCII Robots,Boulder Dash,Impossible Mission,Oricium,Rush Hour 4K,Stormlord,Space 1999,1337,Athanor,Athanor 2,Blake's 7")
+saveTape("OLD", file.read(DEMO))
+saveTape("NEW", file.read(DEMO))
 var listed = menuEntries()
-check("a saved program is a line of the menu, the newest first", choiceLabels(listed).join(","), "BASIC,Colours,Circles,Music,L'Aigle d'Or,Manic Miner,3D Fongus,Le Diamant de l'Ile Maudite,Attack of the PETSCII Robots,Boulder Dash,Impossible Mission,Oricium,Rush Hour 4K,Stormlord,Space 1999,1337,Athanor,Athanor 2,Blake's 7,NEW (saved),OLD (saved)")
-check("the lines are listed in groups: the demos, the games, then the saved programs", choiceGroups(listed).join(","), ",Demos,Demos,Demos," + ["Games"].repeat(15).join(",") + ",Saved,Saved")
+check("a saved program is a line of the menu, the newest first", choiceLabels(listed).join(","), "BASIC,Ollin,L'Aigle d'Or,Manic Miner,3D Fongus,Le Diamant de l'Ile Maudite,Attack of the PETSCII Robots,Boulder Dash,Impossible Mission,Oricium,Rush Hour 4K,Stormlord,Space 1999,1337,Athanor,Athanor 2,Blake's 7,NEW (saved),OLD (saved)")
+check("the lines are listed in groups: the demos, the games, then the saved programs", choiceGroups(listed).join(","), ",Demos," + ["Games"].repeat(15).join(",") + ",Saved,Saved")
 var fixed = #PROGRAMS
 check("and the line says which program it is", listed[fixed + 1][SAVED_NAME], "NEW")
 for i = 1, fixed do
     check("a program that comes with the example has no saved name", listed[i][SAVED_NAME], nil)
 end
 for i = 1, MAX_SAVED_IN_MENU + 3 do
-    saveTape("EXTRA{i}", file.read("programs/music.tap"))
+    saveTape("EXTRA{i}", file.read(DEMO))
 end
 check("the menu shows only the newest few", menuEntries().len(), fixed + MAX_SAVED_IN_MENU)
 
 ## A saved program, started from the menu as the program does it, loads by itself.
 powerOn(TEST_ROM, savedTape("EXTRA1"))
 check("a saved program is read from the drive", runUntilTapeRead(3000), true)
-check("and it is the one that was kept: it runs", runUntil("MUSIC", 1500), true)
+check("and it is the one that was kept: it runs", runUntilTrue(nameDrawn, 900), true)
 for name in savedNames() do
     forgetTape(name)
 end

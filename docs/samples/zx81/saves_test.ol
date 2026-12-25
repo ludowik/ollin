@@ -21,7 +21,7 @@ enter("SAVE " + Q + "MINE" + Q, 60)
 var mine = savedTape("MINE")
 check("a program that was saved is kept", mine <> nil, true)
 check("it does not start by itself", startsItself(mine), false)
-check("the programs that come with the example do", startsItself(file.read("programs/hello.p")), true)
+check("the demo that comes with the example does", startsItself(file.read("programs/ollin.p")), true)
 
 var list = menuEntries()
 check("it is in the menu, before the size of the RAM", list[#list - 1][1], "MINE (saved)")
@@ -35,7 +35,7 @@ check("a LOAD of its name brings it back", onScreen("ONE"), true)
 
 boot(entryBytes(entry), entryLines(entry, mine))
 check("its line of the menu loads it and runs it", runUntil(func() return onScreen("ONE") end), true)
-check("a tape of the menu types what the list says", entryLines(PROGRAMS[5], file.read(PROGRAMS[5][2])).join(","), "RUN")
+check("a tape of the menu types what the list says", entryLines(PROGRAMS[3], file.read(PROGRAMS[3][2])).join(","), "RUN")
 check("nothing is typed after BASIC", entryLines(PROGRAMS[1], nil), nil)
 
 saveTape("BAD", [1, 2, 3])

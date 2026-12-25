@@ -69,3 +69,27 @@ end
 func discClearOf(c, r)
     return math.hypot(c.x - math.clamp(c.x, r.x, r.x + r.w), c.y - math.clamp(c.y, r.y, r.y + r.h)) >= c.r - 0.001
 end
+
+## Runs images, each made by `step()`, until `done()`, at most `limit` of them; whether it came.
+func waitFor(done, limit, step)
+    for i = 1, limit do
+        if done() then
+            return true
+        end
+        step()
+    end
+    return done()
+end
+
+## What `read()` gives over `limit` images, each value as it changes.
+func valuesOf(read, limit, step)
+    var list = []
+    for i = 1, limit do
+        step()
+        var v = read()
+        if #list == 0 or list[#list] <> v then
+            list.push(v)
+        end
+    end
+    return list
+end

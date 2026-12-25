@@ -23,13 +23,11 @@ A program menu starts the BASIC prompt or one of the tapes, which it lists in gr
 data), without the pulses. The tape routines of the ROM wait for pulses on the VIA, which this machine does not make; so, as the other emulators do
 ("turbo tape"), a halting opcode is planted at the start of three routines (the one that looks for the sync, E735, the one that reads a
 byte, E6C9, and the one that writes one, E65E) and `tape.ol` does what they would have done, from the bytes. The ROM's own `CLOAD""` does the rest: the messages, the name, the
-load. Starting a tape types `CLOAD""` once the machine is at its prompt; our three have the auto-run flag, so the ROM runs the program itself.
+load. Starting a tape types `CLOAD""` once the machine is at its prompt; ours has the auto-run flag, so the ROM runs the program itself.
 
-`programs/colours.tap`, `programs/circles.tap` and `programs/music.tap` are ours. Their BASIC programs were typed into the emulated machine by `tools/oric_tapes.ol` and the
-bytes the BASIC made of them were read back from its memory and wrapped in a tape by `tools/gen_tapes.py` (run it from the repository root
-after building `build/ollin`; it writes the same three files). The listings are at the head of `tools/oric_tapes.ol`.
-
-(`INK` alone would not do for the colours: on the Oric it recolours the whole text screen, so each line writes its own attribute with an ESC sequence.)
+`programs/ollin.tap` is a demo of ours, the Spectrum's one in the BASIC of this machine: the name in five colours, a net of lines, circles and a tune. Its program was typed into the emulated machine by
+`tools/oric_tapes.ol`, which has the listing, and the bytes the BASIC made of it were read back from its memory and wrapped in a tape by `python3 tools/gen_tapes.py oric` (run it from the repository root
+after building `build/ollin`).
 
 ## Saving a program
 
@@ -106,8 +104,8 @@ no line-by-line comparison with another renderer was made, and nothing was measu
 timing of an attribute inside a line, and the colours (pure 0/1 levels of red, green and blue; a real monitor differs). The picture is 240 x 224,
 the visible area of the ULA's 50 Hz frame, without borders. A frame is 20,000 cycles, which this emulation counts and does not time to the line.
 
-**The tape** is checked end to end, in both directions: a typed program is saved, forgotten by `NEW`, loaded back by name and run; the file the ROM writes is the length its header says, and holds the program's bytes as the BASIC keeps them. Reading: each of the three tapes is loaded with `CLOAD""` in `oric_test.ol` and does its work (the colour lines, circles in
-the hires memory, a note on the chip). Not checked: any game to its end, their sound by ear, and the pulses of a real cassette (there are none here).
+**The tape** is checked end to end, in both directions: a typed program is saved, forgotten by `NEW`, loaded back by name and run; the file the ROM writes is the length its header says, and holds the program's bytes as the BASIC keeps them. Reading: the demo is loaded with `CLOAD""` in `oric_test.ol` and does its work (the blocks of the name, a note on the chip, the lines and the circles in
+the hires memory, the colours that change with the tune). Not checked: any game to its end, their sound by ear, and the pulses of a real cassette (there are none here).
 
 `cpu6502_test.ol`, `disk_test.ol`, `ula_test.ol`, `keys_test.ol`, `oric_test.ol`, `../lib/via6522_test.ol` and `../lib/psg_test.ol` check that the code does what
 those beliefs say. They cannot tell a wrong belief: an error of understanding sits in the code and in the test alike.

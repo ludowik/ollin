@@ -9,12 +9,22 @@ sys.path.insert(0, "tools")
 from asmlib import assemble
 from asm6809 import Asm6809
 from asm_sm83 import AsmSm83
+from asm_z80 import AsmZ80
 
-KINDS = [
-    (Asm6809, "docs/samples/vectrex/programs/*.asm", ".bin", {"lda <$04": "9604", "leax -1,x": "3088ff", "lbne $4": "10260000"},
+PROGRAMS = [
+    (Asm6809, "docs/samples/vectrex/programs/*.asm", ".bin"),
+    (AsmZ80, "docs/samples/colecovision/programs/*.asm", ".col"),
+    (AsmSm83, "docs/samples/gameboy/programs/*.asm", ".gb"),
+    (AsmSm83, "docs/samples/gameboy/roms/*.asm", ".rom"),
+]
+# What each assembler makes of a line, and what it refuses.
+LINES = [
+    (Asm6809, {"lda <$04": "9604", "leax -1,x": "3088ff", "lbne $4": "10260000"},
      ["frob", "lda nowhere", "lda #300", "bra $400", "lda [1,x]", "ldb 200,x", "leax #1", "lda 1,+x"]),
-    (AsmSm83, "docs/samples/gameboy/roms/*.asm", ".rom", {"ld a,[hl+]": "2a", "ld [$C000],a": "ea00c0", "bit 7,h": "cb7c", "jr nz,2": "2000", "sub c": "91", "ldh [$40],a": "e040"},
-     ["frob", "ld a,nowhere", "ld b,300", "jr $400", "ld [hl],[hl]", "ld b,[$C000]", "bit 8,a", "push sp", 'row "#"', "ld a"]),
+    (AsmZ80, {"ld a,(hl)": "7e", "ld ($7000),a": "320070", "out ($BE),a": "d3be", "in a,($BF)": "dbbf", "djnz 2": "1000", "dw $1234": "3412"},
+     ["ld a,[hl]", "ldh ($40),a", "swap a", "ld hl,($7000)", "jr $400"]),
+    (AsmSm83, {"ld a,[hl+]": "2a", "ld [$C000],a": "ea00c0", "bit 7,h": "cb7c", "jr nz,2": "2000", "sub c": "91", "ldh [$40],a": "e040"},
+     ["frob", "ld a,nowhere", "ld b,300", "jr $400", "ld [hl],[hl]", "ld b,[$C000]", "bit 8,a", "push sp", 'row "#"', "ld a", "djnz 2"]),
 ]
 fails = 0
 sources = 0
@@ -24,9 +34,9 @@ def made(kind, line):
     """The bytes of one line, None when it is refused."""
     assembler = kind()
     try:
-        assembler.run([line], "line")
+        assembler.run([("line", 1, line)])
         assembler.final = True
-        return assembler.run([line], "line").hex()
+        return assembler.run([("line", 1, line)]).hex()
     except SystemExit:
         return None
 
@@ -37,7 +47,7 @@ def fail(message):
     fails += 1
 
 
-for kind, pattern, extension, right, wrong in KINDS:
+for kind, pattern, extension in PROGRAMS:
     paths = glob.glob(pattern)
     if not paths:
         fail("nothing at " + pattern)
@@ -46,6 +56,7 @@ for kind, pattern, extension, right, wrong in KINDS:
         with open(path[:-4] + extension, "rb") as f:
             if f.read() != assemble(kind, path):
                 fail("%s: the %s beside it is not what it assembles to" % (path, extension))
+for kind, right, wrong in LINES:
     for line, code in right.items():
         if made(kind, line) != code:
             fail("%s makes %s of: %s" % (kind.__name__, made(kind, line), line))

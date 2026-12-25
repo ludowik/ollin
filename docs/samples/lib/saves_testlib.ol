@@ -11,13 +11,7 @@ end
 
 ## Runs until `done()`, at most 1000 images; returns whether it came.
 func runUntil(done)
-    for i = 1, 1000 do
-        if done() then
-            return true
-        end
-        runSession(CPU_HZ // 50)
-    end
-    return false
+    return waitFor(done, 1000, func() runSession(CPU_HZ // 50) end)
 end
 
 ## Types a line, and lets the machine run for `n` images once the keys are up.

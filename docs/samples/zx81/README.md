@@ -60,18 +60,9 @@ they would have done from the bytes, and the rest (the messages, the name, the p
 `SAVE "NAME"` sends is kept in the browser's storage (`../lib/tapestore.ol`, shared with the Oric and the Spectrum): `LOAD "NAME"` reads it back, and the
 program menu lists the five newest under "Saved", where delete forgets one. Started from there, a program that does not start by itself is run.
 
-`programs/hello.p`, `squares.p` and `plot.p` are ours. Their BASIC programs were typed into the emulated machine by `tools/zx81_tapes.ol`, saved by its
-own `SAVE`, and the bytes were collected by `tools/gen_tapes.py zx81` (run it from the repository root after building `build/ollin`; about a minute a
-program; the files are not the same byte for byte each time, because FRAMES, a system variable, is part of what is saved). The listings:
-
-```
-HELLO                                   SQUARES                PLOT
-10 PRINT "HELLO FROM THE ZX81"          10 FOR I=1 TO 20       10 FOR I=0 TO 63
-20 PRINT                                20 PRINT I,I*I         20 PLOT I,I*I/92
-30 FOR I=1 TO 8                         30 NEXT I              30 PLOT I,43-I*I/92
-40 PRINT I,"OLLIN"                                             40 PLOT I,22
-50 NEXT I                                                      50 NEXT I
-```
+`programs/ollin.p` is a demo of ours, the Spectrum's one in the BASIC of this machine: the name, a net of lines and circles, with greys for want of colours and no tune for want of sound. Its program was
+typed into the emulated machine by `tools/zx81_tapes.ol`, which has the listing, saved by its own `SAVE`, and the bytes were collected by `python3 tools/gen_tapes.py zx81` (run it from the repository
+root after building `build/ollin`; the file is not the same byte for byte each time, because FRAMES, a system variable, is part of what is saved).
 
 The tapes of `games/` are not ours: `games/README.md` describes them.
 
@@ -79,7 +70,7 @@ The tapes of `games/` are not ours: `games/README.md` describes them.
 
 The 40 keys of the ZX81 are 8 half-rows of 5, selected by the high byte of the port address and read with a 0 for a key that is down. A key stays down
 for four pictures and up for four before the next one, because the ROM scans the keyboard once a picture and debounces. On the host's keyboard
-a letter is the letter's key, which at the start of a line is a keyword (`P` is `PRINT`); typing whole words (`print`) gives the keyword key too, by holding
+a letter is the letter's key, which at the start of a line is a keyword (`P` is `PRINT`); typing whole words (`print`, and the functions: `chr$`) gives the keyword key too, by holding
 a word back until a non-letter or a short pause ends it. Backspace is SHIFT and 0, the arrows SHIFT and 5 to 8, escape is BREAK (SHIFT and SPACE). On a
 touch screen the keys of the machine are on the screen, with the keywords written on them (blue) and what SHIFT gives (orange); SHIFT latches for
 one key; KBD raises the system keyboard instead, which gives the picture the room (`keyboard.covered`).

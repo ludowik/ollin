@@ -278,9 +278,9 @@ check("and the machine is still waiting in the LOAD", atPrompt(), false)
 
 ## The programs of the example
 
-check("the menu lists BASIC, the programs that are there and the size of RAM", choiceLabels(menuEntries()).join(","), "BASIC,Hello,Squares,Plot,3D Monster Maze,ZX Chess,Mazogs,Flight Simulation,Memory: 16 KB")
-check("they are in groups", choiceGroups(menuEntries()).join(","), ",Programs,Programs,Programs,Games,Games,Games,Games,Settings")
-var expected = {"programs/hello.p": "HELLO FROM THE ZX81", "programs/squares.p": "81", "programs/plot.p": "", "games/monstermaze.p": "ANYONE THERE?", "games/zxchess.p": "ZXCHESS-II", "games/mazogs.p": "A MAZE ADVENTURE GAME", "games/flight.p": "PSION  COMPUTERS"}
+check("the menu lists BASIC, the programs that are there and the size of RAM", choiceLabels(menuEntries()).join(","), "BASIC,Ollin,3D Monster Maze,ZX Chess,Mazogs,Flight Simulation,Memory: 16 KB")
+check("they are in groups", choiceGroups(menuEntries()).join(","), ",Demos,Games,Games,Games,Games,Settings")
+var expected = {"programs/ollin.p": "", "games/monstermaze.p": "ANYONE THERE?", "games/zxchess.p": "ZXCHESS-II", "games/mazogs.p": "A MAZE ADVENTURE GAME", "games/flight.p": "PSION  COMPUTERS"}
 for entry in menuEntries() do
     var bytes = entryFile(entry)
     if bytes <> nil then
@@ -472,10 +472,10 @@ var entries = menuEntries()
 check("the size of RAM is a setting, a program is not", "{isSetting(entries[#entries])},{isSetting(entries[1])}", "true,false")
 check("and says what its keys do", entryHint(entries[#entries]) <> nil and entryHint(entries[1]) == nil, true)
 check("BASIC puts nothing in the drive", entryFile(entries[1]), nil)
-check("the snapshot of a program is kept under its file and its RAM", snapshotName(entries[2]), "programs/hello.p 16K")
+check("the snapshot of a program is kept under its file and its RAM", snapshotName(entries[2]), "programs/ollin.p 16K")
 changeMemory(1)
 check("another size is on the line of the menu", menuEntries()[#entries][1], "Memory: 32 KB")
-check("and the snapshot of a program is another one", snapshotName(entries[2]), "programs/hello.p 32K")
+check("and the snapshot of a program is another one", snapshotName(entries[2]), "programs/ollin.p 32K")
 ramKb = 16
 recallMemory()
 check("the size is the one of the last time", ramKb, 32)

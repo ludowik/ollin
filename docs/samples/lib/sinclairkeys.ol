@@ -28,7 +28,8 @@ global signKey = "shift"        ## the key held with another for a sign or a wor
 global signKeys = {}            ## character -> the key it is on, with `signKey`
 global capitalsShifted = false  ## whether a capital letter is made with SHIFT (the ZX81 has only capitals)
 global keywords = []            ## [word, key, whether `signKey` goes with it (nil: no)], at the start of a statement
-global lineWords = []           ## [word, key, extended] inside a statement: `signKey` goes with it, or, when there is a third value, the mode of the Spectrum that SHIFT and `signKey` together start (`extended` then says whether `signKey` goes with the key)
+global lineWords = []           ## [word, key, extended] inside a statement: `signKey` goes with it, or, when there is a third value, the mode that `modeKey` and `signKey` together start comes first (`extended` then says whether `signKey` goes with the key)
+global modeKey = "shift"        ## the key that starts, with `signKey`, the mode of the functions: the extended mode of the Spectrum, the function mode of the ZX81
 global signPairs = []           ## [sign of two characters, key], the same
 global statementEnd = nil       ## the character after which a statement begins, nil for none
 
@@ -151,7 +152,7 @@ func typeFragment(text)
             elseif sign <> nil then
                 var extended = sign[3]
                 if extended <> nil then
-                    pushKey("shift", false, true)
+                    pushKey(modeKey, false, true)
                 end
                 pushKey(sign[2], false, extended == nil or extended)
                 i += sign[1].len()

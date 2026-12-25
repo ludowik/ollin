@@ -3,7 +3,7 @@
 ## a BASIC program that does not run by itself, RUN once it is loaded (session.ol). Whether a file exists is not looked at: in the browser that fetches it, and
 ## the disks are large.
 ##
-## The tapes of programs/ were typed into the emulated BASIC and read back from its memory (tools/gen_tapes.py); their listings are there (tools/oric_tapes.ol). The
+## The program of programs/ was typed into the emulated BASIC and read back from its memory (tools/gen_tapes.py and tools/oric_tapes.ol, which has its listing). The
 ## files of games/ are described in games/README.md; credits: docs/THIRD_PARTY.md.
 
 import "saves.ol"
@@ -11,9 +11,7 @@ import "../lib/choices.ol"
 
 const PROGRAMS = [
     ["BASIC", "", ""],
-    ["Colours", "programs/colours.tap", "Demos"],
-    ["Circles", "programs/circles.tap", "Demos"],
-    ["Music", "programs/music.tap", "Demos"],
+    ["Ollin", "programs/ollin.tap", "Demos"],
     ["L'Aigle d'Or", "games/aigle_dor.tap", "Games"],
     ["Manic Miner", "games/manic_miner.tap", "Games"],
     ["3D Fongus", "games/3d_fongus.tap", "Games"],

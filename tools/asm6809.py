@@ -1,6 +1,6 @@
 """A small assembler for the Motorola 6809, for the Vectrex cartridges written here: docs/samples/vectrex/programs/*.asm, each made into the .bin beside it.
 
-    python3 tools/asm6809.py docs/samples/vectrex/programs/ollin.asm
+    python3 tools/asm6809.py docs/samples/vectrex/programs/ollin.asm docs/samples/vectrex/programs/ollin.bin
 
 It knows the instructions and the addressing modes those programs use: no indirect addressing, no macro. The lines, the names and the data are those of asmlib.py, with `fdb 1,2` for words.
 An address is written on two bytes, or on one (in the page of DP) after a "<". The branches have the short form, or the long one with their name in "l" (lbra).
@@ -97,4 +97,4 @@ class Asm6809(Assembler):
 
 
 if __name__ == "__main__":
-    main(Asm6809, ".bin")
+    main(Asm6809)

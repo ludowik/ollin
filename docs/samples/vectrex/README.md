@@ -13,7 +13,7 @@ list. M (or the MENU button that shows once the screen has been touched) goes ba
 
 `programs/ollin.bin` is a demo of ours: four solids that turn (a cube, an octahedron, a cuboctahedron and an icosahedron), the name that grows and shrinks, and a tune; a button goes to the next
 solid. The 6809 does it all: it turns the points with a table of sines and `MUL`, then draws each edge from the centre with the routines of the system ROM, brighter when it is near. The icosahedron, with its 30
-edges, is about what fits in an image of 50 Hz. Its source is `programs/ollin.asm`, and `python3 tools/asm6809.py docs/samples/vectrex/programs/ollin.asm` makes the cartridge of it
+edges, is about what fits in an image of 50 Hz. Its source is `programs/ollin.asm`, and `python3 tools/asm6809.py docs/samples/vectrex/programs/ollin.asm docs/samples/vectrex/programs/ollin.bin` makes the cartridge of it
 (`tests/check_cartridges.sh` checks that the two agree). `demo_test.ol` runs it.
 
 `games/vexpawn.bin` is **Vexpawn**, a game of Hexpawn (pawns on a 3x3 board, the Vectrex learns from its games).

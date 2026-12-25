@@ -5,9 +5,13 @@ operators. What is not known is refused, with the number of the line.
 
     fcb 1,2     bytes           fcc "text"   the characters of a text
     sines 127   a turn of 256 signed sines of that amplitude
+    row "..##.."    a line of a picture, a dot of it dark; the eighth gives the tiles of the eight, one bit a dot
+    include "file"  the lines of that file, found from the one that names it
+    org $8000   where the first byte goes, 0 without it
     pad $FE     zeros up to that address
 """
 import math
+import os
 import re
 import sys
 
@@ -19,6 +23,7 @@ class Refused(Exception):
 class Assembler:
     def __init__(self):
         self.names = {}
+        self.rows = []
         self.final = False
         self.here = 0
 
@@ -40,6 +45,16 @@ class Assembler:
             raise Refused("%d does not fit in %d bits" % (n, bits))
         return (n & ((1 << bits) - 1)).to_bytes(size, "big")
 
+    def picture(self, operand):
+        row = operand.strip('"')
+        if not re.fullmatch(r"([.#]{8})+", row) or (self.rows and len(row) != len(self.rows[0])):
+            raise Refused("not a row of tiles: " + operand)
+        self.rows.append(row)
+        if len(self.rows) < 8:
+            return b""
+        rows, self.rows = self.rows, []
+        return bytes(int(r[x:x + 8].replace("#", "1").replace(".", "0"), 2) for x in range(0, len(row), 8) for r in rows)
+
     def data(self, op, operand):
         """The bytes of a line of data, None when `op` is not one."""
         if op == "fcb":
@@ -49,6 +64,8 @@ class Assembler:
         if op == "sines":
             size = self.value(operand)
             return bytes(round(size * math.sin(i * math.tau / 256)) & 0xFF for i in range(256))
+        if op == "row":
+            return self.picture(operand)
         if op == "pad":
             size = self.value(operand) - self.here
             if size < 0:
@@ -56,9 +73,10 @@ class Assembler:
             return bytes(size)
         return None
 
-    def run(self, lines, path):
+    def run(self, lines):
         out = b""
-        for number, line in enumerate(lines, 1):
+        self.start = 0
+        for path, number, line in lines:
             try:
                 text = re.sub(r";.*", "", line).strip()
                 named = re.match(r"(\w+)\s+equ\s+(.+)", text)
@@ -66,7 +84,7 @@ class Assembler:
                     self.names[named[1]] = self.value(named[2])
                     continue
                 label = re.match(r"(\w+):\s*", text)
-                self.here = len(out)
+                self.here = self.start + len(out)
                 if label:
                     if not self.final and label[1] in self.names:
                         raise Refused("named twice: " + label[1])
@@ -75,6 +93,11 @@ class Assembler:
                 if text:
                     op, _, operand = text.partition(" ")
                     op, operand = op.lower(), operand.strip()
+                    if op == "org":
+                        if out:
+                            raise Refused("org comes before the first byte")
+                        self.start = self.value(operand)
+                        continue
                     data = self.data(op, operand)
                     out += self.instruction(op, operand) if data is None else data
             except (Refused, KeyError, IndexError, TypeError, ValueError, SyntaxError) as e:
@@ -82,22 +105,33 @@ class Assembler:
         return out
 
 
+def source(path):
+    """The lines of a program, each with its file and its number."""
+    lines = []
+    with open(path) as f:
+        for number, line in enumerate(f.read().splitlines(), 1):
+            other = re.match(r'\s*include\s+"(.+)"', line)
+            if other:
+                lines += source(os.path.join(os.path.dirname(path), other[1]))
+            else:
+                lines.append((path, number, line))
+    return lines
+
+
 def assemble(kind, path):
     """The bytes of the program at `path`, by the assembler `kind`."""
-    with open(path) as f:
-        lines = f.read().splitlines()
+    lines = source(path)
     assembler = kind()
-    assembler.run(lines, path)
+    assembler.run(lines)
     assembler.final = True
-    return assembler.run(lines, path)
+    return assembler.run(lines)
 
 
-def main(kind, extension):
-    """The command line of a tool: the file made is beside the source, with that extension."""
-    if len(sys.argv) != 2 or not sys.argv[1].endswith(".asm"):
-        sys.exit("usage: python3 %s <file.asm>" % sys.argv[0])
+def main(kind):
+    """The command line of a tool."""
+    if len(sys.argv) != 3 or not sys.argv[1].endswith(".asm"):
+        sys.exit("usage: python3 %s <file.asm> <the file to make>" % sys.argv[0])
     code = assemble(kind, sys.argv[1])
-    target = sys.argv[1][:-4] + extension
-    with open(target, "wb") as f:
+    with open(sys.argv[2], "wb") as f:
         f.write(code)
-    print("wrote", target, len(code), "bytes")
+    print("wrote", sys.argv[2], len(code), "bytes")

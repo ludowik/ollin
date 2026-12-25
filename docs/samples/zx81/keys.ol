@@ -27,8 +27,14 @@ keywords = [
     ["LET", "l", false], ["IF", "u", false]
 ]
 
-## The words that SHIFT and a key give inside a line, and the signs of two characters that are one key too.
-lineWords = [["THEN", "3"], ["AND", "2"], ["TO", "4"], ["OR", "w"], ["STEP", "e"]]
+## The words that SHIFT and a key give inside a line, those of the function mode (SHIFT and ENTER, then the key), and the signs of two characters that are one key too.
+modeKey = "return"
+lineWords = [["THEN", "3"], ["AND", "2"], ["TO", "4"], ["OR", "w"], ["STEP", "e"],
+    ["SIN", "q", false], ["COS", "w", false], ["TAN", "e", false], ["INT", "r", false], ["RND", "t", false], ["STR$", "y", false], ["CHR$", "u", false], ["CODE", "i", false],
+    ["PEEK", "o", false], ["TAB", "p", false], ["ASN", "a", false], ["ACS", "s", false], ["ATN", "d", false], ["SGN", "f", false], ["ABS", "g", false], ["SQR", "h", false],
+    ["VAL", "j", false], ["LEN", "k", false], ["USR", "l", false], ["LN", "z", false], ["EXP", "x", false], ["AT", "c", false], ["INKEY$", "b", false], ["NOT", "n", false],
+    ["PI", "m", false]
+]
 signPairs = [["<=", "r"], ["<>", "t"], [">=", "y"], ["**", "h"]]
 
 global hostWord = ""            ## the letters typed on the host's keyboard that may be a keyword, which only the end of the word tells
@@ -47,7 +53,7 @@ func hostType(text)
     for i = 1, text.len() do
         var ch = text.substr(i, 1)
         var letter = (ch >= "a" and ch <= "z") or (ch >= "A" and ch <= "Z")
-        if letter and not lineInString then
+        if (letter or (ch == "$" and hostWord <> "")) and not lineInString then
             hostWord += ch
             hostWordAge = 0
         else

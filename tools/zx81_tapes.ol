@@ -5,32 +5,59 @@
 ## is loaded, so the GOTO is what makes it run by itself once loaded, and the STOP is what keeps it from running into the SAVE when it ends.
 
 import "../docs/samples/zx81/session.ol"
+import "../docs/samples/lib/tapestore.ol"
 
+## The Spectrum's demo on this machine: no colour (a letter in two is grey), no sound, and a picture of 64 by 28 points, of which each turn of the loops makes two, or four.
 const PROGRAMS = [
-    ["HELLO", [
-        "10 PRINT " + QUOTE + "HELLO FROM THE ZX81" + QUOTE,
-        "20 PRINT",
-        "30 FOR I=1 TO 8",
-        "40 PRINT I," + QUOTE + "OLLIN" + QUOTE,
-        "50 NEXT I"
-    ]],
-    ["SQUARES", [
-        "10 FOR I=1 TO 20",
-        "20 PRINT I,I*I",
-        "30 NEXT I"
-    ]],
-    ["PLOT", [
-        "10 FOR I=0 TO 63",
-        "20 PLOT I,I*I/92",
-        "30 PLOT I,43-I*I/92",
-        "40 PLOT I,22",
-        "50 NEXT I"
+    ["OLLIN", [
+        "10 DIM A$(5,29)",
+        "11 LET A$(1)=" + QUOTE + " ***  *     *     ***** *   *" + QUOTE,
+        "12 LET A$(2)=" + QUOTE + "*   * *     *       *   **  *" + QUOTE,
+        "13 LET A$(3)=" + QUOTE + "*   * *     *       *   * * *" + QUOTE,
+        "14 LET A$(4)=" + QUOTE + "*   * *     *       *   *  **" + QUOTE,
+        "15 LET A$(5)=" + QUOTE + " ***  ***** ***** ***** *   *" + QUOTE,
+        "20 FOR Y=1 TO 5",
+        "25 FOR X=1 TO 29",
+        "30 IF A$(Y,X)<>" + QUOTE + "*" + QUOTE + " THEN GOTO 55",
+        "35 LET L=INT ((X-1)/6)",
+        "40 LET C=128",
+        "45 IF L=1 OR L=3 THEN LET C=136",
+        "50 PRINT AT Y,X;CHR$ C",
+        "55 NEXT X",
+        "60 NEXT Y",
+        "70 GOSUB 300",
+        "80 FOR I=0 TO 60 STEP 10",
+        "90 LET S=I*.43/(63-I)",
+        "100 FOR X=I TO 63",
+        "110 LET Y=(X-I)*S",
+        "120 PLOT X,Y",
+        "130 PLOT 63-X,27-Y",
+        "140 NEXT X",
+        "150 NEXT I",
+        "160 PAUSE 150",
+        "170 GOSUB 300",
+        "180 FOR R=3 TO 13 STEP 5",
+        "190 FOR A=0 TO PI/2 STEP 1/R",
+        "200 LET X=R*COS A",
+        "210 LET Y=R*SIN A",
+        "220 PLOT 31+X,14+Y",
+        "230 PLOT 31-X,14+Y",
+        "240 PLOT 31+X,14-Y",
+        "250 PLOT 31-X,14-Y",
+        "260 NEXT A",
+        "270 NEXT R",
+        "280 PAUSE 150",
+        "290 GOTO 70",
+        "300 FOR Y=8 TO 21",
+        "310 PRINT AT Y,0;" + QUOTE + " ".repeat(32) + QUOTE,
+        "320 NEXT Y",
+        "330 RETURN"
     ]]
 ]
 
 const STOP_LINE = 9980
 const SAVE_LINE = 9990
-const WAIT_AFTER_KEY = 150      ## frames the ROM needs after a line, before the next key is seen
+const LISTING_LIMIT = 1500      ## frames the ROM may take, after a line, to list the program again
 
 var rom = file.read("../docs/samples/zx81/roms/zx81.rom")
 
@@ -41,14 +68,23 @@ func frames(n)
 end
 
 func enter(line)
-    typeLine(line)
-    typeText(NEWLINE)
-    var guard = 0
-    while keysBusy() and guard < 20000 do
+    enterLine(line)
+    while keysBusy() do
         frames(1)
-        guard += 1
     end
-    frames(WAIT_AFTER_KEY)
+end
+
+## Types a line of the program, and waits for the cursor alone: the ROM has taken it, and sees the next key.
+func enterProgram(line)
+    enter(line)
+    for i = 1, LISTING_LIMIT // 10 do
+        frames(10)
+        var rows = screenRows()
+        if #rows == 24 and rows[24].trim() == "K" then
+            return
+        end
+    end
+    throw "the machine did not take the line: {line}"
 end
 
 for entry in PROGRAMS do
@@ -59,11 +95,11 @@ for entry in PROGRAMS do
         saved = bytes
     end
     for line in entry[2] do
-        enter(line)
+        enterProgram(line)
     end
-    enter("{STOP_LINE} STOP")
-    enter("{SAVE_LINE} SAVE " + QUOTE + entry[1] + QUOTE)
-    enter("{SAVE_LINE + 5} GOTO 10")
+    enterProgram("{STOP_LINE} STOP")
+    enterProgram("{SAVE_LINE} SAVE " + QUOTE + entry[1] + QUOTE)
+    enterProgram("{SAVE_LINE + 5} GOTO 10")
     enter("RUN {SAVE_LINE}")
     var waited = 0
     while saved == nil and waited < 12000 do
@@ -73,9 +109,5 @@ for entry in PROGRAMS do
     if saved == nil then
         throw "the program {entry[1]} was not saved"
     end
-    var hex = ""
-    for b in saved do
-        hex += "{b:02x}"
-    end
-    print("PROGRAM {entry[1]} {hex}")
+    print("PROGRAM {entry[1]} {bytesToHex(saved)}")
 end

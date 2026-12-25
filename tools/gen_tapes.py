@@ -2,7 +2,7 @@
 
 The programs are typed into the emulated machine by tools/<machine>_tapes.ol, which prints the bytes of each. On the ZX81 and the Spectrum they are those the ROM's
 own SAVE sent to the tape, which a .P or a .TAP file holds as they are; on the Oric they are the listing as the BASIC keeps it, and the .tap header is made here. Run it from
-anywhere after building build/ollin:  python3 tools/gen_tapes.py spectrum   (about a minute a program on the ZX81). The .P files are not byte for byte the same each time: the system
+anywhere after building build/ollin:  python3 tools/gen_tapes.py spectrum. The .P files are not byte for byte the same each time: the system
 variable FRAMES counts the pictures shown since the ROM started, and it is part of what is saved.
 """
 import os

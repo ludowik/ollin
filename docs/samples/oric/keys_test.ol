@@ -30,7 +30,7 @@ end
 
 check("a letter is its key", pressedWhileTyping("a"), "a+")
 check("a small letter is its plain key", pressedWhileTyping("a"), "a+")
-check("a capital takes shift while the CAPS lock is off", pressedWhileTyping("A"), "a+shift+")
+check("a capital takes shift while the CAPS lock is off", pressedWhileTyping("A"), "shift+ a+shift+")
 for i = 0, 3 do
     mem[TEXT_SCREEN + 36 + i + 1] = "CAPS".substr(i + 1, 1).code()
 end
@@ -42,9 +42,9 @@ end
 check("a digit", pressedWhileTyping("1"), "1+")
 check("a space", pressedWhileTyping(" "), "space+")
 check("a newline is return", pressedWhileTyping(NEWLINE), "return+")
-check("a character that needs SHIFT presses it too", pressedWhileTyping("!"), "1+shift+")
-check("the double quote is SHIFT and the quote key", pressedWhileTyping(QUOTE), "shift+'+")
-check("the underscore is SHIFT and the minus key", pressedWhileTyping("_"), "shift+-+")
+check("a character that needs SHIFT presses it first, or the ROM could take the plain key", pressedWhileTyping("!"), "shift+ 1+shift+")
+check("the double quote is SHIFT and the quote key", pressedWhileTyping(QUOTE), "shift+ shift+'+")
+check("the underscore is SHIFT and the minus key", pressedWhileTyping("_"), "shift+ shift+-+")
 check("two characters go down one after the other", pressedWhileTyping("a1"), "a+ 1+")
 check("two equal characters are told apart by a gap", pressedWhileTyping("77"), "7+ 7+")
 check("a character the Oric cannot make is dropped", pressedWhileTyping("é"), "")

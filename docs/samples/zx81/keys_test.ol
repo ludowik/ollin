@@ -44,6 +44,13 @@ check("THEN is SHIFT and 3, and a keyword after it is a key again", queued(), "3
 typeLine("40 IF A THEN GOTO10")
 check("a digit right after a word ends it", queued(), "3,3 4,0 5,3 1,0 3,2+ 1,4 3,0 4,0")
 
+typeLine("60 LET B=COS PI")
+check("a function is SHIFT and ENTER, then its key", queued(), "4,4 4,0 6,1 7,4 6,1+ 6,0+ 2,1 6,0+ 7,2")
+beginLine()
+hostType("50 let a$=chr$ x")
+flushHostWord()
+check("on the host's keyboard too, the dollar being part of its name and of the variable's", queued(), "3,4 4,0 6,1 1,0 5,3+ 6,1+ 6,0+ 5,3 0,2")
+
 ## What the host's keyboard types: the same keys, with a word held back until it is whole.
 keysReset()
 hostType("print")
