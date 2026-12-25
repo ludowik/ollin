@@ -3,7 +3,7 @@
 ## a BASIC program that does not run by itself, RUN once it is loaded (session.ol). Whether a file exists is not looked at: in the browser that fetches it, and
 ## the disks are large.
 ##
-## The tapes of programs/ were typed into the emulated BASIC and read back from its memory (tools/gen_oric_tapes.py); their listings are there (tools/oric_tapes.ol). The
+## The tapes of programs/ were typed into the emulated BASIC and read back from its memory (tools/gen_tapes.py); their listings are there (tools/oric_tapes.ol). The
 ## files of games/ are described in games/README.md; credits: docs/THIRD_PARTY.md.
 
 import "saves.ol"

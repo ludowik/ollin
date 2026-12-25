@@ -26,7 +26,7 @@ byte, E6C9, and the one that writes one, E65E) and `tape.ol` does what they woul
 load. Starting a tape types `CLOAD""` once the machine is at its prompt; our three have the auto-run flag, so the ROM runs the program itself.
 
 `programs/colours.tap`, `programs/circles.tap` and `programs/music.tap` are ours. Their BASIC programs were typed into the emulated machine by `tools/oric_tapes.ol` and the
-bytes the BASIC made of them were read back from its memory and wrapped in a tape by `tools/gen_oric_tapes.py` (run it from the repository root
+bytes the BASIC made of them were read back from its memory and wrapped in a tape by `tools/gen_tapes.py` (run it from the repository root
 after building `build/ollin`; it writes the same three files). The listings are at the head of `tools/oric_tapes.ol`.
 
 (`INK` alone would not do for the colours: on the Oric it recolours the whole text screen, so each line writes its own attribute with an ESC sequence.)

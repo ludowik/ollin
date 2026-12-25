@@ -1,5 +1,5 @@
 ## The programs of docs/samples/zx81/programs/, typed into the emulated ZX81 and saved by its own SAVE: the machine takes the bytes the ROM sends to the
-## tape (docs/samples/zx81/tape.ol), and tools/gen_zx81_tapes.py wraps what is printed here into .P files. Run by that script, not by hand.
+## tape (docs/samples/zx81/tape.ol), and tools/gen_tapes.py wraps what is printed here into .P files. Run by that script, not by hand.
 ##
 ## Each program is followed by a STOP, a SAVE and a GOTO 10, and started at the SAVE (RUN 9990): the program that is saved goes on after its SAVE when it
 ## is loaded, so the GOTO is what makes it run by itself once loaded, and the STOP is what keeps it from running into the SAVE when it ends.

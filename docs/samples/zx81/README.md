@@ -61,7 +61,7 @@ they would have done from the bytes, and the rest (the messages, the name, the p
 program menu lists the five newest under "Saved", where delete forgets one. Started from there, a program that does not start by itself is run.
 
 `programs/hello.p`, `squares.p` and `plot.p` are ours. Their BASIC programs were typed into the emulated machine by `tools/zx81_tapes.ol`, saved by its
-own `SAVE`, and the bytes were collected by `tools/gen_zx81_tapes.py` (run it from the repository root after building `build/ollin`; about a minute a
+own `SAVE`, and the bytes were collected by `tools/gen_tapes.py zx81` (run it from the repository root after building `build/ollin`; about a minute a
 program; the files are not the same byte for byte each time, because FRAMES, a system variable, is part of what is saved). The listings:
 
 ```

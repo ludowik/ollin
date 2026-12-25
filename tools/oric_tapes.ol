@@ -1,5 +1,5 @@
 ## Types the BASIC programs of the tapes into the emulated Oric and prints, for each, the bytes of its tokenised listing as the BASIC holds
-## them in memory (tools/gen_oric_tapes.py wraps them into .tap files). Run by that script, not by hand.
+## them in memory (tools/gen_tapes.py wraps them into .tap files). Run by that script, not by hand.
 
 import "../docs/samples/oric/session.ol"
 

@@ -13,6 +13,8 @@ A Sinclair ZX Spectrum 48K written entirely in Ollin, running the machine's own 
 - `snapshot.ol`: the .SNA snapshots of a 48K machine, which a program can start from.
 - `session.ol`: power-on and what goes on from image to image, without a screen: the tests run it as it is.
 - `programs.ol`: the programs the menu offers.
+- `programs/ollin.tap`: a demo of ours in BASIC (colours, lines, circles, a tune). Its listing is in `tools/spectrum_tapes.ol`, which types it into the emulated machine;
+  `python3 tools/gen_tapes.py spectrum` makes the tape again.
 - `spectrum.ol`: the screen, the keyboard and the menu (`../lib/emushell.ol`, shared with the Oric, the ZX81 and the Vectrex).
 
 ## How the machine is made

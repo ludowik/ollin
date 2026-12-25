@@ -237,14 +237,33 @@ loadSna(sna)
 check("a processor that was in a HALT is not any more", haltedFlag or eiDelay <> 0, false)
 check("a file of the wrong size is refused", failure(func() loadSna([1, 2, 3]) end) <> nil, true)
 
+## The demo: it starts by itself, and goes round (drawings, circles, tune, the drawings again) without the ROM reporting an error
+var demo = entryMedia(menuEntries()[2])
+check("the demo starts by itself", startsItself(demo), true)
+check("its tape is read", loadsTape(demo), true)
+var inTune = false
+var rounds = 0
+for i = 1, 1700 do
+    runSession(70000)
+    if border <> 0 and i > 100 then
+        inTune = true
+    elseif inTune and read8(0x5C45) == 70 then      ## PPC, the line that is run: the drawings begin again
+        inTune = false
+        rounds += 1
+    end
+end
+check("it has gone round", rounds, 1)
+check("its name is there in colours: the first letter red, the last magenta", [mem[0x5800 + 32 + 3 + 1] & 0x78, mem[0x5800 + 32 + 26 + 1] & 0x78].join(","), "80,88")
+check("with no report of the ROM at the bottom", screenRows()[24].trim(), "")
+
 ## The game of the menu
 var entries = menuEntries()
 check("the menu has BASIC first", entries[1][1], "BASIC")
-check("and then a game", entries[2][1], "Manic Miner")
-var gameTape, noSnapshot = entryMedia(entries[2])
+check("then the demo, and the games", [entries[2][3], entries[3][1]].join(","), "Demos,Manic Miner")
+var gameTape, noSnapshot = entryMedia(entries[3])
 check("a .tap file is a tape and not a snapshot", noSnapshot, nil)
 check("a .sna file is a snapshot", isSnapshotFile("games/x.SNA") and not isSnapshotFile("games/x.tap"), true)
-check("kept under the name of its file, and BASIC under a name of its own", entryKey(entries[2]) + "," + entryKey(entries[1]), "games/manicminer.tap,BASIC")
+check("kept under the name of its file, and BASIC under a name of its own", entryKey(entries[3]) + "," + entryKey(entries[1]), "games/manicminer.tap,BASIC")
 check("the tape of the game is read to its end by the ROM's own loader", loadsTape(gameTape), true)
 runImages(60)
 var drawn = 0
