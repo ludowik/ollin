@@ -43,12 +43,18 @@ func tapeParse(bytes)
     return blocks
 end
 
+## The name at `at` (1-based), without the spaces that fill it up to 10: those it begins with are its own, and the ROM looks for them.
+func headerName(bytes, at)
+    return ("|" + asciiRows(bytes, at, 1, 10, 0xFF)[1]).trim().substr(2)
+end
+
 ## What a tape holds, block by block: [type, name, length] for each header ("Program", "Number array", "Character array", "Bytes" are types 0 to 3).
-func tapeInfo(bytes)
+## `from` is the first block looked at.
+func tapeInfo(bytes, from = 1)
     var list = []
-    for b in tapeParse(bytes) do
-        if b[2] == 19 and bytes[b[1]] == 0 then
-            list.push([bytes[b[1] + 1], asciiRows(bytes, b[1] + 2, 1, 10, 0xFF)[1].trim(), word16(bytes, b[1] + 12)])
+    for i, b in tapeParse(bytes) do
+        if i >= from and b[2] == 19 and bytes[b[1]] == 0 then
+            list.push([bytes[b[1] + 1], headerName(bytes, b[1] + 2), word16(bytes, b[1] + 12)])
         end
     end
     return list
@@ -98,15 +104,15 @@ func startsItself(bytes)
 end
 
 ## The ROM looks for a header, the one it was asked for being in memory at `wanted` (a type, and a name that begins with FF when none was given). A name the tape in the drive does not
-## have, and that something of its type was saved under, is read from the library.
+## have ahead of where it is, and that something of its type was saved under, is read from the library.
 func chooseTape(wanted)
     returnToDrive()
     if tapeLibrary == nil or read8(wanted + 1) == 0xFF then
         return
     end
     var type = read8(wanted)
-    var name = asciiRows(mem, wanted + 2, 1, 10, 0xFF)[1].trim()
-    for info in tapeInfo(tapeBytes or []) do
+    var name = headerName(mem, wanted + 2)
+    for info in tapeInfo(tapeBytes or [], tapePos) do
         if info[1] == type and info[2] == name then
             return
         end
