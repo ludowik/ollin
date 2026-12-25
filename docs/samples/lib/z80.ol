@@ -1,4 +1,4 @@
-## The Zilog Z80 of the ZX81, one instruction at a time, with the number of T-states each takes: every documented opcode, the prefixes CB, DD, ED and FD,
+## The Zilog Z80, one instruction at a time, with the number of T-states each takes: every documented opcode, the prefixes CB, DD, ED and FD,
 ## and the undocumented ones (the halves of IX and IY, SLL, the copies a DDCB instruction leaves in a register, the duplicate ED opcodes, IN F,(C)). The
 ## flags X and Y (bits 3 and 5) are modelled, with the MEMPTR register that BIT n,(HL) needs, and with the Q register that SCF and CCF read.
 ##
@@ -8,7 +8,8 @@
 ## and `xy[2]`, which a DD or an FD prefix selects by `cpuPfx`. The flags are the byte F, built from the tables SZ53 and SZ53P.
 ##
 ## The bus is the machine's, and its file comes first: the core uses `mem` (the 64 KB, from which an opcode is fetched at `a & addrMask`), `read8`, `write8`, `read16`
-## and the two port functions `ioIn` and `ioOut` (each a variable that holds a function, or nil).
+## and the two port functions `ioIn` and `ioOut` (each a variable that holds a function, or nil). So does the file of the durations: z80_times.ol has those of the
+## processor alone, and a machine that slows it down (the CPC) has its own, with the same names. They are constants, which the compiler puts where they are used: they cost nothing.
 ##
 ## What is not modelled: the contention of the memory (the ZX81 has none), the exact moment inside an instruction at which a read or a write
 ## happens (the machine sees the whole instruction at once), and the interrupt mode 0 with anything but RST 38 on the bus.
@@ -573,11 +574,14 @@ func takeNmi()
     push16(regPC)
     regPC = 0x66
     regWZ = 0x66
-    return 11
+    return T_PUSH
 end
+
+global irqAck = nil             ## function(): the processor has just taken a maskable interrupt, for the machine whose line falls then
 
 ## Takes the maskable interrupt, in the mode the program chose: a restart to 0038 (modes 0 and 1) or the vector in the table of I (mode 2).
 func takeIrq()
+    irqAck?()
     haltedFlag = false
     regR = (regR & 0x80) | ((regR + 1) & 0x7F)
     iff1 = 0
@@ -586,11 +590,11 @@ func takeIrq()
     if imMode == 2 then
         regPC = read16((regI << 8) | 0xFF)
         regWZ = regPC
-        return 19
+        return T_IRQ2
     end
     regPC = 0x38
     regWZ = 0x38
-    return 13
+    return T_IRQ
 end
 
 ## ── The instructions ─────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -610,7 +614,7 @@ func execCB(op)
                 f = f | FP
             end
             rg[7] = f
-            return 20
+            return T20
         end
         var r = 0
         if x == 0 then
@@ -624,10 +628,10 @@ func execCB(op)
         if z <> 6 then
             rg[z + 1] = r
         end
-        return 23
+        return T_CB_IX
     end
     if z == 6 then
-        t = 15
+        t = T15
     end
     var v = 0
     if z == 6 then
@@ -674,7 +678,7 @@ func execBlock(y, z)
     var repeat = y >= 6
     var hl = getHL()
     var bc = 0
-    var t = 16
+    var t = T_BLOCK
     switch z
     case 0
         var v = read8(hl)
@@ -699,9 +703,10 @@ func execBlock(y, z)
             regPC = (regPC - 2) & 0xFFFF
             regWZ = (regPC + 1) & 0xFFFF
             rg[7] = (f & ~(FY | FX)) | ((regPC >> 8) & (FY | FX))
-            t = 21
+            t = T21
         end
     case 1
+        t = T16
         var v = read8(hl)
         var r = rg[8] - v
         var res = r & 0xFF
@@ -728,7 +733,7 @@ func execBlock(y, z)
             regPC = (regPC - 2) & 0xFFFF
             regWZ = (regPC + 1) & 0xFFFF
             rg[7] = (f & ~(FY | FX)) | ((regPC >> 8) & (FY | FX))
-            t = 21
+            t = T21
         end
     case 2
         var port = getBC()
@@ -767,7 +772,7 @@ func execBlock(y, z)
             regPC = (regPC - 2) & 0xFFFF
             regWZ = (regPC + 1) & 0xFFFF
             rg[7] = blockRepeatFlags(f, v, k)
-            t = 21
+            t = T21
         end
     else
         var v = read8(hl)
@@ -797,7 +802,7 @@ func execBlock(y, z)
             regPC = (regPC - 2) & 0xFFFF
             regWZ = (regPC + 1) & 0xFFFF
             rg[7] = blockRepeatFlags(f, v, k)
-            t = 21
+            t = T21
         end
     end
     return t
@@ -857,7 +862,7 @@ func execED(op)
         if y <> 6 then
             rg[y + 1] = v
         end
-        return 12
+        return T_IO_C
     case 1
         var port = getBC()
         var v = 0
@@ -868,7 +873,7 @@ func execED(op)
         if ioOut <> nil then
             ioOut(port, v)
         end
-        return 12
+        return T_IO_C
     case 2
         var hl = getHL()
         var v = getRP(p)
@@ -877,7 +882,7 @@ func execED(op)
         else
             setHL(adc16(hl, v))
         end
-        return 15
+        return T15
     case 3
         var addr = fetch16()
         regWZ = (addr + 1) & 0xFFFF
@@ -886,7 +891,7 @@ func execED(op)
         else
             setRP(p, read16(addr))
         end
-        return 20
+        return T20
     case 4
         var a = rg[8]
         rg[8] = 0
@@ -896,7 +901,7 @@ func execED(op)
         iff1 = iff2
         regPC = pop16()
         regWZ = regPC
-        return 14
+        return T14
     case 6
         imMode = [0, 0, 1, 2, 0, 0, 1, 2][y + 1]
         return 8
@@ -904,10 +909,10 @@ func execED(op)
     switch y
     case 0
         regI = rg[8]
-        return 9
+        return T9
     case 1
         regR = rg[8]
-        return 9
+        return T9
     case 2
         var v = regI
         rg[8] = v
@@ -916,7 +921,7 @@ func execED(op)
             f = f | FP
         end
         rg[7] = f
-        return 9
+        return T9
     case 3
         var v = regR
         rg[8] = v
@@ -925,7 +930,7 @@ func execED(op)
             f = f | FP
         end
         rg[7] = f
-        return 9
+        return T9
     case 4
         var hl = getHL()
         var m = read8(hl)
@@ -935,7 +940,7 @@ func execED(op)
         rg[8] = na
         rg[7] = (rg[7] & FC) | SZ53P[na + 1]
         regWZ = (hl + 1) & 0xFFFF
-        return 18
+        return T18
     case 5
         var hl = getHL()
         var m = read8(hl)
@@ -945,7 +950,7 @@ func execED(op)
         rg[8] = na
         rg[7] = (rg[7] & FC) | SZ53P[na + 1]
         regWZ = (hl + 1) & 0xFFFF
-        return 18
+        return T18
     end
     return 8
 end
@@ -964,9 +969,9 @@ func execMain(op)
         if y == 6 or z == 6 then
             if cpuPfx <> 0 then
                 readDisplacement()
-                t = 15
+                t = T15
             else
-                t = 7
+                t = T7
             end
             if y == 6 then
                 write8(memAddr(), rg[z + 1])
@@ -986,9 +991,9 @@ func execMain(op)
         if z == 6 then
             if cpuPfx <> 0 then
                 readDisplacement()
-                t = 15
+                t = T15
             else
-                t = 7
+                t = T7
             end
             alu(y, read8(memAddr()))
             return t
@@ -1016,9 +1021,9 @@ func execMain(op)
                 if rg[1] <> 0 then
                     regPC = (regPC + d) & 0xFFFF
                     regWZ = regPC
-                    return 13
+                    return T13
                 end
-                return 8
+                return T_DJNZ_END
             case 3
                 var d = fetchS8()
                 regPC = (regPC + d) & 0xFFFF
@@ -1031,57 +1036,57 @@ func execMain(op)
                 regWZ = regPC
                 return 12
             end
-            return 7
+            return T7
         case 1
             var p = y >> 1
             if (y & 1) == 0 then
                 setRP(p, fetch16())
-                return 10
+                return T10
             end
             setHLx(add16(getHLx(), getRP(p)))
-            return 11
+            return T11
         case 2
             switch y
             case 0
                 var bc = getBC()
                 write8(bc, rg[8])
                 regWZ = ((bc + 1) & 0xFF) | (rg[8] << 8)
-                return 7
+                return T7
             case 1
                 var bc = getBC()
                 rg[8] = read8(bc)
                 regWZ = (bc + 1) & 0xFFFF
-                return 7
+                return T7
             case 2
                 var de = getDE()
                 write8(de, rg[8])
                 regWZ = ((de + 1) & 0xFF) | (rg[8] << 8)
-                return 7
+                return T7
             case 3
                 var de = getDE()
                 rg[8] = read8(de)
                 regWZ = (de + 1) & 0xFFFF
-                return 7
+                return T7
             case 4
                 var addr = fetch16()
                 write16(addr, getHLx())
                 regWZ = (addr + 1) & 0xFFFF
-                return 16
+                return T_HL_NN
             case 5
                 var addr = fetch16()
                 setHLx(read16(addr))
                 regWZ = (addr + 1) & 0xFFFF
-                return 16
+                return T_HL_NN
             case 6
                 var addr = fetch16()
                 write8(addr, rg[8])
                 regWZ = ((addr + 1) & 0xFF) | (rg[8] << 8)
-                return 13
+                return T13
             end
             var addr = fetch16()
             rg[8] = read8(addr)
             regWZ = (addr + 1) & 0xFFFF
-            return 13
+            return T13
         case 3
             var p = y >> 1
             if (y & 1) == 0 then
@@ -1089,14 +1094,14 @@ func execMain(op)
             else
                 setRP(p, (getRP(p) - 1) & 0xFFFF)
             end
-            return 6
+            return T6
         case 4
             if y == 6 then
                 if cpuPfx <> 0 then
                     readDisplacement()
-                    t = 19
+                    t = T19
                 else
-                    t = 11
+                    t = T11
                 end
                 write8(memAddr(), inc8(read8(memAddr())))
                 return t
@@ -1107,9 +1112,9 @@ func execMain(op)
             if y == 6 then
                 if cpuPfx <> 0 then
                     readDisplacement()
-                    t = 19
+                    t = T19
                 else
-                    t = 11
+                    t = T11
                 end
                 write8(memAddr(), dec8(read8(memAddr())))
                 return t
@@ -1122,13 +1127,13 @@ func execMain(op)
                     readDisplacement()
                     var n = fetch8()
                     write8(memAddr(), n)
-                    return 15
+                    return T_LD_IX_N
                 end
                 write8(memAddr(), fetch8())
-                return 10
+                return T10
             end
             wrReg(y, fetch8())
-            return 7
+            return T7
         end
         var a = rg[8]
         var f = rg[7]
@@ -1176,20 +1181,20 @@ func execMain(op)
         if condition(y) then
             regPC = pop16()
             regWZ = regPC
-            return 11
+            return T_PUSH
         end
-        return 5
+        return T5
     case 1
         var p = y >> 1
         if (y & 1) == 0 then
             setRP2(p, pop16())
-            return 10
+            return T10
         end
         switch p
         case 0
             regPC = pop16()
             regWZ = regPC
-            return 10
+            return T10
         case 1
             for i = 1, 6 do
                 var tmp = rg[i]
@@ -1202,21 +1207,21 @@ func execMain(op)
             return 4
         end
         regSP = getHLx()
-        return 6
+        return T6
     case 2
         var addr = fetch16()
         regWZ = addr
         if condition(y) then
             regPC = addr
         end
-        return 10
+        return T10
     case 3
         switch y
         case 0
             var addr = fetch16()
             regPC = addr
             regWZ = addr
-            return 10
+            return T10
         case 2
             var n = fetch8()
             var port = (rg[8] << 8) | n
@@ -1224,7 +1229,7 @@ func execMain(op)
                 ioOut(port, rg[8])
             end
             regWZ = (((n + 1) & 0xFF)) | (rg[8] << 8)
-            return 11
+            return T11
         case 3
             var n = fetch8()
             var port = (rg[8] << 8) | n
@@ -1234,7 +1239,7 @@ func execMain(op)
             else
                 rg[8] = 0xFF
             end
-            return 11
+            return T11
         case 4
             var sp = regSP
             var lo = read8(sp)
@@ -1244,7 +1249,7 @@ func execMain(op)
             write8((sp + 1) & 0xFFFF, hl >> 8)
             setHLx(lo | (hi << 8))
             regWZ = lo | (hi << 8)
-            return 19
+            return T_EX_SP
         case 5
             var de = getDE()
             var hl = getHL()
@@ -1266,27 +1271,27 @@ func execMain(op)
         if condition(y) then
             push16(regPC)
             regPC = addr
-            return 17
+            return T17
         end
-        return 10
+        return T10
     case 5
         if (y & 1) == 0 then
             push16(getRP2(y >> 1))
-            return 11
+            return T_PUSH
         end
         var addr = fetch16()
         push16(regPC)
         regPC = addr
         regWZ = addr
-        return 17
+        return T17
     case 6
         alu(y, fetch8())
-        return 7
+        return T7
     end
     push16(regPC)
     regPC = y * 8
     regWZ = regPC
-    return 11
+    return T_PUSH
 end
 
 ## Runs one instruction (or takes an interrupt, or goes through one more cycle of a HALT) and returns the T-states it took.
@@ -1350,7 +1355,7 @@ end
 ## The registers stay in `rg`, which both share, so there is nothing to copy for them. It does exactly what `step` does, one instruction at a time (the tests run both
 ## on random machines and compare everything).
 ##
-## The machine calls it when nothing can interrupt the processor for `bound` T-states (its interrupt line low, no NMI, no EI just before, not halted), and it
+## The machine calls it when nothing can interrupt the processor for `bound` T-states (its interrupt line low or not listened to, no NMI, no EI just before, not halted), and it
 ## returns the T-states it ran: instructions are started while fewer than `bound` have gone by, the last may run past it, like a loop over `step`. What it needs of the
 ## machine: `mem` is the plain 64 KB (`plainReads`: an operand is read from `mem` directly, and so is an instruction, up to `addrMask`; above it is `step`'s, with the
 ## `fetchHook`), `write8` does any store,
@@ -1358,9 +1363,11 @@ end
 ## machine does something there (the Spectrum's tape routines). `burstPlainFrom` is the address from which `write8` does nothing but store, so LDIR and the stack need not call it;
 ## `totalCycles`, the clock, is at the T-state of the instruction while it does port access, for the machine whose ports look at it, and is back where it was at the end:
 ## the machine adds what it is given.
-## An output instruction that leaves `nmiPending` raised ends the run after it, so that the interrupt a port write causes is taken at once, as `step` would take it.
+## An output instruction that leaves `nmiPending` raised ends the run after it, so that the interrupt a port write causes is taken at once, as `step` would take it; and so does one that
+## sets `burstLeave`, for a write that changes when the next thing happens around the processor. `mem` may be another array after an output: that is how a machine switches its memory.
 global plainReads = false
 global burstStop = []
+global burstLeave = false
 global burstPlainFrom = 0x10000
 global totalCycles = 0
 global burstAlias = 0xFFFF      ## two addresses that agree in these bits are the same byte: less than all of them for a machine that shows its memory at several places
@@ -1391,7 +1398,7 @@ end
 func z80Together(bound)
     if haltedFlag and not nmiPending and not (irqLine and iff1 == 1) then
         return z80HaltAdvance(bound)
-    elseif haltedFlag or nmiPending or irqLine or eiDelay <> 0 then
+    elseif haltedFlag or nmiPending or (irqLine and iff1 == 1) or eiDelay <> 0 then
         return 0
     end
     return z80Burst(bound)
@@ -1414,11 +1421,11 @@ func z80PollTurn(pc, last)
         case 0x3A
             a = ram[(ram[pc + 2] | (ram[pc + 3] << 8)) + 1]
             pc += 3
-            t += 13
+            t += T13
         case 0x7E
             a = ram[((rg[5] << 8) | rg[6]) + 1]
             pc += 1
-            t += 7
+            t += T7
         case 0xB7, 0xA7
             z = a == 0
             pc += 1
@@ -1430,12 +1437,12 @@ func z80PollTurn(pc, last)
         case 0xFE
             z = a == ram[pc + 2]
             pc += 2
-            t += 7
+            t += T7
         case 0xE6
             a = a & ram[pc + 2]
             z = a == 0
             pc += 2
-            t += 7
+            t += T7
         case 0x20, 0x28
             if z == nil then
                 return 0, 0
@@ -1447,13 +1454,13 @@ func z80PollTurn(pc, last)
                 return 0, 0
             end
             pc += 2
-            t += 7
+            t += T7
         case 0xC2, 0xCA
             if z == nil or z == (op == 0xCA) then
                 return 0, 0
             end
             pc += 3
-            t += 10
+            t += T10
         else
             return 0, 0
         end
@@ -1461,11 +1468,25 @@ func z80PollTurn(pc, last)
     return 0, 0
 end
 
+global fastPaths = true         ## false: `z80Advance` runs one instruction at a time, which the tests of the machines compare with
+
+## Runs the processor for `bound` T-states during which nothing changes around it, or a little more, or for one instruction when it has to be so; returns what it ran.
+func z80Advance(bound)
+    if fastPaths then
+        var t = z80Together(bound)
+        if t > 0 then
+            return t
+        end
+    end
+    return step()
+end
+
 func z80Burst(bound)
     var base = totalCycles
     if not plainReads then
         return 0
     end
+    burstLeave = false
     var ram = mem
     var xs = rg
     var wr = write8
@@ -1508,12 +1529,12 @@ func z80Burst(bound)
             xs[i] = ram[pc + 3]
             q = 0
             pc += 3
-            t = 10
+            t = T10
         case 0x31
             sp = ram[pc + 2] | (ram[pc + 3] << 8)
             q = 0
             pc += 3
-            t = 10
+            t = T10
         case 0x02, 0x12
             var i = (op >> 4) * 2 + 1
             var addr = (xs[i] << 8) | xs[i + 1]
@@ -1522,7 +1543,7 @@ func z80Burst(bound)
             wz = ((addr + 1) & m8) | (av << 8)
             q = 0
             pc += 1
-            t = 7
+            t = T7
         case 0x0A, 0x1A
             var i = (op >> 4) * 2 + 1
             var addr = (xs[i] << 8) | xs[i + 1]
@@ -1530,7 +1551,7 @@ func z80Burst(bound)
             wz = (addr + 1) & m16
             q = 0
             pc += 1
-            t = 7
+            t = T7
         case 0x03, 0x13, 0x23
             var i = (op >> 4) * 2 + 1
             var v = (((xs[i] << 8) | xs[i + 1]) + 1) & m16
@@ -1538,12 +1559,12 @@ func z80Burst(bound)
             xs[i + 1] = v & m8
             q = 0
             pc += 1
-            t = 6
+            t = T6
         case 0x33
             sp = (sp + 1) & m16
             q = 0
             pc += 1
-            t = 6
+            t = T6
         case 0x0B, 0x1B, 0x2B
             var i = (op >> 4) * 2 + 1
             var v = (((xs[i] << 8) | xs[i + 1]) - 1) & m16
@@ -1551,12 +1572,12 @@ func z80Burst(bound)
             xs[i + 1] = v & m8
             q = 0
             pc += 1
-            t = 6
+            t = T6
         case 0x3B
             sp = (sp - 1) & m16
             q = 0
             pc += 1
-            t = 6
+            t = T6
         case 0x04, 0x0C, 0x14, 0x1C, 0x24, 0x2C, 0x3C
             var i = (op >> 3) + 1
             var v = xs[i] + 1
@@ -1576,23 +1597,23 @@ func z80Burst(bound)
             wr(addr, inc8(ram[addr + 1]))
             q = xs[7]
             pc += 1
-            t = 11
+            t = T11
         case 0x35
             var addr = (xs[5] << 8) | xs[6]
             wr(addr, dec8(ram[addr + 1]))
             q = xs[7]
             pc += 1
-            t = 11
+            t = T11
         case 0x06, 0x0E, 0x16, 0x1E, 0x26, 0x2E, 0x3E
             xs[(op >> 3) + 1] = ram[pc + 2]
             q = 0
             pc += 2
-            t = 7
+            t = T7
         case 0x36
             wr((xs[5] << 8) | xs[6], ram[pc + 2])
             q = 0
             pc += 2
-            t = 10
+            t = T10
         case 0x09, 0x19, 0x29, 0x39
             var hl = (xs[5] << 8) | xs[6]
             var v = sp
@@ -1614,29 +1635,29 @@ func z80Burst(bound)
             xs[5] = (r >> 8) & m8
             xs[6] = r & m8
             pc += 1
-            t = 11
+            t = T11
         case 0x10
             var d = ram[pc + 2]
             var b = (xs[1] - 1) & m8
             xs[1] = b
             pc += 2
-            t = 8
+            t = T_DJNZ_END
             if b <> 0 then
                 if d >= h80 then
                     d -= 256
                 end
                 pc = (pc + d) & m16
                 wz = pc
-                t = 13
+                t = T13
                 if d == -2 then
                     ## A DJNZ that jumps to itself is a delay: it goes round in one go, for as many times as begin before the end.
-                    var k = math.min(b, (bound - acc - 1) // 13)
+                    var k = math.min(b, (bound - acc - 1) // T13)
                     xs[1] = b - k
                     rc += k
-                    t = 13 * (k + 1)
+                    t = T13 * (k + 1)
                     if k == b then
                         pc = (pc + 2) & m16
-                        t -= 5
+                        t -= T13 - T_DJNZ_END
                     end
                 end
             end
@@ -1660,7 +1681,7 @@ func z80Burst(bound)
             var cc = (op >> 3) - 3
             var d = ram[pc + 2]
             pc += 2
-            t = 7
+            t = T7
             if (xs[7] & ccm[cc]) == ccv[cc] then
                 if d >= h80 then
                     d -= 256
@@ -1692,7 +1713,7 @@ func z80Burst(bound)
             wz = (addr + 1) & m16
             q = 0
             pc += 3
-            t = 16
+            t = T_HL_NN
         case 0x2A
             var addr = ram[pc + 2] | (ram[pc + 3] << 8)
             xs[6] = ram[addr + 1]
@@ -1700,7 +1721,7 @@ func z80Burst(bound)
             wz = (addr + 1) & m16
             q = 0
             pc += 3
-            t = 16
+            t = T_HL_NN
         case 0x32
             var addr = ram[pc + 2] | (ram[pc + 3] << 8)
             var av = xs[8]
@@ -1708,22 +1729,22 @@ func z80Burst(bound)
             wz = ((addr + 1) & m8) | (av << 8)
             q = 0
             pc += 3
-            t = 13
+            t = T13
         case 0x3A
             var addr = ram[pc + 2] | (ram[pc + 3] << 8)
             xs[8] = ram[addr + 1]
             wz = (addr + 1) & m16
             q = 0
             pc += 3
-            t = 13
+            t = T13
         case 0xC0, 0xC8, 0xD0, 0xD8, 0xE0, 0xE8, 0xF0, 0xF8
             var cc = (op >> 3) - 23
-            t = 5
+            t = T5
             if (xs[7] & ccm[cc]) == ccv[cc] then
                 pc = ram[sp + 1] | (ram[((sp + 1) & m16) + 1] << 8)
                 sp = (sp + 2) & m16
                 wz = pc
-                t = 11
+                t = T_PUSH
             else
                 pc += 1
             end
@@ -1733,7 +1754,7 @@ func z80Burst(bound)
             sp = (sp + 2) & m16
             wz = pc
             q = 0
-            t = 10
+            t = T10
         case 0xC1, 0xD1, 0xE1
             var i = ((op >> 4) - 12) * 2 + 1
             xs[i + 1] = ram[sp + 1]
@@ -1741,14 +1762,14 @@ func z80Burst(bound)
             sp = (sp + 2) & m16
             q = 0
             pc += 1
-            t = 10
+            t = T10
         case 0xF1
             xs[7] = ram[sp + 1]
             xs[8] = ram[((sp + 1) & m16) + 1]
             sp = (sp + 2) & m16
             q = 0
             pc += 1
-            t = 10
+            t = T10
         case 0xC5, 0xD5, 0xE5, 0xF5
             var i = ((op >> 4) - 12) * 2 + 1
             var hi = 0
@@ -1770,12 +1791,12 @@ func z80Burst(bound)
             end
             q = 0
             pc += 1
-            t = 11
+            t = T_PUSH
         case 0xC3
             pc = ram[pc + 2] | (ram[pc + 3] << 8)
             wz = pc
             q = 0
-            t = 10
+            t = T10
         case 0xC2, 0xCA, 0xD2, 0xDA, 0xE2, 0xEA, 0xF2, 0xFA
             var cc = (op >> 3) - 23
             var addr = ram[pc + 2] | (ram[pc + 3] << 8)
@@ -1786,7 +1807,7 @@ func z80Burst(bound)
                 pc += 3
             end
             q = 0
-            t = 10
+            t = T10
         case 0xCD
             var addr = ram[pc + 2] | (ram[pc + 3] << 8)
             var ret = pc + 3
@@ -1801,12 +1822,12 @@ func z80Burst(bound)
             pc = addr
             wz = addr
             q = 0
-            t = 17
+            t = T17
         case 0xC4, 0xCC, 0xD4, 0xDC, 0xE4, 0xEC, 0xF4, 0xFC
             var cc = (op >> 3) - 23
             var addr = ram[pc + 2] | (ram[pc + 3] << 8)
             wz = addr
-            t = 10
+            t = T10
             if (xs[7] & ccm[cc]) == ccv[cc] then
                 var ret = pc + 3
                 sp = (sp - 2) & m16
@@ -1818,7 +1839,7 @@ func z80Burst(bound)
                     wr(sp, ret & m8)
                 end
                 pc = addr
-                t = 17
+                t = T17
             else
                 pc += 3
             end
@@ -1827,7 +1848,7 @@ func z80Burst(bound)
             alu((op >> 3) & 7, ram[pc + 2])
             q = xs[7]
             pc += 2
-            t = 7
+            t = T7
         case 0xC7, 0xCF, 0xD7, 0xDF, 0xE7, 0xEF, 0xF7, 0xFF
             var ret = pc + 1
             sp = (sp - 2) & m16
@@ -1841,21 +1862,22 @@ func z80Burst(bound)
             pc = op & 0x38
             wz = pc
             q = 0
-            t = 11
+            t = T_PUSH
         case 0xD3
             var n = ram[pc + 2]
             var av = xs[8]
             if ioOut <> nil then
                 totalCycles = base + acc
                 ioOut((av << 8) | n, av)
-                if nmiPending then
+                ram = mem
+                if nmiPending or burstLeave then
                     bound = 0
                 end
             end
             wz = ((n + 1) & m8) | (av << 8)
             q = 0
             pc += 2
-            t = 11
+            t = T11
         case 0xDB
             var port = (xs[8] << 8) | ram[pc + 2]
             wz = (port + 1) & m16
@@ -1867,7 +1889,7 @@ func z80Burst(bound)
             end
             q = 0
             pc += 2
-            t = 11
+            t = T11
         case 0xE9
             pc = (xs[5] << 8) | xs[6]
             q = 0
@@ -1924,12 +1946,12 @@ func z80Burst(bound)
             wz = lo | (hi << 8)
             q = 0
             pc += 1
-            t = 19
+            t = T_EX_SP
         case 0xF9
             sp = (xs[5] << 8) | xs[6]
             q = 0
             pc += 1
-            t = 6
+            t = T6
         case 0xF3
             iff1 = 0
             iff2 = 0
@@ -1955,7 +1977,7 @@ func z80Burst(bound)
                 if bc == 0 then
                     bc = 0x10000
                 end
-                var k = (bound - acc + 20) // 21
+                var k = (bound - acc - 1) // T21 + 1
                 if k > bc then
                     k = bc
                 end
@@ -1996,11 +2018,11 @@ func z80Burst(bound)
                         wz = (pc + 1) & m16
                     end
                     pc += 2
-                    t = 16 + 21 * (k - 1)
+                    t = T_BLOCK + T21 * (k - 1)
                 else
                     f = f | FP | ((pc >> 8) & (FY | FX))
                     wz = (pc + 1) & m16
-                    t = 21 * k
+                    t = T21 * k
                 end
                 xs[7] = f
                 q = f
@@ -2018,7 +2040,8 @@ func z80Burst(bound)
                 if ioOut <> nil then
                     totalCycles = base + acc
                     ioOut(port, v)
-                    if nmiPending then
+                    ram = mem
+                    if nmiPending or burstLeave then
                         bound = 0
                     end
                 end
@@ -2035,11 +2058,11 @@ func z80Burst(bound)
                     regPC = pc
                     wz = (pc + 1) & m16
                     q = blockRepeatFlags(q, v, k)
-                    t = 21
+                    t = T21
                 else
                     wz = (port + 1) & m16
                     pc += 2
-                    t = 16
+                    t = T_BLOCK
                 end
                 xs[7] = q
             else
@@ -2062,18 +2085,18 @@ func z80Burst(bound)
                 xs[(sub >> 3) - 7] = ram[addr + 1]
                 wz = addr
                 pc += 3
-                t = 19
+                t = T19
             case 0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x77
                 wr(addr, xs[sub - 0x6F])
                 wz = addr
                 pc += 3
-                t = 19
+                t = T19
             case 0x86, 0x8E, 0x96, 0x9E, 0xA6, 0xAE, 0xB6, 0xBE
                 alu((sub >> 3) & 7, ram[addr + 1])
                 q = xs[7]
                 wz = addr
                 pc += 3
-                t = 19
+                t = T19
             case 0x34, 0x35
                 var v = ram[addr + 1]
                 if sub == 0x34 then
@@ -2085,12 +2108,12 @@ func z80Burst(bound)
                 q = xs[7]
                 wz = addr
                 pc += 3
-                t = 23
+                t = T23
             case 0x36
                 wr(addr, ram[pc + 4])
                 wz = addr
                 pc += 4
-                t = 19
+                t = 4 + T_LD_IX_N
             case 0xCB
                 cpuPfx = i
                 idxAddr = addr
@@ -2103,15 +2126,15 @@ func z80Burst(bound)
             case 0x21
                 ixy[i] = ram[pc + 3] | (ram[pc + 4] << 8)
                 pc += 4
-                t = 14
+                t = T14
             case 0x23
                 ixy[i] = (ixy[i] + 1) & m16
                 pc += 2
-                t = 10
+                t = T10
             case 0x2B
                 ixy[i] = (ixy[i] - 1) & m16
                 pc += 2
-                t = 10
+                t = T10
             else
                 rc -= 1
                 slow = true
@@ -2129,10 +2152,10 @@ func z80Burst(bound)
                     else
                         wr(addr, xs[z + 1])
                     end
-                    t = 7
+                    t = T7
                 elseif z == 6 then
                     xs[y + 1] = ram[((xs[5] << 8) | xs[6]) + 1]
-                    t = 7
+                    t = T7
                 else
                     xs[y + 1] = xs[z + 1]
                 end
@@ -2142,7 +2165,7 @@ func z80Burst(bound)
                 var z = op & 7
                 if z == 6 then
                     alu((op >> 3) & 7, ram[((xs[5] << 8) | xs[6]) + 1])
-                    t = 7
+                    t = T7
                 else
                     alu((op >> 3) & 7, xs[z + 1])
                 end
@@ -2159,11 +2182,12 @@ func z80Burst(bound)
             rc = 0
             totalCycles = base + acc
             acc += step()
+            ram = mem
             pc = regPC
             sp = regSP
             wz = regWZ
             q = regQ
-            if haltedFlag or nmiPending or eiDelay <> 0 or (irqLine and iff1 == 1) then
+            if haltedFlag or nmiPending or burstLeave or eiDelay <> 0 or (irqLine and iff1 == 1) then
                 break
             end
         else

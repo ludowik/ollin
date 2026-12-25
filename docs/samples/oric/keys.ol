@@ -37,8 +37,6 @@ const SHIFTED = {
     "_": "-", "+": "=", ":": ";", "<": ",", ">": ".", "?": "/", "\{": "[", "}": "]", "~": "`"
 }
 
-## A backslash is two characters in a string literal.
-const BACKSLASH = string.fromCode(92)
 KEY_AT[BACKSLASH] = [3, 6]
 SHIFTED["|"] = BACKSLASH
 SHIFTED[QUOTE] = "'"

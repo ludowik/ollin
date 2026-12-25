@@ -57,10 +57,7 @@ pressHook = pressSinclair
 
 ## A typed key is [row, column, whether SHIFT goes with it, whether `signKey` does].
 func pressPulse(p, down)
-    setKey(p[1], p[2], down)
-    if p[3] then
-        pressKey("shift", down)
-    end
+    pressShifted(p, down)
     if p[4] then
         pressKey(signKey, down)
     end
@@ -76,13 +73,6 @@ func typeChar(ch)
     var made = keyOfChar(ch, signKeys)
     if made <> nil then
         pushKey(made[1], capitalsShifted and ch <> ch.lower(), made[2])
-    end
-end
-
-## Queues a text to be typed key by key (a newline is ENTER). A letter is the letter's key, which at the start of a statement is a keyword.
-func typeText(text)
-    for i = 1, text.len() do
-        typeChar(text.substr(i, 1))
     end
 end
 

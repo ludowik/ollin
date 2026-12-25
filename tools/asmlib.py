@@ -128,20 +128,24 @@ def source(path):
     return lines
 
 
-def assemble(kind, path):
-    """The bytes of the program at `path`, by the assembler `kind`."""
+def assemble(kind, path, wrap=None):
+    """The bytes of the program at `path`, by the assembler `kind`; `wrap(path, assembler, bytes)` gives what to make of them."""
     lines = source(path)
     assembler = kind()
     assembler.run(lines)
     assembler.final = True
-    return assembler.run(lines)
+    code = assembler.run(lines)
+    return wrap(path, assembler, code) if wrap else code
 
 
-def main(kind):
+def main(kind, wrap=None):
     """The command line of a tool."""
     if len(sys.argv) != 3 or not sys.argv[1].endswith(".asm"):
         sys.exit("usage: python3 %s <file.asm> <the file to make>" % sys.argv[0])
-    code = assemble(kind, sys.argv[1])
+    try:
+        code = assemble(kind, sys.argv[1], wrap)
+    except Refused as e:
+        sys.exit("%s: %s" % (sys.argv[1], e))
     with open(sys.argv[2], "wb") as f:
         f.write(code)
     print("wrote", sys.argv[2], len(code), "bytes")

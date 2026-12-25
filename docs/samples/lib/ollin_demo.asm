@@ -1,5 +1,5 @@
-; What the demos of ours on the ColecoVision and on the Game Boy share (programs/ollin.asm of each): the tune, the lines and the circles, in the instructions their two processors have in
-; common. The program that includes it gives `centre_x` and `centre_y`, the centre of the circles, four bytes of RAM (`major_x`, `major_y`, `minor_x`, `minor_y`), and `plot`, which lights the dot X = B, Y = C
+; What the demos of ours on the ColecoVision, on the Amstrad CPC and on the Game Boy share (programs/ollin.asm of each): the tune, the lines and the circles, in the instructions their
+; processors have in common. The program that includes it gives `centre_x` and `centre_y`, the centre of the circles, four bytes of RAM (`major_x`, `major_y`, `minor_x`, `minor_y`), and `plot`, which lights the dot X = B, Y = C
 ; without changing a register but A: it has to come right after the include, since the last lines here run into it.
 
 ; Each note: how long, in eighths of a second, and which; the round of Brother John

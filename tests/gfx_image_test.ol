@@ -161,6 +161,24 @@ func check_set_pixels()
     assert(pixel_is(img, 0, 0, 1, 0, 0, 1) and pixel_is(img, 1, 0, 0, 0, 1, 0.5) and pixel_is(img, 2, 1, 1, 0, 0, 1))
     image.setPixels(img, [RED].repeat(6), nil)
 
+    ## A value whose palette entry is an array stands for several pixels, and a row may be given: the others stay.
+    image.setPixels(img, [1, 2, 1, 2], [[RED, HALF_BLUE], RED])
+    assert(pixel_is(img, 0, 0, 1, 0, 0, 1) and pixel_is(img, 1, 0, 0, 0, 1, 0.5) and pixel_is(img, 2, 0, 1, 0, 0, 1) and pixel_is(img, 1, 1, 0, 0, 1, 0.5))
+    image.setPixels(img, [2000], {[2000]: [HALF_BLUE, HALF_BLUE, RED]}, 1)
+    assert(pixel_is(img, 1, 0, 0, 0, 1, 0.5) and pixel_is(img, 0, 1, 0, 0, 1, 0.5) and pixel_is(img, 2, 1, 1, 0, 0, 1))
+    image.setPixels(img, [RED, RED, RED], nil, 0)
+    assert(pixel_is(img, 1, 0, 1, 0, 0, 1) and pixel_is(img, 1, 1, 0, 0, 1, 0.5))
+    const BY_PAIRS = [[RED, RED]]
+    assert(refusal(func() image.setPixels(img, [1, 1], BY_PAIRS) end) == "image.setPixels: expected 6 values (3 x 2), got 4")
+    assert(refusal(func() image.setPixels(img, [1], BY_PAIRS, 1) end) == "image.setPixels: expected whole rows of 3 pixels, at most 3 (3 x 1), got 2")
+    assert(refusal(func() image.setPixels(img, [1, 1, 1], BY_PAIRS, 1) end) == "image.setPixels: expected whole rows of 3 pixels, at most 3 (3 x 1), got 6")
+    assert(refusal(func() image.setPixels(img, [1], [[RED, 3]], 0) end) == "image.setPixels: value 1 has no Color in the palette")
+    assert(refusal(func() image.setPixels(img, [1], [[]], 0) end) == "image.setPixels: value 1 has no Color in the palette")
+    for bad in [-1, 2, 0.5, "0"] do
+        assert(refusal(func() image.setPixels(img, [RED, RED, RED], nil, bad) end) == "image.setPixels: the first row must be an integer from 0 to 1")
+    end
+    image.setPixels(img, [RED].repeat(6))
+
     ## A refusal writes nothing.
     const FN = "image.setPixels: "
     assert(refusal(func() image.setPixels(img) end) == FN + "expected img, values")
@@ -178,6 +196,18 @@ func check_set_pixels()
     for i = 0, 5 do
         assert(pixel_is(img, i % 3, i // 3, 1, 0, 0, 1))
     end
+
+    ## Colours of their own for each row: the palette then holds their numbers.
+    var rowsOfColors = [[RED, HALF_BLUE], [HALF_BLUE, RED]]
+    image.setPixels(img, [7, 8, 7, 8], {[7]: [1], [8]: [2, 1]}, 0, rowsOfColors)
+    assert(pixel_is(img, 0, 0, 1, 0, 0, 1) and pixel_is(img, 1, 0, 0, 0, 1, 0.5) and pixel_is(img, 2, 0, 1, 0, 0, 1))
+    assert(pixel_is(img, 0, 1, 0, 0, 1, 0.5) and pixel_is(img, 1, 1, 1, 0, 0, 1) and pixel_is(img, 2, 1, 0, 0, 1, 0.5))
+    image.setPixels(img, [2, 2, 2], nil, 1, [[RED, HALF_BLUE]])
+    assert(pixel_is(img, 0, 0, 1, 0, 0, 1) and pixel_is(img, 0, 1, 0, 0, 1, 0.5))
+    assert(refusal(func() image.setPixels(img, [1, 1, 3, 1, 1, 1], nil, 0, rowsOfColors) end) == FN + "row 1 has no color 3")
+    assert(refusal(func() image.setPixels(img, [1].repeat(6), nil, 0, [[RED]]) end) == FN + "no Colors for row 2")
+    assert(refusal(func() image.setPixels(img, [1].repeat(6), nil, 0, [[RED], ["red"]]) end) == FN + "color 1 of row 2 is not a Color")
+    assert(refusal(func() image.setPixels(img, [RED].repeat(6), nil, 0, rowsOfColors) end) == FN + "value 1 is not a number of a color")
 
     ## Between beginPixels and endPixels, and over what was drawn into the target.
     image.beginPixels(img)

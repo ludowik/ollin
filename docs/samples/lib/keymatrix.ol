@@ -1,12 +1,13 @@
-## What the keyboards of the emulators (Spectrum, Oric, ZX81) have in common: a matrix of 8 rows by 8 columns, the key at row r and column c being bit c of
+## What the keyboards of the emulators (Spectrum, Oric, ZX81, CPC) have in common: a matrix of 8 rows (`setMatrixRows` for another number: the CPC has 10) by 8 columns, the key at row r and column c being bit c of
 ## keyRows[r + 1]; the keys held by several sources at once (the host's key, a typed character, a button of a touch screen), each press matched by
 ## its own release; the characters waiting to be typed, each pressed for a few frames; the fingers of a touch screen; and the host's keys followed by name. What each machine adds
 ## is its table of keys (`keyTable`: name -> [row, column]), the way a character is made of keys, and what the matrix is read for.
 
 import "hostkeys.ol"
 
-## The two characters a string literal cannot hold on its own: a double quote ends it, and a newline is written by its code.
+## The characters a string literal cannot hold on their own: a double quote ends it, a backslash is two in it, and a newline is written by its code.
 const QUOTE = string.fromCode(34)
+const BACKSLASH = string.fromCode(92)
 const NEWLINE = string.fromCode(10)
 
 global keyRows = [0].repeat(8)      ## the pressed keys: bit c of keyRows[r + 1] is the key at row r, column c
@@ -23,7 +24,7 @@ global pressFrames = 3              ## how long a typed character stays down, th
 global releaseFrames = 2
 
 func clearKeys()
-    keyRows = [0].repeat(8)
+    keyRows = [0].repeat(#keyRows)
 end
 
 ## A key is down while at least one source holds it: each press is matched by its own release, so the end of a typed character does not let go of
@@ -75,6 +76,64 @@ func followHost(names, allowed, ordered)
             end
             heldKeys[name] = false
         end
+    end
+end
+
+## For a machine whose letters, digits and space are held as long as the host holds them, which is what a game reads (Spectrum, CPC).
+##
+## A letter or the space is its key on every host. A digit is its key only when that is what the press typed: on a French keyboard the digits are made with the host's shift, and the key alone is a sign.
+const PLAIN_KEYS = HOST_LETTERS.concat(["space"])
+global digitsTyped = {}             ## the digits the host's keys have typed and still hold
+
+## With ctrl or alt nothing is typed, and the key is the digit's.
+func followPlain()
+    followHost(PLAIN_KEYS, true, false)
+    if hostKeyHeld("ctrl") <> hostKeyHeld("alt") then
+        for d in HOST_DIGITS do
+            if hostKeyHeld(d) then
+                digitsTyped[d] = true
+            end
+        end
+    end
+    var digits = digitsTyped.keys()
+    followHost(digits, true, false)
+    for d in digits do
+        if not hostKeyDown(d) then
+            digitsTyped[d] = nil
+        end
+    end
+end
+
+## What the host's keyboard typed: a character that no held key gives is typed by `typeChar`, the machine's.
+func hostType(text)
+    for i = 1, text.len() do
+        var ch = text.substr(i, 1)
+        var plain = keyOfChar(ch, {})
+        if plain == nil or not hostKeyDown(plain[1]) then
+            typeChar(ch)
+        elseif HOST_DIGITS.has(ch) then
+            digitsTyped[ch] = true
+        end
+    end
+end
+
+## Queues a text to be typed key by key (a newline is the machine's RETURN).
+func typeText(text)
+    for i = 1, text.len() do
+        typeChar(text.substr(i, 1))
+    end
+end
+
+## The right alt of the keyboards that make signs with it (a French one) comes as ctrl and alt together: neither is for the machine then.
+func altGr()
+    return hostKeyDown("ctrl") and hostKeyDown("alt")
+end
+
+## A typed key that is [row, column, whether SHIFT goes with it, ...].
+func pressShifted(p, down)
+    setKey(p[1], p[2], down)
+    if p[3] then
+        pressKey("shift", down)
     end
 end
 
@@ -201,6 +260,12 @@ func keysResetState()
     pulse = nil
     pulseFrames = 0
     heldKeys = {}
-    keyCount = [0].repeat(64)
+    digitsTyped = {}
+    keyCount = [0].repeat(8 * #keyRows)
     clearKeys()
+end
+
+func setMatrixRows(rows)
+    keyRows = [0].repeat(rows)
+    keysResetState()
 end

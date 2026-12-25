@@ -5,15 +5,10 @@
 ## character of eight lines, the lines of a character 256 bytes apart), and 5800-5AFF the attributes, a byte for each character cell. A write there marks the cell
 ## it is in (`videoDirty`), so that whoever draws the picture only draws what changed. There is no contention: the memory is as fast for the processor
 ## while the video chip reads it as at any other time (README.md says what that leaves out).
-##
-## The names the Z80 core asks of a bus (../lib/z80.ol): mem, addrMask, read8, write8, read16, ioIn and ioOut.
 
 import "../lib/keep.ol"
+import "../lib/z80bus.ol"
 
-global mem = [0].repeat(0x10000 + 1)
-global addrMask = 0xFFFF
-global ioIn = nil             ## function(port) -> byte
-global ioOut = nil            ## function(port, byte)
 global videoDirty = [true].repeat(768)      ## cell c + 1 (row * 32 + column) has changed since the picture was last drawn
 
 const ROM_SIZE = 0x4000
@@ -37,10 +32,6 @@ func busClearRam()
     busSetRam([0].repeat(RAM_SIZE), 1)
 end
 
-func read8(a)
-    return mem[(a & 0xFFFF) + 1]
-end
-
 func write8(a, v)
     var p = a & 0xFFFF
     if p >= SCREEN_START then
@@ -53,8 +44,4 @@ func write8(a, v)
         end
         mem[p + 1] = v
     end
-end
-
-func read16(a)
-    return mem[(a & 0xFFFF) + 1] | (mem[((a + 1) & 0xFFFF) + 1] << 8)
 end

@@ -1,8 +1,10 @@
-## The controllers on a touch screen (colecovision/touchpad.ol): where everything is for an upright and a sideways area, what a finger on each part holds, and several fingers
+## The controls on a touch screen (firepad.ol): where everything is for an upright and a sideways area, what a finger on each part holds, and several fingers
 ## at once.
 
-import "touchpad.ol"
-import "../lib/emu_testlib.ol"
+import "firepad.ol"
+import "emu_testlib.ol"
+
+padSetup(256, 192, ["MENU", "RESET", "F9", "F8", "KEYPAD"], nil, [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], ["*", "0", "#"]], "L", "R")
 
 ## ── The layout ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 for shape in [[420, 800], [390, 844], [800, 390], [844, 390], [1024, 768], [1366, 922]] do
@@ -67,7 +69,14 @@ check("nothing held", touchArm, false)
 
 check("a press on a button of the row is given back", padPress(4, l.strip[1].rect.x + 3, l.strip[1].rect.y + 3), "MENU")
 check("and holds nothing", touchDirs + (touchFire and 1 or 0), 0)
-check("the keypad is the last", padPress(4, l.strip[5].rect.x + 3, l.strip[5].rect.y + 3), "KEYPAD")
+func pressKeypadButton()
+    elapsedTime += 1
+    check("KEYPAD is not the program's", padPress(4, l.strip[5].rect.x + 3, l.strip[5].rect.y + 3), nil)
+end
+pressKeypadButton()
+check("it opens the keypad", keypadOpen, true)
+pressKeypadButton()
+check("and shuts it", keypadOpen, false)
 check("a press where nothing is does nothing", padPress(5, 3, l.pic.y + 3), nil)
 
 check("with the keypad shut there is no key to touch", padHit(l.keys[5].rect.x + 3, l.keys[5].rect.y + 3) == nil or padHit(l.keys[5].rect.x + 3, l.keys[5].rect.y + 3)[1] <> "key", true)
@@ -84,4 +93,13 @@ keypadOpen = false
 padReset()
 check("a reset lets go of everything and shuts the keypad", touchDirs + (touchFire and 1 or 0) + (keypadOpen and 1 or 0), 0)
 
-print("colecovision touchpad: ALL GREEN")
+## Two rows
+var one = padLayout()
+padSetup(768, 272, ["MENU", "KBD"], ["ESC", "SPACE", "RETURN"], [["1"]], "1", "2")
+var two = padLayout()
+check("the upper row is right above the other", [two.strip[3].name, two.strip[3].rect.y < two.strip[1].rect.y, math.abs(two.strip[1].rect.y - one.strip[1].rect.y) < 0.001].join(","), "ESC,true,true")
+check("its buttons are given back too", padPress(7, two.strip[4].rect.x + 3, two.strip[4].rect.y + 3), "SPACE")
+keyboard = {isUp: func() return true end}
+check("with the system keyboard up the controls are not there", padPress(7, two.strip[4].rect.x + 3, two.strip[4].rect.y + 3), nil)
+
+print("firepad: ALL GREEN")

@@ -5,7 +5,7 @@
 const HOST_DIGITS = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
 const HOST_LETTERS = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z"]
 ## Every key that a machine reads must be here: one that is not is never held off.
-const HOST_KEY_NAMES = ["left", "right", "up", "down", "space", "return", "escape", "backspace", "shift", "ctrl", "alt"].concat(HOST_LETTERS, HOST_DIGITS)
+const HOST_KEY_NAMES = ["left", "right", "up", "down", "space", "return", "escape", "backspace", "delete", "f1", "f2", "f3", "f4", "f5", "f6", "f7", "shift", "ctrl", "alt"].concat(HOST_LETTERS, HOST_DIGITS)
 
 global heldOver = []            ## the keys that were down then and have not been let go since
 

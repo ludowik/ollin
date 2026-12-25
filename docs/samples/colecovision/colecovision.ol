@@ -5,8 +5,8 @@
 import "session.ol"
 import "video.ol"
 import "programs.ol"
-import "touchpad.ol"
 import "../lib/emushell.ol"
+import "../lib/firepad.ol"
 import "../lib/area.ol"
 import "../lib/touchkeys.ol"
 
@@ -16,6 +16,8 @@ const MAX_CYCLES_PER_FRAME = 120000     ## what one frame of the host may run: a
 global typedKey = nil           ## a keypad key typed on the host's keyboard (* and #, which no key of it holds), pressed for a moment
 global typedUntil = 0
 
+const KEYPAD = DIGIT_ROWS.concat([["*", "0", "#"]])
+const STRIP = ["MENU", "RESET", "F9", "F8", "KEYPAD"]
 const HOST_DIRS = [["up", 1], ["right", 2], ["down", 4], ["left", 8]]
 
 ## Starts the entry `i` of the menu from power-on.
@@ -33,6 +35,7 @@ func setup()
     requireRom(ROM_FILE, loadBios)
     onActivate = startProgram
     onRestored = padReset
+    padSetup(PIC_W, PIC_H, STRIP, nil, KEYPAD, "L", "R")
     entries = menuEntries()
     chooseTitle("Zaxxon")
     machineReset()
@@ -70,7 +73,7 @@ func draw()
     gfx.noStroke()
     gfx.fill(shade(0))
     gfx.rect(0, 0, W, H)
-    var x, y, w, h, s = fitPicture(PIC_W, PIC_H, visibleH(), touchSeen and padLayout().pic or nil)
+    var x, y, w, h, s = fitPicture(PIC_W, PIC_H, visibleH(), padPicture())
     image.draw(vidImage, x, y, w, h)
     if shownOn and vdpMode <> VDP_MODE_TEXT then
         drawSprites(x, y, s)
@@ -86,14 +89,7 @@ end
 
 ## A press the menu did not take: the program's own buttons act, and the rest is what the fingers hold.
 func press(id, x, y)
-    var button = padPress(id, x, y)
-    if button == "KEYPAD" then
-        if firstThisFrame("keypad") then
-            keypadOpen = not keypadOpen
-        end
-    elseif button <> nil then
-        shellButton(button)
-    end
+    shellButton(padPress(id, x, y))
 end
 
 func keyboard.pressed(key)

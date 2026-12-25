@@ -52,6 +52,20 @@ const FLAT = 3                         // a picture whose brightness varies less
 //   column; this wider-than-tall area gives the column layout instead, and the crop keeps the grid and the
 //   three pieces on offer, without the header. The saved game fills the grid with a few placed pieces.
 const SPECS = {
+  //   Amstrad CPC: our demo, at its circles, rather than the menu.
+  'cpc/cpc.ol': {
+    viewport: { width: 640, height: 640 },
+    async play(page) {
+      for (const key of ['ArrowDown', 'Enter']) {
+        await page.keyboard.down(key)
+        await page.waitForTimeout(150)
+        await page.keyboard.up(key)
+        await page.waitForTimeout(150)
+      }
+      await page.waitForTimeout(16000)
+    },
+    crop: { x: 95, y: 140, side: 450 },
+  },
   //   Invaders: the title screen would hide the game, so the picture is taken a few seconds into a game —
   //   space starts it, then a few shots from a cannon that creeps sideways thin the fleet and score a little.
   'invaders/invaders.ol': {

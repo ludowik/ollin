@@ -41,6 +41,14 @@ func peakOf(samples)
     return samples.reduce(func(most, v) return math.max(most, math.abs(v)) end, 0)
 end
 
+global seed = 1                 ## a test sets its own
+
+## A number from 0 to n - 1, the same ones in the same order from the same seed.
+func rnd(n)
+    seed = (seed * 1103515245 + 12345) & 0x7FFFFFFF
+    return (seed >> 8) % n
+end
+
 ## The error `f` raises, or nil when it raises none.
 func failure(f)
     var message = nil

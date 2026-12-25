@@ -1,8 +1,9 @@
-"""A small assembler for the Z80, for the ColecoVision cartridge written here: docs/samples/colecovision/programs/ollin.asm, made into the .col beside it.
+"""A small assembler for the Z80, for the programs written here for the ColecoVision, docs/samples/colecovision/programs/ollin.asm, made into the .col beside it, and for the
+Amstrad CPC (cpc_disk.py).
 
     python3 tools/asm_z80.py docs/samples/colecovision/programs/ollin.asm docs/samples/colecovision/programs/ollin.col
 
-It knows the instructions that program uses: not those of IX and IY, nor most of the ED page. The lines, the names and the data are those of asmlib.py, and
+It knows the instructions these programs use: not those of IX and IY, nor most of the ED page. The lines, the names and the data are those of asmlib.py, and
 
     dw 1,2          words, the low byte first
 
@@ -27,6 +28,7 @@ class Z80Family(Assembler):
     shift = SHIFT
     at_pair = {}            # the pairs that point to the byte A is loaded from or stored to
     absolute = (0, 0)       # the opcodes of A stored at an address, and loaded from one
+    stores_hl = False       # whether HL can be stored at an address
 
     def __init__(self):
         super().__init__()
@@ -62,6 +64,8 @@ class Z80Family(Assembler):
             return bytes([self.absolute[1]]) + self.word(self.in_memory(source))
         if self.in_memory(to) and to != self.at_hl and source == "a":
             return bytes([self.absolute[0]]) + self.word(self.in_memory(to))
+        if self.in_memory(to) and to != self.at_hl and source == "hl" and self.stores_hl:
+            return bytes([0x22]) + self.word(self.in_memory(to))
         if to in PAIR and not self.in_memory(source):
             return bytes([0x01 | PAIR[to] << 4]) + self.word(source)
         if to in self.reg:
@@ -126,10 +130,20 @@ class Z80Family(Assembler):
 
 class AsmZ80(Z80Family):
     absolute = (0x32, 0x3A)
+    stores_hl = True
+
+    def register(self, name):
+        if name == self.at_hl:
+            raise Refused("a port is read and written through a register")
+        return self.reg[name]
 
     def own(self, op, args):
         if op == "djnz":
             return bytes([0x10]) + self.relative(args[0])
+        if op == "out" and args[0] == "(c)" and args[1] in self.reg:
+            return bytes([0xED, 0x41 | self.register(args[1]) << 3])
+        if op == "in" and args[1] == "(c)":
+            return bytes([0xED, 0x40 | self.register(args[0]) << 3])
         if op == "out" and args[1] == "a":
             return bytes([0xD3]) + self.byte(self.in_memory(args[0]))
         if op == "in" and args[0] == "a":

@@ -185,14 +185,14 @@ end
 diskName = "test"
 writeSector(2)
 booting = false
-machineRun(DISK_QUIET // 2)
+machineRun(CPU_HZ // 2 // 2)
 runSession(0)
 check("a disk is not kept at once: the program may still be writing", kept, nil)
-machineRun(DISK_QUIET)
+machineRun(CPU_HZ // 2)
 runSession(0)
 check("it is a moment later, the sector that was written alone", [kept.count, #kept.sectors, #kept.sectors[1][2]].join(","), "1,1,256")
 kept = nil
-machineRun(DISK_QUIET * 2)
+machineRun(CPU_HZ // 2 * 2)
 runSession(0)
 check("once", kept, nil)
 powerOn(TEST_ROM, asInFile.copy(), "test")
@@ -342,7 +342,7 @@ state.machine.disk = nil
 check("nor a snapshot without the drive", sessionStateValid(state), false)
 writeSector(3)
 quickSave()
-runSession(DISK_QUIET + 1000)
+runSession(CPU_HZ // 2 + 1000)
 check("one taken just after a write holds it: it is not older than the disk", savedSinceQuick(), false)
 quickForget()
 

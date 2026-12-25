@@ -3,15 +3,11 @@
 ## The map is the console's: the 8 KB BIOS at 0000-1FFF (a write to it goes nowhere), two 16 KB windows for the expansion port at 2000-5FFF (nothing is plugged in:
 ## the bus is not driven and reads 0xFF), 1 KB of RAM at 6000-7FFF, which is repeated eight times over those 8 KB (the address lines above 9 are not decoded), and the
 ## cartridge at 8000-FFFF, a ROM that a write does not change (a cartridge that is smaller than 32 KB leaves the rest of its window undriven: 0xFF).
-##
-## The names the Z80 core asks of a bus (../lib/z80.ol): mem, addrMask, read8, write8, read16, ioIn and ioOut.
 
 import "../lib/keep.ol"
+import "../lib/z80bus.ol"
 
-global mem = [0xFF].repeat(0x10000 + 1)
-global addrMask = 0xFFFF
-global ioIn = nil             ## function(port) -> byte
-global ioOut = nil            ## function(port, byte)
+mem.overwrite(1, [0xFF].repeat(#mem))
 
 const BIOS_SIZE = 0x2000
 const RAM_START = 0x6000
@@ -39,10 +35,6 @@ func busClearRam()
     mem.overwrite(RAM_START + 1, [0].repeat(RAM_END - RAM_START))
 end
 
-func read8(a)
-    return mem[(a & 0xFFFF) + 1]
-end
-
 ## A store goes to the RAM, in each of its eight copies, and nowhere else.
 func write8(a, v)
     var p = a & 0xFFFF
@@ -57,8 +49,4 @@ func write8(a, v)
         mem[q + 0x1800] = v
         mem[q + 0x1C00] = v
     end
-end
-
-func read16(a)
-    return mem[(a & 0xFFFF) + 1] | (mem[((a + 1) & 0xFFFF) + 1] << 8)
 end

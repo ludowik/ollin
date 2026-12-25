@@ -14,6 +14,7 @@
 
 import "../lib/sinclairkeys.ol"
 import "bus.ol"
+import "../lib/z80_times.ol"
 import "../lib/z80.ol"
 import "beeper.ol"
 
@@ -30,7 +31,6 @@ const TRAPS_END = 0x600         ## the tape is below this address
 global frameT = 0               ## T-states into the current frame
 global frameCount = 0
 global border = 7
-global fastPaths = true         ## a HALT is run in one go up to the next interrupt; false runs it one step at a time, which the tests compare with
 global keyWaitAt = -1           ## the clock at the last pass by KEY_WAIT
 global trapTab = [false].repeat(KEY_WAIT + 1)       ## the addresses in the ROM that the machine does itself: those of the tape (below TRAPS_END), and KEY_WAIT
 trapTab[KEY_WAIT + 1] = true

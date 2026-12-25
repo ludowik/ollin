@@ -10,16 +10,12 @@ import "../lib/quicksave.ol"
 
 const TURBO_CYCLES = 300000         ## while the machine boots, which takes 2.5 million cycles, it runs faster than it would
 const BOOT_LIMIT = 4000000
-const DISK_QUIET = 500000           ## cycles without a write after which the program is done with what it was writing
 const LOAD_DELAY = 40               ## images between the end of a tape and the RUN typed for it
 
 global frameClock = 0               ## emulated cycles since the last image
 global booting = false
-global diskCount = 0                ## how many times what the disk holds was kept: a snapshot tells by it whether the program has saved since
-global diskName = ""                ## the name what the disk holds is kept under
-global diskKept = nil               ## function(ok), called when what the program wrote on its disk has been kept, or could not be
 global bootEnd = 0                  ## when a boot that never comes to its prompt is given up
-global autoText = nil               ## what is typed once the machine is at its prompt
+global autoText = nil               ## what is typed once the machine is at its prompt, nil once it is done
 global runAfter = false             ## a BASIC program that does not start by itself: RUN when the tape is loaded
 global runDelay = 0
 
@@ -47,14 +43,7 @@ func powerOn(rom, tape, name = "")
     diskEject()
     loadRom(rom)
     if tape <> nil and isDisk(tape) then
-        diskInsert(tape)
-        diskCount = 0
-        diskName = name
-        var written = savedDisk(name)
-        if written <> nil then
-            applySectors(written.sectors)
-            diskCount = written.count
-        end
+        diskInsert(tape, name)
         tape = nil
     end
     tapeTraps()
@@ -77,27 +66,6 @@ func powerOn(rom, tape, name = "")
         tapeInsert(tape)
         autoText = CLOAD_TEXT
         runAfter = info <> nil and info[1] == TYPE_BASIC and info[2] == AUTO_NONE
-    end
-end
-
-## Keeps what the disk holds that is not in its file, if something was written since the last time. A disk without a name is not kept.
-func keepDisk()
-    if diskBytes == nil or diskChanged == nil then
-        return
-    end
-    diskChanged = nil
-    diskCount += 1
-    if diskName == "" then
-        return
-    end
-    var ok = true
-    try
-        saveDisk(diskName, {count: diskCount, sectors: changedSectors()})
-    catch e
-        ok = false
-    end
-    if diskKept <> nil then
-        diskKept(ok)
     end
 end
 
@@ -125,8 +93,9 @@ func runSession(budget)
         end
         if autoText <> nil then
             typeText(autoText)
-            autoText = nil
         end
+    elseif not booting and not keysBusy() then
+        autoText = nil
     end
     if runAfter and tapeFinished() then
         runAfter = false
@@ -138,9 +107,7 @@ func runSession(budget)
             typeText("RUN" + NEWLINE)
         end
     end
-    if diskChanged <> nil and totalCycles - diskChanged > DISK_QUIET then
-        keepDisk()
-    end
+    keepDiskSoon(CPU_HZ // 2)
     keysTick(totalCycles // FRAME_CYCLES)
 end
 
@@ -169,18 +136,11 @@ func sessionRestore(state)
     frameClock = state.frameClock
     runDelay = state.runDelay
     autoText = state.autoText
+    if autoText <> nil and not booting then
+        typeText(NEWLINE + autoText)        ## the snapshot was taken while it was being typed: what is there of the line is thrown away
+    end
     if tapeBytes <> nil and #tapeBytes == state.tapeLen then
         tapePos = state.tapePos
     end
     forgetRecording()
-end
-
-## Whether the program that is on now has ever saved on its disk.
-func hasGameSave()
-    return diskBytes <> nil and diskCount > 0
-end
-
-## Whether the program has saved on its disk since the snapshot.
-func savedSinceQuick()
-    return diskBytes <> nil and hasQuick() and quick.diskCount < diskCount
 end

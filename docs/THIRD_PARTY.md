@@ -53,6 +53,23 @@ The owner of the repository chose to have them.
 | `zx81/games/zxchess.p` | ZX Chess II, Artic Computing (1981) | www.zx81.nl | no permission |
 | `zx81/games/mazogs.p` | Mazogs, Don Priestley, Bug-Byte (1982) | www.zx81.nl | no permission |
 | `zx81/games/flight.p` | Flight Simulation, Psion (1982) | www.zx81.nl | no permission |
+| `cpc/roms/cpc6128.rom` | the system, BASIC 1.1 and AMSDOS of the CPC 6128 one after the other, Amstrad and Locomotive Software (1985) | github.com/ColinPitrat/caprice32 | Amstrad lets the emulators ship them, unchanged and with their copyright messages (reported by several sources, its own text not found) |
+| `cpc/games/batman_forever.dsk` | Batman Forever, Batman Group (2011) | archive.org, item `CPC-BatmanForever` | given away by its authors; no licence stated |
+| `cpc/games/pinball_dreams.dsk` | Pinball Dreams, BG Games (2019), after the game of Digital Illusions (1992) | archive.org, item `CPC-PinballDreams` | given away by its authors, who forbid its sale; an unofficial version, without the agreement of the owner of the original |
+| `cpc/games/cheman.dsk` | Cheman, The Mojon Twins | archive.org, item `CPC-Cheman` | CC BY-NC-SA 3.0 |
+| `cpc/games/cheril_of_the_bosque.dsk` | Cheril of the Bosque, The Mojon Twins (2010) | archive.org, item `CPC-CherilBosque` | CC BY-NC-SA 3.0 |
+| `cpc/games/cuauhtemoc.dsk` | El tesoro perdido de Cuauhtemoc, 4MHz (2017) | archive.org, item `CPC-Cuauthemoc` | CC BY 3.0 |
+| `cpc/games/dawn_of_kernel.dsk` | The Dawn of Kernel, Juan J. Martínez (2018) | archive.org, item `CPC-DawnOfKernel` | given away by its author; no licence stated |
+| `cpc/games/golden_tail.dsk` | Golden Tail, Juan J. Martínez (2016) | archive.org, item `CPC-GoldenTail` | given away by its author; no licence stated |
+| `cpc/games/magica.dsk` | Magica, Juan J. Martínez (2016) | archive.org, item `CPC-Magica` | given away by its author; no licence stated |
+| `cpc/games/operation_alexandra.dsk` | Operation Alexandra 1.1, 4MHz (2016) | archive.org, item `CPC-OperationAlexandra` | CC BY 3.0 |
+| `cpc/games/phantomas.dsk` | Phantomas 2.0, Santi Ontañón and Jordi Sureda (2018), after the game of Emilio Salgueiro, Dinamic (1986) | archive.org, item `CPC-Phantomas20` | given away by its author; no licence stated |
+| `cpc/games/profanation2.dsk` | Profanation 2, 4MHz (2017) | archive.org, item `CPC-Profanation2` | given away by its authors; no licence stated |
+| `cpc/games/return_of_traxtor.dsk` | The Return of Traxtor, Juan J. Martínez | archive.org, item `CPC-ReturnTraxtor` | MIT, "Copyright (c) 2015, 2016 Juan J. Martínez" ([text](#codemirror-and-lezer), the same terms) |
+| `cpc/games/sir_ababol2.dsk` | Sir Ababol 2, The Mojon Twins | archive.org, item `CPC-SirAbabol2` | CC BY-NC-SA 3.0 |
+| `cpc/games/space_pest_control.dsk` | Space Pest Control, Juan J. Martínez (2015) | archive.org, item `CPC-SpacePestControl` | MIT, "Copyright (c) 2015 Juan J. Martínez" (the same terms) |
+| `cpc/games/teodoro.dsk` | Teodoro No Sabe Volar, RetroWorks | archive.org, item `CPC-Teodoro` | CC BY-NC-SA 3.0 |
+| `cpc/games/uwol2.dsk` | Uwol 2, The Mojon Twins (2011) | archive.org, item `CPC-UwolQuest2` | CC BY-NC-SA 3.0 |
 | `spectrum/roms/spectrum.rom` | the 48K Spectrum's ROM, Sinclair Research (1982) | github.com/chernandezba/zesarux | not checked |
 | `spectrum/games/manicminer.tap` | Manic Miner, Matthew Smith, Bug-Byte then Software Projects (1983) | World of Spectrum | no permission |
 | `spectrum/games/jetsetwilly.tap` | Jet Set Willy, Software Projects (1984) | World of Spectrum | no permission |

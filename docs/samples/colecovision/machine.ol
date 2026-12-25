@@ -15,6 +15,7 @@
 ## expansion port and the Super Game Module, the spinner of the driving controller.
 
 import "bus.ol"
+import "../lib/z80_times.ol"
 import "../lib/z80.ol"
 import "../lib/tms9918.ol"
 import "../lib/sn76489.ol"
@@ -30,7 +31,6 @@ global frameCount = 0
 global vblanked = false         ## the end of the picture of this frame has been reached
 global nmiLine = false          ## the video chip's interrupt line was low the last time it was looked at
 global cartEntered = false      ## the processor has been seen in the cartridge since power-on: the BIOS's title is over (a game calls the BIOS too, so the address alone does not say)
-global fastPaths = true         ## a HALT is run in one go up to the next end of picture or frame, and plain instructions in bursts; false runs one at a time, as the tests compare
 global vblankHook = nil         ## function(): called at the end of the picture, before the interrupt
 
 ## ── The ports ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -111,14 +111,8 @@ func machineRun(budget)
     var start = totalCycles
     var limit = start + budget
     while totalCycles < limit do
-        var t = 0
-        if fastPaths then
-            ## Nothing changes around the processor before the next event: the end of the picture or of the frame, or the end of the budget.
-            t = z80Together(math.min(limit - totalCycles, (vblanked and FRAME_T or VBLANK_T) - frameT))
-        end
-        if t == 0 then
-            t = step()
-        end
+        ## Nothing changes around the processor before the next event: the end of the picture or of the frame, or the end of the budget.
+        var t = z80Advance(math.min(limit - totalCycles, (vblanked and FRAME_T or VBLANK_T) - frameT))
         totalCycles += t
         frameT += t
         if not vblanked and frameT >= VBLANK_T then

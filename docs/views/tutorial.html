@@ -399,7 +399,7 @@ pre:hover .code-actions,
   <div class="logo">
     <h1>Ollin</h1>
     <p>Documentation</p>
-    <p style="font-size:0.72em;color:var(--muted);margin-top:4px">Version: <span data-build-date>2026-12-25 22:53</span></p>
+    <p style="font-size:0.72em;color:var(--muted);margin-top:4px">Version: <span data-build-date>2026-12-25 23:49</span></p>
   </div>
   <div class="section-label">Getting started</div>
   <a href="#intro">Introduction</a>
@@ -460,7 +460,7 @@ pre:hover .code-actions,
 <main>
 
 <div class="hero">
-  <h1>Ollin <span data-build-date style="font-size:0.34em;font-weight:600;color:var(--text-dim);letter-spacing:0;vertical-align:middle;margin-left:8px">2026-12-25 22:53</span></h1>
+  <h1>Ollin <span data-build-date style="font-size:0.34em;font-weight:600;color:var(--text-dim);letter-spacing:0;vertical-align:middle;margin-left:8px">2026-12-25 23:49</span></h1>
   <p class="subtitle">Minimal · Expressive · Dynamically typed · Compiled · Embeddable</p>
 
   <div class="badges">
@@ -3182,7 +3182,7 @@ image.endDraw()
     <tr><td><code>image.setPixel(handle, x, y, color)</code></td><td>Writes a pixel — a <code>Color</code> object, or the components <code>r, g, b [, a]</code> in [0,1]. Between <code>beginPixels</code> and <code>endPixels</code>.</td></tr>
     <tr><td><code>image.getPixel(handle, x, y)</code></td><td>Reads a pixel → four values <code>r, g, b, a</code> in [0,1]: <code>var r, g, b, a = image.getPixel(h, x, y)</code></td></tr>
     <tr><td><code>image.endPixels(handle)</code></td><td>Commits the pixel writes and closes the access</td></tr>
-    <tr><td><code>image.setPixels(handle, values [, palette])</code></td><td>Replaces <strong>every</strong> pixel in one call, far faster than a loop of <code>setPixel</code>: <code>values</code> is an array of one value per pixel, row by row from the top left. Each value is a <code>Color</code>, or with a <code>palette</code> the key of one: its colour is <code>palette[value]</code>, so an array of Colors counts from 1 and a map takes any key — <code>image.setPixels(img, [0, 1, 1, 0], {[0]: palette.BLACK, [1]: palette.WHITE})</code> fills a 2×2 image. A wrong number of values and a value with no colour are errors, and then nothing is written. No <code>beginPixels</code> is needed</td></tr>
+    <tr><td><code>image.setPixels(handle, values [, palette [, row [, colors]]])</code></td><td>Replaces <strong>every</strong> pixel in one call, far faster than a loop of <code>setPixel</code>: <code>values</code> is an array of one value per pixel, row by row from the top left. Each value is a <code>Color</code>, or with a <code>palette</code> the key of one: its colour is <code>palette[value]</code>, so an array of Colors counts from 1 and a map takes any key — <code>image.setPixels(img, [0, 1, 1, 0], {[0]: palette.BLACK, [1]: palette.WHITE})</code> fills a 2×2 image. A palette entry may also be an <strong>array</strong> of Colors: the value then stands for that many pixels side by side, which is how the byte of a screen that packs several pixels is drawn. With a <code>row</code> (0 at the top), the values replace whole rows from that one on and the others stay. With <code>colors</code>, an array that has a list of Colors for each of these rows, the values and the palette give the <strong>numbers</strong> of the colours in it, from 1: the same picture can change colours from a row to the next, as the old machines did. A wrong number of values and a value with no colour are errors, and then nothing is written. No <code>beginPixels</code> is needed</td></tr>
     <tr><td><code>image.mapPixel(handle, f)</code></td><td>Applies <code>f(x, y, r, g, b, a)</code> to every pixel; <code>f</code> returns the new <code>r, g, b, a</code>, the channels it does not return staying unchanged. <code>beginPixels</code>/<code>endPixels</code> are handled internally. Faster than the loop written by hand.</td></tr>
   </tbody>
 </table>

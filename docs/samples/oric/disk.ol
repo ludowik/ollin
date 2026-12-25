@@ -7,12 +7,12 @@
 ## The drive's own 8 KB ROM is not here: a ROM of traps is in its place (`driveRom`). What the real one does at power-on is done by `diskBoot`, and the programs that restart the machine
 ## jump to its first instruction, which `romTrap` (session.ol) takes for a restart. A program that calls anything else in it is stopped with a message.
 ##
-## What a program writes changes the image in memory and is noted sector by sector (`diskChanges`), for whoever keeps it; the formatting of a track is not done.
+## What a program writes changes the image in memory and is kept sector by sector (../lib/diskstore.ol); the formatting of a track is not done.
 ##
 ## The drive waits for the program: the next byte comes BYTE_CYCLES after the last one was taken, so none is ever lost, and the head moves at once.
 
 import "cpu6502.ol"
-import "../lib/keep.ol"
+import "../lib/diskstore.ol"
 
 const DISK_MARK = "MFM_DISK"
 const DISK_HEADER = 256
@@ -34,7 +34,6 @@ const DISK_REGS = 0x0310
 const DISK_CONTROL = 0x0314
 const DISK_REQUEST = 0x0318
 
-global diskBytes = nil          ## the image in the drive, or nil: there is no drive then
 global diskTracks = 0
 global diskSides = 0
 
@@ -53,34 +52,22 @@ global fdAt = 0                 ## where the next byte is in the image
 global fdLeft = 0
 global fdByteDue = NEVER        ## when the next byte is there, and when the command ends
 global fdStart = 0              ## where the sector being read or written begins
-global diskChanges = {}         ## place of a sector in the image -> its size, for every sector that is not as in the file
-global diskChanged = nil        ## when the last one was written (totalCycles), nil once it is kept
 global keptRam = nil            ## what the RAM of the program held before the start that is going on, nil outside one
 global fdSectors = {}           ## track of the image -> its sectors: number -> [place of the header, place of the data, size]
 
 func isDisk(bytes)
-    if #bytes < DISK_HEADER + TRACK_BYTES then
-        return false
-    end
-    for i = 1, #DISK_MARK do
-        if bytes[i] <> DISK_MARK.code(i) then
-            return false
-        end
-    end
-    return true
+    return #bytes >= DISK_HEADER + TRACK_BYTES and holdsText(bytes, 1, DISK_MARK)
 end
 
-func diskInsert(bytes)
-    diskBytes = bytes
+func diskInsert(bytes, name)
+    insertDisk(bytes, DISK_HEADER + 1, name)
     diskSides = word16(bytes, 9)
     diskTracks = word16(bytes, 13)
     fdSectors = {}
-    diskChanges = {}
-    diskChanged = nil
 end
 
 func diskEject()
-    diskBytes = nil
+    ejectDisk()
     fdSectors = {}
     banks = nil
     keptRam = nil
@@ -233,8 +220,7 @@ func byteDone()
     fdByteDue = totalCycles + BYTE_CYCLES
     if fdLeft == 0 then
         if fdOp == "write" then
-            diskChanges[fdStart] = fdAt - fdStart
-            diskChanged = totalCycles
+            sectorWritten(fdStart, fdAt - fdStart)
         end
         if fdMany then
             fdSector = (fdSector + 1) & 0xFF
@@ -309,25 +295,6 @@ func diskWrite(a, v)
         end
     elseif a == DISK_CONTROL then
         controlWrite(v)
-    end
-end
-
-## The sectors that are not as in the file: [place, bytes] each.
-func changedSectors()
-    var list = []
-    for at, size in diskChanges do
-        list.push([at, blockOf(diskBytes, at, size)])
-    end
-    return list
-end
-
-## Puts back in the image what `changedSectors` gave.
-func applySectors(list)
-    for s in list do
-        if s[1] > DISK_HEADER and s[1] + #s[2] - 1 <= #diskBytes then
-            diskBytes.overwrite(s[1], s[2])
-            diskChanges[s[1]] = #s[2]
-        end
     end
 end
 

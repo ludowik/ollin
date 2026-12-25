@@ -842,12 +842,7 @@ checkHex("a loop sees an input changed between two runs", idlePollRun(true), 0x2
 checkHex("as when run an instruction at a time", idlePollRun(false), 0x20)
 
 ## The loop that runs the program gives what execute gives
-global seed = 4242
-
-func rnd(n)
-    seed = (seed * 1103515245 + 12345) & 0x7FFFFFFF
-    return (seed >> 8) % n
-end
+seed = 4242
 
 ## Half of the bytes are edge values, where the flags change.
 func edgeByte()

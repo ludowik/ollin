@@ -39,6 +39,16 @@ func holdsAt(source, at, bytes)
     return true
 end
 
+## The same for the characters of a text.
+func holdsText(source, at, text)
+    for i = 1, text.len() do
+        if source[at + i - 1] <> text.code(i) then
+            return false
+        end
+    end
+    return true
+end
+
 ## The 16-bit number at the index `at` of an array of bytes, the low byte first.
 func word16(bytes, at)
     return bytes[at] | (bytes[at + 1] << 8)

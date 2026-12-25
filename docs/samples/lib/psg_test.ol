@@ -208,12 +208,7 @@ assert(before < 15, "from wherever it was")
 ## ── The whole chip against a plain model, tick by tick ──────────────────────────────────────────────────────────────────────
 ## The reference is written the way the datasheet reads: one tick at a time, the noise and envelope on every other one, the envelope level
 ## from shapeLevel. The registers it is given are random, and some are rewritten in the middle of the run, at random cycles.
-global seed = 20260612
-
-func rnd(n)
-    seed = (seed * 1103515245 + 12345) & 0x7FFFFFFF
-    return (seed >> 8) % n
-end
+seed = 20260612
 
 class Reference
     func init()

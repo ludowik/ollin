@@ -8,6 +8,7 @@
 ## interrupts, HALT, the delay of EI and the fetch hook the video uses.
 
 import "z80_testlib.ol"
+import "z80_times.ol"
 import "z80.ol"
 
 import "cases_testlib.ol"
@@ -289,12 +290,7 @@ fetchHook = nil
 ## The same random machine is run twice for `bound` T-states: instruction by instruction through `step`, and through `z80Burst`. The T-states it took, every register of
 ## both sets, the stack pointer, the program counter, MEMPTR, Q, R, the flip-flops, the stores it made, the port accesses with the clock they were made at, and
 ## the memory the program lives in must come out alike. Most of the opcodes are those the loop does itself, the rest go through `step` from inside it.
-var seedT = 20250611
-
-func rndT(n)
-    seedT = (seedT * 1103515245 + 12345) & 0x7FFFFFFF
-    return (seedT >> 8) % n
-end
+seed = 20250611
 
 var burstOps = [0x00, 0x01, 0x11, 0x21, 0x31, 0x02, 0x12, 0x0A, 0x1A, 0x03, 0x13, 0x23, 0x33, 0x0B, 0x1B, 0x2B, 0x3B, 0x04, 0x0C, 0x14, 0x1C, 0x24, 0x2C, 0x3C,
     0x05, 0x0D, 0x15, 0x1D, 0x25, 0x2D, 0x3D, 0x34, 0x35, 0x06, 0x0E, 0x16, 0x1E, 0x26, 0x2E, 0x3E, 0x36, 0x09, 0x19, 0x29, 0x39, 0x10, 0x18, 0x20, 0x28, 0x30, 0x38,
@@ -306,68 +302,68 @@ var ioStamps = []
 func randomBurstMachine(plainFrom)
     mem = [0].repeat(0x10001)
     for i = 1, 0x800 do
-        mem[i] = rndT(256)
+        mem[i] = rnd(256)
     end
     for i = 0x101, 0x1FF do
-        if rndT(10) < 8 then
-            mem[i] = burstOps[rndT(#burstOps) + 1]
+        if rnd(10) < 8 then
+            mem[i] = burstOps[rnd(#burstOps) + 1]
         end
-        if mem[i - 1] == 0xED and rndT(2) == 0 then
-            mem[i] = 0x42 + 8 * rndT(8) + rndT(2)       ## the arithmetic of the pairs and their loads
+        if mem[i - 1] == 0xED and rnd(2) == 0 then
+            mem[i] = 0x42 + 8 * rnd(8) + rnd(2)       ## the arithmetic of the pairs and their loads
         end
     end
     for i = 0x201, 0x7FF do
-        if rndT(3) == 0 then
-            mem[i] = rndT(8)
+        if rnd(3) == 0 then
+            mem[i] = rnd(8)
         end
     end
     mem[0x1FF] = 0x18
     mem[0x200] = 0xFE
     cpuReset()
     for i = 1, 8 do
-        rg[i] = rndT(256)
-        rg2[i] = rndT(256)
+        rg[i] = rnd(256)
+        rg2[i] = rnd(256)
     end
     for i = 1, 5, 2 do
-        rg[i] = rndT(8)
+        rg[i] = rnd(8)
     end
-    rg[2] = rndT(256)
-    xy[1] = rndT(0x800)
-    xy[2] = rndT(0x800)
-    regSP = 0x400 + rndT(0x300)
+    rg[2] = rnd(256)
+    xy[1] = rnd(0x800)
+    xy[2] = rnd(0x800)
+    regSP = 0x400 + rnd(0x300)
     regPC = 0x100
-    regWZ = rndT(0x10000)
-    regQ = rndT(2) * rndT(256)
-    regR = rndT(256)
-    iff1 = rndT(2)
-    iff2 = rndT(2)
+    regWZ = rnd(0x10000)
+    regQ = rnd(2) * rnd(256)
+    regR = rnd(256)
+    iff1 = rnd(2)
+    iff2 = rnd(2)
     imMode = 1
-    if rndT(8) == 0 then
+    if rnd(8) == 0 then
         rg[1] = 0
-        rg[2] = rndT(4)
+        rg[2] = rnd(4)
         rg[3] = 4
         rg[5] = 2
     end
-    if rndT(3) == 0 then
+    if rnd(3) == 0 then
         mem[0x101] = 0xED
         mem[0x102] = 0xB0
         rg[1] = 0
-        rg[2] = 1 + rndT(60)
-        if rndT(4) == 0 then
+        rg[2] = 1 + rnd(60)
+        if rnd(4) == 0 then
             mem[0x103] = 0xED
             mem[0x104] = 0xB0
         end
     end
-    if rndT(6) == 0 then
+    if rnd(6) == 0 then
         ## what the flags take from MEMPTR and from the flags of the instruction before: LD A,(2828) then BIT 0,(HL), and ADC HL,BC then SCF
         mem.overwrite(0x101, [0x3A, 0x28, 0x28, 0xCB, 0x46, 0xED, 0x4A, 0x37, 0x18, 0xFE])
     end
-    if rndT(4) == 0 then
+    if rnd(4) == 0 then
         regPC = 0x2A00
         mem[0x2A01] = 0xED
         mem[0x2A02] = 0xB0
         rg[1] = 0
-        rg[2] = 1 + rndT(60)
+        rg[2] = 1 + rnd(60)
     end
     plainReads = true
     burstStop = [false].repeat(0x400)
@@ -398,7 +394,7 @@ var burstRan = 0
 
 ## Runs one trial from the random state `state`; returns the signature of the run through `step`, that of the run through `z80Burst`, and the stores of each.
 func burstTrial(state, bound, plainFrom)
-    seedT = state
+    seed = state
     ioStamps = []
     randomBurstMachine(plainFrom)
     writeLog = []
@@ -415,7 +411,7 @@ func burstTrial(state, bound, plainFrom)
     end
     var stepSig = burstSignature(acc)
     var stepLog = writeLog.join(",")
-    seedT = state
+    seed = state
     ioStamps = []
     randomBurstMachine(plainFrom)
     writeLog = []
@@ -452,11 +448,11 @@ for trial = 1, 1500 do
     if trial % 3 == 0 then
         plainFrom = 0x300
     end
-    var bound = 1 + rndT(300)
+    var bound = 1 + rnd(300)
     if trial % 5 == 0 then
-        bound = 1 + rndT(40000)
+        bound = 1 + rnd(40000)
     end
-    var state = seedT
+    var state = seed
     var r = burstTrial(state, bound, plainFrom)
     burstTrials += 1
     if r[1] <> r[2] then
@@ -479,7 +475,7 @@ for trial = 1, 1500 do
     if plainFrom == 0x10000 then
         assert(r[3] == r[4], "the burst loop made other stores than step (trial {trial}): {r[3]} against {r[4]}")
     end
-    seedT = (state * 7 + trial) & 0x7FFFFFFF
+    seed = (state * 7 + trial) & 0x7FFFFFFF
 end
 check("the burst loop ran something in the trials", burstRan > 100000, true)
 check("and it agreed with step in all of them", burstTrials, 1500)

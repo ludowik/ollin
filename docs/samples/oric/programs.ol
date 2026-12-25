@@ -37,5 +37,5 @@ end
 
 ## What the delete key does on that line of the menu, nil for nothing.
 func entryHint(entry)
-    return savedHint(entry) or (diskWritten(entry[2]) and "delete forgets what the game has saved" or nil)
+    return savedHint(entry) or diskHint(entry[2])
 end

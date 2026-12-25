@@ -1,17 +1,30 @@
-## The controllers on a touch screen: a joystick that follows a thumb, the two fire buttons, a keypad that comes up over the joystick, and a row of buttons for the
-## program (the menu, the snapshots, the keypad). Several fingers work at once: one on the joystick, another on a button. What a finger holds is `touchDirs`, `touchFire`,
-## `touchArm` and `touchKey`, which the program puts together with the host's keys (colecovision.ol).
+## The controls on a touch screen of a machine that is played with a joystick and two fire buttons (ColecoVision, CPC): a joystick that follows a thumb, the buttons, a keypad that comes up over the
+## joystick, and rows of buttons for the program (the menu, the snapshots, the keypad). Several fingers work at once: one on the joystick, another on a button. What a finger holds is `touchDirs`,
+## `touchFire`, `touchArm` and `touchKey`, which the program puts together with the host's keys. The program gives the picture and the names of the buttons to `padSetup`. Imported with a path relative
+## to the importing file, "../lib/firepad.ol".
 ##
-## The layout is `thumbLayout`'s (../lib/thumbpad.ol): the controls are under the picture or beside it, never over it. Either way the row of buttons is at the foot, above the home bar.
+## The layout is `thumbLayout`'s (thumbpad.ol): the controls are under the picture or beside it, never over it. Either way the buttons of the program are at the foot, above the home bar.
 
-import "video.ol"
-import "../lib/area.ol"
-import "../lib/touchkeys.ol"
-import "../lib/thumbpad.ol"
-import "../lib/touchscreen.ol"
+import "area.ol"
+import "touchkeys.ol"
+import "thumbpad.ol"
+import "touchscreen.ol"
 
-const PAD_KEYS = [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], ["*", "0", "#"]]
-const STRIP = ["MENU", "RESET", "F9", "F8", "KEYPAD"]
+global padSpec = nil
+
+## `picW` by `picH` is the picture, `strip` the buttons of the foot row and `upper` those of a row above it (nil for none), `keys` the keypad, row by row, and `fire` and `arm` what the two round buttons say.
+## A button called KEYPAD opens the keypad.
+func padSetup(picW, picH, strip, upper, keys, fire, arm)
+    padSpec = {picW: picW, picH: picH, strip: strip, upper: upper, keys: keys, fire: fire, arm: arm}
+end
+
+## The rows of a keypad that every machine has.
+const DIGIT_ROWS = [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"]]
+
+## The controls are there: a touch screen, and no system keyboard, which takes their place.
+func padShown()
+    return touchSeen and not keyboardUp()
+end
 
 global keypadOpen = false
 global touchDirs = 0
@@ -22,17 +35,21 @@ global touchKey = nil
 ## Where everything is, for the area as it is: the picture (x, y, w, h and the scale of a pixel), the joystick (centre and radius), the fire buttons (centre and
 ## radius), the keys of the keypad, and the row of buttons.
 func padLayout()
-    var g = thumbLayout(PIC_W, PIC_H, #STRIP)
+    var g = thumbLayout(padSpec.picW, padSpec.picH, #padSpec.strip, padSpec.upper <> nil and #padSpec.upper or nil)
     var fire, arm = buttonPair(g, -1)
     var R = g.stick.r
     var kw = math.min(R * 0.66, W * 0.1)
     var keys = []
-    for row = 1, 4 do
-        for col = 1, 3 do
-            keys.push({name: PAD_KEYS[row][col], rect: rectOf(g.left + (col - 1) * (kw + 4), g.cy - R * 1.1 + (row - 1) * (kw * 0.85 + 4), kw, kw * 0.85)})
+    for row, names in padSpec.keys do
+        for col, name in names do
+            keys.push({name: name, rect: rectOf(g.left + (col - 1) * (kw + 4), g.cy - R * 1.1 + (row - 1) * (kw * 0.85 + 4), kw, kw * 0.85)})
         end
     end
-    return {pic: g.pic, stick: g.stick, fire: fire, arm: arm, keys: keys, strip: namedRects(STRIP, g.cells)}
+    var strip = namedRects(padSpec.strip, g.cells)
+    if padSpec.upper <> nil then
+        strip = strip.concat(namedRects(padSpec.upper, g.upper))
+    end
+    return {pic: g.pic, stick: g.stick, fire: fire, arm: arm, keys: keys, strip: strip}
 end
 
 ## What is at the point: ["stick"], ["fire"], ["arm"], ["key", "5"], ["button", "MENU"] or nil.
@@ -79,15 +96,20 @@ func padSync()
     end
 end
 
+## Where the picture goes while the controls are there, for `fitPicture` (emushell.ol); nil without them.
+func padPicture()
+    return padShown() and padLayout().pic or nil
+end
+
 func padReset()
     fingers = {}
     keypadOpen = false
     padSync()
 end
 
-## A finger goes down at (x, y). Returns the button of the row it was on, if it was on one.
+## A finger goes down at (x, y). Returns the button of the rows that it was on, if it was on one that is for the program to act on.
 func padPress(id, x, y)
-    if not touchSeen then
+    if not padShown() then
         return nil
     end
     var hit = padHit(x, y)
@@ -95,6 +117,12 @@ func padPress(id, x, y)
         return nil
     end
     if hit[1] == "button" then
+        if hit[2] == "KEYPAD" then
+            if firstThisFrame("keypad") then
+                keypadOpen = not keypadOpen
+            end
+            return nil
+        end
         return hit[2]
     end
     if hit[1] == "stick" then
@@ -123,7 +151,7 @@ end
 ## ── The drawing ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 func drawPad()
-    if not touchSeen then
+    if not padShown() then
         return
     end
     var l = padLayout()
@@ -131,13 +159,13 @@ func drawPad()
     var base = Color(0, 0, 0, 0.35)
     if keypadOpen then
         for k in l.keys do
-            drawTouchKey(k.rect.x, k.rect.y, k.rect.w, k.rect.h, k.name, "", "", touchKey == k.name, edge)
+            drawTouchKey(k.rect.x, k.rect.y, k.rect.w, k.rect.h, k.name.upper(), "", "", touchKey == k.name, edge)
         end
     else
         drawStick(l.stick, heldKnob(), base, edge)
     end
-    drawRoundButton(l.fire, touchFire, [1, 0.3, 0.2], "L", edge)
-    drawRoundButton(l.arm, touchArm, [0.3, 0.5, 1], "R", edge)
+    drawRoundButton(l.fire, touchFire, [1, 0.3, 0.2], padSpec.fire, edge)
+    drawRoundButton(l.arm, touchArm, [0.3, 0.5, 1], padSpec.arm, edge)
     for b in l.strip do
         var lit = b.name == "KEYPAD" and keypadOpen
         drawTouchKey(b.rect.x, b.rect.y, b.rect.w, b.rect.h, b.name, "", "", lit, edge)

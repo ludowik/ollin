@@ -17,6 +17,7 @@
 
 import "../lib/sinclairkeys.ol"
 import "bus.ol"
+import "../lib/z80_times.ol"
 import "../lib/z80.ol"
 
 const CPU_HZ = 3250000
@@ -46,7 +47,6 @@ global syncEnd = 0              ## when the last vertical sync ended
 global dispCol = 0              ## characters drawn in this line
 global passEnded = true         ## the last display fetch was a HALT: the next one begins a line
 global trapTab = [false].repeat(0x500)      ## the addresses in the ROM that the machine does itself: the tape (below 0400), and the wait loop
-global fastPaths = true         ## what can be run in one go is (`machineRun`); false runs everything instruction by instruction, which the tests compare with
 global waitLoopPc = -1          ## where the ROM waits for a flag with BIT 0,(HL) and JR Z,-4 (see `waitLoopRun`), or -1 when this ROM has no such loop
 global romHandlers = false      ## this ROM has the interrupt handlers that `marginLineRun` and `rowLineRun` stand for
 global trapHook = nil           ## function(address) -> T-states, or nil when the ROM is to run after all: called at one of the addresses of trapTab

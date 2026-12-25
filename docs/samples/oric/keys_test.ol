@@ -1,6 +1,7 @@
 ## The keyboard of the host onto the Oric's matrix (docs/samples/oric/keys.ol): what a typed text presses, with SHIFT where the Oric needs it, and
 ## how several sources holding the same key add up.
 
+import "session.ol"
 import "keys.ol"
 import "../lib/emu_testlib.ol"
 

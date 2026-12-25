@@ -703,36 +703,52 @@ static int img_set_pixel(CallCtx& ctx) {
     return ctx.ret(Value{});
 }
 
-// What a value of image.setPixels stands for: the Color it is, or the one the palette holds under it. The palette is
+static bool pixel_from(const Value& v, Color* out) {
+    if (!v.is_map())
+        return false;
+    *out = to_color(v);
+    return true;
+}
+
+static bool pixel_from(const Value& v, int64_t* out) {
+    if (!v.is_integer())
+        return false;
+    *out = v.as_int();
+    return true;
+}
+
+// What a value of image.setPixels stands for: itself, or what the palette holds under it, one pixel or an array of them
+// for as many side by side. A pixel is a Color, or the number of one when each row has its own colours. The palette is
 // indexed as the language indexes it, so an array counts from 1 and a map takes any key.
-class PixelColors {
+template <class Pixel> class PixelRuns {
   public:
-    explicit PixelColors(const Value* palette) : palette_(palette) {
+    explicit PixelRuns(const Value* palette) : palette_(palette) {
     }
 
-    // False when the value stands for no colour.
-    bool find(const Value& v, Color* out) {
-        if (!palette_)
-            return convert(v, out);
-        int64_t slot = v.is_integer() ? v.as_int() : -1;
-        if (slot < 0 || slot >= CACHED)
-            return convert(entry(v), out);
-        if (!known_[slot]) {
-            if (!convert(entry(v), &colors_[slot]))
-                return false;
-            known_[slot] = true;
+    // False when the value stands for no pixel. `at` is valid until the next call.
+    bool find(const Value& v, const Pixel** at, size_t* count) {
+        if (!palette_) {
+            *at = &single_;
+            *count = 1;
+            return pixel_from(v, &single_);
         }
-        *out = colors_[slot];
+        int64_t slot = v.is_integer() ? v.as_int() : -1;
+        std::vector<Pixel>& run = slot < 0 || slot >= CACHED ? uncached_ : cached_[slot];
+        if ((&run == &uncached_ || run.empty()) && !read(entry(v), &run))
+            return false;
+        *at = run.data();
+        *count = run.size();
         return true;
     }
 
   private:
-    // Reading a Color costs four map lookups: each entry of the palettes in use (256 colours at most, nearly always)
-    // is read once per call instead of once per pixel.
-    static constexpr int64_t CACHED = 256;
+    // Reading a Color costs four map lookups: each entry of the palettes in use is read once per call instead of once
+    // per pixel. The runs of a byte and a few more, twice over, are within the limit.
+    static constexpr int64_t CACHED = 1024;
     const Value* palette_;
-    Color colors_[CACHED];
-    bool known_[CACHED] = {};
+    Pixel single_;
+    std::vector<Pixel> cached_[CACHED];
+    std::vector<Pixel> uncached_;
 
     Value entry(const Value& key) const {
         if (palette_->is_map())
@@ -740,15 +756,95 @@ class PixelColors {
         return key.is_integer() && key.as_int() >= 1 ? palette_->array_get(key.as_int()) : Value{};
     }
 
-    static bool convert(const Value& v, Color* out) {
-        if (!v.is_map())
-            return false;
-        *out = to_color(v);
-        return true;
+    static bool read(const Value& v, std::vector<Pixel>* run) {
+        run->clear();
+        if (!v.is_array()) {
+            run->resize(1);
+            return pixel_from(v, run->data()) || (run->clear(), false);
+        }
+        for (const Value& item : v.aptr->items) {
+            Pixel p;
+            if (!pixel_from(item, &p)) {
+                run->clear();
+                return false;
+            }
+            run->push_back(p);
+        }
+        return !run->empty();
     }
 };
 
-// Replaces every pixel at once, row by row from the top left. Nothing is written when a value is refused.
+// Gives the pixels of all the values to `take(run, count)`, and returns how many there are. Those past `room` are counted
+// and not given, for the message.
+template <class Pixel, class Take>
+static size_t each_run(const std::vector<Value>& values, const Value* palette, size_t room, const char* what,
+                       Take take) {
+    PixelRuns<Pixel> runs(palette);
+    size_t total = 0;
+    for (size_t i = 0; i < values.size(); i++) {
+        const Pixel* run;
+        size_t count;
+        if (!runs.find(values[i], &run, &count))
+            throw std::runtime_error("image.setPixels: value " + std::to_string(i + 1) + " " +
+                                     (palette ? "has no " + std::string(what) + " in the palette"
+                                              : "is not a " + std::string(what)));
+        if (total + count <= room)
+            take(run, count);
+        total += count;
+    }
+    return total;
+}
+
+// The Colors that the numbers of the pixels stand for, where `rows` has the list of each row, counted from 1. A picture
+// changes few colours from a row to the next: only those are read again.
+class RowColors {
+  public:
+    RowColors(const Value& rows, size_t w) : rows_(rows), w_(w) {
+    }
+
+    void put(const int64_t* numbers, size_t count, Color* pixels) {
+        for (size_t i = 0; i < count; i++) {
+            if (left_ == 0)
+                next_row();
+            left_--;
+            if (numbers[i] < 1 || numbers[i] > (int64_t)table_.size())
+                throw std::runtime_error("image.setPixels: row " + std::to_string(row_) + " has no color " +
+                                         std::to_string(numbers[i]));
+            pixels[i] = table_[(size_t)numbers[i] - 1];
+        }
+    }
+
+  private:
+    const Value& rows_;
+    size_t w_;
+    size_t left_ = 0;
+    int64_t row_ = 0;
+    std::vector<Color> table_;
+    const std::vector<Value>* before_ = nullptr;
+
+    void next_row() {
+        row_++;
+        left_ = w_;
+        const Value list = rows_.array_get(row_);
+        if (!list.is_array())
+            throw std::runtime_error("image.setPixels: no Colors for row " + std::to_string(row_));
+        const std::vector<Value>& items = list.aptr->items;
+        if (&items == before_)
+            return;
+        table_.resize(items.size());
+        for (size_t i = 0; i < items.size(); i++) {
+            const bool same = before_ && i < before_->size() && items[i].is_map() && (*before_)[i].is_map() &&
+                              items[i].mptr == (*before_)[i].mptr;
+            if (!same && !pixel_from(items[i], &table_[i]))
+                throw std::runtime_error("image.setPixels: color " + std::to_string(i + 1) + " of row " +
+                                         std::to_string(row_) + " is not a Color");
+        }
+        before_ = &items;
+    }
+};
+
+// Replaces every pixel at once, row by row from the top left, or whole rows from the one that is given. Nothing is
+// written when a value is refused.
 static int img_set_pixels(CallCtx& ctx) {
     Value* args = ctx.args;
     int argc = ctx.argc;
@@ -761,28 +857,47 @@ static int img_set_pixels(CallCtx& ctx) {
     const Value* palette = argc >= 3 && !args[2].is_nil() ? &args[2] : nullptr;
     if (palette && !palette->is_array() && !palette->is_map())
         throw std::runtime_error(std::string(FN) + ": the palette must be an array or a map of Colors");
-    const int w = h.gpu_tex().width;
-    const int hgt = h.gpu_tex().height;
+    const size_t w = (size_t)h.gpu_tex().width;
+    const size_t hgt = (size_t)h.gpu_tex().height;
+    const bool some_rows = argc >= 4 && !args[3].is_nil();
+    if (some_rows && !(args[3].is_integer() && args[3].as_int() >= 0 && args[3].as_int() < (int64_t)hgt))
+        throw std::runtime_error(std::string(FN) + ": the first row must be an integer from 0 to " +
+                                 std::to_string(hgt - 1));
+    const size_t first = some_rows ? (size_t)args[3].as_int() : 0;
+    const size_t room = w * (hgt - first);
     const std::vector<Value>& values = args[1].aptr->items;
-    if (values.size() != (size_t)w * (size_t)hgt)
-        throw std::runtime_error(std::string(FN) + ": expected " + std::to_string((size_t)w * (size_t)hgt) +
-                                 " values (" + std::to_string(w) + " x " + std::to_string(hgt) + "), got " +
-                                 std::to_string(values.size()));
-    std::vector<Color> pixels(values.size());
-    PixelColors colors(palette);
-    for (size_t i = 0; i < values.size(); i++)
-        if (!colors.find(values[i], &pixels[i]))
-            throw std::runtime_error(std::string(FN) + ": value " + std::to_string(i + 1) + " " +
-                                     (palette ? "has no Color in the palette" : "is not a Color"));
-    h.gpu_dirty = false; // what was drawn there is replaced: nothing to read back
+    const bool by_row = argc >= 5 && !args[4].is_nil();
+    if (by_row && !args[4].is_array())
+        throw std::runtime_error(std::string(FN) + ": the colors of the rows must be an array of arrays of Colors");
+    std::vector<Color> pixels(room);
+    Color* next = pixels.data();
+    size_t total;
+    if (by_row) {
+        RowColors colors(args[4], w);
+        total = each_run<int64_t>(values, palette, room, "number of a color",
+                                  [&](const int64_t* run, size_t count) {
+                                      colors.put(run, count, next);
+                                      next += count;
+                                  });
+    } else {
+        total = each_run<Color>(values, palette, room, "Color", [&](const Color* run, size_t count) {
+            next = std::copy(run, run + count, next);
+        });
+    }
+    if (some_rows ? total > room || total % w != 0 : total != room)
+        throw std::runtime_error(std::string(FN) + ": expected " +
+                                 (some_rows ? "whole rows of " + std::to_string(w) + " pixels, at most " : "") +
+                                 std::to_string(room) + (some_rows ? "" : " values") + " (" + std::to_string(w) + " x " +
+                                 std::to_string(hgt - first) + "), got " + std::to_string(total));
+    if (total == w * hgt)
+        h.gpu_dirty = false; // what was drawn there is replaced: nothing to read back
     bool was_open = h.pixels_open;
     pixels_open(h);
     if (h.cpu.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8A8) {
-        std::memcpy(h.cpu.data, pixels.data(), pixels.size() * sizeof(Color));
+        std::memcpy((Color*)h.cpu.data + first * w, pixels.data(), total * sizeof(Color));
     } else {
-        for (int y = 0; y < hgt; y++)
-            for (int x = 0; x < w; x++)
-                ImageDrawPixel(&h.cpu, x, y, pixels[(size_t)y * (size_t)w + (size_t)x]);
+        for (size_t i = 0; i < total; i++)
+            ImageDrawPixel(&h.cpu, (int)(i % w), (int)(first + i / w), pixels[i]);
     }
     if (!was_open)
         pixels_close(h);

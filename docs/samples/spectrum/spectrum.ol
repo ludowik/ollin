@@ -118,11 +118,6 @@ func keyboard.pressed(key)
     end
 end
 
-func keyboard.typed(text)
-    if playing() then
-        hostType(text)
-    end
-end
-
 ## The mouse and the fingers (lib/emushell.ol): installed once the functions above exist.
 followScreenPointers(press, fingerUp, nil)
+followTyping(hostType)

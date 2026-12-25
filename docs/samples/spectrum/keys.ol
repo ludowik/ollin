@@ -22,8 +22,6 @@ signKeys = {
     "<": "r", ">": "t", ";": "o", "-": "j", "+": "k", "=": "l", ":": "z", "£": "x", "?": "c", "/": "v", "*": "b", ",": "n", ".": "m", "^": "h", [QUOTE]: "p"
 }
 
-const HELD_PLAIN = HOST_LETTERS.concat(HOST_DIGITS, ["space"])
-
 ## The keywords of BASIC: the key that gives it at the start of a statement.
 keywords = [
     ["PLOT", "q"], ["DRAW", "w"], ["REM", "e"], ["RUN", "r"], ["RAND", "t"], ["RETURN", "y"], ["IF", "u"], ["INPUT", "i"], ["POKE", "o"], ["PRINT", "p"],
@@ -62,22 +60,10 @@ func pressSpectrum(name, down)
 end
 pressHook = pressSpectrum
 
-## What the host's keyboard typed that no held key has covered: a character the host's keys do not hold is pressed for a few frames. A held key is followed by
-## `keysTick` as long as it is down, which is what a game needs, so the character it types is not pressed a second time.
-func hostType(text)
-    for i = 1, text.len() do
-        var ch = text.substr(i, 1)
-        var plain = keyOfChar(ch, {})
-        if plain == nil or not hostKeyDown(plain[1]) then
-            typeChar(ch)
-        end
-    end
-end
-
 ## Once a frame (without a keyboard, as in the tests, only the typed characters): the held keys follow the host, and the typed characters go down and up in turn.
 func keysTick(frame = nil)
     followHost(["return"], true, true)
-    followHost(HELD_PLAIN, true, false)
+    followPlain()
     followHost(COMBO_NAMES, true, false)
     var withKey = anyHeld(HOST_LETTERS) or anyHeld(COMBO_NAMES)
     followHost(["shift"], withKey, false)

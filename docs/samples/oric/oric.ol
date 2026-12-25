@@ -5,7 +5,7 @@
 import "session.ol"
 import "programs.ol"
 import "../lib/emushell.ol"
-import "../lib/tapemenu.ol"
+import "../lib/diskmenu.ol"
 import "../lib/area.ol"
 import "../lib/touchkeys.ol"
 
@@ -23,32 +23,22 @@ func startProgram(i)
     end)
 end
 
-## The program has written on its disk (session.ol).
-func diskSaved(ok)
-    showNotice(ok and "game saved" or "could not keep the saved game")
-end
-
 func setup()
     setupCanvas("Ollin Oric")
     loadBackdrop("menu.jpg")
     gfx.antialias(false)
     requireRom(ROM_FILE, loadRom)
     onActivate = startProgram
-    gameSaved = hasGameSave
-    snapshotOutdated = savedSinceQuick
-    diskKept = diskSaved
+    followDisk()
     entries = menuEntries()
     tapeWritten = programSaved
-    forgetOther = func(entry) forgetDisk(entry[2]) end
     machineReset()
     startSound(psgRate, psgFeed)
     vidImage = image.create(SCREEN_W, SCREEN_H)
 end
 
 func update()
-    if not playing() then
-        keepDisk()          ## a program left for the menu just after it wrote
-    end
+    keepDiskLeft()
     updateMachine(MAX_CYCLES_PER_FRAME)
 end
 
@@ -146,11 +136,6 @@ func keyboard.pressed(key)
     end
 end
 
-func keyboard.typed(text)
-    if playing() then
-        hostType(text)
-    end
-end
-
 ## The mouse and the fingers (lib/emushell.ol): installed once the functions above exist.
 followScreenPointers(press, fingerUp, nil)
+followTyping(hostType)

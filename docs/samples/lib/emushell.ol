@@ -1,4 +1,4 @@
-## What the program of an emulator (the Spectrum, the Oric, the ZX81, the Vectrex, the ColecoVision, the Game Boy) has in common with the others: the list of what can be started and the choice in it, the screen of
+## What the program of an emulator (the Spectrum, the Oric, the ZX81, the Vectrex, the ColecoVision, the Game Boy, the Amstrad CPC) has in common with the others: the list of what can be started and the choice in it, the screen of
 ## an error, the way back to the menu, the key and the touch that act on them (the mouse and the fingers, `followScreenPointers`, and the keys the host held as the machine
 ## began, hostkeys.ol), a short message over the picture, and one image of the machine run under the speed meter. What a machine adds is its picture, its keys, and what starting an entry does.
 ##
@@ -459,6 +459,15 @@ func followScreenPointers(press, release, move)
     touch.released = func(id, x, y)
         release(id)
         menuLift(id)
+    end
+end
+
+## What the host's keyboard types goes to `type(text)`, the machine's, while it runs. Called once in the same way.
+func followTyping(type)
+    keyboard.typed = func(text)
+        if playing() then
+            type(text)
+        end
     end
 end
 
