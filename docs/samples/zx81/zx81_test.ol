@@ -48,6 +48,63 @@ func runUntil(text, limit)
     return false
 end
 
+## The 8 bytes of the lines of row `row` of the picture, column `col`.
+func glyphAt(row, col)
+    var bytes = []
+    for l = row * 8, row * 8 + 7 do
+        bytes.push(shown[l * PIC_W + col + 1])
+    end
+    return bytes.join(",")
+end
+
+## The machine as a whole, but the lines its interrupts come in by, which are asked again before each instruction.
+func fingerprint()
+    var c = cpuState()
+    var h = hashOf(pix, 1, #pix, hashOf(shown, 1, #shown, hashOf(mem, 1, 0x10000)))
+    return "{totalCycles} {lineT} {frameCount} {lastPresent} {dispLine} {dispCol} {leadPasses} {syncEnd} {passEnded} {shownLines} {nmiOn} {vsyncOn} {h} | {c.rg.join(",")} {c.rg2.join(",")}"
+        + " {c.xy.join(",")} {c.sp} {c.pc} {c.i} {c.r} {c.wz} {c.q} {c.iff1} {c.iff2} {c.im} {c.halted} {c.eiDelay} {c.nmi}"
+end
+
+## The same, and what is marked changed in the picture.
+func everything()
+    return "{fingerprint()} | {dirtyLines.join(",")} | {shownEnds.join(",")} | {curEnds.join(",")} | {changing.join(",")}"
+end
+
+const BUDGETS = [FRAME, FRAME, 1, 300, 12, 13, 500, 25, 7]
+
+## The machine goes on from where it is for `images` images, then again from there with everything run instruction by instruction: the two are compared after each. The
+## budgets are of all sizes, so that a run in one go is cut at any place.
+func bothWays(name, images)
+    var from = machineState()
+    var seen = []
+    for fast in [true, false] do
+        fastPaths = fast
+        machineRestore(from)
+        var marks = []
+        for i = 1, images do
+            for l = 1, PIC_H do
+                dirtyLines[l] = false
+            end
+            machineRun(BUDGETS[(i - 1) % #BUDGETS + 1])
+            marks.push(everything())
+        end
+        seen.push(marks)
+    end
+    fastPaths = true
+    for i = 1, images do
+        assert(seen[1][i] == seen[2][i], "{name}: the fast paths and the instruction-by-instruction run differ at image {i}:\n{seen[1][i]}\n{seen[2][i]}")
+    end
+end
+
+func enterProgram(lines)
+    powerOn(rom, nil)
+    boot()
+    for line in lines do
+        enter(line)
+    end
+    enter("RUN")
+end
+
 ## The memory and the ports
 
 powerOn(rom, nil)
@@ -157,15 +214,6 @@ enter("RUN")
 check("and runs", runUntil("HELLO", 300), true)
 check("it ends with the report 0/10", onScreen("0/10"), true)
 
-## The 8 bytes of the lines of row `row` of the picture, column `col`.
-func glyphAt(row, col)
-    var bytes = []
-    for l = row * 8, row * 8 + 7 do
-        bytes.push(shown[l * PIC_W + col + 1])
-    end
-    return bytes.join(",")
-end
-
 enter("PLOT 0,43")
 check("a quarter of a character is the top of its cell, in one piece", glyphAt(0, 0), "240,240,240,240,0,0,0,0")
 
@@ -254,40 +302,86 @@ for entry in menuEntries() do
                 check("its display routine is its own, and the characters are whole too: the commas of its first question", commas, 3)
             end
         end
+        bothWays(entry[2], 30)
     end
 end
 
 ## The fast paths
 
-func fingerprint()
-    var h = hashOf(pix, 1, #pix, hashOf(shown, 1, #shown, hashOf(mem, 1, 0x10000)))
-    return [totalCycles, lineT, frameCount, dispLine, leadPasses, dispCol, nmiOn, regPC, regSP, regR, regI, regWZ, regQ, iff1, rg.join(","), h].join(" ")
-end
+## What `machineRun` runs in one go must be the same, to the T-state and the byte, as running every instruction.
+enterProgram(["10 LET A=1", "20 PRINT A;A/3", "30 LET A=A+1", "40 IF A>9 THEN CLS", "50 GOTO 20"])
+check("the program of the comparison runs", runUntil("0.33333333", 100), true)
+bothWays("a BASIC program, SLOW", 60)
+enterProgram(["FAST", "10 LET A=1", "20 LET A=A+1/A", "30 PAUSE 2", "40 GOTO 20"])
+bothWays("a BASIC program, FAST", 60)
 
-## The display file and the wait for the end of the picture are run in one go (`displayRun`, `waitLoopRun`, machine.ol); that must be the same, to the T-state
-## and the byte, as running every instruction. The same session (boot, a line of BASIC, a program that runs) is run both ways and everything the machine keeps
-## is compared: the clock, the registers, the memory, the picture and what is marked changed in it.
-func everything()
-    return fingerprint() + " | " + dirtyLines.join(",") + " | " + shownEnds.join(",") + " | " + curEnds.join(",") + " | " + changing.join(",")
-end
-
-func session(fast)
-    fastPaths = fast
+## The interrupt handlers of the ROM with a stack that is not in the RAM (what is pushed is lost), or that is seen in the upper half, and those of another ROM.
+for sp in [0x3000, 0xF000, 0x4001] do
     powerOn(rom, nil)
-    boot()
-    enter("10 LET A=A+1")
-    enter("20 PRINT A")
-    enter("30 GOTO 10")
-    enter("RUN")
-    frames(120)
-    var result = everything()
-    fastPaths = true
-    return result
+    frames(150)
+    regSP = sp
+    bothWays("the stack at {sp:X}", 18)
+end
+powerOn(rom, nil)
+boot()
+var atWork = machineState()
+var otherRom = rom.copy()
+otherRom[0x67 + 1] = 0x00
+powerOn(otherRom, nil)
+machineRestore(atWork)
+bothWays("a ROM whose NMI does not count the lines", 18)
+
+## A line is copied from the last picture only when what it is made of is the same: not after a snapshot whose memory is another, nor when the glyphs are in the RAM.
+powerOn(rom, nil)
+machineRestore(atWork)
+frames(5)
+var screen = word16(atWork.ram, 0x0D)
+atWork.ram[screen - RAM_START + 2] = 0x80
+bothWays("a snapshot with another character on the screen", 6)
+machineRestore(atWork)
+frames(3)
+check("the character of the snapshot is on the picture", glyphAt(0, 0), "255,255,255,255,255,255,255,255")
+regI = 0x50
+frames(5)
+write8(0x5000, 0x3C)
+frames(3)
+check("a glyph in the RAM that changes is drawn as it is now", glyphAt(0, 5).split(",")[1], "60")
+
+## Hand-made machine code at 4100, with 16 INC A at 4200, and the machine about to run it (its interrupts off, its NMI generator too).
+func machineCode(bytes)
+    powerOn(rom, nil)
+    for i = 0, 15 do
+        write8(0x4200 + i, 0x3C)
+    end
+    for i = 1, #bytes do
+        write8(0x40FF + i, bytes[i])
+    end
+    regPC = 0x4100
+    regSP = 0x7000
+    rg[8] = 0
 end
 
-var fastRun = session(true)
-var slowRun = session(false)
-check("the fast paths and the instruction-by-instruction run agree on everything", fastRun, slowRun)
+machineCode([0xC3, 0x00, 0xC2])
+bothWays("a jump to the upper half, whose bytes are characters", 6)
+machineCode([0xED, 0x45])
+write16(0x7000, 0x4200)
+iff2 = 1
+regR = 0x7E
+imMode = 1
+bothWays("a RETN that allows the interrupts, which R asks for at once", 6)
+
+## An LDIR that copies over itself, at the other addresses its bytes are seen at: the iteration that does it is the last of that LDIR.
+func copyOverItself(de)
+    machineCode([0xED, 0xB0])
+    setHL(0x4200)
+    setDE(de)
+    setBC(8)
+end
+copyOverItself(0xC0FE)
+bothWays("an LDIR over itself, seen in the upper half", 6)
+copyOverItself(0xC0FE)
+machineRun(3 * 21 + 40)
+check("three bytes were copied, then the instruction copied was run", "{getBC()} {rg[8] > 0}", "5 true")
 
 ## The RAM that is plugged in
 
@@ -314,6 +408,7 @@ check("48 KB: the upper half is RAM of its own", "{read8(0x9000)},{read8(0xF000)
 check("48 KB: and it is not the lower half", read8(0x1000) <> 0x55 and read8(0x5000) <> 0x66, true)
 enter("POKE 40000,170")
 check("48 KB: BASIC writes it by POKE (40000 is 9C40)", read8(40000), 170)
+bothWays("48 KB", 30)
 
 bootWith(32)
 write8(0xB000, 0x11)
@@ -329,6 +424,9 @@ check("1 KB: the RAM repeats: a write at 4123 is seen at 4523 and at 7D23", "{re
 check("1 KB: the machine boots to its prompt", atPrompt(), true)
 enter("PRINT 2+3")
 check("1 KB: and runs BASIC", onScreen("5"), true)
+bothWays("1 KB", 30)
+copyOverItself(0x44FE)
+bothWays("1 KB: an LDIR over itself, seen 1 KB above", 6)
 
 ramKb = 16
 

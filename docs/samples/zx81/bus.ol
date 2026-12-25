@@ -15,6 +15,8 @@ global dataMask = 0x7FFF         ## the loads and stores of data
 global ramKb = 16                ## the RAM that the next `busMapZx81` plugs in: one of RAM_SIZES
 global ramMirror = 0             ## 1 KB: the RAM repeats every this many bytes up to 7FFF, so a write goes to every copy
 global ramHi = 0x7FFF
+global frameCount = 0           ## how many pictures have been shown (machine.ol)
+global lastChange = [0].repeat(0x10000 >> 5)      ## what `frameCount` was when each 32 bytes of the RAM last changed
 global ioIn = nil               ## function(port) -> byte
 global ioOut = nil              ## function(port, byte)
 
@@ -49,6 +51,14 @@ func busClearRam()
     for i = RAM_START + 1, ramHi + 1 do
         mem[i] = 0
     end
+    busMirror()
+end
+
+## Where the upper half shows the lower one to the loads, `mem` holds the two alike (here, and for each store in `write8`): `z80Burst` reads a byte at its address as it is.
+func busMirror()
+    if dataMask == 0x7FFF then
+        mem.overwrite(0x8000 + 1, mem, 1, 0x8000)
+    end
 end
 
 func loadRom(bytes)
@@ -66,11 +76,19 @@ end
 func write8(a, v)
     var p = a & dataMask
     if p >= RAM_START and p <= ramHi then
-        if ramMirror == 0 then
+        if mem[p + 1] == v then
+            return
+        elseif ramMirror == 0 then
             mem[p + 1] = v
+            lastChange[(p >> 5) + 1] = frameCount
+            if dataMask == 0x7FFF then
+                mem[p + 0x8000 + 1] = v
+            end
         else
             for q = RAM_START + (p & (ramMirror - 1)), ramHi, ramMirror do
                 mem[q + 1] = v
+                lastChange[(q >> 5) + 1] = frameCount
+                mem[q + 0x8000 + 1] = v
             end
         end
     end

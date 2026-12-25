@@ -65,6 +65,9 @@ end
 func renderPicture()
     if vidImage == nil or vidImage.height <> pictureLines() then
         vidImage = image.create(PIC_W * 8, pictureLines())
+        image.beginDraw(vidImage)
+        gfx.clear(PAPER)
+        image.endDraw()
         pictureRedraw()
     end
     if pictureDirty() then

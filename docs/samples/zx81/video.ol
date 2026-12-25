@@ -63,12 +63,15 @@ func pictureDirty()
     return false
 end
 
-## Has the whole picture drawn again, for what holds nothing of it yet.
+global drawn = [0].repeat(PIC_W * PIC_H)       ## the bytes of the picture as they were last drawn
+
+## Has the whole picture drawn again, on a surface that is all paper.
 func pictureRedraw()
+    drawn = [0].repeat(PIC_W * PIC_H)
     dirtyLines = [true].repeat(PIC_H)
 end
 
-## Draws the lines that changed since the last time, each the paper then the runs of ink over it: `paint(x, y, w, h, ink)`, `ink` being false for the paper.
+## Draws the bytes that changed since the last time, the paper where there was ink then the runs of ink over it: `paint(x, y, w, h, ink)`, `ink` being false for the paper.
 func pictureRender(paint)
     for l = 1, pictureLines() do
         if not dirtyLines[l] then
@@ -76,11 +79,15 @@ func pictureRender(paint)
         end
         dirtyLines[l] = false
         var y = l - 1
-        paint(0, y, PIC_W * 8, 1, false)
         var base = y * PIC_W
         for c = 0, PIC_W - 1 do
             var v = shown[base + c + 1]
-            if v <> 0 then
+            var was = drawn[base + c + 1]
+            if v <> was then
+                drawn[base + c + 1] = v
+                if was <> 0 then
+                    paint(c * 8, y, 8, 1, false)
+                end
                 var runs = RUNS[v + 1]
                 for i = 1, #runs, 2 do
                     paint(c * 8 + runs[i], y, runs[i + 1], 1, true)

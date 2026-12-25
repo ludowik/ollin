@@ -20,7 +20,7 @@ check("a name keeps its signs, and ends with the character that has bit 7", name
 
 ## The picture
 
-global grid = [-1].repeat(PIC_W * 8 * PIC_H)       ## the pixels painted: 1 for ink, 0 for paper, -1 for what nothing has painted
+global grid = [0].repeat(PIC_W * 8 * PIC_H)        ## the pixels painted: 1 for ink, 0 for paper
 global painted = 0
 
 func paint(x, y, w, h, ink)
@@ -68,7 +68,7 @@ machineReset()
 check("a machine that was just switched on has the 192 lines of the ROM's picture", pictureLines(), PIC_NORMAL)
 check("all of it is still to be drawn", pictureDirty(), true)
 render()
-check("which is blank, a rectangle a line", "{painted},{wrongPixels()}", "192,0")
+check("which is blank: there is nothing to paint on the paper", "{painted},{wrongPixels()}", "0,0")
 check("once it is drawn there is nothing left to draw", pictureDirty(), false)
 
 drawPicture(PIC_NORMAL, func(l, c) return (l * 37 + c * 11) & 0xFF end)
@@ -76,16 +76,22 @@ render()
 check("every run of ink is where the bytes of the picture have it", wrongPixels(), 0)
 drawPicture(PIC_NORMAL, func(l, c) return l == 100 and 0x18 or (l * 37 + c * 11) & 0xFF end)
 render()
-check("a line that changed is drawn alone: its paper and a run in each byte", "{painted},{wrongPixels()}", "33,0")
+check("a line that changed is drawn alone, and in each byte the paper then the run", "{painted},{wrongPixels()}", "64,0")
 
 drawPicture(248, func(l, c) return 0xFF end)
 check("a program may draw more lines than the ROM", pictureLines(), 248)
 drawPicture(241, func(l, c) return 0xFF end)
 check("the picture is whole rows", pictureLines(), 248)
 drawPicture(100, func(l, c) return 0xFF end)
+for i = 1, 2 do
+    dispLine = 1
+    presentFrame()
+end
+check("a picture starts blank, whatever the ones before it had", "{shown[1]},{shown[99 * PIC_W + 1]}", "0,0")
+drawPicture(100, func(l, c) return 0xFF end)
 check("and never fewer than the 24 of the ROM", pictureLines(), PIC_NORMAL)
 render()
-grid = [-1].repeat(#grid)
+grid = [0].repeat(#grid)
 pictureRedraw()
 render()
 check("asked for, the whole picture is drawn again", wrongPixels(), 0)

@@ -100,29 +100,33 @@ again after a second return), and that what the BASIC held (a variable) is back 
 
 ## Speed
 
-The machine has to run at 3.25 million T-states a second. The two things that would take most of the time are done in one go, in `machine.ol`:
+The machine has to run at 3.25 million T-states a second. What would take most of the time is done in one go (`runTogether`, machine.ol):
+- `z80Burst` (`../lib/z80.ol`, shared with the Spectrum and the ColecoVision) runs the plain instructions, up to the end of the line. It reads the memory without going
+  through the bus, so `mem` holds the lower half again in the upper one (`busMirror`, bus.ol).
 - `displayRun`: the characters of a row of the display file, which the processor takes for NOPs while the video chip draws them, are half of all the
-  instructions of a picture. They are run together, up to the end of the row, of the line, or of the budget.
-- `waitLoopRun`: the ROM waits for the end of the picture in a two-instruction loop (`BIT 0,(HL)` and `JR Z` back, at 04CF), a quarter of the T-states at
-  the prompt. As a HALT is, it is run in whole rounds up to the next interrupt.
+  instructions of a picture. They are run together, with the NEWLINE that ends the row. A line made of the same characters as in the last picture is copied from it, when
+  nothing has written to them since (`lastChange`, bus.ol, keeps when each 32 bytes of the RAM last changed).
+- `marginLineRun` and `rowLineRun`: the two interrupt handlers of the ROM, one for each line of the margins and one for each line of a row.
+- `waitLoopRun`: the ROM waits for the end of the picture in a two-instruction loop (`BIT 0,(HL)` and `JR Z` back, at 04CF), a quarter of the T-states at the prompt.
 
-Both stop wherever running one instruction at a time would do something else (a line ending, an interrupt becoming possible through bit 6 of R, the budget).
-`zx81_test.ol` runs the same session both ways (`fastPaths` false is the one-by-one way) and compares the clock, the registers, the memory, the picture and what is
-marked changed in it. Reading the opcode in place in `step`, instead of calling `fetchOp`, gains nothing. The speed of a run is
+The last two are only for a ROM that has these very bytes. All of them stop wherever running one instruction at a time would do something else (a line ending, an interrupt
+becoming possible through bit 6 of R, the budget). `zx81_test.ol` runs the programs of the menu, BASIC and pieces of machine code both ways (`fastPaths` false is the
+one-by-one way), with budgets of all sizes, and compares after each the clock, the registers, the memory, the picture and what is marked changed in it.
+The screen is painted byte by byte too, only where the picture changed (`pictureRender`, video.ol). The speed of a run is
 shown over the picture, in a corner, while the machine runs slow (`../lib/speedmeter.ol`).
 
 ## What is verified
 
 - `../lib/z80_test.ol`: 3,796 single-instruction cases (`../lib/z80_cases.bin`, built by `tools/gen_z80_cases.py` from the SingleStepTests/z80 project, whose cases come
   from an independent model of the real chip: every register, the flags, MEMPTR, Q, the memory, the ports and the T-states), the CP/M program `prelim.com`
-  (from github.com/superzazu/z80, `roms/`), the interrupts, HALT, EI and the fetch hook, and 1,500 random machines run both through `step` and through `z80Burst`, the loop the Spectrum uses, which must come out alike
-  in everything (the ZX81 does not use it: its video fetches opcodes through the hook). `zexdoc.cim` and `zexall.cim` (the Z80 instruction
+  (from github.com/superzazu/z80, `roms/`), the interrupts, HALT, EI and the fetch hook, and 1,500 random machines run both through `step` and through `z80Burst`, which must come out alike
+  in everything. `zexdoc.cim` and `zexall.cim` (the Z80 instruction
   exercisers, same source) are kept for a long by-hand run, outside the suite. **`zexdoc` has been run in full: all 67 tests pass** (checksums of the real chip
   for the documented flags), about 47 billion T-states in all; the longest test alone (`aluop a,<b,c,d,e,h,l,(hl),a>`) is 2.5 billion instructions. Each test
   was run in its own process, four at a time, from a copy of `zexdoc.cim` whose table of tests (at 013A, a list of words ended by 0) holds that one test.
   `zexall` (all the flags, the undocumented ones too) has not been run.
 - `keys_test.ol`: the keys, the keywords, SHIFT, the typing of a word.
-- `video_test.ol`: the text of the character codes, and the picture painted line by line, whole or only where it changed.
+- `video_test.ol`: the text of the character codes, and the picture painted whole or only where it changed.
 - `zx81_test.ol`: the memory and the ports, the line and the interrupts, the boot to the `K` prompt, the picture's pixels, BASIC typed and run, SAVE and
   LOAD, the `LOAD` of an unknown name, the programs of the menu and its size of RAM.
 

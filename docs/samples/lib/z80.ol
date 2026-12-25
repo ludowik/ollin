@@ -1345,14 +1345,15 @@ end
 
 ## ── A run of plain instructions, with the state in local variables ─────────────────────────────────────────────────────────────
 ## What costs time in Ollin is a call, a global variable and every copy of a value. `step` is five calls deep for the simplest instruction, so `z80Burst` runs
-## the instructions that make most of a program (loads, increments, jumps, calls, the arithmetic of the accumulator, port access, LDIR) from one loop that keeps the
+## the instructions that make most of a program (loads, increments, jumps, calls, arithmetic, the CB page, the shadow registers, port access, LDIR) from one loop that keeps the
 ## program counter, the stack pointer and the refresh count in local variables, and hands every other instruction to `step` with that state written back first.
 ## The registers stay in `rg`, which both share, so there is nothing to copy for them. It does exactly what `step` does, one instruction at a time (the tests run both
 ## on random machines and compare everything).
 ##
 ## The machine calls it when nothing can interrupt the processor for `bound` T-states (its interrupt line low, no NMI, no EI just before, not halted), and it
 ## returns the T-states it ran: instructions are started while fewer than `bound` have gone by, the last may run past it, like a loop over `step`. What it needs of the
-## machine: `mem` is the plain 64 KB (`plainReads`, no `fetchHook`: an instruction is fetched and its operands read from `mem` directly), `write8` does any store,
+## machine: `mem` is the plain 64 KB (`plainReads`: an operand is read from `mem` directly, and so is an instruction, up to `addrMask`; above it is `step`'s, with the
+## `fetchHook`), `write8` does any store,
 ## and `burstStop` (an array indexed by address + 1, for the addresses below `burstStopBelow`) lists the addresses where it must return before the instruction runs, because the
 ## machine does something there (the Spectrum's tape routines). `burstPlainFrom` is the address from which `write8` does nothing but store, so LDIR need not call it;
 ## `burstClock(t)`, if the machine has one, is told the T-state of an instruction that does port access, for the machine whose ports look at the clock.
@@ -1362,6 +1363,7 @@ global burstStop = []
 global burstStopBelow = 0
 global burstPlainFrom = 0x10000
 global burstClock = nil
+global burstAlias = 0xFFFF      ## two addresses that agree in these bits are the same byte: less than all of them for a machine that shows its memory at several places
 global CCM = [FZ, FZ, FC, FC, FP, FP, FS, FS]   ## the flag of a condition (NZ Z NC C PO PE P M) and its value when the condition holds
 global CCV = [0, FZ, 0, FC, 0, FP, 0, FS]
 
@@ -1373,7 +1375,7 @@ func z80HaltAdvance(t)
 end
 
 func z80Burst(bound, base)
-    if not plainReads or fetchHook <> nil then
+    if not plainReads then
         return 0
     end
     var ram = mem
@@ -1387,7 +1389,7 @@ func z80Burst(bound, base)
     var m16 = 0xFFFF
     var m8 = 0xFF
     var h80 = 0x80
-    var lastOk = 0xFFFC        ## above it an instruction may run over the end of the address space, which `step` knows how to wrap
+    var lastOk = addrMask - 3  ## above it an instruction may run over the end of the addresses it is fetched from, which `step` knows how to wrap
     var acc = 0
     var rc = 0
     var pc = regPC
@@ -1770,6 +1772,51 @@ func z80Burst(bound, base)
                 xs[6] = e1
                 q = 0
                 pc += 1
+            case 0x08
+                var alt = rg2
+                var av = xs[8]
+                var fv = xs[7]
+                xs[8] = alt[8]
+                xs[7] = alt[7]
+                alt[8] = av
+                alt[7] = fv
+                q = 0
+                pc += 1
+            case 0xD9
+                var alt = rg2
+                for i = 1, 6 do
+                    var v = xs[i]
+                    xs[i] = alt[i]
+                    alt[i] = v
+                end
+                q = 0
+                pc += 1
+            case 0x07, 0x0F, 0x17, 0x1F
+                var kept = xs[7] & (FS | FZ | FP)
+                var r = rotateShift(op >> 3, xs[8])
+                xs[8] = r
+                q = kept | (r & (FY | FX)) | (xs[7] & FC)
+                xs[7] = q
+                pc += 1
+            case 0xCB
+                var cb = ram[pc + 2]
+                cpuPfx = 0
+                regWZ = wz
+                t = execCB(cb)
+                q = cb < h80 and xs[7] or 0
+                pc += 2
+                rc += 1
+            case 0xE3
+                var lo = ram[sp + 1]
+                var hi = ram[((sp + 1) & m16) + 1]
+                wr(sp, xs[6])
+                wr((sp + 1) & m16, xs[5])
+                xs[6] = lo
+                xs[5] = hi
+                wz = lo | (hi << 8)
+                q = 0
+                pc += 1
+                t = 19
             case 0xF9
                 sp = (xs[5] << 8) | xs[6]
                 q = 0
@@ -1781,7 +1828,19 @@ func z80Burst(bound, base)
                 q = 0
                 pc += 1
             case 0xED
-                if ram[pc + 2] == 0xB0 then
+                var ed = ram[pc + 2]
+                if (ed & 0xC6) == 0x42 then
+                    ## ADC and SBC HL,rr, the load of a pair from an address and its store
+                    cpuPfx = 0
+                    regPC = pc + 2
+                    regSP = sp
+                    t = execED(ed)
+                    pc = regPC
+                    sp = regSP
+                    wz = regWZ
+                    q = (ed & 1) == 0 and xs[7] or 0
+                    rc += 1
+                elseif ed == 0xB0 then
                     var hl = (xs[5] << 8) | xs[6]
                     var de = (xs[3] << 8) | xs[4]
                     var bc = (xs[1] << 8) | xs[2]
@@ -1793,9 +1852,10 @@ func z80Burst(bound, base)
                         k = bc
                     end
                     ## an iteration that stores into the LDIR itself changes the instruction the next one fetches, so it is the last done here
-                    var over = (pc - de) & m16
-                    if ((pc + 1 - de) & m16) < over then
-                        over = (pc + 1 - de) & m16
+                    var alias = burstAlias
+                    var over = (pc - de) & alias
+                    if ((pc + 1 - de) & alias) < over then
+                        over = (pc + 1 - de) & alias
                     end
                     if over < k then
                         k = over + 1
