@@ -10,7 +10,7 @@ A Sinclair ZX Spectrum 48K written entirely in Ollin, running the machine's own 
 - `keys.ol`: the host's keyboard onto the matrix (`../lib/keymatrix.ol`, shared with the Oric and the ZX81), with what is the Spectrum's own: its signs, its keywords, the keys a game holds. The matrix the two
   Sinclairs share, and a line of BASIC typed as the keys that make it, are in `../lib/sinclairkeys.ol`.
 - `tape.ol`: the .TAP cassette, read and written by the machine in place of the ROM's two routines.
-- `snapshot.ol`: the .SNA snapshots of a 48K machine, loaded and made.
+- `snapshot.ol`: the .SNA snapshots of a 48K machine, which a program can start from.
 - `session.ol`: power-on and what goes on from image to image, without a screen: the tests run it as it is.
 - `programs.ol`: the programs the menu offers.
 - `spectrum.ol`: the screen, the keyboard and the menu (`../lib/emushell.ol`, shared with the Oric, the ZX81 and the Vectrex).
@@ -55,13 +55,12 @@ a fifteenth, one of 8 kHz about a fifth) and that the filters' memory goes from 
 
 ## A snapshot at any moment
 
-F8 keeps the machine as it is (`quickSave`, `session.ol`) and F9 puts it back (`quickLoad`): the program goes on from there, with no menu, and a message over the picture says which
-happened (F9 before any F8 says there is none). It is a .SNA snapshot (`snapshot.ol`) with what that format does not keep: whether the processor was in a HALT, both interrupt
-flip-flops, where the tape was, whether the machine was still booting, and the program counter with the two bytes of memory that the format writes it over.
+F8 keeps the machine as it is and F9 puts it back, as in the other emulators (`../lib/quicksave.ol`): the program goes on from there, to the T-state, and a message over the picture says
+which happened (F9 before any F8 says there is none). The snapshot is the processor, the RAM and the clock (`machineState`, `machine.ol`), with where the tape was and whether the machine
+was still booting (`sessionState`, `session.ol`).
 
-The snapshot is also put in the browser's store (the `data` module), one per program, under the name of its file (the BASIC prompt has its own): a later run of the same game, even
-on its title or while it loads, goes back to it with F9. What is read back is only trusted when it is a snapshot (the right number of bytes, each between 0 and 255, the other fields
-of the right kind): the store is written by a program and can be edited by anyone, and a loaded snapshot of the wrong shape would stop the machine. It takes about 130 KB in the store,
+It is also put in the browser's store (the `data` module), one per program, under the name of its file (the BASIC prompt has its own): choosing the same game again goes on from it.
+What is read back is only trusted when it has the right shape: the store is written by a program and can be edited by anyone. It takes about 130 KB in the store,
 which belongs to this browser on this device (it does not follow the user to another, and clearing the site's data removes it). On a touch screen the two buttons F8 and F9 of the last row of the keyboard do the same.
 (F5 is the browser's reload, which the engine does not stop; F8 and F9 have no meaning for a browser.)
 
@@ -72,7 +71,7 @@ No real Spectrum was available, so "verified" means checked against a source tha
 - **The Z80** is the one of the ZX81, checked against the SingleStepTests cases (`../lib/z80_test.ol`).
 - **The machine** boots the ROM to its copyright line, which it finds 48 KB under; the ROM's own frame counter goes up once a frame; BASIC can be typed and answers (`PRINT 6*7`);
   a program is saved by the ROM's own SAVE and loaded back by its LOAD (the .TAP file a SAVE makes is read again, byte for byte); the ROM's BEEP routine asked for middle C
-  makes 262 periods in the second it was asked; a snapshot of the machine starts a new one where the first was (our own snapshots only: no one else's was tried).
+  makes 262 periods in the second it was asked; a .SNA file starts the machine where it was made (files written by the tests only: no one else's was tried).
 - **The game**, Manic Miner, is loaded by the ROM from its tape, shows its title and, on a key, its first cavern, with the score and the air (`spectrum_test.ol`). It was seen
   running in colour in the program. An arrow walks the miner without making him jump. **No game was played through.**
 - **The colours** are the machine's eight, normal or bright, and the border follows port FE: it fills a band round the picture, not the whole screen. The levels (205 of 255 for a colour without brightness) are the usual ones; none was

@@ -28,8 +28,6 @@ func setup()
     gfx.antialias(false)
     requireRom(ROM_FILE, loadRom)
     onActivate = startProgram
-    snapshotSave = quickSave
-    snapshotLoad = quickLoad
     entries = menuEntries()
     machineReset()
     audioOut = sound.stream(AUDIO_RATE)

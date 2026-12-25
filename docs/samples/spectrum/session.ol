@@ -50,49 +50,20 @@ func runSession(budget)
     keysTick(totalCycles // FRAME_T)
 end
 
-## A snapshot at any moment
-## `quickSave` keeps the machine as it is, `quickLoad` puts it back and it goes on from there. It is a .SNA snapshot (`makeSna`) with what that format does not
-## say: whether the processor was in a HALT, both interrupt flip-flops, where the tape was, so that a game that goes back to the tape finds it where it was, whether the machine was
-## still booting, and the program counter with the two bytes that .SNA puts it over, under the stack pointer: a program that reads its data with POP has some there, and a stack
-## pointer at the bottom of the RAM has no room for it. The last three are not in the snapshots kept before them.
-## The snapshot is also put in the store (lib/quicksave.ol) under the name of the program, so that the next run of the same game can go back to it: `quickLoad`
-## takes the one in memory, or else the one of the store, which is only trusted when it has the shape `quickValid` asks of it.
-func quickValid(t)
-    return isShaped(t, ["halted"], {iff1: [0, 1], eiDelay: [0, 1], tape: [1, 65535]}, {}) and isBytes(t.sna, SNA_SIZE)
-        and (t.frameT == nil or isWhole(t.frameT, 0, FRAME_T)) and (t.booting == nil or isBool(t.booting))
-        and (t.pc == nil or (isWhole(t.pc, 0, 0xFFFF) and isWhole(t.under, 0, 0xFFFF)))
+## A snapshot at any moment (lib/quicksave.ol)
+## It is the machine, and where the tape was: a game that goes back to the tape finds it where it was, and one taken while the machine boots still loads it.
+func sessionState()
+    return {machine: machineState(), booting: booting, tapePos: tapePos}
 end
 
-func quickSave()
-    quickKeep({sna: makeSna(), halted: haltedFlag, iff1: iff1, eiDelay: eiDelay, tape: tapePos, frameT: frameT,
-               booting: booting, pc: regPC, under: read16(regSP - 2)})
+func sessionStateValid(state)
+    return isShaped(state, ["booting"], {tapePos: [1, 1 << 40]}, {}) and machineStateValid(state.machine)
 end
 
-## Whether a snapshot can be gone back to.
-func hasQuick()
-    return quickHas(quickValid)
-end
-
-## Returns whether there was a snapshot to go back to.
-func quickLoad()
-    if not hasQuick() then
-        return false
-    end
-    loadSna(quick.sna)
-    haltedFlag = quick.halted
-    iff1 = quick.iff1
-    eiDelay = quick.eiDelay
-    tapePos = quick.tape
-    if quick.frameT <> nil then
-        frameT = quick.frameT
-    end
-    if quick.pc <> nil then
-        regPC = quick.pc
-        write16(regSP - 2, quick.under)
-    end
+func sessionRestore(state)
+    machineRestore(state.machine)
     keysReset()
-    beeperReset(totalCycles)
-    booting = quick.booting == true
+    booting = state.booting
+    tapePos = state.tapePos
     recHeader = nil
-    return true
 end

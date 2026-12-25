@@ -75,15 +75,11 @@ func buttonKey(key)
     return false
 end
 
-## F9, and the start of a cartridge that has a snapshot: the snapshot is put back.
-func goBack()
-    if not quickLoad() then
-        return false
-    end
+## A snapshot was put back, by F9 or as its cartridge started.
+func restored()
     paused = false
     padReset()
     bootSkip()
-    return true
 end
 
 func setup()
@@ -91,8 +87,7 @@ func setup()
     loadBackdrop("menu.jpg")
     gfx.antialias(false)
     onActivate = startProgram
-    snapshotSave = quickSave
-    snapshotLoad = goBack
+    onRestored = restored
     snapshotOutdated = savedSinceQuick
     saveLabel = SAVE_BUTTON
     loadLabel = LOAD_BUTTON

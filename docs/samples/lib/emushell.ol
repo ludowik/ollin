@@ -9,6 +9,7 @@
 import "choices.ol"
 import "draw.ol"
 import "gamekit.ol"
+import "quicksave.ol"
 import "speedmeter.ol"
 import "touchscreen.ol"
 
@@ -26,8 +27,7 @@ global notice = ""              ## a short message over the picture, for NOTICE_
 global noticeUntil = 0
 global onActivate = nil         ## function(i): what choosing the entry `i` of the menu does
 global afterRun = nil           ## function(): called after the machine has run an image, in the time the speed meter counts
-global snapshotSave = nil       ## function(): keeps the machine as it is (the program's, with lib/quicksave.ol)
-global snapshotLoad = nil       ## function() -> bool: puts the kept one back, false when there is none
+global onRestored = nil         ## function(): called once a snapshot was put back, for what the program holds around the machine
 global snapshotOutdated = nil   ## function() -> bool: the program that was started has saved by itself since the snapshot, which would undo that save
 
 ## ── Files ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -108,13 +108,22 @@ end
 
 ## Keeps the machine as it is, with a word on the screen.
 func takeSnapshot()
-    snapshotSave()
+    quickSave()
     showNotice("snapshot kept - " + loadWord() + " goes back to it")
 end
 
-## Puts the kept snapshot back, or says there is none.
+## Puts the kept snapshot back; returns whether there was one.
+func restoreSnapshot()
+    if not quickLoad() then
+        return false
+    end
+    onRestored?()
+    return true
+end
+
+## The same, and says it, or that there is none.
 func goBackToSnapshot()
-    if snapshotLoad() then
+    if restoreSnapshot() then
         showNotice("back to the snapshot")
     else
         showNotice("no snapshot yet - " + saveWord() + " takes one")
@@ -126,12 +135,12 @@ end
 func startEntry(i)
     onActivate(i)
     changedAt = elapsedTime         ## for a line that is a setting, which starts nothing: one tap must not change it twice
-    if not playing() or snapshotLoad == nil then
+    if not playing() then
         return
     end
     if snapshotOutdated <> nil and snapshotOutdated() then
         showNotice("from the game's save - " + loadWord() + " for the snapshot")
-    elseif snapshotLoad() then
+    elseif restoreSnapshot() then
         showNotice("back to the last snapshot")
     end
 end
@@ -156,9 +165,6 @@ end
 
 ## F8 keeps a snapshot and F9 goes back to it; whether `key` was one of them.
 func snapshotKey(key)
-    if snapshotSave == nil then
-        return false
-    end
     if key == "f8" then
         takeSnapshot()
         return true

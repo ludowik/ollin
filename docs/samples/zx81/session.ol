@@ -58,37 +58,27 @@ func runSession(budget)
     keysTick(totalCycles // FRAME_T)
 end
 
-## A snapshot at any moment
-## `quickSave` keeps the machine as it is, with what the session does around it (the text that is still to be typed) and where the tape in the drive was; `quickLoad`
-## puts it back. It is kept under the name of the program and of the RAM it runs with (lib/quicksave.ol); the tape in the drive is the one the program was started with
-## (a program loaded by name from the saved ones is not looked for again). A snapshot read from the store is only trusted when `quickValid` accepts it.
-func quickValid(t)
-    return typeof(t) == "map" and machineStateValid(t.machine) and isShaped(t, ["booting", "fromDrive"], {tapePos: [1, 1 << 40]}, {})
-        and isArrayOf(t.autoRun, 0, 100, func(l) return typeof(l) == "string" end)
+## A snapshot at any moment (lib/quicksave.ol)
+## It is the machine with what is still to be typed, and where the tape was: the one in the drive is the one the program was started with (a program loaded by name from the
+## saved ones is not looked for again).
+func sessionState()
+    return {machine: machineState(), booting: booting, autoRun: autoRun.copy(), tapePos: tapePos, fromDrive: fromDrive()}
 end
 
-func quickSave()
-    quickKeep({machine: machineState(), booting: booting, autoRun: autoRun.copy(), tapePos: tapePos, fromDrive: fromDrive()})
+func sessionStateValid(state)
+    return isShaped(state, ["booting", "fromDrive"], {tapePos: [1, 1 << 40]}, {}) and machineStateValid(state.machine)
+        and isArrayOf(state.autoRun, 0, 100, func(l) return typeof(l) == "string" end)
 end
 
-func hasQuick()
-    return quickHas(quickValid)
-end
-
-## Returns whether there was a snapshot to go back to.
-func quickLoad()
-    if not hasQuick() then
-        return false
-    end
-    machineRestore(quick.machine)
+func sessionRestore(state)
+    machineRestore(state.machine)
     keysReset()
-    booting = quick.booting
-    autoRun = quick.autoRun.copy()
-    tapePos = quick.tapePos
+    booting = state.booting
+    autoRun = state.autoRun.copy()
+    tapePos = state.tapePos
     tapeCurrent = nil
-    if quick.fromDrive then
+    if state.fromDrive then
         tapeCurrent = tapeBytes
     end
     recBytes = []
-    return true
 end

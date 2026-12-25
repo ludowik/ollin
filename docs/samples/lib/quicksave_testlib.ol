@@ -1,4 +1,4 @@
-## A snapshot of the store that was damaged, for the tests of the emulators that keep one with quicksave.ol; `hasQuick` is the program's.
+## A snapshot of the store that was damaged, for the tests of the emulators that keep one with quicksave.ol.
 
 import "quicksave.ol"
 import "emu_testlib.ol"

@@ -46,8 +46,6 @@ func setup()
     gfx.antialias(false)
     requireRom(ROM_FILE, loadRom)
     onActivate = startProgram
-    snapshotSave = quickSave
-    snapshotLoad = quickLoad
     snapshotOutdated = savedSinceQuick
     diskKept = diskSaved
     entries = menuEntries()

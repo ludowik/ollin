@@ -76,10 +76,14 @@ const BUDGETS = [FRAME, FRAME, 1, 300, 12, 13, 500, 25, 7]
 ## budgets are of all sizes, so that a run in one go is cut at any place.
 func bothWays(name, images)
     var from = machineState()
+    var picture = "{leadPasses} {syncEnd}"
+    leadPasses = -1
+    syncEnd = -1
     var seen = []
     for fast in [true, false] do
         fastPaths = fast
         machineRestore(from)
+        check("{name}: the snapshot holds the picture in progress", "{leadPasses} {syncEnd}", picture)
         var marks = []
         for i = 1, images do
             for l = 1, PIC_H do

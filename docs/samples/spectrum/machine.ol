@@ -140,3 +140,27 @@ func machineRun(budget)
     end
     return totalCycles - start
 end
+
+## The state, for a snapshot of the machine
+
+## The machine as it is: the processor, the RAM (the picture is in it) and the clock. The loudspeaker starts again from silence, and the keys are read again.
+func machineState()
+    return {cpu: cpuState(), ram: blockOf(mem, ROM_SIZE + 1, RAM_SIZE), border: border, total: totalCycles, frameT: frameT, frames: frameCount}
+end
+
+## Whether `s` is what `machineState` gives.
+func machineStateValid(s)
+    return isShaped(s, [], {border: [0, 7], total: [0, 1 << 60], frameT: [0, FRAME_T], frames: [0, 1 << 40]}, {}) and cpuStateValid(s.cpu) and isBytes(s.ram, RAM_SIZE)
+end
+
+## Puts the machine back as `machineState` gave it (valid: `machineStateValid`), with the ROM it has. The whole picture is drawn again.
+func machineRestore(s)
+    cpuRestore(s.cpu)
+    busSetRam(s.ram, 1)
+    border = s.border
+    totalCycles = s.total
+    frameT = s.frameT
+    frameCount = s.frames
+    keyWaitAt = -1
+    beeperReset(totalCycles)
+end

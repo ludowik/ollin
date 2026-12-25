@@ -464,8 +464,7 @@ func machineStateValid(s)
     return typeof(s) == "map" and cpuStateValid(s.cpu) and s.ramKb == ramKb and isBytes(s.ram, ramHi - RAM_START + 1) and isBytes(s.pix, PIC_W * PIC_H)
         and isBytes(s.shown, PIC_W * PIC_H)
         and isShaped(s, ["nmiOn", "vsyncOn", "passEnded"], {lineT: [0, 100000], total: [0, 1 << 60], lastPresent: [0, 1 << 60], frames: [0, 1 << 40], dispLine: [0, 100000],
-            dispCol: [0, 100000], shownLines: [0, PIC_H]}, {})
-        and (s.leadPasses == nil or isWhole(s.leadPasses, 0, 7)) and (s.syncEnd == nil or isWhole(s.syncEnd, 0, 1 << 60))
+            dispCol: [0, 100000], shownLines: [0, PIC_H], leadPasses: [0, 7], syncEnd: [0, 1 << 60]}, {})
 end
 
 ## Puts the machine back as `machineState` gave it (valid: `machineStateValid`), with the ROM it has. What the picture last showed is drawn again.
@@ -486,12 +485,8 @@ func machineRestore(s)
     dispLine = s.dispLine
     dispCol = s.dispCol
     shownLines = s.shownLines
-    ## A snapshot kept before these were known: the picture in progress is put right by the next one.
-    leadPasses = s.leadPasses or 0
-    syncEnd = s.total
-    if s.syncEnd <> nil then
-        syncEnd = s.syncEnd
-    end
+    leadPasses = s.leadPasses
+    syncEnd = s.syncEnd
     dirtyLines = [true].repeat(PIC_H)
     changing = [true].repeat(PIC_H)
     curEnds = [0].repeat(PIC_H)

@@ -11,3 +11,19 @@ func runSession(budget)
         throw "the machine broke"
     end
 end
+
+global kept = 0                 ## how many times the state was asked for
+global restores = 0             ## and put back
+
+func sessionState()
+    kept += 1
+    return {n: kept}
+end
+
+func sessionStateValid(state)
+    return typeof(state) == "map"
+end
+
+func sessionRestore(state)
+    restores += 1
+end

@@ -307,7 +307,7 @@ for i = 1, 3 do
     head[i] = ioRead(0x0313)
 end
 quickSave()
-check("a snapshot in the middle of a sector is good", quickValid(quick), true)
+check("a snapshot in the middle of a sector is good", sessionStateValid(quick), true)
 var rest = takeAll().join(",")
 write8(0xD000, 0x22)
 write8(0xE000, 0x33)
@@ -324,14 +324,14 @@ quickLoad()
 check("a snapshot does not undo what the disk holds, and it is told that it is older", [savedSinceQuick(), diskChanged == nil].join(","), "true,true")
 var state = data.get(quickKey())
 state.machine.disk.left += #diskBytes
-check("more bytes than there can be in a sector are not trusted", quickValid(state), false)
+check("more bytes than there can be in a sector are not trusted", sessionStateValid(state), false)
 state = data.get(quickKey())
 state.machine.disk.at = #diskBytes
-check("nor a sector that goes past the end of the disk", quickValid(state), false)
+check("nor a sector that goes past the end of the disk", sessionStateValid(state), false)
 state.machine.disk.at = 0
-check("nor one that is before its start", quickValid(state), false)
+check("nor one that is before its start", sessionStateValid(state), false)
 state.machine.disk = nil
-check("nor a snapshot without the drive", quickValid(state), false)
+check("nor a snapshot without the drive", sessionStateValid(state), false)
 quickForget()
 
 ioWrite(0x0314, 0x04)
@@ -343,7 +343,7 @@ powerOn(TEST_ROM, file.read("programs/colours.tap"))
 ioWrite(0x0311, 5)
 check("a tape afterwards finds no drive", ioRead(0x0311), 0xFF)
 quickSave()
-check("nor has its snapshot", [quick.machine.disk == nil, quickValid(quick), savedSinceQuick()].join(","), "true,true,false")
+check("nor has its snapshot", [quick.machine.disk == nil, sessionStateValid(quick), savedSinceQuick()].join(","), "true,true,false")
 check("and the ROM in its place", [basicShown(), read8(0xC000)].join(","), "true,{romByte}")
 ## The disks of the menu start
 const START_IMAGES = 400

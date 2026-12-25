@@ -221,10 +221,16 @@ check("and the program runs: what it prints is on the screen", onScreen("HI THER
 boot(nil, nil)
 enter("PRINT 6*7", 5)
 border = 2
-var sna = makeSna()
-check("a snapshot is 27 bytes and the 48 KB", #sna, 49179)
-checkHex("it keeps the stack pointer in the header", sna[24] | (sna[25] << 8), (regSP - 2) & 0xFFFF)
-check("and the border", sna[27], 2)
+func snaFile()
+    var ram = blockOf(mem, ROM_SIZE + 1, RAM_SIZE)
+    var sp = regSP - 2
+    ram[sp - 0x4000 + 1] = regPC & 0xFF
+    ram[sp - 0x4000 + 2] = regPC >> 8
+    var header = [regI, rg2[6], rg2[5], rg2[4], rg2[3], rg2[2], rg2[1], rg2[7], rg2[8], rg[6], rg[5], rg[4], rg[3], rg[2], rg[1], xy[2] & 0xFF, xy[2] >> 8, xy[1] & 0xFF, xy[1] >> 8,
+                  iff2 << 2, regR, rg[7], rg[8], sp & 0xFF, sp >> 8, imMode, border]
+    return header.concat(ram)
+end
+var sna = snaFile()
 var pc = regPC
 boot(nil, sna)
 check("loading it gives back the screen", onScreen("42"), true)
@@ -317,38 +323,35 @@ quick = nil
 quickName = "another game"
 check("the snapshot of one game is not the other's", quickLoad(), false)
 quickName = "test snapshot"
-checkSpoiled("a store that holds something else than a snapshot is not trusted", func(s) s.sna = [1, 2, 3] end)
-checkSpoiled("nor is a snapshot with a byte that is not one", func(s) s.sna[100] = 300 end)
-checkSpoiled("nor one whose HALT is not a yes or a no", func(s) s.halted = 1 end)
-checkSpoiled("nor one whose place on the tape is not a number", func(s) s.tape = "x" end)
-haltedFlag = true
-iff1 = 1
-eiDelay = 0
+checkSpoiled("a store that holds something else than a snapshot is not trusted", func(s) s.machine = [1, 2, 3] end)
+checkSpoiled("nor is a snapshot with a byte that is not one", func(s) s.machine.ram[100] = 300 end)
+checkSpoiled("nor one whose processor is not whole", func(s) s.machine.cpu.halted = 1 end)
+checkSpoiled("nor one whose border is not a colour", func(s) s.machine.border = 8 end)
+checkSpoiled("nor one whose place on the tape is not a number", func(s) s.tapePos = "x" end)
+runImages(3)
+machineRun(1234)
+border = 5
 quickSave()
-haltedFlag = false
-iff1 = 0
+var atSave = fingerprint() + regWZ + regQ + regR
+runImages(7)
+machineRun(777)
+var later = fingerprint()
+border = 6
 quickLoad()
-check("a snapshot keeps a HALT and the interrupt flip-flop (a .SNA file cannot)", haltedFlag and iff1 == 1, true)
-write16(0xA006, 0x1234)
-regSP = 0xA008
-quickSave()
-quickLoad()
-checkHex("and what is under the stack pointer, which may be the data of a program that reads it with POP", read16(0xA006), 0x1234)
-regPC = 0x9000
-regSP = 0x4000
-quickSave()
-quickLoad()
-checkHex("and the program counter, when the stack has no room for it", regPC, 0x9000)
-quick.pc = nil
-check("a snapshot kept before these were known is still gone back to", quickLoad(), true)
-checkSpoiled("one that has only a part of them is not", func(s) s.under = nil end)
+check("the machine is back to the last T-state", fingerprint() + regWZ + regQ + regR, atSave)
+runImages(7)
+machineRun(777)
+check("and does again what it did", fingerprint(), later)
 powerOn(rom, [1, 0, 0], nil)
 runImages(2)
 quickSave()
 runImages(5)
 recHeader = [0]
+booting = false
+tapePos = 3
 quickLoad()
 check("one taken while the machine boots goes back to the boot", booting, true)
+check("with the tape where it was", tapePos, 1)
 check("and forgets the half of a SAVE", recHeader, nil)
 runImages(100)
 check("after which the tape is still loaded by itself", tapeFinished(), true)

@@ -1,7 +1,9 @@
 ## A snapshot of a machine at any moment, kept in memory and in the store (`data`) under the name of the program, so that the next run of the same program can go
-## back to it: what the emulators have in common. A machine writes what it is made of (the state) and puts it back; this file keeps it and
-## decides whether what a read of the store gives back can be trusted (a store is written by a program and can be edited by anyone). Imported with a path relative
-## to the importing file, "../lib/quicksave.ol".
+## back to it. Every emulator keeps one the same way, and says what it is made of in three functions of its session.ol:
+##   sessionState()             the state: a map of numbers, booleans, texts and arrays of bytes, that nothing changes afterwards
+##   sessionStateValid(state)   whether a state read from the store can be put back: a store is written by a program and can be edited by anyone
+##   sessionRestore(state)      puts a valid one back
+## Imported with a path relative to the importing file, "../lib/quicksave.ol".
 
 import "keep.ol"
 
@@ -17,20 +19,29 @@ func quickKey()
     return quickKeyOf(quickName)
 end
 
-## Whether a snapshot can be gone back to: one in memory, or else a valid one in the store for this program (`valid` is the function that says what is valid).
-func quickHas(valid)
+## Keeps the machine as it is, in memory and in the store.
+func quickSave()
+    quick = sessionState()
+    if quickName <> "" then
+        data.set(quickKey(), quick)
+    end
+end
+
+## Whether a snapshot can be gone back to: one in memory, or else a valid one in the store for this program.
+func hasQuick()
     if quick == nil and quickName <> "" then
-        quick = trusted(data.get(quickKey()), valid)
+        quick = trusted(data.get(quickKey()), sessionStateValid)
     end
     return quick <> nil
 end
 
-## Keeps `state`, in memory and in the store.
-func quickKeep(state)
-    quick = state
-    if quickName <> "" then
-        data.set(quickKey(), state)
+## Goes back to the snapshot; returns whether there was one.
+func quickLoad()
+    if not hasQuick() then
+        return false
     end
+    sessionRestore(quick)
+    return true
 end
 
 ## Forgets the snapshot, in memory and in the store.

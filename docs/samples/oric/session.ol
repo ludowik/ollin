@@ -144,48 +144,37 @@ func runSession(budget)
     keysTick(totalCycles // FRAME_CYCLES)
 end
 
-## A snapshot at any moment
-## `quickSave` keeps the machine as it is, with what the session does around it (the images, the text that is still to be typed) and where the tape in the drive was;
-## `quickLoad` puts it back. It is kept under the name of the program (lib/quicksave.ol), and the tape in the drive is the one the program was started with. A snapshot
-## read from the store is only trusted when `quickValid` accepts it.
-func quickValid(t)
-    return typeof(t) == "map" and machineStateValid(t.machine) and isShaped(t, ["booting", "runAfter"], {frameClock: [0, FRAME_CYCLES], runDelay: [0, 1000], frames: [0, 1 << 40],
-        tapePos: [1, 1 << 40], tapeLen: [0, 1 << 40]}, {}) and (t.diskCount == nil or isWhole(t.diskCount, 0, 1 << 40)) and (t.autoText == nil or typeof(t.autoText) == "string")
+## A snapshot at any moment (lib/quicksave.ol)
+## It is the machine with what the session does around it (the images, the text that is still to be typed), and where the tape was: the one in the drive is the one the program
+## was started with.
+func sessionState()
+    return {machine: machineState(), booting: booting, runAfter: runAfter, frameClock: frameClock, runDelay: runDelay, frames: vidFrames,
+            tapePos: tapePos, tapeLen: tapeBytes == nil and 0 or #tapeBytes, autoText: autoText, diskCount: diskCount}
 end
 
-func quickSave()
-    quickKeep({machine: machineState(), booting: booting, runAfter: runAfter, frameClock: frameClock, runDelay: runDelay, frames: vidFrames,
-               tapePos: tapePos, tapeLen: tapeBytes == nil and 0 or #tapeBytes, autoText: autoText,
-               diskCount: diskCount})
+func sessionStateValid(state)
+    return isShaped(state, ["booting", "runAfter"], {frameClock: [0, FRAME_CYCLES], runDelay: [0, 1000], frames: [0, 1 << 40], tapePos: [1, 1 << 40], tapeLen: [0, 1 << 40],
+        diskCount: [0, 1 << 40]}, {}) and machineStateValid(state.machine) and (state.autoText == nil or typeof(state.autoText) == "string")
 end
 
-func hasQuick()
-    return quickHas(quickValid)
+func sessionRestore(state)
+    keepDisk()
+    machineRestore(state.machine)
+    ulaResume(state.frames)
+    keysReset()
+    booting = state.booting
+    bootEnd = totalCycles + BOOT_LIMIT
+    runAfter = state.runAfter
+    frameClock = state.frameClock
+    runDelay = state.runDelay
+    autoText = state.autoText
+    if tapeBytes <> nil and #tapeBytes == state.tapeLen then
+        tapePos = state.tapePos
+    end
+    forgetRecording()
 end
 
 ## Whether the program has saved on its disk since the snapshot.
 func savedSinceQuick()
-    return diskBytes <> nil and hasQuick() and (quick.diskCount or 0) < diskCount
-end
-
-## Returns whether there was a snapshot to go back to.
-func quickLoad()
-    if not hasQuick() then
-        return false
-    end
-    keepDisk()
-    machineRestore(quick.machine)
-    ulaResume(quick.frames)
-    keysReset()
-    booting = quick.booting
-    bootEnd = totalCycles + BOOT_LIMIT
-    runAfter = quick.runAfter
-    frameClock = quick.frameClock
-    runDelay = quick.runDelay
-    autoText = quick.autoText
-    if tapeBytes <> nil and #tapeBytes == quick.tapeLen then
-        tapePos = quick.tapePos
-    end
-    forgetRecording()
-    return true
+    return diskBytes <> nil and hasQuick() and quick.diskCount < diskCount
 end

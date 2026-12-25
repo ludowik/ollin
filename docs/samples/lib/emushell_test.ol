@@ -261,19 +261,18 @@ check("a notice lasts a few seconds", (showNotice("saved") or noticeUntil) - ela
 check("and says what", notice, "saved")
 
 ## ── Snapshots ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-check("no snapshot functions, no snapshot keys", snapshotKey("f8"), false)
-global kept = 0
-global have = false
-snapshotSave = func() kept += 1 have = true end
-snapshotLoad = func() return have end
+global followed = 0
+onRestored = func() followed += 1 end
 check("another key is not for the snapshots", snapshotKey("a"), false)
 check("F9 with nothing kept is taken", snapshotKey("f9"), true)
 check("and says so", notice, "no snapshot yet - F8 takes one")
+check("and the program is told nothing", followed, 0)
 check("F8 is taken", snapshotKey("f8"), true)
 check("it keeps the machine", kept, 1)
 check("and says it", notice, "snapshot kept - F9 goes back to it")
 check("F9 goes back", snapshotKey("f9"), true)
 check("and says it too", notice, "back to the snapshot")
+check("and the program is told once the machine is back", [restores, followed].join(","), "1,1")
 saveLabel = "SAVE"
 loadLabel = "LOAD"
 touchSeen = false
@@ -282,7 +281,7 @@ check("on a keyboard the notice names the keys", notice, "snapshot kept - F9 goe
 touchSeen = true
 snapshotKey("f8")
 check("on a touch screen it names the buttons", notice, "snapshot kept - LOAD goes back to it")
-have = false
+quickForget()
 snapshotKey("f9")
 check("and so does the refusal", notice, "no snapshot yet - SAVE takes one")
 check("the SAVE button keeps a snapshot", shellButton("SAVE"), true)
@@ -294,34 +293,34 @@ touchSeen = false
 ## ── Starting an entry goes on from its last snapshot ───────────────────────────────────────────────────────────────────────
 inMenu = true
 notice = ""
-have = false
+quickForget()
 startEntry(1)
 check("a program without a snapshot begins at power-on", notice, "")
 inMenu = true
-have = true
+quickSave()
 startEntry(1)
 check("one with a snapshot goes back to it", notice, "back to the last snapshot")
 inMenu = true
-var loads = 0
-snapshotLoad = func() loads += 1 return have end
+restores = 0
 snapshotOutdated = func() return true end
 startEntry(1)
-check("one that has saved by itself since keeps its save", loads, 0)
+check("one that has saved by itself since keeps its save", restores, 0)
 check("and says so", notice, "from the game's save - F9 for the snapshot")
 snapshotOutdated = func() return false end
 inMenu = true
 startEntry(1)
-check("one that has not goes back to its snapshot", loads, 1)
+check("one that has not goes back to its snapshot", restores, 1)
 snapshotOutdated = nil
 inMenu = true
 
 ## ── The buttons of the screen ────────────────────────────────────────────────────────────────────────────────────────────────
 check("a button that is not the shell's is left to the program", shellButton("KBD"), false)
 check("and so is no button at all", shellButton(nil), false)
+var before = kept
 check("F8 is the shell's", shellButton("F8"), true)
-check("it keeps the machine", kept, 5)
+check("it keeps the machine", kept, before + 1)
 check("a finger that also comes as a click is still on it", shellButton("F8"), true)
-check("and does not keep a second snapshot", kept, 5)
+check("and does not keep a second snapshot", kept, before + 1)
 check("F9 is the shell's", shellButton("F9"), true)
 check("it goes back", notice, "back to the snapshot")
 inMenu = false

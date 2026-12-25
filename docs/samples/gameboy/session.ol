@@ -73,17 +73,21 @@ func keepRam(dt)
     end
 end
 
-## ── A snapshot at any moment ─────────────────────────────────────────────────────────────────────────────────────────────────────
-## `quickSave` keeps the console as it is and `quickLoad` puts it back, on the cartridge that is plugged in (the snapshot is of the console, and is kept under the name of
-## the game: lib/quicksave.ol). A snapshot read from the store is only trusted when `machineStateValid` accepts it.
-## The cartridge's RAM is kept with it, so that a store that later differs from the snapshot's RAM is a save the game made after it.
-func quickSave()
-    quickKeep(machineState())
+## A snapshot at any moment (lib/quicksave.ol)
+## It is the console, on the cartridge that is plugged in. The cartridge's RAM is kept with it, so that a store that later differs from the snapshot's RAM is a save the game
+## made after it.
+func sessionState()
     flushRam()
+    return machineState()
 end
 
-func hasQuick()
-    return quickHas(machineStateValid)
+func sessionStateValid(state)
+    return machineStateValid(state)
+end
+
+func sessionRestore(state)
+    machineRestore(state)
+    totalCycles = clockT
 end
 
 ## Whether the game has saved since the snapshot. The RAM is compared and not a date: going back to a snapshot keeps its RAM again, with a later date.
@@ -102,14 +106,4 @@ func savedSinceQuick()
         end
     end
     return false
-end
-
-## Returns whether there was a snapshot to go back to.
-func quickLoad()
-    if not hasQuick() then
-        return false
-    end
-    machineRestore(quick)
-    totalCycles = clockT
-    return true
 end

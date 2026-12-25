@@ -216,8 +216,12 @@ quickSave()
 runImages(60)
 var later = fingerprint()
 var movedOn = "{regPC} {totalCycles}"
+padFire[1] = true
+padArm[1] = true
+padMode = 1
 check("a snapshot can be gone back to", quickLoad(), true)
 check("the console is where it was", "{regPC} {totalCycles}" <> movedOn, true)
+check("with no button held", padFire[1] or padArm[1] or padMode <> 0, false)
 runImages(60)
 check("and goes on exactly as it did the first time", fingerprint(), later)
 quickLoad()

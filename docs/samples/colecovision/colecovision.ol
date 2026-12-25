@@ -34,23 +34,13 @@ func startProgram(i)
     end)
 end
 
-## F9, and the start of a cartridge that has a snapshot: the snapshot is put back, and with it whether the BIOS is still on its title.
-func goBack()
-    if not quickLoad() then
-        return false
-    end
-    padReset()
-    return true
-end
-
 func setup()
     setupCanvas("Ollin ColecoVision")
     loadBackdrop("menu.jpg")
     gfx.antialias(false)
     requireRom(ROM_FILE, loadBios)
     onActivate = startProgram
-    snapshotSave = quickSave
-    snapshotLoad = goBack
+    onRestored = padReset
     entries = menuEntries()
     chooseTitle("Zaxxon")
     machineReset()

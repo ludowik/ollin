@@ -42,16 +42,3 @@ func loadSna(bytes)
     regWZ = regPC
     frameT = 0
 end
-
-## The snapshot of the machine as it is: the program counter is put on the stack of the copy (the machine's own memory is not touched).
-func makeSna()
-    var sp = (regSP - 2) & 0xFFFF
-    var ram = blockOf(mem, ROM_SIZE + 1, RAM_SIZE)
-    if sp >= 0x4000 and sp < 0xFFFF then
-        ram[sp - 0x4000 + 1] = regPC & 0xFF
-        ram[sp - 0x4000 + 2] = regPC >> 8
-    end
-    var out = [regI, rg2[6], rg2[5], rg2[4], rg2[3], rg2[2], rg2[1], rg2[7], rg2[8], rg[6], rg[5], rg[4], rg[3], rg[2], rg[1],
-               xy[2] & 0xFF, xy[2] >> 8, xy[1] & 0xFF, xy[1] >> 8, iff2 << 2, regR, rg[7], rg[8], sp & 0xFF, sp >> 8, imMode, border]
-    return out.concat(ram)
-end

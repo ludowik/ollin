@@ -24,8 +24,6 @@ func setup()
     setupCanvas("Ollin Vectrex")
     loadBackdrop("menu.jpg")
     onActivate = startProgram
-    snapshotSave = quickSave
-    snapshotLoad = quickLoad
     requireFile(BIOS_FILE, loadBios)
     entries = menuEntries()
     audioOut = sound.stream(psgRate)
