@@ -323,9 +323,13 @@ ioWrite(0x0314, 0x86)
 check("the ROM is still there", read8(0xC000), romByte)
 quickLoad()
 check("nothing was saved on the disk since", savedSinceQuick(), false)
+var countBefore = diskCount
+diskCount = 0
+check("a disk nothing was written on has no save of its own", hasGameSave(), false)
+diskCount = countBefore
 writeSector(3)
 quickLoad()
-check("a snapshot does not undo what the disk holds, and it is told that it is older", [savedSinceQuick(), diskChanged == nil].join(","), "true,true")
+check("a snapshot does not undo what the disk holds, and it is told that it is older", [savedSinceQuick(), hasGameSave(), diskChanged == nil].join(","), "true,true,true")
 var state = data.get(quickKey())
 state.machine.disk.left += #diskBytes
 check("more bytes than there can be in a sector are not trusted", sessionStateValid(state), false)
@@ -351,7 +355,7 @@ powerOn(TEST_ROM, file.read("programs/colours.tap"))
 ioWrite(0x0311, 5)
 check("a tape afterwards finds no drive", ioRead(0x0311), 0xFF)
 quickSave()
-check("nor has its snapshot", [quick.machine.disk == nil, sessionStateValid(quick), savedSinceQuick()].join(","), "true,true,false")
+check("nor has its snapshot", [quick.machine.disk == nil, sessionStateValid(quick), savedSinceQuick(), hasGameSave()].join(","), "true,true,false,false")
 check("and the ROM in its place", [basicShown(), read8(0xC000)].join(","), "true,{romByte}")
 ## The disks of the menu start
 const START_IMAGES = 400

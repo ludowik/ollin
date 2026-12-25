@@ -58,7 +58,7 @@ end
 
 ## The small buttons of the top right corner, shown once the screen has been touched: MENU (the keyboard has M), and F9 and F8, which go back to a snapshot and keep one (the same
 ## keys of the keyboard, lib/quicksave.ol).
-const TOUCH_BUTTONS = ["F8", "F9", "MENU"]
+const TOUCH_BUTTONS = ["F8", "F9", "RESET", "MENU"]
 
 func cornerRow()
     return rowOf(W - safeRight() - 222, 10, 212, 32, #TOUCH_BUTTONS, 4)

@@ -89,7 +89,7 @@ func draw()
     drawPad()
     drawOverPicture(y)
     if not touchSeen then
-        drawHelp("arrows move; space and z fire; x is the other button; 0-9 the keypad (* and # typed); tab is the menu")
+        drawHelp("arrows move; space and z fire; x is the other button; 0-9 the keypad (* and # typed); tab is the menu; F10 starts over")
     end
 end
 

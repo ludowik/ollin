@@ -11,7 +11,7 @@ import "../lib/thumbpad.ol"
 import "../lib/touchscreen.ol"
 
 const PAD_KEYS = [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], ["*", "0", "#"]]
-const STRIP = ["MENU", "F9", "F8", "KEYPAD"]
+const STRIP = ["MENU", "RESET", "F9", "F8", "KEYPAD"]
 
 global keypadOpen = false
 global touchDirs = 0

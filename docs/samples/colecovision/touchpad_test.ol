@@ -67,7 +67,7 @@ check("nothing held", touchArm, false)
 
 check("a press on a button of the row is given back", padPress(4, l.strip[1].rect.x + 3, l.strip[1].rect.y + 3), "MENU")
 check("and holds nothing", touchDirs + (touchFire and 1 or 0), 0)
-check("the keypad is the fourth", padPress(4, l.strip[4].rect.x + 3, l.strip[4].rect.y + 3), "KEYPAD")
+check("the keypad is the last", padPress(4, l.strip[5].rect.x + 3, l.strip[5].rect.y + 3), "KEYPAD")
 check("a press where nothing is does nothing", padPress(5, 3, l.pic.y + 3), nil)
 
 check("with the keypad shut there is no key to touch", padHit(l.keys[5].rect.x + 3, l.keys[5].rect.y + 3) == nil or padHit(l.keys[5].rect.x + 3, l.keys[5].rect.y + 3)[1] <> "key", true)

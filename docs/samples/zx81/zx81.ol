@@ -76,7 +76,7 @@ end
 const KEYS = touchKeys(".", {"return": "ENTER"},
                        {"1": "EDIT", "5": "<", "6": "v", "7": "^", "8": ">", "9": "GRAPH", "0": "DEL", "q": QUOTE + QUOTE, "return": "FUNC"})
 ## The buttons of the last row: [what is written on it, the key it holds, a small word over it]; F9 and F8 go back to a snapshot and keep one (the same keys of the keyboard).
-const BUTTONS = [["KBD", "", ""], ["BREAK", "escape", ""], ["MENU", "", ""], ["F9", "", ""], ["F8", "", ""]]
+const BUTTONS = [["KBD", "", ""], ["BREAK", "escape", ""], ["MENU", "", ""], ["RESET", "", ""], ["F9", "", ""], ["F8", "", ""]]
 
 ## The layout
 
@@ -98,7 +98,7 @@ func draw()
     if keysOut() then
         drawKeyboard(KEYS, BUTTONS, Color(1, 0.8, 0.4))
     else
-        drawHelp("type on the keyboard (P is PRINT); tab is the program menu")
+        drawHelp("type on the keyboard (P is PRINT); F10 starts over; tab is the program menu")
     end
 end
 

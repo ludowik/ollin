@@ -28,7 +28,9 @@ global noticeUntil = 0
 global onActivate = nil         ## function(i): what choosing the entry `i` of the menu does
 global afterRun = nil           ## function(): called after the machine has run an image, in the time the speed meter counts
 global onRestored = nil         ## function(): called once a snapshot was put back, for what the program holds around the machine
-global snapshotOutdated = nil   ## function() -> bool: the program that was started has saved by itself since the snapshot, which would undo that save
+global question = nil           ## what the player is asked (`ask`), nil for nothing
+global gameSaved = nil          ## function() -> bool: the program that was started has a save of its own, which it was powered on with
+global snapshotOutdated = nil   ## function() -> bool: and it made that save after the snapshot
 
 ## ── Files ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -82,14 +84,48 @@ func choosing()
     return inMenu and problem == nil
 end
 
-## The machine is running: a program has been started and nothing is wrong.
+## The machine is running: a program has been started, nothing is wrong and no question is up.
 func playing()
-    return not inMenu and problem == nil
+    return not inMenu and problem == nil and question == nil
 end
 
 func showNotice(text)
     notice = text
     noticeUntil = elapsedTime + NOTICE_SECONDS
+end
+
+## ── Questions ───────────────────────────────────────────────────────────────────────────────
+
+## A question takes the place of the picture and the machine waits: {title, labels, chosen (the line that stands out), hint (or nil), onAnswer: function(i), onLeave: function(), what
+## escape does (nil: it only goes on)}.
+func ask(q)
+    question = q
+    changedAt = elapsedTime
+end
+
+## The question goes away and `act` follows. The keys that are down, the one that answered among them, are not the machine's yet.
+func endQuestion(act)
+    question = nil
+    changedAt = elapsedTime
+    act?()
+    holdOffKeys(heldOver.keys())
+end
+
+func answerQuestion(i)
+    var q = question
+    endQuestion(func() q.onAnswer(i) end)
+end
+
+## A key while a question is up: all are taken. No letter answers, since it would then be typed in the machine as well.
+func questionKey(key)
+    var moved = moveChoice(key, question.chosen, #question.labels)
+    if moved <> nil then
+        question.chosen = moved
+    elseif key == "return" then
+        answerQuestion(question.chosen)
+    elseif key == "escape" then
+        endQuestion(question.onLeave)
+    end
 end
 
 ## ── Snapshots ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -131,23 +167,49 @@ func goBackToSnapshot()
 end
 
 ## The entry `i` of the menu is chosen: the program starts it, and a program that was started goes on from its last snapshot, the one kept in the store
-## when it was last played (none, or one that would undo what the game saved after it, and it begins at power-on).
+## when it was last played (none, and it begins at power-on). When the game has a save of its own as well, the player says which to go on from, the later one standing out.
 func startEntry(i)
     onActivate(i)
     changedAt = elapsedTime         ## for a line that is a setting, which starts nothing: one tap must not change it twice
     if not playing() then
         return
     end
-    if snapshotOutdated <> nil and snapshotOutdated() then
-        showNotice("from the game's save - " + loadWord() + " for the snapshot")
+    if hasQuick() and gameSaved <> nil and gameSaved() then
+        askWhichSave()
     elseif restoreSnapshot() then
         showNotice("back to the last snapshot")
     end
 end
 
-## A button of the screen that every emulator has: MENU, the one that keeps a snapshot and the one that goes back to it; whether `name` was one of them.
+func askWhichSave()
+    var older = snapshotOutdated()
+    ask({title: "GO ON FROM?", labels: ["The snapshot", "The game's own save"], chosen: older and 2 or 1, hint: older and "the game has saved since the snapshot" or nil,
+        onAnswer: func(i)
+            if i == 1 then
+                restoreSnapshot()
+                showNotice("back to the last snapshot")
+            else
+                showNotice("from the game's save - " + loadWord() + " for the snapshot")
+            end
+        end, onLeave: backToMenu})
+end
+
+## The entry that is running is asked to start over: what was not saved is lost, so the player says so first. It goes through power-on again, and not through `startEntry`, which
+## would go back to the snapshot.
+func askRestart()
+    ask({title: "START OVER?", labels: ["No, go on", "Yes, start over"], chosen: 1, hint: "what was not saved is lost", onAnswer: func(i)
+        if i == 2 then
+            onActivate(choice)
+            if playing() then
+                showNotice("started over")
+            end
+        end
+    end})
+end
+
+## A button of the screen that every emulator has: MENU, RESET, the one that keeps a snapshot and the one that goes back to it; whether `name` was one of them.
 func shellButton(name)
-    if name == nil or not ["MENU", saveLabel, loadLabel].has(name) then
+    if name == nil or not ["MENU", "RESET", saveLabel, loadLabel].has(name) then
         return false
     end
     if not firstThisFrame(name) then
@@ -155,6 +217,8 @@ func shellButton(name)
     end
     if name == "MENU" then
         backToMenu()
+    elseif name == "RESET" then
+        askRestart()
     elseif name == saveLabel then
         takeSnapshot()
     else
@@ -163,30 +227,44 @@ func shellButton(name)
     return true
 end
 
-## F8 keeps a snapshot and F9 goes back to it; whether `key` was one of them.
-func snapshotKey(key)
+## F8 keeps a snapshot, F9 goes back to it and F10 starts the program over; whether `key` was one of them.
+func machineKey(key)
     if key == "f8" then
         takeSnapshot()
         return true
     elseif key == "f9" then
         goBackToSnapshot()
         return true
+    elseif key == "f10" then
+        askRestart()
+        return true
     end
     return false
 end
 
-## A key that every emulator takes: the ones of the menu and of an error (`menuKey`), then the two of the snapshots. Whether `key` was one of them.
+## A key that every emulator takes: the ones of the question, of the menu and of an error (`menuKey`), then the ones of `machineKey`. Whether `key` was one of them.
 func shellKey(key, backKeys)
-    return menuKey(key, backKeys) or snapshotKey(key)
+    if question <> nil then
+        questionKey(key)
+        return true
+    end
+    return menuKey(key, backKeys) or machineKey(key)
 end
 
 ## ── Inputs ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-## A tap or a click on the menu or on an error. Returns whether it was for them (or to be ignored): false means the machine is running and the tap is the
+## A tap or a click on the menu, on the question or on an error. Returns whether it was for them (or to be ignored): false means the machine is running and the tap is the
 ## program's. A touch on a single finger comes as a touch and as a click both, in the same frame: the second would act on the screen the first has just
 ## brought up, so it is ignored.
 func menuTap(x, y)
     if elapsedTime == changedAt then
+        return true
+    end
+    if question <> nil then
+        var i = choiceAt(x, y, #question.labels, nil)
+        if i <> nil then
+            answerQuestion(i)
+        end
         return true
     end
     if problem <> nil then
@@ -468,14 +546,16 @@ func drawMenu(title, hint = nil)
     drawChoices(title, choiceLabels(entries), choice, hint, choiceGroups(entries))
 end
 
-## What is drawn in place of the machine when there is something to say or to choose: the problem, or the menu. Returns whether it was.
+## What is drawn in place of the machine when there is something to say or to choose: the problem, the menu, or the question. Returns whether it was.
 func drawFront(title, hint = nil)
     if problem <> nil then
         drawProblem(title)
     elseif inMenu then
         drawMenu(title, hint)
+    elseif question <> nil then
+        drawChoices(question.title, question.labels, question.chosen, question.hint, nil)
     end
-    return problem <> nil or inMenu
+    return not playing()
 end
 
 func drawProblem(title)

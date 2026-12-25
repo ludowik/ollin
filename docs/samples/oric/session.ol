@@ -175,6 +175,11 @@ func sessionRestore(state)
     forgetRecording()
 end
 
+## Whether the program that is on now has ever saved on its disk.
+func hasGameSave()
+    return diskBytes <> nil and diskCount > 0
+end
+
 ## Whether the program has saved on its disk since the snapshot.
 func savedSinceQuick()
     return diskBytes <> nil and hasQuick() and quick.diskCount < diskCount

@@ -67,7 +67,7 @@ end
 
 const KEYS = touchKeys("symbol", {"return": "ENTER", "shift": "CAPS", "symbol": "SYM"}, {})
 ## The buttons of the last row: [what is written on it, the key it holds, a small word over it]. F8 and F9 are the keys of the host that keep and bring back a snapshot.
-const BUTTONS = [["KBD", "", ""], ["BREAK", "escape", ""], ["MENU", "", ""], ["F8", "", "snapshot"], ["F9", "", "go back"]]
+const BUTTONS = [["KBD", "", ""], ["BREAK", "escape", ""], ["MENU", "", ""], ["RESET", "", ""], ["F8", "", "snapshot"], ["F9", "", "go back"]]
 
 ## The layout
 
@@ -103,7 +103,7 @@ func draw()
     if keysOut() then
         drawKeyboard(KEYS, BUTTONS, Color(1, 0.5, 0.4))
     else
-        drawHelp("type on the keyboard (P is PRINT); tab is the program menu")
+        drawHelp("type on the keyboard (P is PRINT); F10 starts over; tab is the program menu")
     end
 end
 

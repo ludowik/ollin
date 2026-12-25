@@ -27,7 +27,9 @@ end
 func programSaved(name, bytes)
     try
         saveTape(name, bytes)
+        var running = entries[choice][1]
         entries = menuEntries()
+        chooseTitle(running)            ## the list may have grown above it
         showNotice("saved {name}")
     catch e
         showNotice("could not save {name}")
@@ -45,6 +47,7 @@ func setup()
     gfx.antialias(false)
     requireRom(ROM_FILE, loadRom)
     onActivate = startProgram
+    gameSaved = hasGameSave
     snapshotOutdated = savedSinceQuick
     diskKept = diskSaved
     entries = menuEntries()
@@ -73,7 +76,7 @@ end
 ## The controls for a touch screen, under the picture: two rows of keys the system keyboard has not, the one that raises it, and F9 and F8, which go back to a snapshot and
 ## keep one (the same keys of the keyboard).
 const ROW1 = [["KBD", ""], ["ESC", "escape"], ["CTRL", "ctrl"], ["DEL", "backspace"], ["RET", "return"], ["MENU", ""], ["F9", ""], ["F8", ""]]
-const ROW2 = [["<", "left"], ["^", "up"], ["v", "down"], [">", "right"], ["SPACE", "space"], ["CAPS", ""]]
+const ROW2 = [["<", "left"], ["^", "up"], ["v", "down"], [">", "right"], ["SPACE", "space"], ["CAPS", ""], ["RESET", ""]]
 const ROWS = [ROW1, ROW2]
 
 func stripHeight()
@@ -128,7 +131,7 @@ func draw()
     if keysOut() then
         drawStrip()
     else
-        drawHelp("type on the keyboard; F2 is the caps lock; F8 and F9 keep and go back to a snapshot; tab is the program menu")
+        drawHelp("type on the keyboard; F2 is the caps lock; F8 and F9 keep and go back to a snapshot; F10 starts over; tab is the program menu")
     end
 end
 

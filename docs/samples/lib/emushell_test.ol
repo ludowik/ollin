@@ -267,13 +267,13 @@ check("and says what", notice, "saved")
 quickForget()           ## the store of the run before
 global followed = 0
 onRestored = func() followed += 1 end
-check("another key is not for the snapshots", snapshotKey("a"), false)
+check("another key is not for the snapshots", machineKey("a"), false)
 inMenu = false
 check("nor for the shell while a program runs", shellKey("a", ["tab"]), false)
-check("F9 with nothing kept is taken", snapshotKey("f9"), true)
+check("F9 with nothing kept is taken", machineKey("f9"), true)
 check("and says so", notice, "no snapshot yet - F8 takes one")
 check("and the program is told nothing", followed, 0)
-check("F8 is taken", snapshotKey("f8"), true)
+check("F8 is taken", machineKey("f8"), true)
 check("it keeps the machine", kept, 1)
 check("and says it", notice, "snapshot kept - F9 goes back to it")
 check("F9 goes back", shellKey("f9", ["tab"]), true)
@@ -283,13 +283,13 @@ check("and the program is told once the machine is back", [restores, followed].j
 saveLabel = "SAVE"
 loadLabel = "LOAD"
 touchSeen = false
-snapshotKey("f8")
+machineKey("f8")
 check("on a keyboard the notice names the keys", notice, "snapshot kept - F9 goes back to it")
 touchSeen = true
-snapshotKey("f8")
+machineKey("f8")
 check("on a touch screen it names the buttons", notice, "snapshot kept - LOAD goes back to it")
 quickForget()
-snapshotKey("f9")
+machineKey("f9")
 check("and so does the refusal", notice, "no snapshot yet - SAVE takes one")
 check("the SAVE button keeps a snapshot", shellButton("SAVE"), true)
 check("and F8 is no longer a button", shellButton("F8"), false)
@@ -308,16 +308,73 @@ quickSave()
 startEntry(1)
 check("one with a snapshot goes back to it", notice, "back to the last snapshot")
 inMenu = true
+
+global newer = false
+gameSaved = func() return true end
+snapshotOutdated = func() return newer end
 restores = 0
-snapshotOutdated = func() return true end
 startEntry(1)
-check("one that has saved by itself since keeps its save", restores, 0)
-check("and says so", notice, "from the game's save - F9 for the snapshot")
-snapshotOutdated = func() return false end
+check("a game with a snapshot and a save of its own asks which to go on from", question.title, "GO ON FROM?")
+check("and waits, with neither menu nor machine", [playing(), choosing(), restores].join(","), "false,false,0")
+check("the snapshot stands out when it is the later", question.chosen, 1)
+check("return takes it", shellKey("return", ["tab"]) and restores, 1)
+check("and the machine runs", playing(), true)
+newer = true
 inMenu = true
 startEntry(1)
-check("one that has not goes back to its snapshot", restores, 1)
+check("the game's save stands out when it is the later", question.chosen, 2)
+shellKey("return", ["tab"])
+check("and the snapshot is left alone", [playing(), restores].join(","), "true,1")
+check("which the notice says", notice, "from the game's save - F9 for the snapshot")
+inMenu = true
+startEntry(1)
+shellKey("up", ["tab"])
+shellKey("return", ["tab"])
+check("the other line can be chosen", restores, 2)
+inMenu = true
+startEntry(1)
+shellKey("escape", ["tab"])
+check("escape goes back to the menu", [choosing(), question == nil, restores].join(","), "true,true,2")
+quickForget()
+startEntry(1)
+check("a game with only its own save asks nothing", playing(), true)
+gameSaved = nil
 snapshotOutdated = nil
+
+## ── Starting over ──────────────────────────────────────────────────────────────────────────────
+quickSave()
+restores = 0
+started = []
+choice = 3
+check("F10 is taken", shellKey("f10", ["tab"]), true)
+check("it asks before anything is lost", [question.title, playing(), #started].join(","), "START OVER?,false,0")
+check("and no is the line that stands out", question.chosen, 1)
+check("a key of the machine does not reach it, nor does the one of the menu", shellKey("a", ["tab"]) and shellKey("tab", ["tab"]) and question <> nil, true)
+shellKey("return", ["tab"])
+check("no goes on as if nothing had been asked", [playing(), #started].join(","), "true,0")
+machineKey("f10")
+shellKey("down", ["tab"])
+down = {left: true}
+keyboard = {isDown: func(name) return down[name] == true end}
+heldOver = {left: false}
+shellKey("return", ["tab"])
+check("yes powers the same entry on", started.join(","), "3")
+check("and does not go back to the snapshot", [restores, notice].join(","), "0,started over")
+check("a key that is down as the question goes is not the machine's yet", hostKeyHeld("left"), false)
+keyboard = nil
+machineKey("f10")
+shellKey("escape", ["tab"])
+check("escape is no", [playing(), #started].join(","), "true,1")
+
+started = []
+check("RESET is a button of the shell", shellButton("RESET") and question <> nil, true)
+var ax, ay, aw, ah = choiceRect(2, nil)
+check("the tap that asked does not answer", menuTap(ax + 5, ay + 5) and question <> nil, true)
+changedAt = -1
+check("a tap beside the lines answers nothing", menuTap(1, 1) and question <> nil, true)
+check("one on yes starts over", menuTap(ax + 5, ay + 5) and started.join(","), "3")
+check("and the question is gone", playing(), true)
+quickForget()
 inMenu = true
 
 ## ── The buttons of the screen ────────────────────────────────────────────────────────────────────────────────────────────────

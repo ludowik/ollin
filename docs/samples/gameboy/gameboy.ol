@@ -40,22 +40,13 @@ func startProgram(i)
     end)
 end
 
-## The cartridge that is in goes through power-on again: what it kept in its RAM is kept, the rest begins anew. Not the shell's startEntry, which would go
-## back to the snapshot.
-func restart()
-    startProgram(choice)
-    showNotice("started over")
-end
-
-## The buttons of the screen that are not the console's: the shell's (menu, snapshots) and the program's own.
+## The buttons of the screen that are not the console's: the shell's (menu, starting over, snapshots) and the program's own.
 func programButton(name)
     if shellButton(name) or not firstThisFrame(name) then
         return
     end
     if name == "PAUSE" then
         paused = not paused
-    elseif name == "RESET" then
-        restart()
     end
 end
 
@@ -83,6 +74,7 @@ func setup()
     gfx.antialias(false)
     onActivate = startProgram
     onRestored = restored
+    gameSaved = hasGameSave
     snapshotOutdated = savedSinceQuick
     saveLabel = SAVE_BUTTON
     loadLabel = LOAD_BUTTON

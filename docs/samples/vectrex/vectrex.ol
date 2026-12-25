@@ -129,7 +129,7 @@ func draw()
     else
         var left, top = picturePlace(SCREEN_W, SCREEN_H)
         drawOverPicture(top)
-        drawHelp("arrows and A S D F, or touch the screen; M is the menu")
+        drawHelp("arrows and A S D F, or touch the screen; M is the menu; F10 starts over")
     end
 end
 
