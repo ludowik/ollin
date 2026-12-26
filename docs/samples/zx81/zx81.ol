@@ -26,7 +26,7 @@ func startProgram(i)
 end
 
 func setup()
-    setupCanvas("Ollin ZX81")
+    setupCanvas("Sinclair ZX81")
     loadBackdrop("menu.jpg")
     requireRom(ROM_FILE, loadRom)
     onActivate = startProgram
@@ -79,7 +79,7 @@ end
 
 func draw()
     gfx.clear(Color(0.12))
-    if drawFront("OLLIN ZX81", entryHint(entries[choice])) then
+    if drawFront("Sinclair ZX81", entryHint(entries[choice])) then
         return
     end
     renderPicture()

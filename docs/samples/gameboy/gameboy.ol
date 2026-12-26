@@ -53,7 +53,7 @@ func restored()
 end
 
 func setup()
-    setupCanvas("Ollin Game Boy")
+    setupCanvas("Nintendo Game Boy")
     loadBackdrop("menu.jpg")
     onActivate = startProgram
     onRestored = restored
@@ -105,7 +105,7 @@ end
 
 func draw()
     gfx.clear(palette.BLACK)
-    if drawFront("OLLIN GAME BOY") then
+    if drawFront("Nintendo Game Boy") then
         return
     end
     var x, y, w, h = fitPicture(PIC_W, PIC_H, visibleH(), touchSeen and padLayout().pic or nil)

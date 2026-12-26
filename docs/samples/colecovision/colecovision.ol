@@ -29,7 +29,7 @@ func startProgram(i)
 end
 
 func setup()
-    setupCanvas("Ollin ColecoVision")
+    setupCanvas("ColecoVision")
     loadBackdrop("menu.jpg")
     requireRom(ROM_FILE, loadBios)
     onActivate = startProgram
@@ -65,7 +65,7 @@ end
 
 func draw()
     gfx.clear(palette.BLACK)
-    if drawFront("OLLIN COLECOVISION") then
+    if drawFront("ColecoVision") then
         return
     end
     gfx.noStroke()

@@ -24,7 +24,7 @@ func startProgram(i)
 end
 
 func setup()
-    setupCanvas("Ollin Oric")
+    setupCanvas("Oric Atmos")
     loadBackdrop("menu.jpg")
     requireRom(ROM_FILE, loadRom)
     onActivate = startProgram
@@ -90,7 +90,7 @@ end
 
 func draw()
     gfx.clear(palette.BLACK)
-    if drawFront("OLLIN ORIC", inMenu and entryHint(entries[choice]) or nil) then
+    if drawFront("Oric Atmos", inMenu and entryHint(entries[choice]) or nil) then
         return
     end
     if ulaDirty() then

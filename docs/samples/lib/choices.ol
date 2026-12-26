@@ -184,6 +184,7 @@ func moveChoice(key, choice, count)
     return nil
 end
 
+const BUTTON_ALPHA = 0.6        ## the picture behind the menu shows through the buttons, and the letters still have a contrast of 7 over its brightest part
 const PRESS_IN = 3              ## how much smaller, on each side, a button is while it is pressed
 
 ## `labels` are the texts of the buttons, `chosen` the one that stands out and `pressed` the one that is held down (nil: none); `hint` is a line at the foot for what is not
@@ -202,17 +203,17 @@ func drawChoices(title, labels, chosen, hint, groups, pressed = nil)
         end
         var x, y, w, h = choiceRect(i, groups)
         if startsGroup(i, groups) then
-            label(groups[i], x + 4, y - GROUP_ROOM / 2, 14, Color(0.5), "left")
+            label(groups[i], x + 4, y - GROUP_ROOM / 2, 14, Color(0.8), "left")
         end
         var down = i == pressed
         var bright = i == chosen or down
         var inset = down and PRESS_IN or 0
         gfx.strokeSize(2)
-        gfx.fill(down and Color(0.42) or (bright and Color(0.22) or Color(0.08)))
+        gfx.fill(Color(down and 0.42 or (bright and 0.22 or 0.08), BUTTON_ALPHA))
         gfx.stroke(bright and palette.WHITE or Color(0.5))
         gfx.rect(x + inset, y + inset, w - 2 * inset, h - 2 * inset, 12)
         gfx.noStroke()
-        label(cutText(labels[i], 22, w - 24), x + w / 2, y + h / 2, 22, bright and palette.WHITE or Color(0.75), "center")
+        label(cutText(labels[i], 22, w - 24), x + w / 2, y + h / 2, 22, bright and palette.WHITE or Color(0.85), "center")
     end
     var most = choiceMaxScroll(groups)
     if most > 0 then

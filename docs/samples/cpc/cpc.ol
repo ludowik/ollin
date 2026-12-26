@@ -26,7 +26,7 @@ func startProgram(i)
 end
 
 func setup()
-    setupCanvas("Ollin CPC")
+    setupCanvas("Amstrad CPC 6128")
     loadBackdrop("menu.jpg")
     requireRom(ROM_FILE, loadRoms)
     onActivate = startProgram
@@ -54,7 +54,7 @@ end
 
 func draw()
     gfx.clear(palette.BLACK)
-    if drawFront("OLLIN CPC", inMenu and diskHint(entryKey(entries[choice])) or nil) then
+    if drawFront("Amstrad CPC 6128", inMenu and diskHint(entryKey(entries[choice])) or nil) then
         return
     end
     renderPicture()

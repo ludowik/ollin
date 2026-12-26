@@ -22,7 +22,7 @@ func startProgram(i)
 end
 
 func setup()
-    setupCanvas("Ollin Spectrum")
+    setupCanvas("Sinclair ZX Spectrum")
     loadBackdrop("menu.jpg")
     requireRom(ROM_FILE, loadRom)
     onActivate = startProgram
@@ -86,7 +86,7 @@ end
 
 func draw()
     gfx.clear(Color(0.12))
-    if drawFront("OLLIN SPECTRUM", savedHint(entries[choice])) then
+    if drawFront("Sinclair ZX Spectrum", savedHint(entries[choice])) then
         return
     end
     renderPicture()
