@@ -56,11 +56,11 @@ end
 pressHook = pressSinclair
 
 ## A typed key is [row, column, whether SHIFT goes with it, whether `signKey` does].
-func pressPulse(p, down)
-    pressShifted(p, down)
+func pressShifts(p, down)
     if p[4] then
         pressKey(signKey, down)
     end
+    return pressShift(p, down) or p[4]
 end
 
 func pushKey(name, shift, sign)

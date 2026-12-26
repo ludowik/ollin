@@ -120,6 +120,7 @@ check("one it does not hold is", queued(), "5,1")
 held["1"] = true
 hostType("&")
 keysTick()
+keysTick()
 check("a digit's key that types a sign, on a French keyboard, is the sign alone", keyDown("1") or not keyDown("6"), false)
 hostType("1")
 check("and one that types its digit is held", queued(), "")

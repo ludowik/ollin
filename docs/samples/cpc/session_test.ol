@@ -29,6 +29,20 @@ check("every sign of the keyboard is typed", after("a$="), SIGNS + "Ab")
 enter("cls:?himem")
 check("the memory that BASIC has", screenRows()[1].trim(), "42619")
 
+## A sign is itself even if its keys go down while the machine reads the keyboard, after the row of the shift (2) and before the one of the "2" (8).
+start()
+for i = 1, 10 do
+    var limit = totalCycles + 2 * FRAME_T
+    while (ppiC & 15) <> 5 and totalCycles < limit do
+        machineRun(16)
+    end
+    check("the machine is reading the keyboard", ppiC & 15, 5)
+    typeText(QUOTE)
+    keysTick()
+    frames(12)
+end
+check("ten quotes", screenRows()[10].substr(1, 10), QUOTE.repeat(10))
+
 ## The keys the host holds
 start()
 held["left"] = true
@@ -68,7 +82,7 @@ stickTick(0, false, false, nil)
 start()
 held = {ctrl: true, alt: true, ["3"]: true}
 hostType("#")
-frames(1)
+frames(2)
 check("a sign made with the right alt", [keyDown("ctrl"), keyDown("shift"), keyDown("3")].join(","), "false,true,true")
 held = {}
 frames(20)

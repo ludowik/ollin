@@ -66,7 +66,7 @@ func keysTick(frame = nil)
     followHost(["ctrl"], not altGr(), false)
     followHost(["alt"], inGame, false)
     followHost(["shift"], anyHeld(HOST_LETTERS) or anyHeld(HELD), false)
-    pulseTick(pressShifted, frame)
+    pulseTick(frame, pressShift)
 end
 
 const TOUCH_KEYPAD = DIGIT_ROWS.concat([["y", "0", "n"]])

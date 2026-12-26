@@ -51,16 +51,21 @@ check("a reset forgets the fingers and the shifts", down(), "b")
 
 ## The typed characters move once in a frame of the machine, however many images the host shows in it.
 keysResetState()
-func pressTyped(p, on)
-    setKey(p[1], p[2], on)
-end
 typedQueue.push([1, 0])
 var seen = []
 for image = 0, 17 do
-    pulseTick(pressTyped, image // 3)
+    pulseTick(image // 3, pressShift)
     seen.push(keyDown("a") and 1 or 0)
 end
 check("a typed key is down for `pressFrames` frames of the machine", seen.join(""), "111111111000000000")
+keysResetState()
+typedQueue.push([1, 0, true])
+seen = []
+for frame = 1, 5 do
+    pulseTick(frame, pressShift)
+    seen.push(down())
+end
+check("its shift goes down a frame ahead, and up with it", seen.join(" "), "shift a,shift a,shift a,shift ")
 
 ## The key that chose the program in the menu.
 keyTable["return"] = [6, 0]

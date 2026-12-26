@@ -81,7 +81,7 @@ func keysTick(frame = nil)
     end
     followHost(["return"], true, true)
     followHost(COMBO_NAMES, true, false)
-    pulseTick(pressPulse, frame)
+    pulseTick(frame, pressShifts)
 end
 
 func keysReset()

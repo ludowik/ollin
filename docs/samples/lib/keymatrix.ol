@@ -129,12 +129,12 @@ func altGr()
     return hostKeyDown("ctrl") and hostKeyDown("alt")
 end
 
-## A typed key that is [row, column, whether SHIFT goes with it, ...].
-func pressShifted(p, down)
-    setKey(p[1], p[2], down)
+## The shift that goes with a typed key, [row, column, whether SHIFT goes with it, ...]; whether there is one.
+func pressShift(p, down)
     if p[3] then
         pressKey("shift", down)
     end
+    return p[3]
 end
 
 func anyHeld(names)
@@ -146,26 +146,24 @@ func anyHeld(names)
     return false
 end
 
-## One frame of the typed characters: the one being pressed goes up when its time is over (`press(pulse, down)` is the machine's), then the next
+## One frame of the typed characters: the one being pressed goes up when its time is over, then the next
 ## one goes down. `frame` is the number of the frame the machine is in: a host that shows more images a second than the machine makes comes several times in the same
 ## one, which counts once, or a key would be down and up again between two scans of the ROM (nil: each call is a frame).
-## `shifts(pulse, down)`, if there is one, moves the keys that go with the pulse and says whether it has any: they go down a frame ahead of it, for a ROM that looks at them before the
+## `shifts(pulse, down)` moves the keys that go with the pulse and says whether it has any: they go down a frame ahead of it, for a ROM that looks at them before the
 ## others, and would take a key that goes down in the middle of its scan for the plain one.
-func pulseTick(press, frame = nil, shifts = nil)
+func pulseTick(frame, shifts)
     if frame <> nil and frame == pulseClock then
         return
     end
     pulseClock = frame
     if pulse <> nil and pulseFrames == 0 then
-        press(pulse, true)
+        setKey(pulse[1], pulse[2], true)
         pulseFrames = pressFrames
     elseif pulse <> nil then
         pulseFrames -= 1
         if pulseFrames <= 0 then
-            press(pulse, false)
-            if shifts <> nil then
-                shifts(pulse, false)
-            end
+            setKey(pulse[1], pulse[2], false)
+            shifts(pulse, false)
             pulse = nil
             pulseFrames = -releaseFrames
         end
@@ -173,8 +171,8 @@ func pulseTick(press, frame = nil, shifts = nil)
         pulseFrames += 1
     elseif #typedQueue > 0 then
         pulse = typedQueue.dequeue()
-        if shifts == nil or not shifts(pulse, true) then
-            press(pulse, true)
+        if not shifts(pulse, true) then
+            setKey(pulse[1], pulse[2], true)
             pulseFrames = pressFrames
         end
     end

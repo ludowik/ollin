@@ -73,22 +73,15 @@ func typeText(text)
     end
 end
 
-func pressPulse(p, down)
-    setKey(p[1], p[2], down)
-end
-
 ## The keys that go with it; whether there are some.
 func pressShifts(p, down)
     if down and p[5] == true and not capsOn() then
         p[3] = true
     end
-    if p[3] then
-        pressKey("shift", down)
-    end
     if p[4] then
         pressKey("ctrl", down)
     end
-    return p[3] or p[4]
+    return pressShift(p, down) or p[4]
 end
 
 ## What the host's keyboard typed. The space bar is followed by `keysTick` while the host holds it, and is not typed a second time.
@@ -111,7 +104,7 @@ func keysTick(frame = nil)
     var withKey = anyHeld(HELD)
     followHost(["shift", "alt"], withKey, false)
     followHost(["ctrl"], withKey or (ctrlChord and (anyHeld(HELD_WITH_CTRL) or anyHeld(["space"]))), false)
-    pulseTick(pressPulse, frame, pressShifts)
+    pulseTick(frame, pressShifts)
 end
 
 func keysReset()
