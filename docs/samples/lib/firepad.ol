@@ -21,9 +21,9 @@ end
 ## The rows of a keypad that every machine has.
 const DIGIT_ROWS = [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"]]
 
-## The controls are there: a touch screen, and no system keyboard, which takes their place.
+## The controls are there: a touch screen, and no system keyboard, which takes their place. With `overKeys` (keystick.ol) they stand in for the keys of the screen, while these are put away.
 func padShown()
-    return touchSeen and not keyboardUp()
+    return touchSeen and not keyboardUp() and (not (padSpec and padSpec.overKeys) or keysCollapsed())
 end
 
 global keypadOpen = false

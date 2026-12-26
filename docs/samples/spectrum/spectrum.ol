@@ -7,6 +7,7 @@ import "../lib/emushell.ol"
 import "../lib/tapemenu.ol"
 import "../lib/area.ol"
 import "../lib/touchkeys.ol"
+import "../lib/keystick.ol"
 
 const ROM_FILE = "roms/spectrum.rom"
 const MAX_CYCLES_PER_FRAME = 140000     ## what one frame of the host may run: a slower machine plays in slow motion
@@ -18,6 +19,7 @@ func startProgram(i)
     startGuarded(entryKey(entries[i]), func()
         var tape, snapshot = entryMedia(entries[i])
         powerOn(romBytes, tape, snapshot)
+        stickSetup(stickOf(entries[i]))
     end)
 end
 
@@ -34,6 +36,8 @@ func setup()
 end
 
 func update()
+    stickTick()
+    kempston = kempstonOf(touchDirs, touchFire)
     updateMachine(MAX_CYCLES_PER_FRAME)
 end
 
@@ -70,8 +74,10 @@ const BUTTONS = [["KBD", "", ""], ["BREAK", "escape", ""], ["MENU", "", ""], ["R
 ## The layout
 
 ## The picture's place: as large as the area above the keys allows, with room around it for the border, the pixels all the same size, in the middle.
+## The border colour is the machine's: it fills a band round the picture, whose width comes last, and not the whole screen.
+const STICK_BORDER = 10         ## that band beside the joystick, in pixels of the machine
 func pictureRect()
-    return fitClearOfHide(256, 192, roomHeight(), borderMargin())
+    return stickPicture(256, 192, roomHeight(), math.min(W, roomHeight()) * 0.05, STICK_BORDER)
 end
 
 ## The height the picture may use: the area, less the keys of the screen when they are out.
@@ -79,34 +85,25 @@ func roomHeight()
     return roomAbove(keyboardHeight())
 end
 
-## The border colour is the machine's: it fills a band round the picture, as wide as the room the picture was left (`pictureRect`), and not the whole screen.
-func borderMargin()
-    return math.min(W, roomHeight()) * 0.05
-end
-
 func draw()
     if drawFront("Sinclair ZX Spectrum", savedHint(entries[choice])) then
         return
     end
     renderPicture()
-    var x, y, w, h = pictureRect()
-    var m = borderMargin()
+    var x, y, w, h, m = pictureRect()
     gfx.noStroke()
     gfx.fill(COLOURS[border + 1])
     gfx.rect(x - m, y - m, w + 2 * m, h + 2 * m)
     image.draw(vidImage, x, y, w, h)
-    drawOverPicture(y)
-    drawHideKeys()
-    if keysOut() then
-        drawKeyboard(KEYS, BUTTONS, Color(1, 0.5, 0.4))
-    else
-        drawHelp("type on the keyboard (P is PRINT); F10 starts over; tab is the program menu")
-    end
+    drawControls(x - m, y, w + 2 * m, func() drawKeyboard(KEYS, BUTTONS, Color(1, 0.5, 0.4)) end, "type on the keyboard (P is PRINT); F10 starts over; tab is the program menu")
 end
 
 ## The inputs
 
 func press(id, x, y)
+    if stickPress(id, x, y) then
+        return
+    end
     pressKeyboard(id, x, y, KEYS, BUTTONS, ["shift", "symbol"])
 end
 
@@ -117,5 +114,5 @@ func keyboard.pressed(key)
 end
 
 ## The mouse and the fingers (lib/emushell.ol): installed once the functions above exist.
-followScreenPointers(press, fingerUp, nil)
+followScreenPointers(press, stickRelease, padMove)
 followTyping(hostType)

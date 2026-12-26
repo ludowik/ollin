@@ -8,6 +8,7 @@ import "../lib/emushell.ol"
 import "../lib/diskmenu.ol"
 import "../lib/area.ol"
 import "../lib/touchkeys.ol"
+import "../lib/keystick.ol"
 
 const ROM_FILE = "roms/atmos.rom"
 const MAX_CYCLES_PER_FRAME = 100000 ## what one frame of the host may run: a slower machine plays in slow motion
@@ -20,6 +21,7 @@ global vidImage = nil
 func startProgram(i)
     startGuarded(entryKey(entries[i]), func()
         powerOn(romBytes, entryBytes(entries[i]), entries[i][2])
+        stickSetup(stickOf(entries[i]))
     end)
 end
 
@@ -37,6 +39,7 @@ func setup()
 end
 
 func update()
+    stickTick()
     keepDiskLeft()
     updateMachine(MAX_CYCLES_PER_FRAME)
 end
@@ -85,7 +88,7 @@ end
 
 ## The picture's place: as large as the area above the controls allows, the pixels all the same size, in the middle.
 func pictureRect()
-    return fitClearOfHide(SCREEN_W, SCREEN_H, roomAbove(2 * stripHeight() + 10))
+    return stickPicture(SCREEN_W, SCREEN_H, roomAbove(2 * stripHeight() + 10))
 end
 
 func draw()
@@ -100,19 +103,16 @@ func draw()
     end
     var x, y, w, h = pictureRect()
     image.draw(vidImage, x, y, w, h)
-    drawOverPicture(y)
-    drawHideKeys()
-    if keysOut() then
-        drawStrip()
-    else
-        drawHelp("type on the keyboard; F2 is the caps lock; F8 and F9 keep and go back to a snapshot; F10 starts over; tab is the program menu")
-    end
+    drawControls(x, y, w, drawStrip, "type on the keyboard; F2 is the caps lock; F8 and F9 keep and go back to a snapshot; F10 starts over; tab is the program menu")
 end
 
 ## The inputs
 
 ## A press on the machine's screen: a button of the strip holds its key while it is down, the others act; anything else raises the system keyboard.
 func press(id, x, y)
+    if stickPress(id, x, y) then
+        return
+    end
     var b = keyPressed(x, y, buttonAt)
     if b == nil then
         return
@@ -135,5 +135,5 @@ func keyboard.pressed(key)
 end
 
 ## The mouse and the fingers (lib/emushell.ol): installed once the functions above exist.
-followScreenPointers(press, fingerUp, nil)
+followScreenPointers(press, stickRelease, padMove)
 followTyping(hostType)

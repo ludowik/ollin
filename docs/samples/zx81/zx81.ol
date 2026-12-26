@@ -7,6 +7,7 @@ import "../lib/emushell.ol"
 import "../lib/tapemenu.ol"
 import "../lib/area.ol"
 import "../lib/touchkeys.ol"
+import "../lib/keystick.ol"
 
 const ROM_FILE = "roms/zx81.rom"
 const MAX_CYCLES_PER_FRAME = 130000     ## what one frame of the host may run: a slower machine plays in slow motion
@@ -22,6 +23,7 @@ func startProgram(i)
     startGuarded(snapshotName(entry), func()
         var tape = entryBytes(entry)
         powerOn(romBytes, tape, entryLines(entry, tape))
+        stickSetup(stickOf(entry))
     end)
 end
 
@@ -36,6 +38,7 @@ func setup()
 end
 
 func update()
+    stickTick()
     updateMachine(MAX_CYCLES_PER_FRAME)
 end
 
@@ -74,7 +77,7 @@ const BUTTONS = [["KBD", "", ""], ["BREAK", "escape", ""], ["MENU", "", ""], ["R
 
 ## The picture's place: as large as the area above the keys allows, the pixels all the same size, in the middle.
 func pictureRect()
-    return fitClearOfHide(PIC_W * 8, vidImage.height, roomAbove(keyboardHeight()))
+    return stickPicture(PIC_W * 8, vidImage.height, roomAbove(keyboardHeight()))
 end
 
 func draw()
@@ -84,18 +87,15 @@ func draw()
     renderPicture()
     var x, y, w, h = pictureRect()
     image.draw(vidImage, x, y, w, h)
-    drawOverPicture(y)
-    drawHideKeys()
-    if keysOut() then
-        drawKeyboard(KEYS, BUTTONS, Color(1, 0.8, 0.4))
-    else
-        drawHelp("type on the keyboard (P is PRINT); F10 starts over; tab is the program menu")
-    end
+    drawControls(x, y, w, func() drawKeyboard(KEYS, BUTTONS, Color(1, 0.8, 0.4)) end, "type on the keyboard (P is PRINT); F10 starts over; tab is the program menu")
 end
 
 ## The inputs
 
 func press(id, x, y)
+    if stickPress(id, x, y) then
+        return
+    end
     pressKeyboard(id, x, y, KEYS, BUTTONS, ["shift"])
 end
 
@@ -106,5 +106,5 @@ func keyboard.pressed(key)
 end
 
 ## The mouse and the fingers (lib/emushell.ol): installed once the functions above exist.
-followScreenPointers(press, fingerUp, nil)
+followScreenPointers(press, stickRelease, padMove)
 followTyping(hostType)

@@ -7,7 +7,7 @@
 ##    moment does not get it at all;
 ##  - the keyboard: 8 half-rows of 5 keys, selected by the high byte of the port address (a 0 selects), read on any port with bit 0 clear, a 0 for a key that is down;
 ##  - port FE (any port with bit 0 clear): bits 0 to 2 the border, bit 3 the microphone socket (not used), bit 4 the loudspeaker. Any other port reads 0xFF, the
-##    value the bus has when nothing drives it;
+##    value the bus has when nothing drives it, but for the Kempston joystick (port 1F, any port with bit 5 clear);
 ##  - the flash: the attributes with bit 7 swap ink and paper every 16 frames (`flashPhase`).
 ## Not modelled: the contention (the video chip slowing the processor down for the memory it shares, 4000-7FFF), the floating bus, the border of a picture changed
 ## during the frame, the tape pulses (the tape is read by the machine, tape.ol) and the 128 KB machine.
@@ -38,9 +38,19 @@ global trapHook = nil           ## function(address) -> T-states, or nil when th
 
 ## The ports
 
+## The joystick as the interface gives it, from the directions held (up, right, down, left, from bit 0) and the button.
+func kempstonOf(dirs, fire)
+    return ((dirs >> 1) & 1) | ((dirs >> 2) & 2) | (dirs & 4) | ((dirs & 1) << 3) | (fire and 16 or 0)
+end
+
+global kempston = 0             ## what the joystick of a Kempston interface holds: right, left, down, up and fire, from bit 0
+
 func ioInSpectrum(port)
     if (port & 1) == 0 then
         return halfRows(port)
+    end
+    if (port & 0x20) == 0 then
+        return kempston
     end
     return 0xFF
 end

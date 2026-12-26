@@ -8,6 +8,7 @@
 
 import "saves.ol"
 import "../lib/choices.ol"
+import "../lib/keymatrix.ol"
 
 const PROGRAMS = [
     ["BASIC", "", ""],
@@ -28,6 +29,20 @@ const PROGRAMS = [
     ["Athanor 2", "games/athanor2.dsk", "Games"],
     ["Blake's 7", "games/blakes7.dsk", "Games"]
 ]
+
+## The keys that the stick of the touch screen holds, for the games that are not played with the arrows, space and return (games/README.md). Manic Miner takes up for left and down for right.
+const STICKS = {
+    "L'Aigle d'Or": ["up", "right", "down", "left", "space", "s"],
+    "Manic Miner": ["", "right", "", "left", "space", "return"],
+    "Attack of the PETSCII Robots": ["up", "right", "down", "left", "space", "z"],
+    "Space 1999": ["q", "x", "a", "", "space", "escape"],
+    "1337": ["up", "right", "down", "left", "a", "space"],
+    "Blake's 7": ["up", "right", "down", "left", "space", "escape"]
+}
+
+func stickOf(entry)
+    return STICKS[entry[1]] or ARROW_STICK
+end
 
 ## The lines of the menu: the list above, then the programs saved from the BASIC (lib/tapestore.ol). An entry is [label, file, group]: the file of a tape ("" for none), and the
 ## title of the group it is listed under ("" for none).

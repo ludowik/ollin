@@ -80,7 +80,7 @@ No real Spectrum was available, so "verified" means checked against a source tha
 Not done: the **contention** of the memory (the video chip slowing the processor down for the memory they share, from 4000 to 7FFF, while it draws the picture), so a program that
 counts its cycles to the line (a loader that times its pulses, a screen effect that changes the border or the attributes at a precise moment) does not do what it does on the
 real machine; the **floating bus**; the **border** of a picture that changes during a frame (the loading stripes, a multicolour effect); the words of the **extended mode** of the BASIC
-keywords (BEEP, the functions), which the host's keyboard cannot type as words (the keys of the touch keyboard can, as the machine has them); a Kempston joystick; the 128 KB machine
+keywords (BEEP, the functions), which the host's keyboard cannot type as words (the keys of the touch keyboard can, as the machine has them); the 128 KB machine
 and its sound chip; the tape's pulses, and with them the tape in a real recorder.
 
 ## Speed

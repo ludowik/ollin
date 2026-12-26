@@ -37,9 +37,9 @@ func keysOut()
     return touchSeen and not keyboardUp() and not keysCollapsed()
 end
 
-## The button that puts them away is there.
+## The button that puts them away is there. What takes their place has one that brings them back (KEYS, keystick.ol).
 func hideKeysShown()
-    return touchSeen and not keyboardUp() and isLandscape()
+    return keysOut() and isLandscape()
 end
 
 func hideKeysRect()
@@ -81,7 +81,7 @@ func keyPressed(x, y, find)
     return hit
 end
 
-## Touching the button: the keys go away, or come back.
+## The keys go away (the button), or come back (KEYS, keystick.ol).
 func hideKeysToggle()
     if firstThisFrame("hide keys") then
         keysHidden = not keysHidden
@@ -98,7 +98,7 @@ func drawHideKeys()
     gfx.stroke(Color(0.5))
     gfx.rect(r.x, r.y, r.w, r.h, 6)
     gfx.noStroke()
-    label(keysHidden and "KEYS" or "HIDE", r.x + r.w / 2, r.y + r.h / 2, 13, Color(0.85), "center")
+    label("HIDE", r.x + r.w / 2, r.y + r.h / 2, 13, Color(0.85), "center")
 end
 
 ## ── A keyboard of four rows of ten keys and a row of buttons ─────────────────────────────────────────────────────────────────

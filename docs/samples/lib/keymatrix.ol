@@ -202,6 +202,9 @@ func keyOfChar(ch, shifted)
     return nil
 end
 
+## The keys that a stick on a touch screen holds (keystick.ol): up, right, down, left (the bits of `touchDirs`, firepad.ol), then the two round buttons; "" for none.
+const ARROW_STICK = ["up", "right", "down", "left", "space", "return"]
+
 ## The fingers on the keys of a touch screen: each holds a key until it goes up. A shift is not held, it latches: touched, it goes with the next key.
 global fingerKeys = {}              ## finger -> the names of the keys it holds
 global latchedShifts = []
@@ -236,6 +239,22 @@ func fingerUp(id)
         fingerKeys[id] = nil
         for key in names do
             pressKey(key, false)
+        end
+    end
+end
+
+## `id` holds the keys `names` and no other: those it held and has no more go up.
+func fingerHolds(id, names)
+    var before = fingerKeys[id] or []
+    fingerKeys[id] = names
+    for name in names do
+        if not before.has(name) then
+            pressKey(name, true)
+        end
+    end
+    for name in before do
+        if not names.has(name) then
+            pressKey(name, false)
         end
     end
 end

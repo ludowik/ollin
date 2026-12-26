@@ -19,6 +19,17 @@ const PROGRAMS = [
     ["Flight Simulation", "games/flight.p", "Games"]
 ]
 
+## The keys that the stick of the touch screen holds: the arrows of a game are the digits alone, those of BASIC have SHIFT.
+const STICKS = {
+    "BASIC": ["up", "right", "down", "left", "0", "return"],
+    "Mazogs": ["w", "d", "x", "a", "v", "return"]
+}
+const DIGIT_STICK = ["7", "8", "6", "5", "0", "return"]
+
+func stickOf(entry)
+    return STICKS[entry[1]] or DIGIT_STICK
+end
+
 const MEMORY_KEY = "memory"
 
 tapeValid = isProgramFile

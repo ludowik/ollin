@@ -267,6 +267,20 @@ images(100)
 check("with CAPS SHIFT it is the jump key: the miner is in the air", walk(40)[2] > 0, true)
 plainArrows = true
 
+## The Kempston joystick, which the game found when it started: it walks the miner the other way, and its button makes him jump.
+check("the joystick is a bit for each direction and one for the button", [kempstonOf(1, false), kempstonOf(2, false), kempstonOf(4, false), kempstonOf(8, false), kempstonOf(0, true)].join(","), "8,1,4,2,16")
+check("read on its port, and not on the others", [ioIn(0x1F), ioIn(0xFF)].join(","), "0,255")
+images(100)
+var beforeStick = read8(0x806C)
+kempston = kempstonOf(8, false)
+images(30)
+check("held to the left it walks the miner", read8(0x806C) < beforeStick, true)
+kempston = kempstonOf(0, true)
+images(4)
+check("and the button makes him jump", read8(0x806B), 1)
+kempston = 0
+images(60)
+
 ## A snapshot at any moment
 quickOpen("test snapshot")
 images(100)

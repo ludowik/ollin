@@ -7,6 +7,7 @@
 
 import "tape.ol"
 import "../lib/choices.ol"
+import "../lib/keymatrix.ol"
 import "../lib/tapestore.ol"
 
 const PROGRAMS = [
@@ -18,6 +19,14 @@ const PROGRAMS = [
     ["Cauldron", "games/cauldron.tap", "Games"],
     ["The Lords of Midnight", "games/lordsofmidnight.tap", "Games"]
 ]
+
+## The games that take a Kempston joystick, which the stick of the touch screen is (machine.ol): it holds no key for them. Bruce Lee and Cauldron ask for it in their menu.
+const KEMPSTON_STICK = ["", "", "", "", "", "return"]
+const KEMPSTON_GAMES = ["Manic Miner", "Jet Set Willy", "Bruce Lee", "Cauldron"]
+
+func stickOf(entry)
+    return KEMPSTON_GAMES.has(entry[1]) and KEMPSTON_STICK or ARROW_STICK
+end
 
 tapeValid = func(bytes) return #tapeInfo(bytes) > 0 end
 tapeLibrary = savedTape

@@ -25,7 +25,7 @@ H = 800
 assert(not isLandscape() and not keysCollapsed() and not hideKeysAt(10, 10), "upright, nothing is hidden and there is no button, whatever was chosen")
 W = 800
 H = 400
-assert(keysCollapsed(), "and the choice is remembered when the phone is turned back")
+assert(keysCollapsed() and not hideKeysAt(10, 10), "and the choice is remembered when the phone is turned back, with no button to put away what is")
 
 ## A key that toggles acts once in a frame: a touch comes as a touch and as a click, and the second would undo the first.
 elapsedTime += 1
@@ -110,6 +110,7 @@ touchSeen = true
 ## The picture beside the button that puts the keys away: with its border it is clear of it, whatever the shape of the area.
 W = 700
 H = 600
+keysHidden = false
 touchSeen = false
 var fx, fy, fw, fh = fitClearOfHide(200, 150, 600)
 assert(fw == 700, "with no touch the picture takes all the room")
