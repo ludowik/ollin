@@ -53,7 +53,6 @@ func renderPicture()
 end
 
 func draw()
-    gfx.clear(palette.BLACK)
     if drawFront("Amstrad CPC 6128", inMenu and diskHint(entryKey(entries[choice])) or nil) then
         return
     end

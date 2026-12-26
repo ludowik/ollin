@@ -602,12 +602,12 @@ func drawMenu(title, hint = nil)
     drawChoices(title, choiceLabels(entries), choice, hint, choiceGroups(entries), pressedLine())
 end
 
+const SURROUND = Color(0.22)    ## around the picture of every machine: its edges show, and the keys stay darker than it
+
 ## What is drawn in place of the machine when there is something to say or to choose: the problem, the menu, or the question. Returns whether it was.
-## It is on black, whatever the background of the machine.
+## It is on black; the machine that is drawn next, when nothing was, is on SURROUND.
 func drawFront(title, hint = nil)
-    if not playing() then
-        gfx.clear(palette.BLACK)
-    end
+    gfx.clear(playing() and SURROUND or palette.BLACK)
     if problem <> nil then
         drawProblem(title)
     elseif inMenu then

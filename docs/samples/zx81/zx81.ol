@@ -78,7 +78,6 @@ func pictureRect()
 end
 
 func draw()
-    gfx.clear(Color(0.12))
     if drawFront("Sinclair ZX81", entryHint(entries[choice])) then
         return
     end

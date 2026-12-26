@@ -16,7 +16,7 @@ const STRIP = ["SELECT", "START"]
 const UPPER = ["MENU", LOAD_BUTTON, SAVE_BUTTON, "PAUSE", "RESET", "FAST"]
 const STRIP_MASK = {SELECT: PAD_SELECT, START: PAD_START}      ## the buttons that the console has: the others are the program's
 
-const DPAD_RGB = [0.3, 0.3, 0.33]
+const DPAD_RGB = [0.08, 0.08, 0.1]
 const BUTTON_RGB = [0.7, 0.13, 0.4]       ## the magenta of the console's A and B
 const RIM_RGB = [0.38, 0.05, 0.2]
 const PILL_ANGLE = -15                    ## the two small buttons slope up to the right, as on the console
@@ -160,7 +160,7 @@ func drawDpad(c, mask)
     var long = c.r
     var half = c.r * 0.28
     var reach = (long + half) / 2
-    var body = Color(DPAD_RGB[1], DPAD_RGB[2], DPAD_RGB[3], 0.75)
+    var body = Color(DPAD_RGB[1], DPAD_RGB[2], DPAD_RGB[3])
     gfx.push()
     gfx.rectMode("center")
     gfx.noStroke()
@@ -183,7 +183,7 @@ func drawDpad(c, mask)
         var py = arm[1]
         var bx = x - arm[1] * t * 0.5
         var by = y - arm[2] * t * 0.5
-        gfx.fill(Color(0, 0, 0, 0.6))
+        gfx.fill(Color(1, 1, 1, 0.45))
         gfx.polygon([x + arm[1] * t, y + arm[2] * t, bx + px * t, by + py * t, bx - px * t, by - py * t])
     end
     gfx.pop()

@@ -104,7 +104,6 @@ func update()
 end
 
 func draw()
-    gfx.clear(palette.BLACK)
     if drawFront("Nintendo Game Boy") then
         return
     end

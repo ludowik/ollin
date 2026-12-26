@@ -60,8 +60,9 @@ end
 ## keys of the keyboard, lib/quicksave.ol).
 const TOUCH_BUTTONS = ["F8", "F9", "RESET", "MENU"]
 
+## Under the tab that brings back the bar of the page, which reaches 30 px down in the middle of the top edge.
 func cornerRow()
-    return rowOf(W - safeRight() - 222, 10, 212, 32, #TOUCH_BUTTONS, 4)
+    return rowOf(W - safeRight() - 222, 32, 212, 32, #TOUCH_BUTTONS, 4)
 end
 
 ## The name of the corner's button that the point is on, or nil.

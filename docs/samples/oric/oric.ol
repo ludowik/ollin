@@ -89,7 +89,6 @@ func pictureRect()
 end
 
 func draw()
-    gfx.clear(palette.BLACK)
     if drawFront("Oric Atmos", inMenu and entryHint(entries[choice]) or nil) then
         return
     end

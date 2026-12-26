@@ -85,7 +85,6 @@ func borderMargin()
 end
 
 func draw()
-    gfx.clear(Color(0.12))
     if drawFront("Sinclair ZX Spectrum", savedHint(entries[choice])) then
         return
     end

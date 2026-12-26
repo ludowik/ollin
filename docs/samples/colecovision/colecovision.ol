@@ -64,14 +64,13 @@ func update()
 end
 
 func draw()
-    gfx.clear(palette.BLACK)
     if drawFront("ColecoVision") then
         return
     end
+    var x, y, w, h, s = fitPicture(PIC_W, PIC_H, visibleH(), padPicture())
     gfx.noStroke()
     gfx.fill(shade(0))
-    gfx.rect(0, 0, W, H)
-    var x, y, w, h, s = fitPicture(PIC_W, PIC_H, visibleH(), padPicture())
+    gfx.rect(x, y, w, h)
     image.draw(vidImage, x, y, w, h)
     if shownOn and vdpMode <> VDP_MODE_TEXT then
         drawSprites(x, y, s)

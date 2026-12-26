@@ -102,13 +102,15 @@ func drawBeam()
     var dotRadius = math.max(1.5, w * DOT_WIDTH)
     var cx = left + w / 2
     var cy = top + h / 2
+    gfx.noStroke()
+    gfx.fill(palette.BLACK)
+    gfx.rect(left, top, w, h)
     gfx.strokeSize(2)
     beamPicture(func(ln, level) drawLine(ln, level, cx, cy, k, dotRadius) end)
 end
 
 func draw()
     gfx.antialias(playing())            ## for the lines of the beam; the letters of the menu are sharp without
-    gfx.clear(palette.BLACK)
     if drawFront("Vectrex") then
         return
     end
