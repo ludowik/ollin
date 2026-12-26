@@ -15,6 +15,22 @@ func start(i)
     inMenu = false
 end
 onActivate = start
+
+## Lets the button that was let go be seen up, and act.
+func settle()
+    elapsedTime += 1
+    pressTick()
+end
+func keyOf(key, backKeys)
+    var taken = shellKey(key, backKeys)
+    settle()
+    return taken
+end
+func tapAt(x, y)
+    menuPressDown("tap", x, y)
+    menuLift("tap")
+    settle()
+end
 entries = [["A", "", ""], ["B", "", ""], ["C", "", ""]]
 
 ## ── The state ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -39,14 +55,14 @@ check("to the next line", choice, 2)
 menuKey("up", ["tab"])
 menuKey("up", ["tab"])
 check("up stops at the first", choice, 1)
-menuKey("return", ["tab"])
+keyOf("return", ["tab"])
 check("return starts the line", started.join(","), "1")
 check("and the machine runs", playing(), true)
 check("a key for the machine is not taken", menuKey("a", ["tab"]), false)
 check("the key for the menu is", menuKey("tab", ["tab"]), true)
 check("and goes back", choosing(), true)
 menuKey("down", ["tab"])
-menuKey("space", ["tab"])
+keyOf("space", ["tab"])
 check("space starts it too", started.join(","), "1,2")
 backToMenu()
 check("a menu key does nothing in the menu but move", menuKey("tab", ["tab"]), true)
@@ -64,22 +80,60 @@ menuKey("return", ["m"])
 check("so does return", problem, nil)
 
 ## ── Taps ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-changedAt = -1
+backToMenu()
+elapsedTime += 1
 choice = 1
 started = []
 var x, y, w, h = choiceRect(2, choiceGroups(entries))
-check("a tap on a button of the menu is for the menu", menuTap(x + 5, y + 5), true)
-check("and starts that line", started.join(","), "2")
-check("and moves the choice", choice, 2)
-check("a tap in the machine is not for the menu", menuTap(x + 5, y + 5), false)
+check("nothing is pressed at first", pressedLine(), nil)
+menuPressDown("a", x + 5, y + 5)
+check("a button that is touched is seen down", pressedLine(), 2)
+elapsedTime += 5
+pressTick()
+check("as long as it is held, and it starts nothing", [pressedLine(), #started].join(","), "2,0")
+menuLift("a")
+check("let go, it is seen up", pressedLine(), nil)
+check("and is about to act: another press or a key does nothing", [menuPressDown("b", x + 5, y + 80), shellKey("down", ["tab"]), downButton.line, choice].join(","), "true,true,2,1")
+elapsedTime += LIFT_SECONDS / 2
+pressTick()
+check("not at once", #started, 0)
+settle()
+check("then it starts its line, which is the choice", [started.join(","), choice].join(" "), "2 2")
+check("and only once", (func()
+    settle()
+    return #started
+end)(), 1)
+backToMenu()
+elapsedTime += 1
+menuPressDown("a", x + 5, y + 5)
+menuLift("a")
+check("a tap however short is seen down", pressedLine(), 2)
+settle()
+check("before it starts its line", started.join(","), "2,2")
+backToMenu()
+elapsedTime += 1
+menuPressDown("a", x + 5, y + 5)
+menuDragTo("a", y + 5 + DRAG_MIN + 1)
+check("a press that becomes a scroll lets the button up", pressedLine(), nil)
+menuLift("a")
+settle()
+check("and starts nothing", #started, 2)
+menuPressDown("a", x + 5, y + 5)
+backToMenu()
+check("a screen that changes lets it up too", pressedLine(), nil)
+menuLift("a")
+settle()
+check("without acting", #started, 2)
+tapAt(1, 1)
+check("a tap beside the buttons starts nothing", #started, 2)
+inMenu = false
+check("a tap in the machine is not for the shell", problemTap(), false)
 changedAt = elapsedTime
-check("a tap in the frame of a change is ignored (taken)", menuTap(x + 5, y + 5), true)
-check("and does nothing", #started, 1)
-changedAt = -1
+check("but in the frame of a change it is ignored (taken)", problemTap(), true)
+elapsedTime += 1
 problem = "oops"
-check("a tap on an error is taken", menuTap(1, 1), true)
+check("a tap on an error is taken", problemTap(), true)
 check("and goes back to the menu", choosing(), true)
-check("a tap beside the buttons starts nothing", menuTap(1, 1) and #started, 1)
 
 ## ── The gestures of the menu ─────────────────────────────────────────────────────────────────────────────────────────────────
 backToMenu()
@@ -189,6 +243,9 @@ changedAt = -5
 x, y, w, h = choiceRect(2, nil)
 touch.pressed("t", x + 5, y + 5)
 mouse.pressed(x + 5, y + 5)
+touch.released("t", x + 5, y + 5)
+mouse.released(x + 5, y + 5)
+settle()
 check("a question takes the press, and neither the finger nor the click that comes with it is the program's", "{answered},{#pressed}", "2,2")
 changedAt = -5
 
@@ -324,13 +381,14 @@ inMenu = true
 changedAt = -1
 started = []
 x, y, w, h = choiceRect(1, choiceGroups(entries))
-menuTap(x + 5, y + 5)
-menuTap(x + 5, y + 5)
-check("a tap changes it, once in an image, and its line says so", entries[1][1], "Level: 2")
+elapsedTime += 1
+tapAt(x + 5, y + 5)
+settle()
+check("a tap changes it, once, and its line says so", entries[1][1], "Level: 2")
 menuKey("right", ["m"])
 menuKey("left", ["m"])
 menuKey("left", ["m"])
-menuKey("return", ["m"])
+keyOf("return", ["m"])
 check("left and right go either way, return goes to the next", entries[1][1], "Level: 2")
 check("and it starts nothing", [#started, choosing()].join(","), "0,true")
 entries = programs
@@ -356,19 +414,19 @@ startEntry(1)
 check("a game with a snapshot and a save of its own asks which to go on from", question.title, "GO ON FROM?")
 check("and waits, with neither menu nor machine", [playing(), choosing(), restores].join(","), "false,false,0")
 check("the snapshot stands out when it is the later", question.chosen, 1)
-check("return takes it", shellKey("return", ["tab"]) and restores, 1)
+check("return takes it", keyOf("return", ["tab"]) and restores, 1)
 check("and the machine runs", playing(), true)
 newer = true
 inMenu = true
 startEntry(1)
 check("the game's save stands out when it is the later", question.chosen, 2)
-shellKey("return", ["tab"])
+keyOf("return", ["tab"])
 check("and the snapshot is left alone", [playing(), restores].join(","), "true,1")
 check("which the notice says", notice, "from the game's save - F9 for the snapshot")
 inMenu = true
 startEntry(1)
 shellKey("up", ["tab"])
-shellKey("return", ["tab"])
+keyOf("return", ["tab"])
 check("the other line can be chosen", restores, 2)
 inMenu = true
 startEntry(1)
@@ -389,13 +447,13 @@ check("F10 is taken", shellKey("f10", ["tab"]), true)
 check("it asks before anything is lost", [question.title, playing(), #started].join(","), "START OVER?,false,0")
 check("and no is the line that stands out", question.chosen, 1)
 check("a key of the machine does not reach it, nor does the one of the menu", shellKey("a", ["tab"]) and shellKey("tab", ["tab"]) and question <> nil, true)
-shellKey("return", ["tab"])
+keyOf("return", ["tab"])
 check("no goes on as if nothing had been asked", [playing(), #started].join(","), "true,0")
 machineKey("f10")
 shellKey("down", ["tab"])
 down = {left: true}
 keyboard = fakeKeyboard(func() return down end)
-shellKey("return", ["tab"])
+keyOf("return", ["tab"])
 check("yes powers the same entry on", started.join(","), "3")
 check("and does not go back to the snapshot", [restores, notice].join(","), "0,started over")
 check("a key that is down as the question goes is not the machine's yet", hostKeyHeld("left"), false)
@@ -412,10 +470,12 @@ entries = [["A", "", ""], ["B", "", ""], ["C", "", ""]]
 started = []
 check("RESET is a button of the shell", shellButton("RESET") and question <> nil, true)
 var ax, ay, aw, ah = choiceRect(2, nil)
-check("the tap that asked does not answer", menuTap(ax + 5, ay + 5) and question <> nil, true)
-changedAt = -1
-check("a tap beside the lines answers nothing", menuTap(1, 1) and question <> nil, true)
-check("one on yes starts over", menuTap(ax + 5, ay + 5) and started.join(","), "3")
+tapAt(ax + 5, ay + 5)
+check("the tap that asked does not answer", question <> nil, true)
+tapAt(1, 1)
+check("a tap beside the lines answers nothing", question <> nil, true)
+tapAt(ax + 5, ay + 5)
+check("one on yes starts over", started.join(","), "3")
 check("and the question is gone", playing(), true)
 quickForget()
 inMenu = true

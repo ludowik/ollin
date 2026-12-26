@@ -78,6 +78,7 @@ end
 func backToMenu()
     problem = nil
     inMenu = true
+    downButton = nil
     changedAt = elapsedTime
 end
 
@@ -102,12 +103,14 @@ end
 ## escape does (nil: it only goes on)}.
 func ask(q)
     question = q
+    downButton = nil
     changedAt = elapsedTime
 end
 
 ## The question goes away and `act` follows. The keys that are down, the one that answered among them, are not the machine's yet.
 func endQuestion(act)
     question = nil
+    downButton = nil
     changedAt = elapsedTime
     act?()
     holdOff()
@@ -124,7 +127,8 @@ func questionKey(key)
     if moved <> nil then
         question.chosen = moved
     elseif key == "return" then
-        answerQuestion(question.chosen)
+        pressLine(question.chosen)
+        pressLift()
     elseif key == "escape" then
         endQuestion(question.onLeave)
     end
@@ -252,8 +256,11 @@ func machineKey(key)
     return false
 end
 
-## A key that every emulator takes: the ones of the question, of the menu and of an error (`menuKey`), then the ones of `machineKey`. Whether `key` was one of them.
+## A key that every emulator takes (none while a button that was pressed is about to act): the ones of the question, of the menu and of an error (`menuKey`), then the ones of `machineKey`. Whether `key` was one of them.
 func shellKey(key, backKeys)
+    if pressDone() then
+        return true
+    end
     if question <> nil then
         questionKey(key)
         return true
@@ -263,30 +270,57 @@ end
 
 ## ── Inputs ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-## A tap or a click on the menu, on the question or on an error. Returns whether it was for them (or to be ignored): false means the machine is running and the tap is the
+## A button of the menu or of a question is seen going down and coming up again before it acts: pressed for at least PRESS_SECONDS, however short the tap, then as it
+## was for LIFT_SECONDS.
+const PRESS_SECONDS = 0.1
+const LIFT_SECONDS = 0.08
+global downButton = nil            ## the button that is down or about to act: {line, at (when it went down), lifted (when it is seen up, nil while it is held)}
+
+func pressLine(i)
+    downButton = {line: i, at: elapsedTime, lifted: nil}
+end
+
+func pressLift()
+    downButton.lifted = math.max(elapsedTime, downButton.at + PRESS_SECONDS)
+end
+
+## Whether a button has been let go and has not acted yet.
+func pressDone()
+    return downButton <> nil and downButton.lifted <> nil
+end
+
+## The line that is seen down, nil for none.
+func pressedLine()
+    if downButton == nil or (downButton.lifted <> nil and elapsedTime >= downButton.lifted) then
+        return nil
+    end
+    return downButton.line
+end
+
+## Once a frame: the button that was let go acts, once it has been seen up.
+func pressTick()
+    if not pressDone() or elapsedTime < downButton.lifted + LIFT_SECONDS then
+        return
+    end
+    var i = downButton.line
+    downButton = nil
+    if question <> nil then
+        answerQuestion(i)
+    elseif choosing() then
+        choice = i
+        startEntry(i)
+    end
+end
+
+## A tap or a click on an error, which leaves it for the menu. Returns whether it was for it (or to be ignored): false means the machine is running and the tap is the
 ## program's. A touch on a single finger comes as a touch and as a click both, in the same frame: the second would act on the screen the first has just
 ## brought up, so it is ignored.
-func menuTap(x, y)
+func problemTap()
     if elapsedTime == changedAt then
-        return true
-    end
-    if question <> nil then
-        var i = choiceAt(x, y, #question.labels, nil)
-        if i <> nil then
-            answerQuestion(i)
-        end
         return true
     end
     if problem <> nil then
         backToMenu()
-        return true
-    end
-    if inMenu then
-        var i = choiceAt(x, y, #entries, choiceGroups(entries))
-        if i <> nil then
-            choice = i
-            startEntry(i)
-        end
         return true
     end
     return false
@@ -311,7 +345,8 @@ func menuKey(key, backKeys)
         if moved <> nil then
             choice = moved
         elseif key == "return" or key == "space" then
-            startEntry(choice)
+            pressLine(choice)
+            pressLift()
         elseif isSetting(entries[choice]) and (key == "left" or key == "right") then
             changeSetting(entries[choice], key == "right" and 1 or -1)
         end
@@ -324,19 +359,31 @@ func menuKey(key, backKeys)
     return false
 end
 
-## A press on the menu may be the start of a scroll, which a release without movement turns into a tap; a wheel scrolls it too. A program that has a menu of this kind
-## has them called by `followScreenPointers`.
+## A press on the menu or on a question puts a button down, which acts when it is let go; one that moves is a scroll instead, and the button comes up without acting. A wheel
+## scrolls too. A program has them called by `followScreenPointers`.
 const DRAG_MIN = 8              ## a press that moves by less than this many pixels is a tap
 const WHEEL_STEP = 60
-global menuDrag = nil           ## a finger or the mouse down on the menu: {id, x, y (where it went down), scroll (how far the list had gone), moved}
+global menuDrag = nil           ## a finger or the mouse down on the menu: {id, y (where it went down), scroll (how far the list had gone), moved}
 
-## Whether the menu has the press (it is up and nothing is wrong): then it is a scroll that may turn into a tap.
+## The button at a point of the menu or of the question, nil for none.
+func lineAt(x, y)
+    if question <> nil then
+        return choiceAt(x, y, #question.labels, nil)
+    end
+    return choiceAt(x, y, #entries, choiceGroups(entries))
+end
+
+## Whether the menu or the question has the press.
 func menuPressDown(id, x, y)
-    if not choosing() then
+    if not choosing() and question == nil then
         return false
     end
-    if elapsedTime <> changedAt then
-        menuDrag = {id: id, x: x, y: y, scroll: choiceScroll, moved: false}
+    if elapsedTime <> changedAt and not pressDone() then
+        menuDrag = {id: id, y: y, scroll: choiceScroll, moved: false}
+        var i = lineAt(x, y)
+        if i <> nil then
+            pressLine(i)
+        end
     end
     return true
 end
@@ -346,8 +393,9 @@ func menuDragTo(id, y)
         var dy = y - menuDrag.y
         if math.abs(dy) > DRAG_MIN then
             menuDrag.moved = true
+            downButton = nil
         end
-        if menuDrag.moved then
+        if menuDrag.moved and choosing() then
             choiceScroll = menuDrag.scroll
             menuScroll(-dy)
         end
@@ -356,10 +404,9 @@ end
 
 func menuLift(id)
     if menuDrag <> nil and menuDrag.id == id then
-        var drag = menuDrag
         menuDrag = nil
-        if not drag.moved then
-            menuTap(drag.x, drag.y)
+        if downButton <> nil then
+            pressLift()
         end
     end
 end
@@ -382,7 +429,7 @@ func typeAhead(text)
     return false
 end
 
-## The line the menu stands on at first: the title `title`, if there is one.
+## The menu stands on the line `title`, if there is one.
 func chooseTitle(title)
     for i = 1, #entries do
         if entries[i][1] == title then
@@ -425,13 +472,13 @@ end
 ## `touchSeen`. The callbacks are installed by a function and not declared here, since `mouse` is nil where there is no screen and a test must be able to import this file. A
 ## finger on a single point also comes as the mouse, in the same frame: the program's gestures must not mind getting both.
 func followScreenPointers(press, release, move)
-    var pressed = func(id, x, y)
-        if not menuPressDown(id, x, y) and not menuTap(x, y) then
+    var down = func(id, x, y)
+        if not menuPressDown(id, x, y) and not problemTap() then
             press(id, x, y)
         end
     end
     mouse.pressed = func(x, y)
-        pressed("mouse", x, y)
+        down("mouse", x, y)
     end
     mouse.moved = func(x, y)
         if move <> nil then
@@ -448,7 +495,7 @@ func followScreenPointers(press, release, move)
     end
     touch.pressed = func(id, x, y)
         touchSeen = true
-        pressed(id, x, y)
+        down(id, x, y)
     end
     touch.moved = func(id, x, y)
         if move <> nil then
@@ -496,6 +543,7 @@ end
 
 ## One image of the host, the machine being given at most `most` cycles. `readInputs`, if there is one, is called before the machine runs.
 func updateMachine(most, readInputs = nil)
+    pressTick()
     if playing() then
         readInputs?()
         runMachine(frameBudget(most))
@@ -515,6 +563,7 @@ end
 
 func setupCanvas(name)
     gfx.canvas(480, 640, name)
+    gfx.antialias(false)        ## the pixels of the machines and the letters stay sharp
     gfx.fitArea()
 end
 
@@ -544,25 +593,27 @@ func drawBackdrop()
     var scale = math.min(W / menuBackdrop.width, H / menuBackdrop.height)
     var w = menuBackdrop.width * scale
     var h = menuBackdrop.height * scale
-    gfx.blendMode("add")        ## the photo's black adds nothing, so it shows no edge on a background that is not black (the ZX81's)
     image.draw(menuBackdrop, (W - w) / 2, (H - h) / 2, w, h, Color(BACKDROP_LEVEL))
-    gfx.blendMode("alpha")
 end
 
 ## The menu: the title over the buttons, and a hint at the foot only when `hint` is not nil (what is not obvious about the chosen line).
 func drawMenu(title, hint = nil)
     drawBackdrop()
-    drawChoices(title, choiceLabels(entries), choice, hint, choiceGroups(entries))
+    drawChoices(title, choiceLabels(entries), choice, hint, choiceGroups(entries), pressedLine())
 end
 
 ## What is drawn in place of the machine when there is something to say or to choose: the problem, the menu, or the question. Returns whether it was.
+## It is on black, whatever the background of the machine.
 func drawFront(title, hint = nil)
+    if not playing() then
+        gfx.clear(palette.BLACK)
+    end
     if problem <> nil then
         drawProblem(title)
     elseif inMenu then
         drawMenu(title, hint)
     elseif question <> nil then
-        drawChoices(question.title, question.labels, question.chosen, question.hint, nil)
+        drawChoices(question.title, question.labels, question.chosen, question.hint, nil, pressedLine())
     end
     return not playing()
 end

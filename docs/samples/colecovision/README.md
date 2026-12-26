@@ -37,7 +37,7 @@ The BIOS shows its title for twelve seconds of a real console. `runSession` goes
 
 ## The menu
 
-The list is long, so it scrolls (`../lib/choices.ol`, which keeps a short list squeezed on the screen as before): up and down move, a drag or the wheel scrolls, a letter or a digit goes to the first title that begins with it, return or a tap
+The list is long, so it scrolls (`../lib/choices.ol`): up and down move, a drag or the wheel scrolls, a letter or a digit goes to the first title that begins with it, return or a tap
 starts it. The cursor stands on Zaxxon when the program starts. The cartridges are named in `library.ol` and **not written out in the code**: a program that names its data files is sent them all at its start, which two hundred ROMs make
 three and a half megabytes. `file.read` of a name the page has not been given asks the page for it when it is read (`../../views/tutorial.html`, "The file module"), so only the cartridge that is started is downloaded.
 

@@ -28,7 +28,6 @@ end
 func setup()
     setupCanvas("Ollin ZX81")
     loadBackdrop("menu.jpg")
-    gfx.antialias(false)
     requireRom(ROM_FILE, loadRom)
     onActivate = startProgram
     tapeWritten = programSaved

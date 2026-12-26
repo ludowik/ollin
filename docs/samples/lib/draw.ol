@@ -65,6 +65,19 @@ func wrapText(str, size, width, sep = " ")
     return lines
 end
 
+## The text if it is no wider than `width` at the font size `size`, and otherwise as much of its beginning as fits with three dots.
+func cutText(str, size, width)
+    gfx.fontSize(size)
+    if gfx.measureText(str) <= width then
+        return str
+    end
+    var n = str.len() - 1
+    while n > 0 and gfx.measureText(str.substr(1, n) + "...") > width do
+        n -= 1
+    end
+    return str.substr(1, n).trim() + "..."
+end
+
 ## Paragraphs cut into lines by wrapText, with a blank line after each.
 func wrapParagraphs(paragraphs, size, width)
     var lines = []

@@ -55,7 +55,6 @@ end
 func setup()
     setupCanvas("Ollin Game Boy")
     loadBackdrop("menu.jpg")
-    gfx.antialias(false)
     onActivate = startProgram
     onRestored = restored
     gameSaved = hasGameSave
@@ -64,8 +63,6 @@ func setup()
     loadLabel = LOAD_BUTTON
     bootRom = file.read("roms/boot.rom")
     entries = menuEntries()
-    choice = 1
-    chooseTitle("Tetris")
     vidImage = image.create(PIC_W, PIC_H)
     renderLcd()
     startSound(APU_RATE, func(stream)
@@ -78,7 +75,7 @@ func setup()
 end
 
 ## The player goes straight to the game, with the keys that are down not yet its own, nor the tap: the engine gives a finger twice in an image, as the mouse and as
-## a touch (`menuTap`).
+## a touch (`problemTap`).
 func cutBoot()
     skipBoot()
     changedAt = elapsedTime
@@ -92,6 +89,7 @@ func buttonsTick()
 end
 
 func update()
+    pressTick()
     if not playing() or paused then
         flushRam()
         speedReset()

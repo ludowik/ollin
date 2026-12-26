@@ -31,13 +31,11 @@ end
 func setup()
     setupCanvas("Ollin ColecoVision")
     loadBackdrop("menu.jpg")
-    gfx.antialias(false)
     requireRom(ROM_FILE, loadBios)
     onActivate = startProgram
     onRestored = padReset
     padSetup(PIC_W, PIC_H, STRIP, nil, KEYPAD, "L", "R")
     entries = menuEntries()
-    chooseTitle("Zaxxon")
     machineReset()
     vidImage = image.create(PIC_W, PIC_H)
     vblankHook = renderTiles

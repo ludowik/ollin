@@ -44,41 +44,28 @@ check("the labels of the entries", choiceLabels(entries).join(","), "A,B,C")
 check("an entry that needs no file has no bytes", entryFile(["BASIC", ""]), nil)
 check("an entry is offered when it needs no file or its file is there", choiceLabels(availableEntries(entries)).join(","), "A,B")
 
-## A long list in groups does not run off the area: it is squeezed so that its last button ends above the hint, and the buttons never overlap.
-var longGroups = ["", "P", "P", "P", "G", "G", "O"]
-W = 480
-H = 800
-var lx, ly, lw, lh = choiceRect(7, longGroups)
-check("the last button of a long list ends above the hint", ly + lh <= H - 50 + 0.001, true)
-var fx, fy, fw, fh = choiceRect(1, longGroups)
-var sx, sy, sw, sh = choiceRect(2, longGroups)
-check("and the buttons do not overlap", sy >= fy + fh, true)
+## A list that is too long for the area scrolls, however short: every button has the same height everywhere.
 H = 1400
+var longGroups = ["", "P", "P", "P", "G", "G", "O"]
 var tx, ty, tw, th = choiceRect(1, longGroups)
-check("in a tall area the list is not squeezed", th, 54)
-var ux, uy = choiceRect(9, nil)
-check("an ungrouped list keeps its places, whatever its length", uy, H * LIST_AT + 8 * 68)
-var vx, vy = choiceRect(1, ["", "G"])
-check("the first button always begins at the same height, whatever the list", vy == ty and vy == H * LIST_AT, true)
-H = 800
-var wx, wy = choiceRect(1, longGroups)
-check("as a part of the height of the area", wy, 800 * LIST_AT)
-
-## A phone held sideways: nine lines in three groups in 390 pixels. Every button stays on the screen, and the first starts under the title.
+check("in a tall area the list does not scroll", choiceMaxScroll(longGroups), 0)
 W = 844
 H = 390
 CX = 422
-var phoneGroups = ["", "Demos", "Demos", "Demos", "Games", "Games", "Games", "Games", "Options"]
-var pfx, pfy, pfw, pfh = choiceRect(1, phoneGroups)
-check("the first button starts under the title", pfy >= H * TITLE_AT + 16 + 8, true)
-var plx, ply, plw, plh = choiceRect(9, phoneGroups)
-check("the last button of nine ends on the screen", ply + plh <= H, true)
-check("and above the hint", ply + plh <= H - 50 + 0.001, true)
-var pmx, pmy, pmw, pmh = choiceRect(5, phoneGroups)
-check("every button can be touched where it is drawn", choiceAt(pmx + pmw / 2, pmy + pmh / 2, 9, phoneGroups), 5)
-check("a squeezed button is still as high as a line of text", pmh >= 14, true)
+check("on a phone held sideways it does", choiceScrolls(longGroups), true)
+var px, py, pw, ph = choiceRect(1, longGroups)
+check("with the same buttons", [ph, pw].join(","), [th, tw].join(","))
+check("a list with no groups keeps its places, whatever its length", choiceMaxScroll(nil), 0)
+check("the first button begins at the same part of the height, whatever the list", [ty, py].join(","), [1400 * LIST_AT, 390 * LIST_AT].join(","))
+check("and starts under the title", py >= H * TITLE_AT + 16 + 8, true)
+for i = 1, 7 do
+    choiceReveal(i, longGroups)
+    var bx, by, bw, bh = choiceRect(i, longGroups)
+    check("button {i} can be brought into view and touched", choiceAt(bx + 5, by + 5, 7, longGroups), i)
+end
+choiceScroll = 0
 
-## A list of more than SCROLL_FROM lines is not squeezed: it keeps its size and scrolls, and only the buttons that fit in view are shown.
+## Only the buttons that fit in view are shown.
 W = 480
 H = 800
 CX = 240
@@ -86,7 +73,6 @@ var many = []
 for i = 1, 100 do
     many.push(i <= 50 and "First" or "Second")
 end
-check("a long list is not squeezed", scaleOf(many), 1)
 choiceScroll = 0
 var mx, my, mw, mh = choiceRect(1, many)
 check("it begins at the top of the list, under the title of its first group", my, H * LIST_AT + GROUP_ROOM)
@@ -113,7 +99,6 @@ choiceReveal(60, many)
 check("revealing what is in view moves nothing", choiceScroll, before)
 choiceReveal(1, many)
 check("going back up brings the first back", choiceVisible(1, many), true)
-check("a list with no groups is not scrolled", choiceMaxScroll(nil), 0)
 choiceScroll = 0
 
 print("choices: ALL GREEN")

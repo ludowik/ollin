@@ -28,7 +28,6 @@ end
 func setup()
     setupCanvas("Ollin CPC")
     loadBackdrop("menu.jpg")
-    gfx.antialias(false)
     requireRom(ROM_FILE, loadRoms)
     onActivate = startProgram
     onRestored = padReset

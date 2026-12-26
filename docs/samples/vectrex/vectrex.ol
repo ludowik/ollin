@@ -107,6 +107,7 @@ func drawBeam()
 end
 
 func draw()
+    gfx.antialias(playing())            ## for the lines of the beam; the letters of the menu are sharp without
     gfx.clear(palette.BLACK)
     if drawFront("OLLIN VECTREX") then
         return

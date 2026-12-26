@@ -24,7 +24,6 @@ end
 func setup()
     setupCanvas("Ollin Spectrum")
     loadBackdrop("menu.jpg")
-    gfx.antialias(false)
     requireRom(ROM_FILE, loadRom)
     onActivate = startProgram
     entries = menuEntries()

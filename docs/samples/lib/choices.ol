@@ -4,6 +4,7 @@
 
 import "gamekit.ol"
 import "area.ol"
+import "draw.ol"
 
 ## A list may be split in groups, each with a title over its first button: `groups` has the group of every entry ("" for none), and the lines
 ## after a title are lower by the room of that title. Without `groups` (nil) there is no title; the programs pass `choiceGroups(entries)`, which is never nil.
@@ -19,26 +20,18 @@ end
 const TITLE_AT = 0.08
 const LIST_AT = 0.2
 
-## How the buttons of a grouped list are laid out: where the first begins (always at LIST_AT) and how much each pitch, height and title room is scaled. A short
-## list that is too long for the area is squeezed so that it ends above the hint instead of running off the area, as much as that needs (down to 0.3, below which a
-## button is too small to be a button), so that every line can be touched even on a phone held sideways. A list of more than SCROLL_FROM lines is not squeezed: it
-## keeps its size and scrolls (`choiceScroll`), and only the buttons that fit entirely between the top of the list and the foot are shown. A list with no groups is neither
-## squeezed nor scrolled (its length is not known here).
-const SQUEEZE_LEAST = 0.3
-const SCROLL_FROM = 12
+## Every button has the same height, in every list. A grouped list that is too long for the area scrolls (`choiceScroll`): it runs off the bottom edge, which cuts a
+## button in two and so tells that there is more, and a button that would reach into the title is not shown. A list with no groups does not scroll (its length is not known here).
+const BUTTON_H = 54
+const BUTTON_PITCH = 68
 
 global choiceScroll = 0         ## how far a list that scrolls has gone up, in pixels
 global choiceRevealed = 0       ## the line that was last brought into view, so that a scroll by hand is not undone by the next frame
 
-## Whether the list scrolls.
-func choiceScrolls(groups)
-    return groups <> nil and #groups > SCROLL_FROM
-end
-
 ## The room taken by the titles of the groups up to each line, worked out once for a list (the one the caller hands over again and again, a frame after a frame, is
 ## the same array until it builds another): a line asks for its place on every frame, and counting the titles before it each time made a list of n lines cost n².
 global choiceRoomFor = nil
-global choiceRooms = []         ## the room of the titles up to line i, at its full size
+global choiceRooms = []         ## the room of the titles up to line i
 
 func choiceMeasure(groups)
     if choiceRoomFor == groups and #choiceRooms == #groups then
@@ -55,12 +48,13 @@ func choiceMeasure(groups)
     end
 end
 
-## The room the whole list takes at its full size.
+## The room the whole list takes.
 func choiceNeed(groups)
     choiceMeasure(groups)
-    return #groups * 68 + (#groups > 0 and choiceRooms[#groups] or 0)
+    return #groups * BUTTON_PITCH + (#groups > 0 and choiceRooms[#groups] or 0)
 end
 
+## Where the last button ends at the lowest, above the hint.
 func choiceFloor()
     return H - 50
 end
@@ -70,24 +64,16 @@ func choiceTop()
     return H * LIST_AT
 end
 
-## How much the buttons are squeezed to fit between the top and the foot: 1 for a list that fits and for one that scrolls instead.
-func scaleOf(groups)
-    if groups == nil or choiceScrolls(groups) then
-        return 1
-    end
-    var need = choiceNeed(groups)
-    if choiceTop() + need > choiceFloor() then
-        return math.max(SQUEEZE_LEAST, (choiceFloor() - choiceTop()) / need)
-    end
-    return 1
-end
-
 ## How far a list that scrolls can go up: what does not fit.
 func choiceMaxScroll(groups)
-    if not choiceScrolls(groups) then
+    if groups == nil then
         return 0
     end
     return math.max(0, choiceNeed(groups) - (choiceFloor() - choiceTop()))
+end
+
+func choiceScrolls(groups)
+    return choiceMaxScroll(groups) > 0
 end
 
 func choiceRect(i, groups)
@@ -97,21 +83,20 @@ func choiceRect(i, groups)
         choiceMeasure(groups)
         room = choiceRooms[i]
     end
-    var scale = scaleOf(groups)
-    var y = choiceTop() + ((i - 1) * 68 + room) * scale
+    var y = choiceTop() + (i - 1) * BUTTON_PITCH + room
     if choiceScrolls(groups) then
         y -= choiceScroll
     end
-    return (W - w) / 2, y, w, 54 * scale
+    return (W - w) / 2, y, w, BUTTON_H
 end
 
-## Whether button `i` is in view: always, unless the list scrolls and the button is not entirely between the top of the list and the foot.
+## Whether button `i` is in view: always, unless the list scrolls and the button is under the title or past the bottom edge.
 func choiceVisible(i, groups)
     if not choiceScrolls(groups) then
         return true
     end
     var x, y, w, h = choiceRect(i, groups)
-    return y >= choiceTop() - GROUP_ROOM and y + h <= choiceFloor()
+    return y >= choiceTop() - GROUP_ROOM and y < H
 end
 
 ## Moves a list that scrolls by `dy` pixels (a positive one goes down the list), within what it can.
@@ -199,8 +184,11 @@ func moveChoice(key, choice, count)
     return nil
 end
 
-## `labels` are the texts of the buttons and `chosen` the one that stands out; `hint` is a line at the foot for what is not obvious, or nil for none.
-func drawChoices(title, labels, chosen, hint, groups)
+const PRESS_IN = 3              ## how much smaller, on each side, a button is while it is pressed
+
+## `labels` are the texts of the buttons, `chosen` the one that stands out and `pressed` the one that is held down (nil: none); `hint` is a line at the foot for what is not
+## obvious, or nil for none.
+func drawChoices(title, labels, chosen, hint, groups, pressed = nil)
     label(title, CX, H * TITLE_AT, 32, palette.WHITE, "center")
     if choiceScrolls(groups) then
         choiceScrollBy(0, groups)
@@ -209,21 +197,22 @@ func drawChoices(title, labels, chosen, hint, groups)
         end
     end
     for i = 1, #labels do
-        var x, y, w, h = choiceRect(i, groups)
         if not choiceVisible(i, groups) then
             continue
         end
+        var x, y, w, h = choiceRect(i, groups)
         if startsGroup(i, groups) then
-            label(groups[i], x + 4, y - GROUP_ROOM * scaleOf(groups) / 2, 14, Color(0.5), "left")
+            label(groups[i], x + 4, y - GROUP_ROOM / 2, 14, Color(0.5), "left")
         end
-        var on = i == chosen
+        var down = i == pressed
+        var bright = i == chosen or down
+        var inset = down and PRESS_IN or 0
         gfx.strokeSize(2)
-        gfx.fill(on and Color(0.22) or Color(0.08))
-        gfx.stroke(on and palette.WHITE or Color(0.5))
-        gfx.rect(x, y, w, h, 12)
+        gfx.fill(down and Color(0.42) or (bright and Color(0.22) or Color(0.08)))
+        gfx.stroke(bright and palette.WHITE or Color(0.5))
+        gfx.rect(x + inset, y + inset, w - 2 * inset, h - 2 * inset, 12)
         gfx.noStroke()
-        var size = math.clamp(40 * scaleOf(groups), 12, 22)
-        label(labels[i], x + w / 2, y + h / 2, size, on and palette.WHITE or Color(0.75), "center")
+        label(cutText(labels[i], 22, w - 24), x + w / 2, y + h / 2, 22, bright and palette.WHITE or Color(0.75), "center")
     end
     var most = choiceMaxScroll(groups)
     if most > 0 then
@@ -234,6 +223,6 @@ func drawChoices(title, labels, chosen, hint, groups)
         gfx.rect(W - 8, top + (track - bar) * choiceScroll / most, 4, bar, 2)
     end
     if hint <> nil then
-        label(hint, CX, H - 24, 13, Color(1, 0.5), "center")
+        labelOnGround(hint, CX, H - 24, 13, Color(1, 0.7), "center")            ## a button may be under it
     end
 end
