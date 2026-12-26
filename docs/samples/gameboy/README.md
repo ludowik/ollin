@@ -1,7 +1,7 @@
 # Game Boy
 
 A Game Boy (the original, DMG) written entirely in Ollin: the processor, the picture chip, the sound chip, the timers, the cartridges' circuits and the buttons, running a choice of well-known cartridges
-(115 of them, Tetris first) behind a boot ROM of our own. The files:
+(115 of them) behind a boot ROM of our own. The files:
 
 - `../lib/sm83.ol`: the SM83, the console's processor, checked instruction by instruction against the SingleStepTests cases (`../lib/sm83_cases.bin`, written by `tools/gen_sm83_cases.py`).
 - `../lib/gbcart.ol`: the cartridges' circuits: no circuit, MBC1, MBC2, MBC3 with its clock, and MBC5, with the RAM that a battery keeps and the state for a snapshot.
