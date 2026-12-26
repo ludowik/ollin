@@ -38,7 +38,8 @@ const NO_ICON = {
   'data_demo.ol': 'only small text on a flat background',
 }
 // Examples whose icon is a photograph of the machine, made by tools/fetch_console_art.py: this tool leaves both the picture and the catalogue entry alone.
-const PHOTO_ICON = new Set(['vectrex/vectrex.ol', 'oric/oric.ol', 'zx81/zx81.ol', 'spectrum/spectrum.ol', 'colecovision/colecovision.ol', 'gameboy/gameboy.ol'])
+const PHOTO_ICON = new Set(['vectrex/vectrex.ol', 'oric/oric.ol', 'zx81/zx81.ol', 'spectrum/spectrum.ol', 'colecovision/colecovision.ol', 'gameboy/gameboy.ol',
+  'cpc/cpc.ol'])
 const FLAT = 3                         // a picture whose brightness varies less than this is blank
 
 // Examples whose icon is not the plain square picture of a fresh run. `viewport` is the area the example
@@ -52,20 +53,6 @@ const FLAT = 3                         // a picture whose brightness varies less
 //   column; this wider-than-tall area gives the column layout instead, and the crop keeps the grid and the
 //   three pieces on offer, without the header. The saved game fills the grid with a few placed pieces.
 const SPECS = {
-  //   Amstrad CPC: our demo, at its circles, rather than the menu.
-  'cpc/cpc.ol': {
-    viewport: { width: 640, height: 640 },
-    async play(page) {
-      for (const key of ['ArrowDown', 'Enter']) {
-        await page.keyboard.down(key)
-        await page.waitForTimeout(150)
-        await page.keyboard.up(key)
-        await page.waitForTimeout(150)
-      }
-      await page.waitForTimeout(16000)
-    },
-    crop: { x: 95, y: 140, side: 450 },
-  },
   //   Invaders: the title screen would hide the game, so the picture is taken a few seconds into a game —
   //   space starts it, then a few shots from a cannon that creeps sideways thin the fleet and score a little.
   'invaders/invaders.ol': {
