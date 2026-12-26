@@ -26,31 +26,30 @@
        shared, in app-bar.css. */
     @media (max-width: 600px) { .bar-label { display:none; } }
 
-    /* The bar lies OVER the program, which has the whole screen, and folds into the small button #unfold once the program runs (run.js sets
+    /* The bar lies OVER the program and folds into the small button #unfold once the program runs (run.js sets
        the two classes: `folds` for a graphics program, `open` while the bar is out). Only the title bar of a macOS window is left above.
        Not quite opaque: Chromium leaves out what an opaque layer hides of a WebGL canvas, and takes it off the wrong end, so a strip was
        missing at the bottom of the program. */
     #bar.folds { position:absolute; top:0; left:0; right:0; z-index:5; background:rgba(26, 29, 46, 0.95);
                  padding-left:max(14px, env(safe-area-inset-left)); padding-right:max(14px, env(safe-area-inset-right)); }
     #bar.folds:not(.open) { display:none; }
-    #bar.folds ~ #stage-wrap { padding-top:var(--inset-top); }
+    /* #unfold is always at the top right and never over the program. A phone held sideways has a margin there, which the notch takes on both
+       sides and where a program puts nothing to touch: the button is in it, above the height of the notch itself. Everywhere else the program
+       starts under a thin strip that holds the button. --beside is the test "is the margin 44 px or more": hugely positive when it is,
+       hugely negative otherwise, which sends each clamp to one end or the other. */
+    #stage-wrap, #unfold { --margin: env(safe-area-inset-right, 0px); --beside: calc((var(--margin) - 43px) * 999); }
+    #bar.folds ~ #stage-wrap { padding-top:calc(var(--inset-top) + clamp(0px, -1 * var(--beside), 30px)); }
     #unfold { display:none; }
-    /* In the margin that the notch takes on both sides of a phone held sideways, where a program puts nothing to touch, above the height of
-       the notch itself; without that margin, a low tab in the middle of the top edge, since the keys of a program are in the corners. The
-       huge factor is the test "is the margin 44 px or more": it sends a clamp to one end or the other. */
     #bar.folds:not(.open) + #unfold {
-      --margin: env(safe-area-inset-right, 0px);
-      --beside: calc((var(--margin) - 43px) * 999);
-      display:flex; align-items:center; justify-content:center; position:absolute; z-index:5; width:44px; padding:0;
-      height:clamp(20px, var(--beside), 30px);
-      right:clamp((var(--margin) - 44px) / 2, -1 * var(--beside), 50% - 22px);
-      top:clamp(var(--inset-top), var(--beside), 18%);
+      display:flex; align-items:center; justify-content:center; position:absolute; z-index:5; width:44px; height:26px; padding:0;
+      right:clamp((var(--margin) - 44px) / 2, -1 * var(--beside), 8px);
+      top:clamp(var(--inset-top) + 2px, var(--beside), 18%);
       background:rgba(26, 29, 46, 0.85); color:var(--bar-ink); border:1px solid var(--bar-btn-border); border-radius:6px;
       touch-action:manipulation; }
-    /* A finger may miss the low tab by a little. */
-    #unfold::after { content:""; position:absolute; inset:0 -8px -10px; }
+    /* A finger may miss it by a little, but not reach into the program. */
+    #unfold::after { content:""; position:absolute; inset:-2px -8px -2px -16px; }
 
-    /* The program fills the whole screen, notch and home bar included (as in the kiosk); the program is told how far the
+    /* The program fills the rest of the screen, notch and home bar included (as in the kiosk); the program is told how far the
        parts the device may cut off reach into its area (window.safeTop/Right/Bottom/Left), and keeps what must be touched out of them. */
     #stage-wrap { flex:1; display:flex; min-height:0; }
 
