@@ -19,12 +19,16 @@ for shape in [[420, 800], [390, 844], [800, 390], [844, 390], [1024, 768], [1366
     check("{name}: the buttons do not overlap each other", apart(l.fire, l.arm), true)
     check("{name}: or the joystick", apart(l.stick, l.fire) and apart(l.stick, l.arm), true)
     var strip = l.strip[1].rect
-    check("{name}: the row of buttons is in the area, at the foot", inside(strip) and strip.y > H / 2, true)
+    if l.columns then
+        check("{name}: the buttons beside the picture are clear of everything", columnsClear(l.strip.map(func(b) return b.rect end), l.pic, [l.stick, l.fire, l.arm]), true)
+    else
+        check("{name}: the row of buttons is in the area, at the foot", inside(strip) and strip.y > H / 2, true)
+        check("{name}: the picture does not run into it", l.pic.y + l.pic.h <= strip.y + 0.001, true)
+    end
     for k in l.keys do
         check("{name}: key {k.name} is in the area", inside(k.rect), true)
         check("{name}: and clear of the picture", k.rect.x + k.rect.w <= l.pic.x or k.rect.y >= l.pic.y + l.pic.h, true)
     end
-    check("{name}: the picture does not run into the row of buttons", l.pic.y + l.pic.h <= strip.y + 0.001, true)
 end
 W = 420
 H = 800

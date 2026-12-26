@@ -15,10 +15,43 @@ const STICK_SIDE = 0.38         ## a direction is held from this part of the way
 
 global fingers = {}             ## finger -> what it holds: ["stick", dx, dy] for the joystick, anything the program puts there for its buttons
 
-## Where the shared parts go, for the area as it is. The controls are never over the picture: they are beside it, or under it, the picture being at the top; whichever leaves the picture larger. Either way the row of `stripCount` buttons is at the foot, above the home bar, and a program that has more buttons
-## than one row holds asks for a second row, `upperCount` buttons, right above it.
+const KEY_LEAST = 34            ## a button beside the picture is at least this high, or there are no buttons there
+const KEY_MOST = 46
+
+## The layout with the buttons beside the picture, nil when they do not fit there.
+func columnLayout(picW, picH, stripCount, upperCount)
+    var room = visibleH()
+    var left = safeLeft() + MARGIN
+    var right = W - safeRight() - MARGIN
+    var taken = math.max(left, W - right) + MARGIN
+    var R = math.clamp(room * 0.2, 30, 90)
+    var s = math.min((W - 2 * (taken + R * STICK_LEAST * STICK_WIDTH)) / picW, room / picH)
+    var pw = picW * s
+    var ph = picH * s
+    var side = (W - pw) / 2 - taken
+    R = math.min(R, side / STICK_WIDTH)
+    var cy = room - R * 1.2 - 12
+    var g = {pic: {x: (W - pw) / 2, y: (room - ph) / 2, w: pw, h: ph, s: s}, stick: {x: left + R * (STICK_WIDTH - 1), y: cy, r: R}, r: R * 0.62, side: side, left: left,
+        right: right, cy: cy, foot: room - MARGIN, upper: nil, columns: true}
+    var one, other = buttonPair(g, 1)
+    var top = math.min(cy - R, math.min(one.y, other.y) - g.r)
+    var rows = math.ceil(math.max(stripCount, upperCount or 0) / 2)
+    var h = math.min(KEY_MOST, (top - MARGIN) / rows - MARGIN)
+    if h < KEY_LEAST then
+        return nil
+    end
+    g.cells = pairsOf(right - side, MARGIN, side, h, stripCount, 6)
+    if upperCount <> nil then
+        g.upper = pairsOf(left, MARGIN, side, h, upperCount, 6)
+    end
+    return g
+end
+
+## Where the shared parts go, for the area as it is. The controls are never over the picture: they are beside it, or under it, the picture being at the top; whichever leaves the picture larger. The row of `stripCount` buttons is at the foot, above the home bar, and a program that has more buttons
+## than one row holds asks for a second row, `upperCount` buttons, right above it. On an area that is wide and low those rows would cost the picture its height: when it is larger without them, the buttons
+## stand in rows of two above the controls instead (`columns`), the second row's on the left and the others on the right, and the picture has the whole height.
 ## Gives the picture (x, y, w, h and the scale of a pixel), the joystick (centre and radius), the cells of the foot row (`cells`) and of the upper one (`upper`, nil when none was
-## asked for), the top of the rows (`foot`), the radius `r` of a round button, the margins `left` and `right`, the width `side` that the controls have between a margin and the picture
+## asked for), the top of the rows (`foot`), where the round controls end at the lowest, the radius `r` of a round button, the margins `left` and `right`, the width `side` that the controls have between a margin and the picture
 ## beside them (nil when they are under it), `cy` being the height they are centred on.
 func thumbLayout(picW, picH, stripCount, upperCount = nil)
     var room = visibleH()
@@ -36,6 +69,10 @@ func thumbLayout(picW, picH, stripCount, upperCount = nil)
     var above = math.min(W / picW, (foot - math.min(foot * 0.3, ZONE_LEAST)) / picH)
     var landscape = beside >= above
     var s = math.max(beside, above)
+    var columns = columnLayout(picW, picH, stripCount, upperCount)
+    if columns <> nil and columns.pic.s > s * 1.01 then
+        return columns
+    end
     var pw = picW * s
     var ph = picH * s
     var py = 0
@@ -57,7 +94,7 @@ func thumbLayout(picW, picH, stripCount, upperCount = nil)
         upper = rowOf(safeLeft() + 4, foot + 2, rowW, sh - 4, upperCount, 6)
     end
     return {pic: {x: (W - pw) / 2, y: py, w: pw, h: ph, s: s}, stick: {x: left + R * (STICK_WIDTH - 1), y: cy, r: R}, r: R * 0.62, side: side, left: left,
-        right: right, cy: cy, foot: foot, cells: rowOf(safeLeft() + 4, foot + sh * (rows - 1) + 2, rowW, sh - 4, stripCount, 6), upper: upper}
+        right: right, cy: cy, foot: foot, cells: rowOf(safeLeft() + 4, foot + sh * (rows - 1) + 2, rowW, sh - 4, stripCount, 6), upper: upper, columns: false}
 end
 
 ## The two round buttons of the layout `g`, on the right: the outer one, then the inner one, which is lower (`lean` 1) or higher (-1). Beside a picture that leaves little room they

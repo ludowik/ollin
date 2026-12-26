@@ -36,9 +36,9 @@ check("and at the top", up.pic.y, 0)
 check("the joystick is under it", up.stick.y > up.pic.y + up.pic.h, true)
 check("the row has a cell for each button", #up.cells, 5)
 
-## Tablets, phones, a fold and windows of any shape, for the pictures of the two consoles: nothing covers the picture or the rows, and nothing leaves the area.
-for picture in [[160, 144], [256, 192]] do
-    for shape in [[1366, 922], [1194, 740], [1024, 660], [1024, 1260], [820, 1100], [844, 340], [390, 740], [1000, 802], [884, 784], [900, 752], [700, 652], [600, 900], [500, 500], [480, 640]] do
+## Tablets, phones, a fold and windows of any shape, for the pictures of the three machines: nothing covers the picture or the rows, and nothing leaves the area.
+for picture in [[160, 144], [256, 192], [768, 544]] do
+    for shape in [[1366, 922], [1194, 740], [1024, 660], [1024, 1260], [820, 1100], [844, 340], [932, 376], [667, 328], [390, 740], [1000, 802], [884, 784], [900, 752], [700, 652], [600, 900], [500, 500], [480, 640]] do
         W = shape[1]
         H = shape[2]
         for rows in [nil, 2] do
@@ -52,7 +52,10 @@ for picture in [[160, 144], [256, 192]] do
                 end
                 check("{name}: the controls are apart", apart(outer, inner) and apart(l.stick, inner), true)
                 check("{name}: the inner button leans the way that was asked", (inner.y - outer.y) * lean > 0, true)
-                check("{name}: the picture is in the area, above the rows", l.pic.x >= -0.001 and l.pic.y >= 0 and l.pic.y + l.pic.h <= l.foot + 0.001, true)
+                check("{name}: the picture is in the area, above the rows", l.pic.x >= -0.001 and l.pic.y >= 0 and l.pic.y + l.pic.h <= (l.columns and H or l.foot) + 0.001, true)
+                if l.columns then
+                    check("{name}: the buttons beside the picture are clear of everything", columnsClear(l.cells.concat(l.upper or []), l.pic, [l.stick, outer, inner]), true)
+                end
             end
         end
     end
@@ -62,6 +65,16 @@ H = 390
 var side = thumbLayout(160, 144, 5)
 check("sideways, the picture is in the middle", math.abs(side.pic.x + side.pic.w / 2 - W / 2) < 0.001, true)
 check("and the joystick is on the left, the buttons' margin on the right", side.stick.x < W / 2 and side.right > W / 2, true)
+
+window = {safeLeft: 59, safeRight: 59, safeBottom: 0}
+W = 932
+H = 376
+var phone = thumbLayout(768, 544, 6, 5)
+check("on a phone held sideways the picture has the whole height", [phone.columns, math.abs(phone.pic.h - H) < 0.001].join(","), "true,true")
+check("the buttons are beside it, the second row's on the left and the others on the right, clear of the notch", phone.upper[1].x >= 59 and phone.upper[5].x < phone.pic.x and phone.cells[1].x >= phone.pic.x + phone.pic.w and phone.cells[6].x + phone.cells[6].w <= W - 59, true)
+check("and high enough for a finger", phone.cells[1].h >= KEY_LEAST, true)
+window = {}
+check("with too many buttons for the sides they stay at the foot", thumbLayout(768, 544, 30, 5).columns, false)
 
 W = 420
 H = 800

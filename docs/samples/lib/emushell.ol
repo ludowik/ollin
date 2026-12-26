@@ -624,8 +624,13 @@ func drawProblem(title)
     label("press return or touch the screen for the menu", CX, 280, 14, palette.GRAY, "center")
 end
 
+## The width that the buttons of a touch screen may have on the right of a picture of the width `w` at `x`.
+func besidePicture(x, w)
+    return touchSeen and W - x - w or 0
+end
+
 ## What every machine shows over its picture: the speed when the machine does not keep up, at the top right (left of the `taken` pixels
-## that buttons may have there), and the message of `showNotice`, from `y`.
+## that buttons may have there, `besidePicture`), and the message of `showNotice`, from `y`.
 func drawOverPicture(y, taken = 0)
     drawSpeed(W - 4 - taken)
     if elapsedTime < noticeUntil then

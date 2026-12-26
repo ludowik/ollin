@@ -78,6 +78,27 @@ func apart(a, b)
     return math.hypot(a.x - b.x, a.y - b.y) >= a.r + b.r
 end
 
+## Whether the buttons beside a picture are in the area, clear of the picture, of the discs `controls` and of one another (the test's program imports
+## area.ol, for `overlap`).
+func columnsClear(rects, pic, controls)
+    for i, r in rects do
+        if not inside(r) or overlap(r, pic) then
+            return false
+        end
+        for c in controls do
+            if not discClearOf(c, r) then
+                return false
+            end
+        end
+        for j = 1, i - 1 do
+            if overlap(r, rects[j]) then
+                return false
+            end
+        end
+    end
+    return true
+end
+
 ## Whether a disc is clear of a rectangle.
 func discClearOf(c, r)
     return math.hypot(c.x - math.clamp(c.x, r.x, r.x + r.w), c.y - math.clamp(c.y, r.y, r.y + r.h)) >= c.r - 0.001

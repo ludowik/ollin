@@ -56,6 +56,15 @@ func rowOf(x, y, w, h, n, gap)
     return list
 end
 
+## `n` rectangles of the height `h` in rows of two, from the top left, in the width `w`.
+func pairsOf(x, y, w, h, n, gap)
+    var list = []
+    for i = 1, n do
+        list.push(rowOf(x, y + (i - 1) // 2 * (h + gap), w, h, 2, gap)[1 + (i - 1) % 2])
+    end
+    return list
+end
+
 ## The place in a list of rectangles of the first that holds the point, or nil.
 func rectIndexAt(list, x, y)
     for i, r in list do

@@ -61,7 +61,7 @@ func draw()
     var x, y, w, h = fitPicture(PIC_W, SHOWN_H, visibleH(), padPicture())
     image.draw(vidImage, x, y, w, h)
     drawPad()
-    drawOverPicture(y)
+    drawOverPicture(y, besidePicture(x, w))
     if not touchSeen then
         drawHelp("type on the keyboard; in a game the arrows are the joystick, space and alt fire; F10 starts over; tab is the program menu")
     end

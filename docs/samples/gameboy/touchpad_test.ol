@@ -16,6 +16,10 @@ for shape in [[420, 800], [390, 844], [800, 390], [844, 390], [1024, 768], [900,
     check("{name}: the buttons do not overlap each other", apart(l.a, l.b), true)
     check("{name}: or the pad", apart(l.stick, l.a) and apart(l.stick, l.b), true)
     check("{name}: there is a button for each of the eight names", #l.strip, #STRIP + #UPPER)
+    if l.columns then
+        check("{name}: the buttons beside the picture are clear of everything", columnsClear(l.strip.map(func(b) return b.rect end), l.pic, [l.stick, l.a, l.b]), true)
+        continue
+    end
     var top = H
     var inAll = true
     for b in l.strip do

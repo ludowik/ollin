@@ -114,7 +114,7 @@ func draw()
         labelOnGround("PAUSED", x + w / 2, y + h / 2, 22, Color(1), "center")
     end
     drawPad()
-    drawOverPicture(y)
+    drawOverPicture(y, besidePicture(x, w))
     if not touchSeen then
         drawHelp("arrows move; c is A; x is B; return is start; backspace is select; m is the menu; s keeps a snapshot; l goes back to it; p pauses; r starts over; f held goes fast")
     end

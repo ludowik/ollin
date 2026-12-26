@@ -3,7 +3,7 @@
 ## `touchFire`, `touchArm` and `touchKey`, which the program puts together with the host's keys. The program gives the picture and the names of the buttons to `padSetup`. Imported with a path relative
 ## to the importing file, "../lib/firepad.ol".
 ##
-## The layout is `thumbLayout`'s (thumbpad.ol): the controls are under the picture or beside it, never over it. Either way the buttons of the program are at the foot, above the home bar.
+## The layout is `thumbLayout`'s (thumbpad.ol): the controls are under the picture or beside it, never over it. The buttons of the program are at the foot, above the home bar, or beside the picture on a low area.
 
 import "area.ol"
 import "touchkeys.ol"
@@ -49,7 +49,7 @@ func padLayout()
     if padSpec.upper <> nil then
         strip = strip.concat(namedRects(padSpec.upper, g.upper))
     end
-    return {pic: g.pic, stick: g.stick, fire: fire, arm: arm, keys: keys, strip: strip}
+    return {pic: g.pic, columns: g.columns, stick: g.stick, fire: fire, arm: arm, keys: keys, strip: strip}
 end
 
 ## What is at the point: ["stick"], ["fire"], ["arm"], ["key", "5"], ["button", "MENU"] or nil.

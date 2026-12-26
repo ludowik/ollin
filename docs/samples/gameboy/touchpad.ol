@@ -1,7 +1,7 @@
 ## The controls on a touch screen: a direction pad that follows a thumb, the A and B buttons, Select and Start as two slanted pills in the middle, above a row at the foot for the program (the menu, the snapshots, pause, start over, fast forward).
 ## Several fingers work at once, and a finger that slides from A to B lets go of one and holds the other. What the fingers hold is `touchMask`, in the bits of `machineButtons`.
 ##
-## The layout is `thumbLayout`'s (../lib/thumbpad.ol): the controls are under the picture or beside it, never over it. Either way the row of the program's buttons is at the foot, above the home bar, and the pills are right above it.
+## The layout is `thumbLayout`'s (../lib/thumbpad.ol): the controls are under the picture or beside it, never over it. The row of the program's buttons is at the foot, above the home bar, and the pills are right above it, unless all are beside the picture.
 
 import "machine.ol"
 import "video.ol"
@@ -25,8 +25,12 @@ global touchMask = 0
 global touchFast = false       ## a finger is on the fast forward button
 global paused = false          ## the machine is stopped (by the button or the key): the picture stays, and the button is lit
 
-## Select and Start side by side in the middle of their row, as on the console, and not two keys that share it: `row` is the cell the row gives the first.
-func pillRects(row)
+## Select and Start side by side in the middle of their row, as on the console, and not two keys that share it; beside the picture, right above the pad.
+func pillRects(g)
+    if g.columns then
+        return g.upper.map(func(r) return rectOf(r.x, g.stick.y - g.stick.r - r.h - MARGIN, r.w, r.h) end)
+    end
+    var row = g.upper[1]
     var w = math.min(row.h * 2.4, W * 0.22)
     var gap = row.h * 0.4
     var x = W / 2 - gap / 2 - w
@@ -38,11 +42,11 @@ end
 func padLayout()
     var g = thumbLayout(PIC_W, PIC_H, #UPPER, #STRIP)
     var a, b = buttonPair(g, 1)
-    var strip = namedRects(STRIP, pillRects(g.upper[1]))
+    var strip = namedRects(STRIP, pillRects(g))
     for b in namedRects(UPPER, g.cells) do
         strip.push(b)
     end
-    return {pic: g.pic, side: g.side, stick: g.stick, a: a, b: b, strip: strip}
+    return {pic: g.pic, columns: g.columns, side: g.side, stick: g.stick, a: a, b: b, strip: strip}
 end
 
 ## What is at the point: ["stick"], ["button", mask] for A or B, ["strip", name] or nil.
@@ -196,7 +200,7 @@ func drawGbButton(c, held, text)
     gfx.fill(Color(math.min(1, BUTTON_RGB[1] * lit), math.min(1, BUTTON_RGB[2] * lit), math.min(1, BUTTON_RGB[3] * lit), alpha))
     gfx.circle(c.x, c.y, c.r * 0.84)
     gfx.pop()
-    label(text, c.x + c.r * 0.95, c.y + c.r * 1.1, 22, Color(1, 1, 1, 0.85), "center")
+    label(text, c.x + c.r * 0.95, math.min(c.y + c.r * 1.1, visibleH() - 12), 22, Color(1, 1, 1, 0.85), "center")
 end
 
 ## Select or Start: a slanted pill, its name on it. `r` is the rectangle a finger may go down in.
