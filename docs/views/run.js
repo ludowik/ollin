@@ -34,7 +34,16 @@ export async function init(ctx) {
   pane.appendChild(canvasEl)
   const unwatchArea = watchRenderArea(pane)   // a rotation resizes the pane: the engine follows (gfx.fitArea)
 
+  // The bar of a phone held sideways (run.html): out while the program loads, folded once it runs, brought back by its
+  // button and folded again by a touch on the program. A text keeps it in its place above, where it hides no line.
+  const bar = document.getElementById('bar')
+  const unfoldBtn = document.getElementById('unfold')
+  const foldBar = () => bar.classList.remove('open')
+  unfoldBtn.addEventListener('click', () => bar.classList.add('open'))
+  pane.addEventListener('pointerdown', () => { if (!paused) foldBar() })
+
   function showText(text) {
+    bar.classList.remove('folds')
     outEl.style.display    = 'block'
     canvasEl.style.display = 'none'
     outEl.textContent = (text && String(text).length) ? String(text) : '(no output)'
@@ -60,6 +69,7 @@ export async function init(ctx) {
     if (cancelThumb) cancelThumb()
     cancelThumb = null
     statusEl.textContent = ''
+    bar.classList.add('folds', 'open')
     const entryName = project ? (project.entry || '') : (exampleFile || '')
     await launchProgram(mod, {
       code,
@@ -74,6 +84,7 @@ export async function init(ctx) {
         // preventScroll, otherwise mobile scrolls to bring the canvas into the viewport.
         onRunning: () => {
           statusEl.textContent = ''
+          foldBar()
           try { canvasEl.focus({ preventScroll: true }) } catch (_) {}
           scheduleThumbnail()
         },

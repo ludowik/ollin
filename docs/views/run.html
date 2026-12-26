@@ -26,6 +26,27 @@
        shared, in app-bar.css. */
     @media (max-width: 600px) { .bar-label { display:none; } }
 
+    /* A phone held sideways has no height to spare: the bar lies OVER the program, which has the whole screen, and folds into the small
+       button #unfold once the program runs (run.js sets the two classes: `folds` for a graphics program, `open` while the bar is out). */
+    #unfold { display:none; }
+    @media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+      /* Not quite opaque: Chromium leaves out what an opaque layer hides of a WebGL canvas, and takes it off the wrong end, so a strip was
+         missing at the bottom of the program. */
+      #bar.folds { position:absolute; top:0; left:0; right:0; z-index:5; background:rgba(26, 29, 46, 0.95);
+                   padding-left:max(14px, env(safe-area-inset-left)); padding-right:max(14px, env(safe-area-inset-right)); }
+      #bar.folds:not(.open) { display:none; }
+      /* In the margin that the notch takes on both sides, where a program puts nothing to touch, above the height of the notch itself; on a
+         screen without that margin, in the middle of the top edge, since the keys of a program are in the corners. The huge factor is the
+         test "is the margin 44 px or more": it sends the clamp to one end or the other. */
+      #bar.folds:not(.open) + #unfold {
+        --margin: env(safe-area-inset-right, 0px);
+        display:flex; align-items:center; justify-content:center; position:absolute; z-index:5; width:40px; height:30px; padding:0;
+        right:clamp((var(--margin) - 40px) / 2, (43px - var(--margin)) * 999, 50% - 20px);
+        top:clamp(0px, (var(--margin) - 43px) * 999, 18%);
+        background:rgba(26, 29, 46, 0.85); color:var(--bar-ink); border:1px solid var(--bar-btn-border); border-radius:6px;
+        touch-action:manipulation; }
+    }
+
     /* The program fills the whole screen under the bar, notch and home bar included (as in the kiosk); the program is told how far the
        parts the device may cut off reach into its area (window.safeTop/Right/Bottom/Left), and keeps what must be touched out of them. */
     #stage-wrap { flex:1; display:flex; min-height:0; }
@@ -39,7 +60,7 @@
     #out.ok  { color:#b8f5c0; }
   </style>
 
-  <div id="bar" class="app-bar">
+  <div id="bar" class="app-bar folds open">
     <!-- "Ollin" on the left as in the other bars; the rest is set to the right:
          Reload, Capture, Restart, Pause, Editor. -->
     <a href="#/home" class="bar-logo" title="Home — the projects and the examples">Ollin</a>
@@ -68,6 +89,9 @@
       <span class="bar-label">Editor</span>
     </a>
   </div>
+  <button id="unfold" aria-label="Show the bar" title="Show the bar">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></svg>
+  </button>
   <div id="stage-wrap">
     <div id="output-pane">
       <pre id="out"></pre>
