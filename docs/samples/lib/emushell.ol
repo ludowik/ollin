@@ -573,7 +573,7 @@ func fitPicture(picW, picH, room, pad = nil)
     if pad <> nil then
         return pad.x, pad.y, pad.w, pad.h, pad.s
     end
-    return fitLargest(picW, picH, [rectOf(0, 0, W, room)])
+    return fitClearOf(picW, picH, room)
 end
 
 ## A photo of the console, on black, behind the menu (the user's choice): its image, or nil for none. `loadBackdrop` reads it; the buttons and the title are drawn over it.

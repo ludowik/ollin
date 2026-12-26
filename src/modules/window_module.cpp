@@ -5,10 +5,15 @@
 #include <emscripten/em_asm.h>
 #include <emscripten/val.h>
 
-// The parts of the area that the device may cut off (a notch, rounded corners, the home bar), as the host measured them
+static int s_safe[4];
+
+int window_safe_top() {
+    return s_safe[0];
+}
+
+// The parts of the area that the device may cut off (a notch, rounded corners, the home bar) or the page covers, as the host measured them
 // (window.__ollinSafe, docs/lib/pg-run.js): a program keeps what it needs to touch out of them. Zero when the host says nothing.
 void window_set_safe(Value& win) {
-    static int s_safe[4];
     EM_ASM({
         var s = window.__ollinSafe || {};
         HEAP32[$0 >> 2] = Math.round(s.top || 0);
@@ -61,6 +66,10 @@ Value make_window_module() {
 #elif defined(OLLIN_HAS_RAYLIB)
 
 void window_set_safe(Value&) {
+}
+
+int window_safe_top() {
+    return 0;
 }
 
 Value make_window_module() {

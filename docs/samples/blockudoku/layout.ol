@@ -17,7 +17,7 @@ func layoutCompute()
     var portrait = cp >= cl
     var c = math.floor(math.max(cp, cl))
     var gear = math.max(SIZE * 0.08, 40)
-    L.gear = rectOf(W - m - gear, m, gear, gear)
+    L.gear = rectOf(W - m - gear, m + safeTop(), gear, gear)
     if portrait then
         ## The header must not run under the gear: a narrow and short area shrinks the board until it clears.
         while c > 8 and (W + GRID * c) / 2 > L.gear.x - 0.3 * m and (H - colH * c) / 2 < L.gear.y + gear + 0.3 * m do

@@ -56,6 +56,20 @@ func rowOf(x, y, w, h, n, gap)
     return list
 end
 
+const CORNER = 60               ## what the page's button takes of the width at the top right of the area, over the height safeTop() (docs/views/run.html)
+
+## The place of a picture as large as the room `room` high allows, in the middle, `inset` pixels being left round it, and clear of what stands in the top corners: `side` wide and
+## `top` high, besides the page's button. It is beside that or under it, whichever leaves the picture larger. Gives what `fitLargest` does.
+func fitClearOf(picW, picH, room, side = 0, top = 0, inset = 0)
+    if safeTop() > 0 then
+        side = math.max(side, CORNER)
+        top = math.max(top, safeTop())
+    end
+    var beside = side + inset
+    var under = top + inset
+    return fitLargest(picW, picH, [rectOf(beside, inset, W - 2 * beside, room - 2 * inset), rectOf(inset, under, W - 2 * inset, room - under - inset)])
+end
+
 ## `n` rectangles of the height `h` in rows of two, from the top left, in the width `w`.
 func pairsOf(x, y, w, h, n, gap)
     var list = []

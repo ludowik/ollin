@@ -33,4 +33,17 @@ assert(px == 5 and ps == 1, "of two that are as good, the first")
 px, py, pw, ph, ps = fitLargest(100, 50, [rectOf(0, 0, -20, 50), rectOf(0, 0, 50, 50)])
 assert(ps == 0.5 and py == 12.5, "a room with no width is never the one")
 
+## The page's button at the top right: the picture is under it or beside it, whichever leaves it larger.
+window = {safeTop: 30}
+W = 400
+px, py, pw, ph = fitClearOf(100, 50, 800)
+assert(pw == 400 and py >= 30, "upright, the picture keeps the whole width and is lower")
+W = 900
+px, py, pw, ph = fitClearOf(100, 100, 400)
+assert(ph == 400 and px + pw <= 900 - CORNER, "sideways, it keeps the whole height, beside the button")
+window = nil
+W = 400
+px, py, pw, ph = fitClearOf(100, 100, 400)
+assert(pw == 400 and py == 0, "without the button it has everything")
+
 print("area ok")

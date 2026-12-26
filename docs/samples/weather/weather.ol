@@ -16,6 +16,7 @@ import "scale.ol"
 import "icons.ol"
 import "texts.ol"
 import "../lib/draw.ol"
+import "../lib/area.ol"
 
 const CITIES = [
     {id: "paris", lat: 48.8534, lon: 2.3488},
@@ -336,7 +337,7 @@ func layoutOf()
     app.layout = {
         key: key,
         column: column,
-        button: {x: W - H * 0.054 - r * 1.6, y: H * 0.07, r: r},
+        button: {x: W - H * 0.054 - r * 1.6, y: safeTop() + H * 0.07, r: r},
         card: {x: CX - width / 2, w: width, conditionsY: H * 0.47, conditionsH: H * 0.135, daysY: H * 0.625, daysH: H * 0.285},
         hintSize: fitSize(tr("hint"), column * 0.04, column * 0.95)
     }
@@ -495,7 +496,7 @@ end
 func drawPage(page, layout)
     var column = layout.column
     var view = viewOf(page, layout)
-    drawText(view.name, CX, H * 0.07, view.nameSize, "center", "center", WHITE)
+    drawText(view.name, CX, layout.button.y, view.nameSize, "center", "center", WHITE)
     if page.weather then
         drawText(view.temp, CX, H * 0.245, view.tempSize, "center", "center", WHITE)
         drawText(view.words, CX, H * 0.36, view.wordsSize, "center", "center", WHITE)

@@ -53,16 +53,13 @@ end
 const CLEAR = 4                 ## between that button and the picture
 
 ## The place of a picture of `picW` by `picH` in the room `room` high, `inset` pixels being left round it for a border: as large as it can be, in the middle, and clear of the button
-## that puts the keys away, beside it or under it, whichever leaves the picture larger. Gives x, y, width and height.
+## that puts the keys away. Gives x, y, width and height.
 func fitClearOfHide(picW, picH, room, inset = 0)
-    var tall = room - 2 * inset
     if not hideKeysShown() then
-        return fitLargest(picW, picH, [rectOf(inset, inset, W - 2 * inset, tall)])
+        return fitClearOf(picW, picH, room, 0, 0, inset)
     end
     var r = hideKeysRect()
-    var side = inset + r.x + r.w + CLEAR
-    var top = r.y + r.h + CLEAR
-    return fitLargest(picW, picH, [rectOf(side, inset, W - 2 * side, tall), rectOf(inset, inset + top, W - 2 * inset, tall - top)])
+    return fitClearOf(picW, picH, room, r.x + r.w + CLEAR, r.y + r.h + CLEAR, inset)
 end
 
 ## The height left for the picture above the keys of the screen, which take `taken` while they are out.

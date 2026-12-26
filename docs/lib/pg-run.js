@@ -93,19 +93,20 @@ export function publishRenderArea(pane, onlyIfShown = false) {
   if (onlyIfShown && !(w > 0 && h > 0)) return
   window.__ollinRenderW = w
   window.__ollinRenderH = h
-  window.__ollinSafe = safeInsets(r)
+  window.__ollinSafe = safeInsets(pane, r)
 }
 
 // How far into the pane the parts of the screen that a device may cut off reach — the notch, the rounded corners, the home bar —,
 // in pixels, as window.safeTop/Right/Bottom/Left. env(safe-area-inset-*) are measured from the edges of the viewport (and are
 // zero unless the page asked for viewport-fit=cover, which the run and play views do), so a pane that starts below a bar has
 // less to give up than the viewport. A custom property reads back as the expression written for it, so the values are put in the
-// paddings of a hidden probe, which read back resolved.
-function safeInsets(rect) {
+// paddings of a hidden probe, which read back resolved. What the page itself lays over the top of the pane counts too: the view says it
+// as --page-top, from the top of the viewport.
+function safeInsets(pane, rect) {
   const probe = document.createElement('div')
   probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;top:0;left:0;'
-    + 'padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'
-  document.body.appendChild(probe)
+    + 'padding:max(env(safe-area-inset-top), var(--page-top, 0px)) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'
+  pane.appendChild(probe)
   const style = getComputedStyle(probe)
   const edge = (name) => parseFloat(style[name]) || 0
   const top = edge('paddingTop'), right = edge('paddingRight'), bottom = edge('paddingBottom'), left = edge('paddingLeft')

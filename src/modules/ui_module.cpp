@@ -783,7 +783,7 @@ namespace {
 // hit test reuses those rectangles, so there is a single truth.
 void layout(const Metrics& m, const std::vector<int>& rows) {
     float right = (float)gfx_logical_width() - m.margin;
-    float y = m.margin;
+    float y = m.margin + (float)window_safe_top();
     s_back_box = {0, 0, 0, 0};
     if (!s_open) {
         s_head_box = {right - m.row, y, m.row, m.row};

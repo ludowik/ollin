@@ -5,6 +5,7 @@
 ## slow motion) and the MARGIN (the machine's time emulated per second of the processor's work: x2 means the emulation could run twice as fast as it must,
 ## x0.8 that it can only do four fifths of it). The margin counts the emulation alone (what `speedBegin` and `speedEnd` surround), not the drawing.
 
+import "area.ol"
 import "gamekit.ol"
 
 const SPEED_WINDOW = 1.0        ## seconds of the program over which a reading is made
@@ -83,5 +84,5 @@ func drawSpeed(right)
     if not speedAlarm then
         return
     end
-    labelOnGround(speedText(), right - 6, 13, 13, speedColor(), "right")
+    labelOnGround(speedText(), right - 6, safeTop() + 13, 13, speedColor(), "right")
 end

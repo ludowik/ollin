@@ -33,12 +33,14 @@
     #bar.folds { position:absolute; top:0; left:0; right:0; z-index:5; background:rgba(26, 29, 46, 0.95);
                  padding-left:max(14px, env(safe-area-inset-left)); padding-right:max(14px, env(safe-area-inset-right)); }
     #bar.folds:not(.open) { display:none; }
-    /* #unfold is always at the top right and never over the program. A phone held sideways has a margin there, which the notch takes on both
-       sides and where a program puts nothing to touch: the button is in it, above the height of the notch itself. Everywhere else the program
-       starts under a thin strip that holds the button. --beside is the test "is the margin 44 px or more": hugely positive when it is,
+    /* #unfold is always at the top right. A phone held sideways has a margin there, which the notch takes on both sides and where a program
+       puts nothing to touch: the button is in it, above the height of the notch itself. Everywhere else it lies over the program, which has
+       the whole screen all the same: the height it takes is part of window.safeTop (--page-top, read by pg-run.js), and it is for the
+       program to keep its picture lower. --beside is the test "is the margin 44 px or more": hugely positive when it is,
        hugely negative otherwise, which sends each clamp to one end or the other. */
     #stage-wrap, #unfold { --margin: env(safe-area-inset-right, 0px); --beside: calc((var(--margin) - 43px) * 999); }
-    #bar.folds ~ #stage-wrap { padding-top:calc(var(--inset-top) + clamp(0px, -1 * var(--beside), 30px)); }
+    #stage-wrap { --page-top: calc(var(--inset-top) + clamp(0px, -1 * var(--beside), 30px)); }
+    #bar.folds ~ #stage-wrap { padding-top:var(--inset-top); }
     #unfold { display:none; }
     #bar.folds:not(.open) + #unfold {
       display:flex; align-items:center; justify-content:center; position:absolute; z-index:5; width:44px; height:26px; padding:0;
@@ -46,10 +48,10 @@
       top:clamp(var(--inset-top) + 2px, var(--beside), 18%);
       background:rgba(26, 29, 46, 0.85); color:var(--bar-ink); border:1px solid var(--bar-btn-border); border-radius:6px;
       touch-action:manipulation; }
-    /* A finger may miss it by a little, but not reach into the program. */
+    /* A finger may miss it by a little, but not reach below --page-top. */
     #unfold::after { content:""; position:absolute; inset:-2px -8px -2px -16px; }
 
-    /* The program fills the rest of the screen, notch and home bar included (as in the kiosk); the program is told how far the
+    /* The program fills the whole screen, notch and home bar included (as in the kiosk); the program is told how far the
        parts the device may cut off reach into its area (window.safeTop/Right/Bottom/Left), and keeps what must be touched out of them. */
     #stage-wrap { flex:1; display:flex; min-height:0; }
 

@@ -66,6 +66,25 @@ var side = thumbLayout(160, 144, 5)
 check("sideways, the picture is in the middle", math.abs(side.pic.x + side.pic.w / 2 - W / 2) < 0.001, true)
 check("and the joystick is on the left, the buttons' margin on the right", side.stick.x < W / 2 and side.right > W / 2, true)
 
+## The button that the page has at the top right (safeTop): the picture and the buttons are clear of it, whatever the shape.
+window = {safeTop: 30}
+for picture in [[160, 144], [256, 192], [768, 544], [33, 41]] do
+    for shape in [[390, 844], [420, 800], [844, 390], [667, 375], [1194, 834], [834, 1194], [1024, 1000], [500, 500]] do
+        W = shape[1]
+        H = shape[2]
+        var l = thumbLayout(picture[1], picture[2], 6)
+        var corner = rectOf(W - CORNER, 0, CORNER, 30)
+        var name = "{picture[1]}x{picture[2]} in {W}x{H}, under the page's button"
+        check("{name}: the picture is clear of it", overlap(l.pic, corner), false)
+        check("{name}: so are the buttons", #l.cells.filter(func(r) return overlap(r, corner) end), 0)
+        check("{name}: and the picture is above the rows", l.pic.y >= 0 and l.pic.y + l.pic.h <= (l.columns and H or l.foot) + 0.001, true)
+        check("{name}: the joystick is clear of the picture", discClearOf(l.stick, l.pic), true)
+    end
+end
+W = 390
+H = 844
+check("upright the picture starts right under it, still as wide as the area", [thumbLayout(160, 144, 6).pic.y, thumbLayout(160, 144, 6).pic.w].join(","), "30,390")
+
 window = {safeLeft: 59, safeRight: 59, safeBottom: 0}
 W = 932
 H = 376

@@ -36,18 +36,19 @@ func columnLayout(picW, picH, stripCount, upperCount)
     var one, other = buttonPair(g, 1)
     var top = math.min(cy - R, math.min(one.y, other.y) - g.r)
     var rows = math.ceil(math.max(stripCount, upperCount or 0) / 2)
-    var h = math.min(KEY_MOST, (top - MARGIN) / rows - MARGIN)
+    var first = safeTop() + MARGIN
+    var h = math.min(KEY_MOST, (top - first) / rows - MARGIN)
     if h < KEY_LEAST then
         return nil
     end
-    g.cells = pairsOf(right - side, MARGIN, side, h, stripCount, 6)
+    g.cells = pairsOf(right - side, first, side, h, stripCount, 6)
     if upperCount <> nil then
-        g.upper = pairsOf(left, MARGIN, side, h, upperCount, 6)
+        g.upper = pairsOf(left, first, side, h, upperCount, 6)
     end
     return g
 end
 
-## Where the shared parts go, for the area as it is. The controls are never over the picture: they are beside it, or under it, the picture being at the top; whichever leaves the picture larger. The row of `stripCount` buttons is at the foot, above the home bar, and a program that has more buttons
+## Where the shared parts go, for the area as it is. The controls are never over the picture: they are beside it, or under it, the picture being at the top (below what the page has there, `safeTop`); whichever leaves the picture larger. The row of `stripCount` buttons is at the foot, above the home bar, and a program that has more buttons
 ## than one row holds asks for a second row, `upperCount` buttons, right above it. On an area that is wide and low those rows would cost the picture its height: when it is larger without them, the buttons
 ## stand in rows of two above the controls instead (`columns`), the second row's on the left and the others on the right, and the picture has the whole height.
 ## Gives the picture (x, y, w, h and the scale of a pixel), the joystick (centre and radius), the cells of the foot row (`cells`) and of the upper one (`upper`, nil when none was
@@ -66,7 +67,7 @@ func thumbLayout(picW, picH, stripCount, upperCount = nil)
     var R = math.clamp(foot * 0.2, 30, 90)
     var taken = math.max(left, W - right) + MARGIN
     var beside = math.min((W - 2 * (taken + R * STICK_LEAST * STICK_WIDTH)) / picW, foot / picH)
-    var above = math.min(W / picW, (foot - math.min(foot * 0.3, ZONE_LEAST)) / picH)
+    var above = math.min(W / picW, (foot - safeTop() - math.min(foot * 0.3, ZONE_LEAST)) / picH)
     var landscape = beside >= above
     var s = math.max(beside, above)
     var columns = columnLayout(picW, picH, stripCount, upperCount)
@@ -75,7 +76,7 @@ func thumbLayout(picW, picH, stripCount, upperCount = nil)
     end
     var pw = picW * s
     var ph = picH * s
-    var py = 0
+    var py = safeTop()
     var side = nil
     var cy = 0
     if landscape then
@@ -84,9 +85,9 @@ func thumbLayout(picW, picH, stripCount, upperCount = nil)
         R = math.min(R, side / STICK_WIDTH)
         cy = foot - R * 1.2 - 6
     else
-        var zoneH = foot - ph
+        var zoneH = foot - py - ph
         R = math.clamp(math.min(zoneH * 0.42, W * 0.2), 24, 110)
-        cy = ph + zoneH / 2
+        cy = py + ph + zoneH / 2
     end
     var rowW = W - safeLeft() - safeRight() - 8
     var upper = nil
