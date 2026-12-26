@@ -33,7 +33,7 @@ The dragon and the helmet are changed from their sources: only the geometry is k
 | Spectrum: `samples/spectrum/menu.jpg`, `samples/icons/spectrum.png` | Bill Bertram | [ZXSpectrum48k.jpg](https://commons.wikimedia.org/wiki/File:ZXSpectrum48k.jpg) | CC BY-SA 2.5, and so are the pictures made from it |
 | ColecoVision: `samples/colecovision/menu.jpg`, `samples/icons/colecovision.png` | OliverGalvin | [ColecoVision-wController-L.png](https://commons.wikimedia.org/wiki/File:ColecoVision-wController-L.png) | CC0 |
 | Game Boy: `samples/gameboy/menu.jpg`, `samples/icons/gameboy.png` | Evan-Amos | [Game-Boy-FL.jpg](https://commons.wikimedia.org/wiki/File:Game-Boy-FL.jpg) | public domain |
-| Amstrad CPC: `samples/cpc/menu.jpg`, `samples/icons/cpc.png` | NaSH | [Amstrad CPC 6128.jpg](https://commons.wikimedia.org/wiki/File:Amstrad_CPC_6128.jpg) | CC BY-SA 3.0, and so are the pictures made from it |
+| Amstrad CPC: `samples/cpc/menu.jpg`, `samples/icons/cpc.png` | MOS6502 | [Schneider CPC6128 transparent.png](https://commons.wikimedia.org/wiki/File:Schneider_CPC6128_transparent.png) | public domain |
 | Oric Atmos: `samples/oric/menu.jpg`, `samples/icons/oric.png` | not known (a watermark in a corner of the original is painted out) | supplied by the owner of the repository | not known |
 | `samples/earth/`, the ground and the cities by night | NASA, by the look of them | the example folder of the npm package `three-globe` (MIT for its code) | none stated for the pictures; not checked |
 | `samples/earth/`, the clouds | not known | the same package, which takes them from github.com/turban/webgl-earth | not checked |

@@ -36,15 +36,14 @@ MENU_SIDE = 1000
 ICON_SIDE = 256
 MARGIN = 0.06               # of the longer side, left black around the machine
 
-# emulator folder: (Commons file, what the background is, the brightness above which a pixel of a white background counts as background,
-# and, where the machine encloses some of the background, a box (left, top, right, bottom) in which every bright pixel is background)
+# emulator folder: (Commons file, what the background is, the brightness above which a pixel of a white background counts as background)
 CONSOLES = {
     "vectrex": ("GCE-Vectrex-Bare-FL.jpg", "white", 215),
     "zx81": ("Sinclair ZX81.jpg", "white", 150),
     "spectrum": ("ZXSpectrum48k.jpg", "white", 150),
     "colecovision": ("ColecoVision-wController-L.png", "transparent", 0),
     "gameboy": ("Game-Boy-FL.jpg", "white", 245),
-    "cpc": ("Amstrad CPC 6128.jpg", "white", 130, (120, 512, 650, 560)),
+    "cpc": ("Schneider CPC6128 transparent.png", "transparent", 0),
 }
 
 
@@ -79,7 +78,7 @@ def info(titles):
     return out
 
 
-def machine_mask(im, background, threshold, enclosed=None):
+def machine_mask(im, background, threshold):
     """An 'L' picture: 255 where the machine is, 0 where the background is."""
     if background == "transparent":
         return im.getchannel("A")
@@ -92,19 +91,16 @@ def machine_mask(im, background, threshold, enclosed=None):
     for s in seeds:
         if flooded.getpixel(s) == 255:
             ImageDraw.floodfill(flooded, s, 128, thresh=0)
-    if enclosed:
-        box = flooded.crop(enclosed)
-        flooded.paste(box.point(lambda v: 128 if v == 255 else v), enclosed)
     # What the flood reached (marked 128) is the background; the rest, bright or not, belongs to the machine.
     mask = flooded.point(lambda v: 0 if v == 128 else 255)
     # One pixel in: an edge pixel is half the machine and half the white, and would show as a light fringe on black.
     return mask.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(0.8))
 
 
-def on_black(im, background, threshold, enclosed=None):
+def on_black(im, background, threshold):
     """The photograph over black, cut to the machine and with a margin of black round it."""
     im = im.convert("RGBA") if background == "transparent" else im.convert("RGB")
-    mask = machine_mask(im, background, threshold, enclosed)
+    mask = machine_mask(im, background, threshold)
     rgb = im.convert("RGB")
     black = Image.new("RGB", rgb.size, (0, 0, 0))
     out = Image.composite(rgb, black, mask)
@@ -135,7 +131,7 @@ def main():
         local = sys.argv[sys.argv.index("--from") + 1]
     titles = [c[0] for c in CONSOLES.values()]
     details = info(titles)
-    for folder, (title, *cut) in CONSOLES.items():
+    for folder, (title, background, threshold) in CONSOLES.items():
         if local is None:
             time.sleep(8)
             data = get(details[title]["thumb"])
@@ -144,7 +140,7 @@ def main():
                 data = f.read()
         photo = Image.open(io.BytesIO(data))
         photo.load()
-        framed = on_black(photo, *cut)
+        framed = on_black(photo, background, threshold)
         fit(framed, MENU_SIDE).save(sample_path("menu.jpg", folder), quality=84, optimize=True)
         square(framed, ICON_SIDE).save(sample_path(folder + ".png", "icons"), optimize=True)
         print(folder, framed.size)
