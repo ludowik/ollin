@@ -21,54 +21,51 @@ end
 ## The buttons
 for size in [[390, 844], [844, 390], [480, 640]] do
     area(size[1], size[2])
-    for n = 1, 4 do
-        var c = buttonDisc(n)
+    var discs = padLayout().discs
+    for n, c in discs do
         assert(discInside(c), "button {n} is inside a {W} x {H} area")
         check("a finger at the centre of button {n} is on it ({W} x {H})", buttonAt(c.x, c.y), n)
         for m = n + 1, 4 do
-            assert(apart(c, buttonDisc(m)), "buttons {n} and {m} do not overlap ({W} x {H})")
+            assert(apart(c, discs[m]), "buttons {n} and {m} do not overlap ({W} x {H})")
         end
     end
     check("a finger far from them is on none", buttonAt(10, 10), nil)
 end
 
-## The picture
+## The picture and the program's buttons
 
-area(970, 1250)
-touchSeen = false
-var x0, y0, w0, h0 = picturePlace(33, 41)
-check("with no controls the picture fills the area", math.abs(w0 - 970) < 0.001 or math.abs(h0 - 1250) < 0.001, true)
 touchSeen = true
-for size in [[970, 1250], [1366, 922], [1024, 660], [390, 740], [844, 340], [1000, 802], [700, 652]] do
+for size in [[970, 1250], [1366, 922], [1024, 660], [390, 740], [390, 844], [844, 340], [932, 430], [667, 375], [1000, 802], [700, 652]] do
     area(size[1], size[2])
-    layoutPad()
-    var px, py, pw, ph = picturePlace(33, 41)
-    check("{W} x {H}: the picture is in the area", px >= -0.001 and py >= 0 and px + pw <= W + 0.001 and py + ph <= H + 0.001, true)
-    check("{W} x {H}: it keeps its shape", math.abs(pw / ph - 33 / 41) < 0.001, true)
-    check("{W} x {H}: the stick is clear of it", discClearOf({x: pad.cx(), y: pad.cy(), r: pad.radius()}, rectOf(px, py, pw, ph)), true)
-    for n = 1, 4 do
-        check("{W} x {H}: and button {n}", discClearOf(buttonDisc(n), rectOf(px, py, pw, ph)), true)
+    var l = padLayout()
+    var controls = l.discs.concat([l.stick])
+    var rects = l.strip.map(func(b) return b.rect end)
+    check("{W} x {H}: the picture is in the area", l.pic.x >= -0.001 and l.pic.y >= -0.001 and l.pic.x + l.pic.w <= W + 0.001 and l.pic.y + l.pic.h <= H + 0.001, true)
+    check("{W} x {H}: it keeps its shape", math.abs(l.pic.w / l.pic.h - SCREEN_W / SCREEN_H) < 0.001, true)
+    for c in controls do
+        check("{W} x {H}: a control is clear of it, and in the area", discClearOf(c, l.pic) and discInside(c), true)
     end
-    var corner = cornerRow()
-    check("{W} x {H}: and the corner's buttons", corner[1].x >= px + pw or corner[1].y + corner[1].h <= py, true)
-    for n, r in corner do
-        check("{W} x {H}: a finger on the corner's button {n} is on it", cornerButtonAt(r.x + r.w / 2, r.y + r.h / 2), TOUCH_BUTTONS[n])
+    check("{W} x {H}: the program's buttons are clear of everything", columnsClear(rects, l.pic, controls), true)
+    for b in l.strip do
+        check("{W} x {H}: a finger on {b.name} is on it", stripButtonAt(b.rect.x + b.rect.w / 2, b.rect.y + b.rect.h / 2), b.name)
     end
-    check("{W} x {H}: and the last is in the area", inside(corner[3]), true)
 end
+area(390, 844)
+check("upright, the picture is at the top and the program's buttons at the foot", padLayout().pic.y == 0 and padLayout().strip[1].rect.y > 780, true)
 fresh()
-check("the corner's buttons are not there before the first touch", cornerButtonAt(cornerRow()[1].x + 5, cornerRow()[1].y + 5), nil)
+var menu = padLayout().strip[1].rect
+check("the program's buttons are not there before the first touch", stripButtonAt(menu.x + 5, menu.y + 5), nil)
 
 area(390, 844)
-var x4 = buttonDisc(4).x
-var y4 = buttonDisc(4).y
-var x3 = buttonDisc(3).x
-var y3 = buttonDisc(3).y
+var x4 = padLayout().discs[4].x
+var y4 = padLayout().discs[4].y
+var x3 = padLayout().discs[3].x
+var y3 = padLayout().discs[3].y
 assert(x4 > x3 and y4 == y3, "button 4 is to the right of 3, on the same row")
-var first = buttonDisc(1)
+var first = padLayout().discs[1]
 assert(first.y < y3 and first.x == x3, "the first row is above the second")
-check("a finger just outside the drawn disc still takes the button", buttonAt(x4 + buttonRadius() * 1.1, y4), 4)
-check("but not one well outside it", buttonAt(x4 + buttonRadius() * 1.4, y4), nil)
+check("a finger just outside the drawn disc still takes the button", buttonAt(x4 + padLayout().discs[4].r * 1.1, y4), 4)
+check("but not one well outside it", buttonAt(x4 + padLayout().discs[4].r * 1.4, y4), nil)
 
 ## Fingers and buttons
 fresh()

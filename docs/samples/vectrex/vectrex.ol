@@ -52,9 +52,9 @@ func readControls()
     end
 end
 
-## A press the menu did not take: the buttons of the corner act, the rest is what the fingers hold. A finger also comes as the mouse, which has no part in the controls.
+## A press the menu did not take: the program's own buttons act, the rest is what the fingers hold. A finger also comes as the mouse, which has no part in the controls.
 func press(id, x, y)
-    if shellButton(cornerButtonAt(x, y)) then
+    if shellButton(stripButtonAt(x, y)) then
         return
     end
     if id <> "mouse" then
@@ -96,8 +96,8 @@ func drawLine(ln, level, cx, cy, k, dotRadius)
     end
 end
 
-func drawBeam()
-    var left, top, w, h = picturePlace(SCREEN_W, SCREEN_H)
+## The picture of the tube, in the rectangle.
+func drawBeam(left, top, w, h)
     var k = w / SCREEN_W
     var dotRadius = math.max(1.5, w * DOT_WIDTH)
     var cx = left + w / 2
@@ -114,15 +114,11 @@ func draw()
     if drawFront("Vectrex") then
         return
     end
-    drawBeam()
+    var x, y, w, h = fitPicture(SCREEN_W, SCREEN_H, visibleH(), touchSeen and padLayout().pic or nil)
+    drawBeam(x, y, w, h)
     drawPad()
-    if touchSeen then
-        ## Under the buttons, which take half the width of a phone.
-        var corner = cornerRow()[1]
-        drawOverPicture(corner.y + corner.h, W - corner.x)
-    else
-        var left, top = picturePlace(SCREEN_W, SCREEN_H)
-        drawOverPicture(top)
+    drawOverPicture(y, besidePicture(x, w))
+    if not touchSeen then
         drawHelp("arrows and A S D F, or touch the screen; M is the menu; F10 starts over")
     end
 end

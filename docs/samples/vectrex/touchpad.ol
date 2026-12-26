@@ -1,4 +1,5 @@
-## The Vectrex's controls on a touch screen: an analogue stick under the left thumb and the four buttons under the right one.
+## The Vectrex's controls on a touch screen: an analogue stick under the left thumb and the four buttons under the right one, with the row of the program's buttons, where
+## every machine has them (`thumbLayout`, ../lib/thumbpad.ol): under the picture or beside it.
 ##
 ## The stick is the shared floating joystick (../lib/joystick.ol): it is armed wherever a finger lands on the left half of the area,
 ## and gives a position from -1 to 1 on each axis, which is what the console's own stick gives. A button takes the finger that lands
@@ -7,6 +8,7 @@
 ## Wiring, on the program's side: the three touch callbacks call padPressed, padMoved and padReleased; each frame it asks stickX,
 ## stickY and buttonHeld, and draws drawPad. The controls only show once a finger has touched the screen (`touchSeen`, which the program sets).
 
+import "beam.ol"
 import "../lib/area.ol"
 import "../lib/joystick.ol"
 import "../lib/thumbpad.ol"
@@ -19,24 +21,26 @@ global holding = {}             ## finger -> the button it holds
 
 const BUTTON_COUNT = 4
 
-## The radius of a button, on its disc.
-func buttonRadius()
-    return math.clamp(SIZE * 0.085, 28, 46)
-end
+## The program's buttons: the menu (the keyboard has M), start over (F10), and F9 and F8, which go back to a snapshot and keep one (the same keys of the keyboard, lib/quicksave.ol).
+const TOUCH_BUTTONS = ["MENU", "RESET", "F9", "F8"]
 
-## The disc of button `n`, in a block of two rows of two at the bottom right: 1 2 above, 3 4 below, so that 4 is under the thumb.
-func buttonDisc(n)
-    var r = buttonRadius()
-    var step = r * 2 + r * 0.35
-    var col = (n - 1) % 2
-    var row = (n - 1) // 2
-    return {x: W - safeRight() - r * 1.8 - (1 - col) * step, y: H - safeBottom() - r * 1.9 - (1 - row) * step, r: r}
+## Where everything is, for the area as it is: the picture (`pic`), the resting place of the stick, the four discs (two rows of two, 1 2 above and 3 4 below, so that 4 is under the
+## thumb) and the program's buttons. The discs fill the square of the stick, on the other side: the shared layout keeps clear of both what it keeps clear of the stick.
+func padLayout()
+    var g = thumbLayout(SCREEN_W, SCREEN_H, #TOUCH_BUTTONS)
+    var r = g.stick.r * 0.46
+    var gap = g.stick.r - r
+    var cx = g.right - (g.stick.x - g.left)
+    var discs = []
+    for n = 0, BUTTON_COUNT - 1 do
+        discs.push({x: cx + (n % 2 * 2 - 1) * gap, y: g.stick.y + (n // 2 * 2 - 1) * gap, r: r})
+    end
+    return {pic: g.pic, stick: g.stick, discs: discs, strip: namedRects(TOUCH_BUTTONS, g.cells)}
 end
 
 ## The button a finger at (x, y) is on, or nil. The disc is a quarter wider than the drawn one.
 func buttonAt(x, y)
-    for n = 1, BUTTON_COUNT do
-        var c = buttonDisc(n)
+    for n, c in padLayout().discs do
         if math.hypot(x - c.x, y - c.y) <= c.r * 1.25 then
             return n
         end
@@ -44,45 +48,17 @@ func buttonAt(x, y)
     return nil
 end
 
-func stickRadius()
-    return math.clamp(SIZE * 0.17, 50, 90)
-end
-
-## Puts the stick's resting disc at the bottom left, as large as a thumb needs.
+## Puts the stick's resting disc in its place.
 func layoutPad()
-    var radius = stickRadius()
-    pad.radiusFrac = radius / H
-    pad.centerXFrac = (safeLeft() + radius * 1.25) / W
-    pad.centerFrac = (H - safeBottom() - radius * 1.2) / H
+    var c = padLayout().stick
+    pad.radiusFrac = c.r / H
+    pad.centerXFrac = c.x / W
+    pad.centerFrac = c.y / H
 end
 
-## The small buttons of the top right corner, shown once the screen has been touched: MENU (the keyboard has M), RESET (F10), and F9 and F8, which go back to a snapshot and keep one (the same
-## keys of the keyboard, lib/quicksave.ol).
-const TOUCH_BUTTONS = ["F8", "F9", "RESET", "MENU"]
-
-## Under the tab that brings back the bar of the page, which reaches 30 px down in the middle of the top edge.
-func cornerRow()
-    return rowOf(W - safeRight() - 222, 32, 212, 32, #TOUCH_BUTTONS, 4)
-end
-
-## The name of the corner's button that the point is on, or nil.
-func cornerButtonAt(x, y)
-    var n = touchSeen and rectIndexAt(cornerRow(), x, y) or nil
-    return n <> nil and TOUCH_BUTTONS[n] or nil
-end
-
-## The place of the picture, `picW` by `picH`: the largest the area holds, in the middle; once the controls show, the largest that is not under them, between the two sides or between
-## the corner's buttons and the stick.
-func picturePlace(picW, picH)
-    if not touchSeen then
-        return fitLargest(picW, picH, [rectOf(0, 0, W, H)])
-    end
-    var corner = cornerRow()[1]
-    var c = buttonDisc(1)
-    var side = math.max(safeLeft() + stickRadius() * 2.25, W - math.min(c.x - c.r, corner.x)) + MARGIN
-    var top = corner.y + corner.h + MARGIN
-    var bottom = math.min(c.y - c.r, H - safeBottom() - stickRadius() * 2.2) - MARGIN
-    return fitLargest(picW, picH, [rectOf(side, 0, W - 2 * side, H), rectOf(0, top, W, bottom - top)])
+## The name of the program's button that the point is on, or nil.
+func stripButtonAt(x, y)
+    return touchSeen and namedRectAt(padLayout().strip, x, y) or nil
 end
 
 func padPressed(id, x, y)
@@ -135,17 +111,17 @@ func drawPad()
     if not touchSeen then
         return
     end
+    var l = padLayout()
     layoutPad()
     pad.draw()
-    for n = 1, BUTTON_COUNT do
-        var c = buttonDisc(n)
+    for n, c in l.discs do
         var down = buttonHeld(n)
         gfx.stroke(Color(1, down and 0.9 or 0.4), 2)
         gfx.fill(Color(0.45, 0.65, 1.0, down and 0.6 or 0.12))
         gfx.circle(c.x, c.y, c.r)
         label("{n}", c.x, c.y, c.r * 0.8, Color(1, down and 1.0 or 0.6), "center")
     end
-    for n, r in cornerRow() do
-        drawTouchKey(r.x, r.y, r.w, r.h, TOUCH_BUTTONS[n], "", "", false, nil)
+    for b in l.strip do
+        drawTouchKey(b.rect.x, b.rect.y, b.rect.w, b.rect.h, b.name, "", "", false, nil)
     end
 end
