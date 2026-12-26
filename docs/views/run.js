@@ -34,7 +34,7 @@ export async function init(ctx) {
   pane.appendChild(canvasEl)
   const unwatchArea = watchRenderArea(pane)   // a rotation resizes the pane: the engine follows (gfx.fitArea)
 
-  // The bar of a phone held sideways (run.html): out while the program loads, folded once it runs, brought back by its
+  // The bar (run.html) is out while the program loads, folded once it runs, brought back by its
   // button and folded again by a touch on the program. A text keeps it in its place above, where it hides no line.
   const bar = document.getElementById('bar')
   const unfoldBtn = document.getElementById('unfold')
