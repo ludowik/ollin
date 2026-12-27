@@ -21,38 +21,6 @@ let warned = false
 const scopeName = (scope) => (scope === 1 ? SHARED : project)
 const allOf = (scope) => IDBKeyRange.bound([scope], [scope, []])     // an array sorts after every text
 
-// The data used to be in localStorage, a JSON object of all the keys of a scope under 'ollin-data:<scope>'. It is
-// moved here once, and removed from there only when it is safely written. A key that is already here is newer.
-const OLD_PREFIX = 'ollin-data:'
-let moving = null
-function moveOldData() {
-  if (!moving) {
-    moving = moveAll().catch((e) => {
-      moving = null
-      throw e
-    })
-  }
-  return moving
-}
-
-async function moveAll() {
-  const names = Object.keys(localStorage).filter((name) => name.startsWith(OLD_PREFIX))
-  if (!names.length) return
-  const tx = await transaction(STORE, 'readwrite')
-  const store = tx.objectStore(STORE)
-  for (const name of names) {
-    let old = {}
-    try { old = JSON.parse(localStorage.getItem(name)) || {} } catch (_) {}
-    for (const [key, value] of Object.entries(old)) {
-      const id = [name.slice(OLD_PREFIX.length), key]
-      const known = store.getKey(id)
-      known.onsuccess = () => { if (known.result === undefined) store.put(value, id) }
-    }
-  }
-  await committed(tx)
-  names.forEach((name) => localStorage.removeItem(name))
-}
-
 async function report(error) {
   console.warn('data:', error)
   if (warned) return
@@ -103,7 +71,6 @@ export async function loadInto(m, name) {
   let kept = [[], []]
   warned = false
   try {
-    await moveOldData()
     kept = await Promise.all([readScope(scope), readScope(SHARED)])
   } catch (e) {
     report(e)

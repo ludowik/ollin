@@ -1,7 +1,6 @@
 // Tries the `data` module's storage on the web (docs/lib/pg-data.js) in Chromium: what one run writes the next one reads,
-// in a page of its own and by a restart in place; the data that was in localStorage is moved, and what is already in
-// the database wins over it; more than the few megabytes of localStorage are kept; each program has its own data, and
-// all have the shared one; a write that fails is said.
+// in a page of its own and by a restart in place; many megabytes are kept; each program has its own data, and all have
+// the shared one; a write that fails is said.
 // By hand, like test-file-browser.js (no browser in tests/run.sh):  NODE_PATH=$(npm root -g) node tools/test-data-browser.js
 const { chromium } = require('playwright')
 const { serveDocs } = require('./serve-docs')
@@ -18,9 +17,6 @@ data.shared.set("name", "shared by all")
 print("written {data.get("runs")}")`,
   _data_read: `
 print("empty={#data.keys()} shared={data.shared.get("name")}")`,
-  _data_old: `
-print("best={data.get("best")} text={data.get("text") == ${TRICKY.replace(' + string.fromCode(0)', '')}} count={data.get("count")} keys={data.keys().join(",")}")
-data.set("count", data.get("count", 0) + 1)`,
   _data_big: `
 var part = "0123456789abcdef".repeat(65536)
 for i = 1, 12 do
@@ -69,24 +65,10 @@ server.listen(0, '127.0.0.1', async () => {
     await first.waitForFunction(() => document.getElementById('out').textContent.includes('written 2'), null, { timeout: 5000 }).catch(() => {})
     check('a restart in place reads what the run before wrote', await printed(first), 'written 2')
     await first.waitForTimeout(300)
-    check('and nothing goes to localStorage', await first.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('ollin-data:')).join()), '')
     check('a new page reads it back, any character', await printed(await run(who, '_data_write', readBack)), 'text=true list=é keys=list,runs,text runs=2')
     check('another program has only the shared data', await printed(await run(who, '_data_read')), 'empty=0 shared=shared by all')
     await run(who, '_data_clear')
     check('clear, then a write', await printed(await run(who, '_data_clear', 'print(data.keys().join(","))')), 'y')
-
-    // What an earlier version of the site left, written as its engine did.
-    const old = await visitor()
-    await old.addInitScript(() => {
-      if (sessionStorage.getItem('seeded')) return
-      sessionStorage.setItem('seeded', '1')
-      localStorage.setItem('ollin-data:p:sample:_data_old.ol',
-        '{"best":"i42","count":"i1","text":"sa\\"\\\\\\n\\u0001\\u0008\\u000cé€😀z"}')
-    })
-    const moved = await run(old, '_data_old')
-    check('the data of localStorage is moved', await printed(moved), 'best=42 text=true count=1 keys=best,count,text')
-    check('and removed from there', await moved.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('ollin-data:')).join()), '')
-    check('what the database already has is not overwritten', await printed(await run(old, '_data_old')), 'best=42 text=true count=2 keys=best,count,text')
 
     const big = await run(who, '_data_big')
     await big.waitForTimeout(1500)

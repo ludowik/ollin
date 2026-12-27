@@ -122,11 +122,19 @@ async function capture(browser, base, tool, file) {
   const page = await ctx.newPage()
   try {
     if (spec && spec.seed) {
-      // In the old place of the data, from which lib/pg-data.js moves it: a page has no database before it opens one.
-      // The scope is that of views/run.js, the type prefixes are those of src/modules/data_module.cpp.
-      await page.addInitScript(([key, seed]) => {
-        try { localStorage.setItem(key, JSON.stringify(seed)) } catch (_) {}
-      }, ['ollin-data:p:sample:' + file, spec.seed])
+      // Written by the site's own module, as the engine would: the scope is that of views/run.js, the type prefixes are
+      // those of src/modules/data_module.cpp. The second load waits for the writes.
+      // Not from a page of the application, whose own copy of the module would take the writes.
+      const before = await ctx.newPage()
+      await before.goto(base + '/samples/index.json')
+      await before.evaluate(async ([scope, seed]) => {
+        const { loadInto } = await import('/lib/pg-data.js')
+        const engine = { dataReset() {}, dataPut() {} }
+        await loadInto(engine, scope)
+        for (const key in seed) window.__ollinData.save(0, key, seed[key])
+        await loadInto(engine, scope)
+      }, ['sample:' + file, spec.seed])
+      await before.close()
     }
     await page.addInitScript(() => {
       window.__errs = []
