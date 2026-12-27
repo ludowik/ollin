@@ -48,8 +48,8 @@ disposers.push(() => sync.cancel())
 // a small screen. The short side separates phones (at most ~430) from iPads (at least 744)
 // cleanly, whatever the orientation. Every adaptation tied to the software keyboard is guarded by
 // this flag.
-const isPhone = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
-             && Math.min(window.screen.width, window.screen.height) < 600
+const TOUCH = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
+const isPhone = TOUCH && Math.min(window.screen.width, window.screen.height) < 600
 
 // The toolbar sticks to the top of the VISIBLE area when the mobile keyboard opens; otherwise it
 // drifts away and vanishes on iOS. Active for as long as the view is mounted.
@@ -477,10 +477,11 @@ const editorExtensions = [
       // seems to do nothing, and doubles characters. autocorrect, autocapitalize and spellcheck
       // are not always enough to hide it: autocomplete='off' plus inputmode='text' cut it out
       // more firmly.
-      EditorView.contentAttributes.of({
+      EditorView.contentAttributes.of(() => ({
         autocorrect: 'off', autocapitalize: 'off', autocomplete: 'off',
-        spellcheck: 'false', inputmode: 'text',
-      }),
+        // While a program is debugged the code is read: touching it brings no on-screen keyboard over it.
+        spellcheck: 'false', inputmode: debug ? 'none' : 'text',
+      })),
       codeFolding(), foldGutter(), foldService.of(ollinFoldRange),
       history(), drawSelection(), highlightActiveLine(), highlightActiveLineGutter(),
       // CodeMirror's search: Ctrl+F opens the panel and scans the WHOLE document — the model,
@@ -2047,6 +2048,7 @@ function setOutputVisible(visible) {
 const runBtn   = document.getElementById('run-btn')
 const debugBtn = document.getElementById('debug-btn')
 const debugPane = document.getElementById('debug-pane')
+const debugBar = document.getElementById('debug-bar')
 const stopBtn  = document.getElementById('stop-btn')
 let   isPaused  = false   // isRunning is declared above, read by onEditorFocus at init time
 
@@ -2082,12 +2084,18 @@ function setRunning(running) {
   }
 }
 
+function showDebugger(visible) {
+  debugPane.hidden = debugBar.hidden = !visible
+  if (TOUCH) view.contentDOM.blur()   // a keyboard that is up goes, and none comes back at the end
+  view.dispatch({})                   // the editor reads its attributes again (inputmode)
+}
+
 function clearAndStop() {
   Run.stopProgram(ollin)
   if (debug) {
     debug.close()
     debug = null
-    debugPane.hidden = true
+    showDebugger(false)
   }
   canvasEl.style.display = 'none'
   outputEl.style.display = 'block'
@@ -2222,10 +2230,9 @@ function launchDebug() {
   setOutputVisible(true)
   outputEl.style.display = 'none'
   outputPane.style.overflow = 'hidden'
-  debugPane.hidden = false
   setRunning(true)
   stopBtn.style.display = 'none'      // the debugger has its own
-  debug = startDebug(debugPane, programToRun(), {
+  debug = startDebug(debugPane, debugBar, programToRun(), {
     breakpoints: () => breakpoints,
     onPlace(file, line) {
       stoppedAt = file === null ? null : { file: projectFile(file), line }
@@ -2238,6 +2245,7 @@ function launchDebug() {
       outputPane.style.overflow = 'hidden'
     },
   })
+  showDebugger(true)
 }
 
 // Starts the execution, from cold. It does not toggle: see run(), relaunch() and stopExec().

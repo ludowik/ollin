@@ -175,15 +175,15 @@ function createVariables(root, link) {
   }
 }
 
-// Runs `program` ({ project, code, entryName, dataScope }) in `root`, the debugger's pane (playground.html).
+// Runs `program` ({ project, code, entryName, dataScope }) in `root`, the debugger's pane, commanded from `bar` (playground.html).
 //   breakpoints()       the breakpoints, { file: [lines] }
 //   onPlace(file, line) shows a line of the program; onPlace(null) when it runs again
 //   onKey(event)        a key pressed in the program's page
 //   onFail(message)     the program ended on an error; the session stays open
-export function startDebug(root, program, { breakpoints, onPlace, onKey, onFail }) {
+export function startDebug(root, bar, program, { breakpoints, onPlace, onKey, onFail }) {
   const part = (name) => root.querySelector('.dbg-' + name)
-  const statusEl = part('status'), stackEl = part('stack'), printEl = part('print')
-  const buttons = [...root.querySelectorAll('[data-debug]')]
+  const statusEl = bar.querySelector('#debug-status'), stackEl = part('stack'), printEl = part('print')
+  const buttons = [...bar.querySelectorAll('[data-debug]')]
   const link = createLink(showStop)
   const variables = createVariables(part('variables'), link)
   let running = false   // the program, stopped or not: neither loading nor ended
@@ -191,7 +191,7 @@ export function startDebug(root, program, { breakpoints, onPlace, onKey, onFail 
   const sendBreakpoints = () => link.send('breakpoints ' + JSON.stringify(breakpoints()))
 
   function setState(text, depth) {
-    root.classList.toggle('stopped', depth > 0)
+    for (const box of [root, bar]) box.classList.toggle('stopped', depth > 0)
     statusEl.textContent = text
     for (const button of buttons) {
       const action = button.dataset.debug
