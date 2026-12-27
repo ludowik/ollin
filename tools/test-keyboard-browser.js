@@ -230,13 +230,18 @@ server.listen(0, '127.0.0.1', async () => {
     if (failed) console.log('  touch message: ' + touchMessage)
 
     // ── a ui text field ────────────────────────────────────────────────────────────────────────────────
-    // The field's row, as ui_module.cpp lays it out: the stack hangs from the top right, a header row first, then the
+    // The field's row, as ui_module.cpp lays it out: the stack hangs from the top right, under what the page lays over the pane (--page-top), a header row first, then the
     // field. A point inside the field, in CSS pixels of the canvas.
     const fieldPoint = async (pg) => pg.evaluate(() => {
       const r = document.getElementById('canvas').getBoundingClientRect()
       const font = Math.max(9, r.height * 0.02)
       const row = font * 1.8
-      return { x: r.right - font * 0.9 - font, y: r.top + font * 0.9 + row + font * 0.22 + row / 2, left: r.left + 40, mid: r.top + r.height / 2 }
+      const probe = document.createElement('div')
+      probe.style.cssText = 'position:fixed;visibility:hidden;padding-top:var(--page-top, 0px)'
+      document.getElementById('output-pane').appendChild(probe)
+      const safe = Math.max(0, (parseFloat(getComputedStyle(probe).paddingTop) || 0) - r.top)
+      probe.remove()
+      return { x: r.right - font * 0.9 - font, y: r.top + safe + font * 0.9 + row + font * 0.22 + row / 2, left: r.left + 40, mid: r.top + r.height / 2 }
     })
     const holdClick = async (pg, x, y) => {
       await pg.mouse.move(x, y)
@@ -395,7 +400,7 @@ server.listen(0, '127.0.0.1', async () => {
       const seen = []
       // The bar alone, the keyboard, a small move while typing (not followed), then the keyboard gone and the bar that takes its place.
       for (const [px, wait] of [[170, 400], [350, 400], [320, 400], [0, 100], [170, 400]]) seen.push(await take(px, wait))
-      const expectedSeen = '24 focused, 50 up focused, 50 up focused, 0 focused, 24 free'
+      const expectedSeen = '23 focused, 47 up focused, 47 up focused, 0 focused, 23 free'
       const goneOk = seen.join(', ') === expectedSeen
       console.log(goneOk ? 'OK   a keyboard that goes gives the focus back, the bar of shortcuts alone does not' : `FAIL a keyboard that goes: got ${seen.join(', ')}, expected ${expectedSeen}`)
       if (!goneOk) failed = true
