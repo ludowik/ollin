@@ -78,10 +78,10 @@ import('./lib/pg-text-input.js?v=' + V)
   .then((m) => m.installTextInput(document.getElementById('canvas')))
   .catch((e) => console.error('text input:', e))
 
-// TEMPORARY, to remove once every device of the user has opened the site (CLAUDE.md, « À retirer »): the data of the
-// programs that localStorage still holds, which nothing reads since it moved to the database.
+// TEMPORARY, to remove once every device of the user has opened the site (CLAUDE.md, « À retirer »): what localStorage
+// still holds and nothing reads any more, the data of the programs and the code of the playground's first version.
 try {
-  Object.keys(localStorage).filter((k) => k.startsWith('ollin-data:')).forEach((k) => localStorage.removeItem(k))
+  Object.keys(localStorage).filter((k) => k.startsWith('ollin-data:') || k === 'ollin-pg-code').forEach((k) => localStorage.removeItem(k))
 } catch (_) {}
 
 // The shared WASM runtime: one instance for the whole app.
