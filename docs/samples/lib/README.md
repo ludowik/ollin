@@ -58,8 +58,8 @@ events to them by hand.
 ## emushell.ol — the program of an emulator
 
 What the programs of the emulators (Spectrum, Oric, ZX81, Vectrex, ColecoVision, Game Boy, Amstrad CPC) share in the file that shows them: the menu and its choice, the screen of an error, the way back to the
-menu, the keys and the taps that act on them (`shellKey`, and `pressTick`, which makes a button of the menu act once it has been seen pressed), the mouse and the fingers (`followScreenPointers`, called once at the end of the program: the menu takes its share of each gesture, and a touch sets `touchSeen`, which lives in `touchscreen.ol`), the keys the host held as the machine began (`holdOff` and `hostKeyHeld`, `hostkeys.ol`), a message over the picture, the keys F8 and F9 of the snapshots and F10 (or RESET) that starts over once the player has said yes (`machineKey`; the buttons of the screen are `shellButton`), a question that stops the machine until it is answered (`ask`), and one image of the machine
-under the speed meter (`runMachine`), a file the machine cannot do without (`requireFile`: no program starts while one is missing; `requireRom` also keeps it in `romBytes`), and the photograph of the console behind the menu (`loadBackdrop("menu.jpg")` in `setup()`: the file lies beside the program, and its name is written in the program so that the web app fetches it). The program keeps its picture, its own keys and what starting a line does.
+menu, the keys and the taps that act on them (`shellKey`, and `pressTick`, which makes a button of the menu act once it has been seen pressed), the mouse and the fingers (`followScreenPointers`, called once at the end of the program: the menu takes its share of each gesture, and a touch sets `touchSeen`, which lives in `touchscreen.ol`), the keys the host held as the machine began (`holdOff` and `hostKeyHeld`, `hostkeys.ol`), a message over the picture, the keys F8 and F9 of the snapshots and F10 (or RESET) that starts over once the player has said yes (`machineKey`; the buttons of the screen are `shellButton`, and every machine has them first, in the order of `SHELL_BUTTONS`), a question that stops the machine until it is answered (`ask`), and one image of the machine
+under the speed meter (`runMachine`), a file the machine cannot do without (`requireFile`: no program starts while one is missing; `requireRom` also keeps it in `romBytes`), and the photograph of the console behind the menu (`menu.jpg`, which lies beside the program; `setupCanvas` loads it). The program keeps its picture, its own keys and what starting a line does.
 
 ### Wiring it
 
@@ -74,7 +74,7 @@ shell's (`drawMenu`, `backToMenu`…): the later declaration replaces the other,
 
 `tapestore.ol` keeps what a machine's SAVE writes in the `data` store, under its name (`saveTape`, `savedTape`, `forgetTape`, the 24 newest), and gives the lines of the menu (`savedEntries`, `entryBytes`,
 `savedHint`, `forgetSaved`). The machine sets `tapeValid`, which says whether bytes are one of its files. `tapemenu.ol` is the part on the screen: `programSaved`, for the machine's `tapeWritten`, and
-`forgetKey`, for the delete key; the program gives them `menuEntries()`, and `forgetOther` if the key does something on the other lines.
+what the menu says and forgets of such a line (`menuHints`, `menuForgets`, which any library can add to).
 
 ## quicksave.ol — a snapshot at any moment
 

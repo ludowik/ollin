@@ -13,6 +13,7 @@ import "hostkeys.ol"
 import "quicksave.ol"
 import "speedmeter.ol"
 import "touchscreen.ol"
+import "touchkeys.ol"
 
 const NOTICE_SECONDS = 3
 const LEFT_SECONDS = 30          ## how often the machine is kept while it runs: a phone may end the application without a word
@@ -144,16 +145,13 @@ end
 
 ## ── Snapshots ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-global saveLabel = "F8"         ## what the screen's button that keeps a snapshot says (and answers to): a program whose buttons are words sets "SAVE"
-global loadLabel = "F9"         ## and the one that goes back to it, "LOAD"
-
 ## What the notices call the two actions: the keys, unless the program is played with its buttons, which say what they are called.
 func saveWord()
-    return touchSeen and saveLabel or "F8"
+    return touchSeen and "SAVE" or "F8"
 end
 
 func loadWord()
-    return touchSeen and loadLabel or "F9"
+    return touchSeen and "LOAD" or "F9"
 end
 
 ## Keeps the machine as it is, with a word on the screen.
@@ -258,7 +256,7 @@ end
 
 ## A button of the screen that every emulator has: MENU, RESET, the one that keeps a snapshot and the one that goes back to it; whether `name` was one of them.
 func shellButton(name)
-    if name == nil or not ["MENU", "RESET", saveLabel, loadLabel].has(name) then
+    if name == nil or not SHELL_BUTTONS.has(name) then
         return false
     end
     if not firstThisFrame(name) then
@@ -268,7 +266,7 @@ func shellButton(name)
         backToMenu()
     elseif name == "RESET" then
         askRestart()
-    elseif name == saveLabel then
+    elseif name == "SAVE" then
         takeSnapshot()
     else
         goBackToSnapshot()
@@ -367,7 +365,7 @@ func menuScroll(dy)
 end
 
 ## A key on the menu, on an error, or the key that leaves the machine for the menu (one of `backKeys`). Returns whether it was taken: a key for the machine is not.
-## Return and escape leave an error; up and down move in the menu, return or space start the line, left and right change a setting.
+## Return and escape leave an error; up and down move in the menu, return or space start the line, left and right change a setting, delete forgets.
 func menuKey(key, backKeys)
     if problem <> nil then
         if key == "return" or key == "escape" or backKeys.has(key) then
@@ -384,6 +382,8 @@ func menuKey(key, backKeys)
             pressLift()
         elseif isSetting(entries[choice]) and (key == "left" or key == "right") then
             changeSetting(entries[choice], key == "right" and 1 or -1)
+        elseif (key == "delete" or key == "backspace") and #menuForgets > 0 then
+            forgetChosen()
         end
         return true
     end
@@ -464,6 +464,11 @@ func typeAhead(text)
     return false
 end
 
+## What the libraries of what a program keeps (tapemenu.ol, diskmenu.ol) add to the menu, each a function(entry): what the foot of the menu says about the line (nil for nothing), and what the
+## delete key forgets of it.
+global menuHints = []
+global menuForgets = []
+
 global listEntries = nil        ## function(): the lines of the menu, as programs.ol has them
 
 ## The menu has the lines that `list` gives. Called by `setup()`.
@@ -507,14 +512,33 @@ end
 func replaceEntries(list)
     var running = entries[choice]
     entries = list
-    for i, entry in entries do
-        if entry[1] == running[1] and entry[2] == running[2] then
+    if not chooseEntry(running) then
+        entries.push(running)
+        choice = #entries
+    end
+end
+
+## The menu stands on the line of `entry`; whether there is one.
+func chooseEntry(entry)
+    for i, line in entries do
+        if line[1] == entry[1] and line[2] == entry[2] then
             choice = i
-            return
+            return true
         end
     end
-    entries.push(running)
-    choice = #entries
+    return false
+end
+
+## What the program of the chosen line has kept is forgotten: the line goes away, or takes its place among those that have kept nothing.
+func forgetChosen()
+    var entry = entries[choice]
+    for forget in menuForgets do
+        forget(entry)
+    end
+    entries = byLastSnapshot(listEntries())
+    if not chooseEntry(entry) then
+        choice = math.min(choice, #entries)
+    end
 end
 
 ## Starts a program, whose snapshots are kept under `name`: `begin` powers the machine on, and the menu gives way to it unless that fails (`problem`).
@@ -534,7 +558,7 @@ func startGuarded(name, begin)
     changedAt = elapsedTime
 end
 
-## The mouse and the fingers. A program gives `press(id, x, y)`, `release(id)` and, if it follows a finger, `move(id, x, y)` (nil if not), and calls this once in `setup()`: the menu
+## The mouse and the fingers. A program gives `press(id, x, y)`, `release(id)` and `move(id, x, y)`, and calls this once at its end: the menu
 ## takes its share of each gesture first (the press that starts a scroll, the drag, the lift that is a tap, the wheel), and so do a question and an error; the rest goes to the program, and a touch is noted in
 ## `touchSeen`. The callbacks are installed by a function and not declared here, since `mouse` is nil where there is no screen and a test must be able to import this file. A
 ## finger on a single point also comes as the mouse, in the same frame: the program's gestures must not mind getting both.
@@ -548,9 +572,7 @@ func followScreenPointers(press, release, move)
         down("mouse", x, y)
     end
     mouse.moved = func(x, y)
-        if move <> nil then
-            move("mouse", x, y)
-        end
+        move("mouse", x, y)
         menuDragTo("mouse", y)
     end
     mouse.released = func(x, y)
@@ -565,9 +587,7 @@ func followScreenPointers(press, release, move)
         down(id, x, y)
     end
     touch.moved = func(id, x, y)
-        if move <> nil then
-            move(id, x, y)
-        end
+        move(id, x, y)
         menuDragTo(id, y)
     end
     touch.released = func(id, x, y)
@@ -631,30 +651,30 @@ end
 
 ## ── The screen ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-func setupCanvas(name)
-    gfx.canvas(480, 640, name)
+global machineTitle = ""        ## the name of the machine, over the menu
+global menuBackdrop = nil       ## the photo behind it, nil for none
+
+## The window of the machine `title`, whose photo menu.jpg lies beside the program: on black, behind the menu (the user's choice).
+func setupCanvas(title)
+    machineTitle = title
+    gfx.canvas(480, 640, title)
+    menuBackdrop = image.load("menu.jpg")
+    image.filter(menuBackdrop, "linear")
     gfx.antialias(false)        ## the pixels of the machines and the letters stay sharp
     gfx.fitArea()
     window.hidden = keepPlace
 end
 
-## A picture of `picW` by `picH` as large as the room `room` high (and the area wide) allows, in the middle: x, y, width, height and the scale. With
+## A picture of `picW` by `picH` as large as the area allows, in the middle: x, y, width, height and the scale. With
 ## the controls of a touch screen out, it is where they leave it: `pad`, the `pic` of a `thumbLayout`.
-func fitPicture(picW, picH, room, pad = nil)
+func fitPicture(picW, picH, pad = nil)
     if pad <> nil then
         return pad.x, pad.y, pad.w, pad.h, pad.s
     end
-    return fitClearOf(picW, picH, room)
+    return fitClearOf(picW, picH, pictureRoom())
 end
 
-## A photo of the console, on black, behind the menu (the user's choice): its image, or nil for none. `loadBackdrop` reads it; the buttons and the title are drawn over it.
-global menuBackdrop = nil
 const BACKDROP_LEVEL = 0.4      ## how much of the photo's light is left: the lettering must read over the brightest part of the console
-
-func loadBackdrop(file)
-    menuBackdrop = image.load(file)
-    image.filter(menuBackdrop, "linear")
-end
 
 ## The photo, whole and in the middle of the area.
 func drawBackdrop()
@@ -667,30 +687,34 @@ func drawBackdrop()
     image.draw(menuBackdrop, (W - w) / 2, (H - h) / 2, w, h, Color(BACKDROP_LEVEL))
 end
 
-## The menu: the title over the buttons, and a hint at the foot only when `hint` is not nil (what is not obvious about the chosen line).
-func drawMenu(title, hint = nil)
+## The menu: the title over the buttons, and a hint at the foot when there is something to say about the chosen line.
+func drawMenu()
     drawBackdrop()
-    drawChoices(title, choiceLabels(entries), choice, hint, choiceGroups(entries), pressedLine())
+    var hint = nil
+    for hintOf in menuHints do
+        hint = hint or hintOf(entries[choice])
+    end
+    drawChoices(machineTitle, choiceLabels(entries), choice, hint, choiceGroups(entries), pressedLine())
 end
 
 const SURROUND = Color(0.22)    ## around the picture of every machine: its edges show, and the keys stay darker than it
 
 ## What is drawn in place of the machine when there is something to say or to choose: the problem, the menu, or the question. Returns whether it was.
 ## It is on black; the machine that is drawn next, when nothing was, is on SURROUND.
-func drawFront(title, hint = nil)
+func drawFront()
     gfx.clear(playing() and SURROUND or palette.BLACK)
     if problem <> nil then
-        drawProblem(title)
+        drawProblem()
     elseif inMenu then
-        drawMenu(title, hint)
+        drawMenu()
     elseif question <> nil then
         drawChoices(question.title, question.labels, question.chosen, question.hint, nil, pressedLine())
     end
     return not playing()
 end
 
-func drawProblem(title)
-    label(title, CX, 90, 32, palette.WHITE, "center")
+func drawProblem()
+    label(machineTitle, CX, 90, 32, palette.WHITE, "center")
     label("{problem}", CX, 230, 14, palette.RED, "center")
     label("press return or touch the screen for the menu", CX, 280, 14, palette.GRAY, "center")
 end
@@ -706,6 +730,16 @@ func drawOverPicture(y, taken = 0)
     drawSpeed(W - 4 - taken)
     if elapsedTime < noticeUntil then
         labelOnGround(notice, CX, y + 14, 15, Color(1, 0.8, 0.2), "center")
+    end
+end
+
+## What is around the picture of a machine that is played with a controller (at `x`, `y`, `w` wide): the speed, then the controls of a touch screen (`drawTouch`) or the help.
+func drawAround(x, y, w, drawTouch, help)
+    drawOverPicture(y, besidePicture(x, w))
+    if touchSeen then
+        drawTouch()
+    else
+        drawHelp(help)
     end
 end
 

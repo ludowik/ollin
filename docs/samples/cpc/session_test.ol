@@ -61,11 +61,11 @@ check("in a game they are the joystick, and space is itself and the button", ["l
 held = {}
 frames(1)
 check("all let go", keyRows.map(func(r) return "{r}" end).join(""), "0000000000")
-stickTick(1 | 8, true, false, "5")
+fingerHolds("stick", ["joyup", "joyleft", "fire", "5"])
 check("the controls of the touch screen hold the same keys", ["joyup", "joyleft", "joydown", "fire", "5"].map(func(n) return keyDown(n) end).join(","), "true,true,false,true,true")
-stickTick(2, false, true, nil)
+fingerHolds("stick", ["joyright", "fire2"])
 check("and let go of them", ["joyup", "joyright", "fire", "fire2", "5"].map(func(n) return keyDown(n) end).join(","), "false,true,false,true,false")
-stickTick(0, false, false, nil)
+fingerHolds("stick", [])
 
 start()
 typeText("10 mode 1:while joy(0)=0:wend:?joy(0)" + NEWLINE + "run" + NEWLINE)
@@ -73,10 +73,10 @@ while keysBusy() do
     frames(1)
 end
 frames(20)
-stickTick(1, true, false, nil)
+fingerHolds("stick", ["joyup", "fire"])
 frames(20)
 check("BASIC reads the joystick: up and the button", screenRows()[1].trim(), "17")
-stickTick(0, false, false, nil)
+fingerHolds("stick", [])
 
 ## The right alt of a French keyboard is ctrl and alt: the sign it makes is typed alone
 start()

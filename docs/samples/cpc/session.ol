@@ -64,7 +64,7 @@ func sessionRestore(state)
     machineRestore(state.machine)
     videoResume()
     keysReset()
-    typingRestore(state.typing, pressShift)
+    typingRestore(state.typing)
     booting = state.booting
     startText = state.startText
 end

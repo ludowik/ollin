@@ -6,25 +6,8 @@ import "area.ol"
 import "gamekit.ol"
 import "touchscreen.ol"
 
-## The share of the area, from its foot, that the system covers with its keyboard or its bar.
-func coveredShare()
-    return keyboard and keyboard.covered and keyboard.covered() or 0
-end
-
-## The system keyboard of a phone is up: it has the letters, so the keys of the screen are put away and the picture takes their room.
-func keyboardUp()
-    return keyboard and keyboard.isUp and keyboard.isUp() or false
-end
-
-## The height that the picture and the keys share: above the system keyboard or its bar, above the home bar of the device otherwise.
-func visibleH()
-    return math.min(H * (1 - coveredShare()), H - safeBottom())
-end
-
-## The height that a picture may use with nothing under it: down to the edge of the device, the home bar being over it.
-func pictureRoom()
-    return H * (1 - coveredShare())
-end
+## The buttons that every machine has, first and in this order (`shellButton`, emushell.ol): the menu, starting over, going back to the snapshot, keeping one. The machine's own come after them, KBD last.
+const SHELL_BUTTONS = ["MENU", "RESET", "LOAD", "SAVE"]
 
 global keysHidden = true        ## a phone held sideways starts with the whole height for the picture (the user's choice)
 
@@ -43,14 +26,6 @@ func keysBeside()
     return keysOut() and isLandscape()
 end
 
-func hideKeysRect()
-    return rectOf(safeLeft() + 4, 4, 68, 28)
-end
-
-func hideKeysAt(x, y)
-    return keysBeside() and inRect(x, y, hideKeysRect())
-end
-
 const KEYS_ASIDE = 5                  ## the keys of a row that are on each side of the picture
 const CLEAR = 4                 ## between the keys and the picture beside them
 
@@ -58,7 +33,7 @@ const CLEAR = 4                 ## between the keys and the picture beside them
 ## between the two halves of the keys when they are beside it. Gives x, y, width and height.
 func fitBetweenKeys(picW, picH, room, inset = 0)
     if not keysBeside() then
-        return fitClearOf(picW, picH, room, 0, 0, inset)
+        return fitClearOf(picW, picH, room, inset)
     end
     var side = math.max(safeLeft(), safeRight()) + KEYS_ASIDE * sideKeyW() + CLEAR + inset
     return fitLargest(picW, picH, [rectOf(side, inset, W - 2 * side, room - 2 * inset)])
@@ -69,13 +44,8 @@ func roomAbove(taken)
     return keysOut() and not isLandscape() and visibleH() - taken or pictureRoom()
 end
 
-## The start of a press on the screen of a machine that has a keyboard: what `find(x, y)` says is under it, nil when the press is already dealt with. The button that
-## puts the keys away comes first, and anywhere that is not a key raises the system keyboard.
+## The start of a press on the screen of a machine that has a keyboard: what `find(x, y)` says is under it. Anywhere that is not a key raises the system keyboard.
 func keyPressed(x, y, find)
-    if hideKeysAt(x, y) then
-        hideKeysToggle()
-        return nil
-    end
     var hit = keysOut() and find(x, y) or nil
     if hit == nil and keyboard.show then
         keyboard.show()
@@ -83,98 +53,90 @@ func keyPressed(x, y, find)
     return hit
 end
 
-## The keys go away (the button), or come back (KEYS, keystick.ol).
+## The keys go away, or come back (KEYS).
 func hideKeysToggle()
     if firstThisFrame("hide keys") then
         keysHidden = not keysHidden
     end
 end
 
-func drawHideKeys()
-    if not keysBeside() then
-        return
-    end
-    var r = hideKeysRect()
-    gfx.strokeSize(1)
-    gfx.fill(Color(0.1))
-    gfx.stroke(Color(0.5))
-    gfx.rect(r.x, r.y, r.w, r.h, 6)
-    gfx.noStroke()
-    label("HIDE", r.x + r.w / 2, r.y + r.h / 2, 13, Color(0.85), "center")
-end
-
 ## ── A keyboard of four rows of ten keys and a row of buttons ─────────────────────────────────────────────────────────────────
-## `keys` is row by row [what is written on the key, its name, what a shift makes of it, the keyword it gives]; `buttons` is [what is written on it, the key it
-## holds, a small word over it]. The host owns both tables (a module cannot read a `const` of the program that imports it).
+## `keys` is row by row [what is written on the key, its name, what a shift makes of it, the keyword it gives]; `buttons` is the machine's own, name to
+## the key it holds. The host owns both tables (a module cannot read a `const` of the program that imports it).
 
 ## The width of a key beside the picture: what a finger needs, and no more, the picture having the rest.
 func sideKeyW()
     return math.clamp(W * 0.034, 32, 40)
 end
 
-## The keyboard's height, from the area: its rows and the row of buttons. A key is as large as the width allows, but the keyboard under the picture never takes more than
-## about three fifths of the height, so that the picture keeps its place above it. Beside the picture it has all that the button of the corner leaves.
+## The height of a row of keys, from the area. A key is as large as the width allows, but the keyboard under the picture never takes more than
+## about three fifths of the height, so that the picture keeps its place above it. Beside the picture it has all that the buttons leave.
 func keyH()
     if keysBeside() then
-        var corner = hideKeysRect()
-        return math.min(sideKeyW() * 1.6, (visibleH() - corner.y - corner.h - CLEAR - 6) / 5)
+        return math.min(sideKeyW() * 1.6, (visibleH() - buttonsTop() - footHeight() - CLEAR) / 4)
     end
-    var byWidth = math.clamp(W * 0.115, 36, 64)
-    var byHeight = (visibleH() * 0.58 - 6) / 5
-    return math.min(byWidth, byHeight)
+    return math.min(math.clamp(W * 0.115, 36, 64), (visibleH() * 0.58 - footHeight()) / 4)
 end
 
+## The height of the four rows and of the buttons under them.
 func keyboardHeight()
-    return 5 * keyH() + 6
+    return 4 * keyH() + footHeight()
 end
 
-## What the place of every key follows from, worked out once for all of them: each measure asks the page what its keyboard covers.
+## What the place of every key follows from, worked out once for all of them: each measure asks the page what its keyboard covers. `side` is the width of a half beside the picture.
 func keyGrid()
-    var side = keysBeside() and KEYS_ASIDE * sideKeyW() or nil
-    return {h: keyH(), top: visibleH() - keyboardHeight(), left: safeLeft(), width: W - safeLeft() - safeRight(), side: side}
+    var h = keyH()
+    var left = safeLeft()
+    var width = W - safeLeft() - safeRight()
+    if keysBeside() then
+        return {h: h, top: visibleH() - 4 * h, left: left, width: width, side: KEYS_ASIDE * sideKeyW()}
+    end
+    return {h: h, top: visibleH() - keyboardHeight(), left: left, width: width, side: nil}
 end
 
-## The rectangle of key `n` of row `row` (1 to 4, ten to a row), and of button `n` of row 5 (one of `buttons`), in the grid `g`.
-## With a `side`, the width of a half, the second half of each row is on the right.
-func keyRect(g, buttons, row, n)
-    var count = row == 5 and #buttons or 2 * KEYS_ASIDE
-    var cell = g.width / count
+## The rectangle of key `n` of row `row` (1 to 4, ten to a row) in the grid `g`. With a `side`, the second half of each row is on the right.
+func keyRect(g, row, n)
+    var cell = (g.side <> nil and 2 * g.side or g.width) / (2 * KEYS_ASIDE)
     var x = g.left + (n - 1) * cell
-    if g.side <> nil then
-        cell = 2 * g.side / count
-        x = g.left + (n - 1) * cell
-        if n > count / 2 then
-            x += g.width - 2 * g.side
-        end
-    end
-    if row == 5 then
-        return x + 2, g.top + 4 * g.h + 4, cell - 4, g.h - 4
+    if g.side <> nil and n > KEYS_ASIDE then
+        x += g.width - 2 * g.side
     end
     return x + 2, g.top + (row - 1) * g.h + 2, cell - 4, g.h - 3
 end
 
-## The key or button that a point is on: ["key" or "button", its entry]; nil for none.
-func keyAt(keys, buttons, x, y)
+## The buttons that go with the keys, as `namedRects`: those of the shell, then the machine's `own` and KBD. Under the keys, or, beside the picture, over them: the shell's on the right with KEYS,
+## which puts the keys away, and the others on the left.
+func keyButtons(own)
+    var others = own.concat(["KBD"])
+    if not keysBeside() then
+        var names = SHELL_BUTTONS.concat(others)
+        return namedRects(names, footRow(#names))
+    end
+    var g = keyGrid()
+    var cells = func(x, n) return firstOf(rowOf(x + 2, buttonsTop(), g.side - 4, footHeight() - 4, KEYS_ASIDE, 4), n) end
+    var names = SHELL_BUTTONS.concat(["KEYS"])
+    return namedRects(names, cells(g.left + g.width - g.side, #names)).concat(namedRects(others, cells(g.left, #others)))
+end
+
+## The entry of `keys` that a point is on; nil for none.
+func keyAt(keys, x, y)
     var g = keyGrid()
     for row = 1, 4 do
         for n = 1, 10 do
-            if inRect(x, y, rectOf(keyRect(g, buttons, row, n))) then
-                return ["key", keys[row][n]]
+            if inRect(x, y, rectOf(keyRect(g, row, n))) then
+                return keys[row][n]
             end
-        end
-    end
-    for n = 1, #buttons do
-        if inRect(x, y, rectOf(keyRect(g, buttons, 5, n))) then
-            return ["button", buttons[n]]
         end
     end
     return nil
 end
 
-## A press on the button `name`: KBD raises the system keyboard, those of the shell act, and another holds the key `key` of the machine, when it has one.
+## A press on the button `name`: KBD raises the system keyboard, KEYS puts the keys away, those of the shell act, and another holds the key `key` of the machine, when it has one.
 func pressButton(id, name, key)
     if name == "KBD" then
         keyboard.show()
+    elseif name == "KEYS" then
+        hideKeysToggle()
     elseif not shellButton(name) and key <> nil then
         fingerDown(id, key)
     end
@@ -183,19 +145,20 @@ end
 ## A press on the screen of a machine with this keyboard: a key is held while the finger is down, with the shifts touched before it, the keys of `shifts` latch and the
 ## buttons act (KBD raises the system keyboard, and so does a press that is on no key). The program imports emushell.ol and keymatrix.ol, and gives `fingerUp` for the release.
 func pressKeyboard(id, x, y, keys, buttons, shifts)
-    var hit = keyPressed(x, y, func(px, py) return keyAt(keys, buttons, px, py) end)
-    if hit == nil then
+    var button = nil
+    var key = keyPressed(x, y, func(px, py)
+        button = namedRectAt(keyButtons(buttons.keys()), px, py)
+        return button or keyAt(keys, px, py)
+    end)
+    if key == nil then
         return
     end
-    var name = hit[2][2]
-    if hit[1] == "button" then
-        pressButton(id, hit[2][1], name)
-    elseif shifts.has(name) then
-        if firstThisFrame(name) then
-            latchShift(name)
-        end
-    else
-        fingerDown(id, name, true)
+    if button <> nil then
+        pressButton(id, button, buttons[button])
+    elseif not shifts.has(key[2]) then
+        fingerDown(id, key[2], true)
+    elseif firstThisFrame(key[2]) then
+        latchShift(key[2])
     end
 end
 
@@ -206,7 +169,7 @@ func drawTouchKey(x, y, w, h, text, legend, keyword, lit, legendColour)
     gfx.rect(x, y, w, h, 6)
     gfx.noStroke()
     var big = text.len() > 1 and (w < 34 and 9 or 11) or 17
-    label(text, x + w / 2, y + h * 0.62, big, Color(0.9), "center")
+    label(text, x + w / 2, y + h * (legend == "" and keyword == "" and 0.5 or 0.62), big, Color(0.9), "center")
     var small = keyword.len() + legend.len() > 8 and 6 or 7
     if keyword <> "" then
         label(keyword, x + 2, y + h * 0.17, small, Color(0.55, 0.8, 1), "left")
@@ -217,18 +180,22 @@ func drawTouchKey(x, y, w, h, text, legend, keyword, lit, legendColour)
     end
 end
 
+## A button of a list of `namedRects` (thumbpad.ol), with its name or `text`.
+func drawNamedRect(b, lit = false, text = nil)
+    drawTouchKey(b.rect.x, b.rect.y, b.rect.w, b.rect.h, text or b.name, "", "", lit, nil)
+end
+
 ## Draws the keys and the buttons, a latched shift lit.
 func drawKeyboard(keys, buttons, legendColour)
     var g = keyGrid()
     for row = 1, 4 do
         for n = 1, 10 do
             var k = keys[row][n]
-            var x, y, w, h = keyRect(g, buttons, row, n)
+            var x, y, w, h = keyRect(g, row, n)
             drawTouchKey(x, y, w, h, k[1], k[3], k[4], shiftLatched(k[2]), legendColour)
         end
     end
-    for n = 1, #buttons do
-        var x, y, w, h = keyRect(g, buttons, 5, n)
-        drawTouchKey(x, y, w, h, buttons[n][1], "", buttons[n][3], false, legendColour)
+    for b in keyButtons(buttons.keys()) do
+        drawNamedRect(b)
     end
 end

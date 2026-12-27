@@ -26,7 +26,7 @@ check("the demo that comes with the example does", startsItself(file.read("progr
 var list = menuEntries()
 check("it is in the menu, before the size of the RAM", list[#list - 1][1], "MINE (saved)")
 var entry = list[#list - 1]
-check("the menu says what the delete key does", entryHint(entry), "delete forgets the saved program")
+check("the menu says what the delete key does", savedHint(entry), "delete forgets the saved program")
 
 boot(nil, nil)
 enter("LOAD " + Q + "MINE" + Q, 60)

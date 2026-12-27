@@ -48,8 +48,8 @@ func memoryLabel()
     return "Memory: {ramKb} KB"
 end
 
-func entryHint(entry)
-    return isSetting(entry) and "return or a touch: the next size; left and right: either way" or savedHint(entry)
+func memoryHint(entry)
+    return isSetting(entry) and "return or a touch: the next size; left and right: either way" or nil
 end
 
 ## The lines to type once the program `bytes` of the entry is loaded: its own, or RUN when it does not start by itself.

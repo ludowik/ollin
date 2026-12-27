@@ -3,7 +3,6 @@
 ## a joystick with its knob. Imported with a path relative to the importing file, "../lib/thumbpad.ol".
 
 import "area.ol"
-import "touchkeys.ol"
 import "gamekit.ol"
 
 const STICK_DEAD = 0.3          ## a joystick reads nothing inside this part of its radius
@@ -15,36 +14,51 @@ const STICK_SIDE = 0.38         ## a direction is held from this part of the way
 
 global fingers = {}             ## finger -> what it holds: ["stick", dx, dy] for the joystick, anything the program puts there for its buttons
 
+const PAIR_HIGH = 2.48          ## what the two round buttons take of the height at the most, as steep as they come (`buttonPair`), in radii of the joystick
 const KEY_LEAST = 34            ## a button beside the picture is at least this high, or there are no buttons there
 const KEY_MOST = 46
 
-## The layout with the buttons beside the picture, nil when they do not fit there.
-func columnLayout(picW, picH, stripCount, upperCount)
-    var room = visibleH()
-    var full = pictureRoom()
+## The radius of a joystick beside the picture, before it shrinks, when the controls end at the height `foot`.
+func fullRadius(foot)
+    return math.clamp(foot * 0.2, 30, 90)
+end
+
+## The controls beside the picture, which is `most` high at most and in the middle of the height `middle`; the joystick ends `gap` above `foot`.
+func besideLayout(picW, picH, most, middle, foot, gap)
     var left = safeLeft() + MARGIN
     var right = W - safeRight() - MARGIN
     var taken = math.max(left, W - right) + MARGIN
-    var R = math.clamp(room * 0.2, 30, 90)
-    var s = math.min((W - 2 * (taken + R * STICK_LEAST * STICK_WIDTH)) / picW, full / picH)
-    var pw = picW * s
-    var ph = picH * s
-    var side = (W - pw) / 2 - taken
+    var R = fullRadius(foot)
+    var s = math.min((W - 2 * (taken + R * STICK_LEAST * STICK_WIDTH)) / picW, most / picH)
+    var side = (W - picW * s) / 2 - taken
     R = math.min(R, side / STICK_WIDTH)
-    var cy = room - R * 1.2 - 12
-    var g = {pic: {x: (W - pw) / 2, y: (full - ph) / 2, w: pw, h: ph, s: s}, stick: {x: left + R * (STICK_WIDTH - 1), y: cy, r: R}, r: R * 0.62, side: side, left: left,
-        right: right, cy: cy, foot: room - MARGIN, upper: nil, columns: true}
-    var one, other = buttonPair(g, 1)
-    var top = math.min(cy - R, math.min(one.y, other.y) - g.r)
-    var rows = math.ceil(math.max(stripCount, upperCount or 0) / 2)
-    var first = safeTop() + MARGIN
-    var h = math.min(KEY_MOST, (top - first) / rows - MARGIN)
+    return layoutOf(picW, picH, s, middle - picH * s / 2, R, foot - R * 1.2 - gap, foot, side)
+end
+
+## What `thumbLayout` gives, but for the buttons: the picture at the scale `s` and the height `py`, a joystick of the radius `R` centred on the height `cy`.
+func layoutOf(picW, picH, s, py, R, cy, foot, side)
+    var left = safeLeft() + MARGIN
+    var w = picW * s
+    return {pic: {x: (W - w) / 2, y: py, w: w, h: picH * s, s: s}, stick: {x: left + R * (STICK_WIDTH - 1), y: cy, r: R}, r: R * 0.62, side: side, left: left,
+        right: W - safeRight() - MARGIN, cy: cy, foot: foot, upper: nil, columns: false}
+end
+
+## The layout with the buttons beside the picture, nil when they do not fit there.
+func columnLayout(picW, picH, stripCount, upperCount)
+    var g = besideLayout(picW, picH, pictureRoom(), pictureRoom() / 2, visibleH(), 12)
+    g.foot = visibleH() - MARGIN
+    g.columns = true
+    ## The size of the buttons is that of the largest controls and of three rows, whatever the picture and their number: they are at the same place on every machine.
+    var R = fullRadius(visibleH())
+    var rows = math.max(3, math.ceil(math.max(stripCount, upperCount or 0) / 2))
+    var h = math.min(KEY_MOST, (g.foot - R * PAIR_HIGH - buttonsTop()) / rows - MARGIN)
     if h < KEY_LEAST then
         return nil
     end
-    g.cells = pairsOf(right - side, first, side, h, stripCount, 6)
+    var w = R * STICK_LEAST * STICK_WIDTH
+    g.cells = pairsOf(g.right - w, buttonsTop(), w, h, stripCount, 6)
     if upperCount <> nil then
-        g.upper = pairsOf(left, first, side, h, upperCount, 6)
+        g.upper = pairsOf(g.left, buttonsTop(), w, h, upperCount, 6)
     end
     return g
 end
@@ -56,53 +70,30 @@ end
 ## asked for), the top of the rows (`foot`), where the round controls end at the lowest, the radius `r` of a round button, the margins `left` and `right`, the width `side` that the controls have between a margin and the picture
 ## beside them (nil when they are under it), `cy` being the height they are centred on.
 func thumbLayout(picW, picH, stripCount, upperCount = nil)
-    var room = visibleH()
-    var sh = math.clamp(math.min(W, room) * 0.09, 32, 46)
-    var rows = 1
-    if upperCount <> nil then
-        rows = 2
-    end
-    var foot = room - sh * rows
-    var left = safeLeft() + MARGIN
-    var right = W - safeRight() - MARGIN
-    var R = math.clamp(foot * 0.2, 30, 90)
-    var taken = math.max(left, W - right) + MARGIN
+    var foot = visibleH() - footHeight() * (upperCount <> nil and 2 or 1)
     var middle = foot / 2
     var most = foot
     if isLandscape() then
         middle = pictureRoom() / 2
         most = 2 * (foot - middle)
     end
-    var beside = math.min((W - 2 * (taken + R * STICK_LEAST * STICK_WIDTH)) / picW, most / picH)
+    var g = besideLayout(picW, picH, most, middle, foot, 6)
     var above = math.min(W / picW, (foot - safeTop() - math.min(foot * 0.3, ZONE_LEAST)) / picH)
-    var sideways = isLandscape() or beside >= above
-    var s = sideways and beside or above
+    if not isLandscape() and above > g.pic.s then
+        var py = safeTop()
+        var zoneH = foot - py - picH * above
+        var R = math.clamp(math.min(zoneH * 0.42, W * 0.2), 24, 110)
+        g = layoutOf(picW, picH, above, py, R, py + picH * above + zoneH / 2, foot, nil)
+    end
     var columns = columnLayout(picW, picH, stripCount, upperCount)
-    if columns <> nil and (isLandscape() or columns.pic.s > s * 1.01) then
+    if columns <> nil and (isLandscape() or columns.pic.s > g.pic.s * 1.01) then
         return columns
     end
-    var pw = picW * s
-    var ph = picH * s
-    var py = safeTop()
-    var side = nil
-    var cy = 0
-    if sideways then
-        py = middle - ph / 2
-        side = (W - pw) / 2 - taken
-        R = math.min(R, side / STICK_WIDTH)
-        cy = foot - R * 1.2 - 6
-    else
-        var zoneH = foot - py - ph
-        R = math.clamp(math.min(zoneH * 0.42, W * 0.2), 24, 110)
-        cy = py + ph + zoneH / 2
-    end
-    var rowW = W - safeLeft() - safeRight() - 8
-    var upper = nil
+    g.cells = footRow(stripCount)
     if upperCount <> nil then
-        upper = rowOf(safeLeft() + 4, foot + 2, rowW, sh - 4, upperCount, 6)
+        g.upper = wideRow(upperCount, 1)
     end
-    return {pic: {x: (W - pw) / 2, y: py, w: pw, h: ph, s: s}, stick: {x: left + R * (STICK_WIDTH - 1), y: cy, r: R}, r: R * 0.62, side: side, left: left,
-        right: right, cy: cy, foot: foot, cells: rowOf(safeLeft() + 4, foot + sh * (rows - 1) + 2, rowW, sh - 4, stripCount, 6), upper: upper, columns: false}
+    return g
 end
 
 ## The two round buttons of the layout `g`, on the right: the outer one, then the inner one, which is lower (`lean` 1) or higher (-1). Beside a picture that leaves little room they
@@ -121,36 +112,14 @@ func buttonPair(g, lean)
     return {x: outer, y: cy - lean * dy / 2, r: r}, {x: outer - dx, y: cy + lean * dy / 2, r: r}
 end
 
-## The rectangles `rects` with the names of the buttons they are: [{name, rect}].
-func namedRects(names, rects)
-    var list = []
-    for i, name in names do
-        list.push({name: name, rect: rects[i]})
-    end
-    return list
-end
-
-## The name of the button of `list` (`namedRects`) that the point is on, or nil.
-func namedRectAt(list, x, y)
-    for b in list do
-        if inRect(x, y, b.rect) then
-            return b.name
-        end
-    end
-    return nil
-end
-
-func inCircle(x, y, c)
-    var dx = x - c.x
-    var dy = y - c.y
-    return dx * dx + dy * dy <= c.r * c.r
+## Whether the point is in the disc `c`, or in one `reach` times as large.
+func inCircle(x, y, c, reach = 1)
+    return math.hypot(x - c.x, y - c.y) <= c.r * reach
 end
 
 ## Whether the point is where a thumb may go down for the joystick `c`: the disc, and half as much again around it.
 func inStickZone(x, y, c)
-    var dx = x - c.x
-    var dy = y - c.y
-    return dx * dx + dy * dy <= c.r * c.r * 2.25
+    return inCircle(x, y, c, 1.5)
 end
 
 ## The finger `id` is on the joystick `c`, at (x, y).
@@ -174,6 +143,23 @@ func liftFinger(id)
         return false
     end
     fingers[id] = nil
+    return true
+end
+
+## The same for the program: `padSync` works out what the fingers hold, and `padLayout` where the parts are.
+func padRelease(id)
+    if liftFinger(id) then
+        padSync()
+    end
+end
+
+## The finger `id` moved to (x, y): whether it is the one on the joystick, which follows it.
+func stickMoved(id, x, y)
+    if fingers[id] == nil or fingers[id][1] <> "stick" then
+        return false
+    end
+    holdStick(id, x, y, padLayout().stick)
+    padSync()
     return true
 end
 

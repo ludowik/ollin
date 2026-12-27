@@ -158,13 +158,12 @@ func startLine()
         rowAddress += crtc[2]
     end
     lastLine = adjustLine == 0 and charRow == crtc[5] and rowLine == crtc[10]
+    lineY += 1
     if vsyncLeft > 0 then
         vsyncLeft -= 1
     elseif charRow == crtc[8] and rowLine == 0 then
         startPulse()
-        lineY = -1
     end
-    lineY += 1
     if charRow == crtc[7] then
         displayOn = false
     end

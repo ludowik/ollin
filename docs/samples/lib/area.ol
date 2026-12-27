@@ -31,6 +31,26 @@ func safeBottom()
     return window and window.safeBottom or 0
 end
 
+## The share of the area, from its foot, that the system covers with its keyboard or its bar.
+func coveredShare()
+    return keyboard and keyboard.covered and keyboard.covered() or 0
+end
+
+## The system keyboard of a phone is up: it has the letters, so the keys of the screen are put away and the picture takes their room.
+func keyboardUp()
+    return keyboard and keyboard.isUp and keyboard.isUp() or false
+end
+
+## The height that the picture and the keys share: above the system keyboard or its bar, above the home bar of the device otherwise.
+func visibleH()
+    return math.min(H * (1 - coveredShare()), H - safeBottom())
+end
+
+## The height that a picture may use with nothing under it: down to the edge of the device, the home bar being over it.
+func pictureRoom()
+    return H * (1 - coveredShare())
+end
+
 ## A picture of `picW` by `picH` as large as it can be in one of the `rooms`, a list of rectangles, and in the middle of it (the first of two that are as good): x, y, width, height
 ## and the scale.
 func fitLargest(picW, picH, rooms)
@@ -62,17 +82,37 @@ end
 
 const CORNER = 60               ## what the page's button takes of the width at the top right of the area, over the height safeTop() (docs/views/run.html)
 
-## The place of a picture as large as the room `room` high allows, in the middle, `inset` pixels being left round it, and clear of what stands in the top corners: `side` wide and
-## `top` high, besides the page's button. It is beside that or under it, whichever leaves the picture larger; on an area wider than it is tall it stays in the middle of the height too. Gives what `fitLargest` does.
-func fitClearOf(picW, picH, room, side = 0, top = 0, inset = 0)
-    if safeTop() > 0 then
-        side = math.max(side, CORNER)
-        top = math.max(top, safeTop())
-    end
-    var beside = side + inset
-    var under = top + inset
+## The place of a picture as large as the room `room` high allows, in the middle, `inset` pixels being left round it, and clear of the page's button at the top right. It is beside that or under it, whichever leaves the picture larger; on an area wider than it is tall it stays in the middle of the height too. Gives what `fitLargest` does.
+func fitClearOf(picW, picH, room, inset = 0)
+    var beside = (safeTop() > 0 and CORNER or 0) + inset
+    var under = safeTop() + inset
     var foot = isLandscape() and under or inset
     return fitLargest(picW, picH, [rectOf(beside, inset, W - 2 * beside, room - 2 * inset), rectOf(inset, under, W - 2 * inset, room - under - foot)])
+end
+
+func firstOf(list, n)
+    return list.filter(func(r, i) return i <= n end)
+end
+
+const FOOT_CELLS = 6            ## the places for buttons in a row at the foot of the area: a button is at the same one on every machine, however many it has
+
+## The height of such a row, and the rectangles of the first `n` places of the lowest, over the home bar.
+func footHeight()
+    return math.clamp(math.min(W, visibleH()) * 0.1, 32, 50)
+end
+
+func footRow(n)
+    return firstOf(wideRow(math.max(n, FOOT_CELLS), 0), n)
+end
+
+## The same row, `up` rows above the lowest, shared by `n` rectangles.
+func wideRow(n, up)
+    return rowOf(safeLeft() + 4, visibleH() - (up + 1) * footHeight() + 2, W - safeLeft() - safeRight() - 8, footHeight() - 4, n, 6)
+end
+
+## The top of the buttons that are beside the picture.
+func buttonsTop()
+    return safeTop() + 8
 end
 
 ## `n` rectangles of the height `h` in rows of two, from the top left, in the width `w`.
@@ -82,6 +122,25 @@ func pairsOf(x, y, w, h, n, gap)
         list.push(rowOf(x, y + (i - 1) // 2 * (h + gap), w, h, 2, gap)[1 + (i - 1) % 2])
     end
     return list
+end
+
+## The rectangles `rects` with the names of the buttons they are: [{name, rect}].
+func namedRects(names, rects)
+    var list = []
+    for i, name in names do
+        list.push({name: name, rect: rects[i]})
+    end
+    return list
+end
+
+## The name of the button of `list` (`namedRects`) that the point is on, or nil.
+func namedRectAt(list, x, y)
+    for b in list do
+        if inRect(x, y, b.rect) then
+            return b.name
+        end
+    end
+    return nil
 end
 
 ## The place in a list of rectangles of the first that holds the point, or nil.

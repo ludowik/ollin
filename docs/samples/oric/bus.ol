@@ -5,7 +5,7 @@
 ## that wants 64 KB of plain RAM only fills the table and the hot path pays nothing for it. The RAM from 9800 up is where the video looks (the
 ## screens at A000 and BB80, the character sets under them): a write there is reported, so that the picture only redraws what changed.
 
-import "../lib/keep.ol"
+import "../lib/bytes.ol"
 
 const PAGE_RAM  = 0
 const PAGE_IO   = 1

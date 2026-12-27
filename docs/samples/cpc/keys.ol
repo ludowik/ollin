@@ -66,36 +66,9 @@ func keysTick(frame = nil)
     followHost(["ctrl"], not altGr(), false)
     followHost(["alt"], inGame, false)
     followHost(["shift"], anyHeld(HOST_LETTERS) or anyHeld(HELD), false)
-    pulseTick(frame, pressShift)
-end
-
-const TOUCH_KEYPAD = DIGIT_ROWS.concat([["y", "0", "n"]])
-
-const STICK_KEYS = ["joyup", "joyright", "joydown", "joyleft"]
-global stickHeld = {}               ## what the controls of the touch screen hold
-
-func holdByTouch(name, down)
-    if (stickHeld[name] == true) <> down then
-        stickHeld[name] = down
-        pressKey(name, down)
-    end
-end
-
-## The controls of the touch screen: the directions (bits 0 to 3: up, right, down, left), the two buttons, and the key of the keypad (nil for none).
-func stickTick(dirs, fire, second, key)
-    for i, name in STICK_KEYS do
-        holdByTouch(name, (dirs & (1 << (i - 1))) <> 0)
-    end
-    holdByTouch("fire", fire)
-    holdByTouch("fire2", second)
-    for names in TOUCH_KEYPAD do
-        for name in names do
-            holdByTouch(name, key == name)
-        end
-    end
+    pulseTick(frame)
 end
 
 func keysReset()
-    stickHeld = {}
     keysResetState()
 end

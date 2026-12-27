@@ -62,6 +62,7 @@ func pressShifts(p, down)
     end
     return pressShift(p, down) or p[4]
 end
+pulseShifts = pressShifts
 
 func pushKey(name, shift, sign)
     var key = keyTable[name]

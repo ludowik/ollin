@@ -10,10 +10,8 @@ import "../lib/touchkeys.ol"
 import "../lib/thumbpad.ol"
 import "../lib/touchscreen.ol"
 
-const SAVE_BUTTON = "SAVE"      ## what the buttons that keep a snapshot and go back to it say (the program tells the shell: saveLabel and loadLabel)
-const LOAD_BUTTON = "LOAD"
 const STRIP = ["SELECT", "START"]
-const UPPER = ["MENU", LOAD_BUTTON, SAVE_BUTTON, "PAUSE", "RESET", "FAST"]
+const UPPER = SHELL_BUTTONS.concat(["PAUSE", "FAST"])
 const STRIP_MASK = {SELECT: PAD_SELECT, START: PAD_START}      ## the buttons that the console has: the others are the program's
 
 const DPAD_RGB = [0.08, 0.08, 0.1]
@@ -132,24 +130,12 @@ end
 
 func padMove(id, x, y)
     var h = fingers[id]
-    if h == nil then
-        return
-    end
-    if h[1] == "stick" then
-        holdStick(id, x, y, padLayout().stick)
-        padSync()
-    elseif h[1] == "button" then
+    if not stickMoved(id, x, y) and h <> nil and h[1] == "button" then
         var hit = padHit(x, y)
         if hit <> nil and hit[1] == "button" and hit[2] <> h[2] then
             fingers[id] = hit
             padSync()
         end
-    end
-end
-
-func padRelease(id)
-    if liftFinger(id) then
-        padSync()
     end
 end
 
@@ -223,7 +209,6 @@ func drawPad()
         return
     end
     var l = padLayout()
-    var edge = Color(1, 1, 1, 0.55)
     drawDpad(l.stick, touchMask)
     drawGbButton(l.a, (touchMask & PAD_A) <> 0, "A")
     drawGbButton(l.b, (touchMask & PAD_B) <> 0, "B")
@@ -233,7 +218,7 @@ func drawPad()
             drawPill(b.rect, b.name, (touchMask & mask) <> 0)
         else
             var lit = (b.name == "FAST" and touchFast) or (b.name == "PAUSE" and paused)
-            drawTouchKey(b.rect.x, b.rect.y, b.rect.w, b.rect.h, b.name, "", "", lit, edge)
+            drawNamedRect(b, lit)
         end
     end
 end

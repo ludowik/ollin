@@ -138,6 +138,8 @@ func pressShift(p, down)
     return p[3]
 end
 
+global pulseShifts = pressShift         ## function(pulse, down): moves the keys that go with a typed one and says whether it has any, for a machine that has others than SHIFT
+
 func anyHeld(names)
     for name in names do
         if heldKeys[name] then
@@ -150,9 +152,9 @@ end
 ## One frame of the typed characters: the one being pressed goes up when its time is over, then the next
 ## one goes down. `frame` is the number of the frame the machine is in: a host that shows more images a second than the machine makes comes several times in the same
 ## one, which counts once, or a key would be down and up again between two scans of the ROM (nil: each call is a frame).
-## `shifts(pulse, down)` moves the keys that go with the pulse and says whether it has any: they go down a frame ahead of it, for a ROM that looks at them before the
+## The keys that go with the pulse (`pulseShifts`) go down a frame ahead of it, for a ROM that looks at them before the
 ## others, and would take a key that goes down in the middle of its scan for the plain one.
-func pulseTick(frame, shifts)
+func pulseTick(frame)
     if frame <> nil and frame == pulseClock then
         return
     end
@@ -164,7 +166,7 @@ func pulseTick(frame, shifts)
         pulseFrames -= 1
         if pulseFrames <= 0 then
             setKey(pulse[1], pulse[2], false)
-            shifts(pulse, false)
+            pulseShifts(pulse, false)
             pulse = nil
             pulseFrames = -releaseFrames
         end
@@ -172,7 +174,7 @@ func pulseTick(frame, shifts)
         pulseFrames += 1
     elseif #typedQueue > 0 then
         pulse = typedQueue.dequeue()
-        if not shifts(pulse, true) then
+        if not pulseShifts(pulse, true) then
             setKey(pulse[1], pulse[2], true)
             pulseFrames = pressFrames
         end
@@ -296,13 +298,13 @@ func typingStateValid(s)
     return isShaped(s, [], {frames: [-100, 100]}, {}) and isArrayOf(s.queue, 0, 1 << 20, isPulse) and (s.pulse == nil or isPulse(s.pulse))
 end
 
-## Goes on with it, every key being up; `shifts` is that of `pulseTick`.
-func typingRestore(s, shifts)
+## Goes on with it, every key being up.
+func typingRestore(s)
     typedQueue = s.queue.map(func(p) return p.copy() end)
     pulse = s.pulse and s.pulse.copy() or nil
     pulseFrames = s.frames
     if pulse <> nil then
-        shifts(pulse, true)
+        pulseShifts(pulse, true)
         if pulseFrames > 0 then
             setKey(pulse[1], pulse[2], true)
         end

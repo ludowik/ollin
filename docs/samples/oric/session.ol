@@ -129,7 +129,7 @@ func sessionRestore(state)
     machineRestore(state.machine)
     ulaResume(state.frames)
     keysReset()
-    typingRestore(state.typing, pressShifts)
+    typingRestore(state.typing)
     booting = state.booting
     bootEnd = totalCycles + BOOT_LIMIT
     runAfter = state.runAfter

@@ -165,15 +165,17 @@ check("a typed letter finds the first title that begins with it", typeAhead("B")
 check("which is chosen", choice, 2)
 check("a letter that no title begins with finds none", typeAhead("z"), false)
 check("and leaves the choice", choice, 2)
-var fx, fy, fw, fh, fs = fitPicture(100, 50, 400)
+var fx, fy, fw, fh, fs = fitPicture(100, 50)
 check("a picture is as wide as the area, when the room is high", fw, W)
 check("with its height in proportion", fh, W / 2)
 check("at the scale", fs, W / 100)
-check("and in the middle", fy, (400 - fh) / 2)
-var gx, gy, gw, gh, gs = fitPicture(100, 50, 100)
+check("and in the middle", fy, (H - fh) / 2)
+H = 100
+var gx, gy, gw, gh, gs = fitPicture(100, 50)
+H = 640
 check("a picture is as high as the room, when that is smaller", gh, 100)
 check("and then in the middle of the width", gx, (W - gw) / 2)
-var px, py, pw, ph, ps = fitPicture(100, 50, 400, {x: 1, y: 2, w: 200, h: 100, s: 2})
+var px, py, pw, ph, ps = fitPicture(100, 50, {x: 1, y: 2, w: 200, h: 100, s: 2})
 check("with the controls of a touch screen, it is where they leave it", [px, py, pw, ph, ps].join(","), "1,2,200,100,2")
 started = []
 inMenu = true
@@ -244,11 +246,6 @@ mouse.released(x + 5, y + 5)
 settle()
 check("a question takes the press, and neither the finger nor the click that comes with it is the program's", "{answered},{#pressed}", "2,2")
 changedAt = -5
-
-followScreenPointers(onPress, onRelease, nil)
-mouse.moved(1, 1)
-touch.moved("t", 2, 2)
-check("a program that does not follow a finger is not called for a move", #moved, 2)
 
 backToMenu()
 changedAt = -5
@@ -341,6 +338,7 @@ onRestored = func() followed += 1 end
 check("another key is not for the snapshots", machineKey("a"), false)
 inMenu = false
 check("nor for the shell while a program runs", shellKey("a", ["tab"]), false)
+touchSeen = false
 check("F9 with nothing kept is taken", machineKey("f9"), true)
 check("and says so", notice, "no snapshot yet - F8 takes one")
 check("and the program is told nothing", followed, 0)
@@ -351,8 +349,6 @@ check("F9 goes back", shellKey("f9", ["tab"]), true)
 inMenu = true
 check("and says it too", notice, "back to the snapshot")
 check("and the program is told once the machine is back", [restores, followed].join(","), "1,1")
-saveLabel = "SAVE"
-loadLabel = "LOAD"
 touchSeen = false
 machineKey("f8")
 check("on a keyboard the notice names the keys", notice, "snapshot kept - F9 goes back to it")
@@ -363,9 +359,7 @@ quickForget()
 machineKey("f9")
 check("and so does the refusal", notice, "no snapshot yet - SAVE takes one")
 check("the SAVE button keeps a snapshot", shellButton("SAVE"), true)
-check("and F8 is no longer a button", shellButton("F8"), false)
-saveLabel = "F8"
-loadLabel = "F9"
+check("a key of the host is no button", shellButton("F8"), false)
 touchSeen = false
 
 ## ── A line that is a setting ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -520,6 +514,18 @@ check("a program that is left comes first, and the menu stays on it", order() + 
 quickForget()
 listAgain()
 check("until its snapshots are forgotten", order(), "BASIC,Old,Zoo,New,Apple,Wrong,zebra,Saved 2,Saved 1,Level")
+choice = 7
+global forgotten = []
+menuForgets.push(func(entry)
+    forgotten.push(entry[1])
+    data.set(DATES_KEY, {})
+end)
+data.set(DATES_KEY, {z: 300})
+listAgain()
+keyOf("delete", ["tab"])
+check("the delete key forgets what the line keeps, and the menu stays on it", forgotten.join(",") + " " + order() + " " + entries[choice][1],
+    "zebra BASIC,Old,Zoo,Apple,New,Wrong,zebra,Saved 2,Saved 1,Level zebra")
+menuForgets = []
 snapshotNames = func(key) return [key, key + " big"] end
 data.set(DATES_KEY, {new: 200, "a big": 300})
 listAgain()
@@ -547,18 +553,18 @@ inMenu = true
 check("a button that is not the shell's is left to the program", shellButton("KBD"), false)
 check("and so is no button at all", shellButton(nil), false)
 var before = kept
-check("F8 is the shell's", shellButton("F8"), true)
+check("SAVE is the shell's", shellButton("SAVE"), true)
 check("it keeps the machine", kept, before + 1)
-check("a finger that also comes as a click is still on it", shellButton("F8"), true)
+check("a finger that also comes as a click is still on it", shellButton("SAVE"), true)
 check("and does not keep a second snapshot", kept, before + 1)
-check("F9 is the shell's", shellButton("F9"), true)
+check("LOAD is the shell's", shellButton("LOAD"), true)
 check("it goes back", notice, "back to the snapshot")
 inMenu = false
 check("MENU is the shell's", shellButton("MENU"), true)
 check("it brings the menu up", inMenu, true)
 
 ## ── The photograph behind the menu ───────────────────────────────────────────────────────────────────────────────────────────
-check("no photograph is loaded until the program asks", menuBackdrop, nil)
+check("no photograph is loaded until there is a window", menuBackdrop, nil)
 check("and then there is nothing to draw", drawBackdrop(), nil)
 
 print("emushell: ALL GREEN")

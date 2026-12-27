@@ -24,43 +24,6 @@ func isBool(v)
     return typeof(v) == "bool"
 end
 
-## A copy of `size` elements of `source` from the index `from`.
-func blockOf(source, from, size)
-    return [0].repeat(size).overwrite(1, source, from, size)
-end
-
-## Whether `source` has `bytes` from the index `at`.
-func holdsAt(source, at, bytes)
-    for i, b in bytes do
-        if source[at + i - 1] <> b then
-            return false
-        end
-    end
-    return true
-end
-
-## The same for the characters of a text.
-func holdsText(source, at, text)
-    for i = 1, text.len() do
-        if source[at + i - 1] <> text.code(i) then
-            return false
-        end
-    end
-    return true
-end
-
-## The 16-bit number at the index `at` of an array of bytes, the low byte first.
-func word16(bytes, at)
-    return bytes[at] | (bytes[at + 1] << 8)
-end
-
-## Refuses a file whose size is not the one of what it must hold (`what`).
-func requireSize(what, bytes, size)
-    if #bytes <> size then
-        throw "{what} is {size} bytes, not {#bytes}"
-    end
-end
-
 ## Whether `list` is an array of `least` to `most` entries that all pass `check`.
 func isArrayOf(list, least, most, check)
     if typeof(list) <> "array" or len(list) < least or len(list) > most then

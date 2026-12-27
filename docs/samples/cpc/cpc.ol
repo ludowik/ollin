@@ -11,9 +11,11 @@ const ROM_FILE = "roms/cpc6128.rom"
 const MAX_CYCLES_PER_FRAME = 160000     ## what one frame of the host may run: a slower machine plays in slow motion
 const SHOWN_H = 2 * PIC_H               ## a line of the television is as high as two of the picture's pixels
 
-const STRIP = ["MENU", "RESET", "F9", "F8", "KEYPAD", "KBD"]
+const STRIP = SHELL_BUTTONS.concat(["KEYPAD", "KBD"])
+const TOUCH_KEYPAD = DIGIT_ROWS.concat([["y", "0", "n"]])
+const JOYSTICK = ["joyup", "joyright", "joydown", "joyleft", "fire", "fire2"]
 const KEY_BUTTONS = {ESC: "escape", COPY: "f7", DEL: "backspace", SPACE: "space", RETURN: "return"}
-const KEY_ROW = ["ESC", "COPY", "DEL", "SPACE", "RETURN"]
+const KEY_ROW = ["ESC", "DEL", "SPACE", "RETURN", "COPY"]
 
 global vidImage = nil
 
@@ -27,7 +29,6 @@ end
 
 func setup()
     setupCanvas("Amstrad CPC 6128")
-    loadBackdrop("menu.jpg")
     requireRom(ROM_FILE, loadRoms)
     onActivate = startProgram
     onRestored = padReset
@@ -41,7 +42,7 @@ end
 
 func update()
     keepDiskLeft()
-    updateMachine(MAX_CYCLES_PER_FRAME, func() stickTick(touchDirs, touchFire, touchArm, touchKey) end)
+    updateMachine(MAX_CYCLES_PER_FRAME, func() fingerHolds("stick", padKeys(JOYSTICK)) end)
 end
 
 func renderPicture()
@@ -53,17 +54,13 @@ func renderPicture()
 end
 
 func draw()
-    if drawFront("Amstrad CPC 6128", inMenu and diskHint(entryKey(entries[choice])) or nil) then
+    if drawFront() then
         return
     end
     renderPicture()
-    var x, y, w, h = fitPicture(PIC_W, SHOWN_H, pictureRoom(), padPicture())
+    var x, y, w, h = fitPicture(PIC_W, SHOWN_H, padPicture())
     image.draw(vidImage, x, y, w, h)
-    drawPad()
-    drawOverPicture(y, besidePicture(x, w))
-    if not touchSeen then
-        drawHelp("type on the keyboard; in a game the arrows are the joystick, space and alt fire; F10 starts over; tab is the program menu")
-    end
+    drawAround(x, y, w, drawPad, "type on the keyboard; in a game the arrows are the joystick, space and alt fire; F10 starts over; tab is the program menu")
 end
 
 ## The inputs
@@ -81,9 +78,7 @@ func release(id)
 end
 
 func keyboard.pressed(key)
-    if not forgetKey(key) then
-        shellKey(key, ["tab"])
-    end
+    shellKey(key, ["tab"])
 end
 
 ## The mouse and the fingers (lib/emushell.ol): installed once the functions above exist.

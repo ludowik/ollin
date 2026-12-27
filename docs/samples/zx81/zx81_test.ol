@@ -451,7 +451,7 @@ check("the one before 1 goes round to 48", ramSizeAfter(1, -1), 48)
 
 var entries = menuEntries()
 check("the size of RAM is a setting, a program is not", "{isSetting(entries[#entries])},{isSetting(entries[1])}", "true,false")
-check("and says what its keys do", entryHint(entries[#entries]) <> nil and entryHint(entries[1]) == nil, true)
+check("and says what its keys do", memoryHint(entries[#entries]) <> nil and memoryHint(entries[1]) == nil, true)
 check("BASIC puts nothing in the drive", entryFile(entries[1]), nil)
 check("the snapshot of a program is kept under its file and its RAM", snapshotName(entries[2]), "programs/ollin.p 16K")
 changeMemory(1)

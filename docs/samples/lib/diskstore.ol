@@ -2,9 +2,9 @@
 ## controller changes `diskBytes` and tells `sectorWritten`; the session puts a disk in with `insertDisk` and calls `keepDiskSoon` once an image. Imported with a path relative to the importing file,
 ## "../lib/diskstore.ol".
 
+import "bytes.ol"
 import "keep.ol"
 import "quicksave.ol"
-import "tapestore.ol"
 
 const DISK_KEY = "disk."
 

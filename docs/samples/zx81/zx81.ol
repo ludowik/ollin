@@ -29,11 +29,11 @@ end
 
 func setup()
     setupCanvas("Sinclair ZX81")
-    loadBackdrop("menu.jpg")
     requireRom(ROM_FILE, loadRom)
     onActivate = startProgram
     tapeWritten = programSaved
     recallMemory()
+    menuHints.push(memoryHint)
     openMenu(menuEntries)
 end
 
@@ -70,8 +70,7 @@ end
 
 const KEYS = touchKeys(".", {"return": "ENTER"},
                        {"1": "EDIT", "5": "<", "6": "v", "7": "^", "8": ">", "9": "GRAPH", "0": "DEL", "q": QUOTE + QUOTE, "return": "FUNC"})
-## The buttons of the last row: [what is written on it, the key it holds, a small word over it]; F9 and F8 go back to a snapshot and keep one (the same keys of the keyboard).
-const BUTTONS = [["KBD", "", ""], ["BREAK", "escape", ""], ["MENU", "", ""], ["RESET", "", ""], ["F9", "", ""], ["F8", "", ""]]
+const BUTTONS = {BREAK: "escape"}
 
 ## The layout
 
@@ -81,7 +80,7 @@ func pictureRect()
 end
 
 func draw()
-    if drawFront("Sinclair ZX81", entryHint(entries[choice])) then
+    if drawFront() then
         return
     end
     renderPicture()
@@ -100,9 +99,7 @@ func press(id, x, y)
 end
 
 func keyboard.pressed(key)
-    if not forgetKey(key) then
-        shellKey(key, ["tab"])
-    end
+    shellKey(key, ["tab"])
 end
 
 ## The mouse and the fingers (lib/emushell.ol): installed once the functions above exist.

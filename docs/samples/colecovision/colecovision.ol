@@ -17,7 +17,7 @@ global typedKey = nil           ## a keypad key typed on the host's keyboard (* 
 global typedUntil = 0
 
 const KEYPAD = DIGIT_ROWS.concat([["*", "0", "#"]])
-const STRIP = ["MENU", "RESET", "F9", "F8", "KEYPAD"]
+const STRIP = SHELL_BUTTONS.concat(["KEYPAD"])
 const HOST_DIRS = [["up", 1], ["right", 2], ["down", 4], ["left", 8]]
 
 ## Starts the entry `i` of the menu from power-on.
@@ -30,7 +30,6 @@ end
 
 func setup()
     setupCanvas("ColecoVision")
-    loadBackdrop("menu.jpg")
     requireRom(ROM_FILE, loadBios)
     onActivate = startProgram
     onRestored = padReset
@@ -64,10 +63,10 @@ func update()
 end
 
 func draw()
-    if drawFront("ColecoVision") then
+    if drawFront() then
         return
     end
-    var x, y, w, h, s = fitPicture(PIC_W, PIC_H, pictureRoom(), padPicture())
+    var x, y, w, h, s = fitPicture(PIC_W, PIC_H, padPicture())
     gfx.noStroke()
     gfx.fill(shade(0))
     gfx.rect(x, y, w, h)
@@ -75,11 +74,7 @@ func draw()
     if shownOn and vdpMode <> VDP_MODE_TEXT then
         drawSprites(x, y, s)
     end
-    drawPad()
-    drawOverPicture(y, besidePicture(x, w))
-    if not touchSeen then
-        drawHelp("arrows move; space and z fire; x is the other button; 0-9 the keypad (* and # typed); tab is the menu; F10 starts over")
-    end
+    drawAround(x, y, w, drawPad, "arrows move; space and z fire; x is the other button; 0-9 the keypad (* and # typed); tab is the menu; F10 starts over")
 end
 
 ## ── The inputs ───────────────────────────────────────────────────────────────────────────────────────────────────────────────

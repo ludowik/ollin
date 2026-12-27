@@ -4,7 +4,7 @@
 import "machine.ol"
 import "video.ol"
 import "../lib/quicksave.ol"
-import "../lib/keep.ol"
+import "../lib/bytes.ol"
 
 const CPU_HZ = 4194304
 const SAVE_EVERY = 2            ## seconds between two keepings of a cartridge's RAM that is being written

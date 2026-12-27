@@ -12,6 +12,7 @@
 ##    above 0. A beam that is not drawing still moves.
 ##  - the screen spans about 33000 x 41000 of these units (vecx's constants, themselves a calibration), the centre being (0, 0), Y up.
 
+import "../lib/bytes.ol"
 import "../lib/via6522.ol"
 
 ## An unblanked beam that stands still (the ramp off) draws a dot. The system ROM's Dot routines hold it for about 34 cycles (a loop of Vec_Dot_Dwell, 7, turns) and a game draws its shots

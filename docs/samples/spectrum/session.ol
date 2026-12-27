@@ -68,7 +68,7 @@ end
 func sessionRestore(state)
     machineRestore(state.machine)
     keysReset()
-    typingRestore(state.typing, pressShifts)
+    typingRestore(state.typing)
     booting = state.booting
     runAfter = state.runAfter
     returnToDrive()

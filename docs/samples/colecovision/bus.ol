@@ -4,7 +4,7 @@
 ## the bus is not driven and reads 0xFF), 1 KB of RAM at 6000-7FFF, which is repeated eight times over those 8 KB (the address lines above 9 are not decoded), and the
 ## cartridge at 8000-FFFF, a ROM that a write does not change (a cartridge that is smaller than 32 KB leaves the rest of its window undriven: 0xFF).
 
-import "../lib/keep.ol"
+import "../lib/bytes.ol"
 import "../lib/z80bus.ol"
 
 mem.overwrite(1, [0xFF].repeat(#mem))

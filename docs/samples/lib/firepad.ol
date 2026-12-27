@@ -21,9 +21,11 @@ end
 ## The rows of a keypad that every machine has.
 const DIGIT_ROWS = [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"]]
 
-## The controls are there: a touch screen, and no system keyboard, which takes their place. With `overKeys` (keystick.ol) they stand in for the keys of the screen, while these are put away.
+## The controls are there: a touch screen, and no system keyboard, which takes their place.
+global padWanted = func() return true end       ## whether the program leaves them their place, for one that has keys there too (keystick.ol)
+
 func padShown()
-    return touchSeen and not keyboardUp() and (not (padSpec and padSpec.overKeys) or keysCollapsed())
+    return touchSeen and not keyboardUp() and padWanted()
 end
 
 global keypadOpen = false
@@ -96,6 +98,16 @@ func padSync()
     end
 end
 
+## The names among `keys` that the controls hold: `keys` are what stands for up, right, down and left, then for the two buttons ("" for nothing), and a key of the keypad is itself.
+func padKeys(keys)
+    var held = touchDirs | (touchFire and 16 or 0) | (touchArm and 32 or 0)
+    var names = keys.filter(func(name, i) return name <> "" and (held & (1 << (i - 1))) <> 0 end)
+    if touchKey <> nil then
+        names.push(touchKey)
+    end
+    return names
+end
+
 ## Where the picture goes while the controls are there, for `fitPicture` (emushell.ol); nil without them.
 func padPicture()
     return padShown() and padLayout().pic or nil
@@ -135,17 +147,7 @@ func padPress(id, x, y)
 end
 
 func padMove(id, x, y)
-    var h = fingers[id]
-    if h <> nil and h[1] == "stick" then
-        holdStick(id, x, y, padLayout().stick)
-        padSync()
-    end
-end
-
-func padRelease(id)
-    if liftFinger(id) then
-        padSync()
-    end
+    stickMoved(id, x, y)
 end
 
 ## ── The drawing ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -159,7 +161,7 @@ func drawPad()
     var base = Color(0, 0, 0, 0.35)
     if keypadOpen then
         for k in l.keys do
-            drawTouchKey(k.rect.x, k.rect.y, k.rect.w, k.rect.h, k.name.upper(), "", "", touchKey == k.name, edge)
+            drawNamedRect(k, touchKey == k.name, k.name.upper())
         end
     else
         drawStick(l.stick, heldKnob(), base, edge)
@@ -167,7 +169,6 @@ func drawPad()
     drawRoundButton(l.fire, touchFire, [1, 0.3, 0.2], padSpec.fire, edge)
     drawRoundButton(l.arm, touchArm, [0.3, 0.5, 1], padSpec.arm, edge)
     for b in l.strip do
-        var lit = b.name == "KEYPAD" and keypadOpen
-        drawTouchKey(b.rect.x, b.rect.y, b.rect.w, b.rect.h, b.name, "", "", lit, edge)
+        drawNamedRect(b, b.name == "KEYPAD" and keypadOpen)
     end
 end

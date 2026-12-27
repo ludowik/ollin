@@ -25,7 +25,6 @@ check("and a press is not theirs", stickPress(1, 100, 300), false)
 elapsedTime = 1
 hideKeysToggle()
 check("put away, the keys give them their place", padShown(), true)
-check("with no button left that puts them away", hideKeysAt(10, 10), false)
 W = 390
 H = 844
 check("upright the keys are there again", padShown(), false)

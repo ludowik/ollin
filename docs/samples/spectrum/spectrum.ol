@@ -25,7 +25,6 @@ end
 
 func setup()
     setupCanvas("Sinclair ZX Spectrum")
-    loadBackdrop("menu.jpg")
     requireRom(ROM_FILE, loadRom)
     onActivate = startProgram
     openMenu(menuEntries)
@@ -68,8 +67,7 @@ end
 ## The keyboard for a touch screen
 
 const KEYS = touchKeys("symbol", {"return": "ENTER", "shift": "CAPS", "symbol": "SYM"}, {})
-## The buttons of the last row: [what is written on it, the key it holds, a small word over it]. F8 and F9 are the keys of the host that keep and bring back a snapshot.
-const BUTTONS = [["KBD", "", ""], ["BREAK", "escape", ""], ["MENU", "", ""], ["RESET", "", ""], ["F8", "", "snapshot"], ["F9", "", "go back"]]
+const BUTTONS = {BREAK: "escape"}
 
 ## The layout
 
@@ -86,7 +84,7 @@ func roomHeight()
 end
 
 func draw()
-    if drawFront("Sinclair ZX Spectrum", savedHint(entries[choice])) then
+    if drawFront() then
         return
     end
     renderPicture()
@@ -108,9 +106,7 @@ func press(id, x, y)
 end
 
 func keyboard.pressed(key)
-    if not forgetKey(key) then
-        shellKey(key, ["tab"])
-    end
+    shellKey(key, ["tab"])
 end
 
 ## The mouse and the fingers (lib/emushell.ol): installed once the functions above exist.

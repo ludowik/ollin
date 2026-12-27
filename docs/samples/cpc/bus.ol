@@ -7,7 +7,7 @@
 ## to date by `write8`, and switching is a change of `mem`. The banks change far less often, and are copied. The video chip reads the first four banks whatever the processor sees:
 ## `bankAt` says where one is.
 
-import "../lib/keep.ol"
+import "../lib/bytes.ol"
 import "../lib/z80bus.ol"
 
 const BANK = 0x4000

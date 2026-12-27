@@ -5,8 +5,10 @@ import "touchkeys.ol"
 import "keymatrix.ol"
 import "firepad.ol"
 
-const STICK_BUTTONS = ["MENU", "RESET", "F9", "F8", "KEYS"]
+const STICK_BUTTONS = SHELL_BUTTONS.concat(["KEYS", "KBD"])
 const BUTTON_NAMES = {"": "FIRE", "return": "ENTER", "escape": "ESC"}
+
+padWanted = keysCollapsed
 
 global stickKeys = ARROW_STICK
 global stickAct = nil            ## function(id, name): a press on a button of the program's own
@@ -22,25 +24,12 @@ func stickSetup(keys, strip = nil, upper = nil, act = nil)
     stickKeys = keys
     stickAct = act
     padSetup(4, 3, strip or STICK_BUTTONS, upper, [], stickLabel(keys[5]), stickLabel(keys[6]))
-    padSpec.overKeys = true
     padReset()
 end
 
 ## Once a frame: the keys of what the fingers hold are down, and no other.
 func stickTick()
-    var names = []
-    for i = 1, 4 do
-        if (touchDirs & (1 << (i - 1))) <> 0 then
-            names.push(stickKeys[i])
-        end
-    end
-    if touchFire then
-        names.push(stickKeys[5])
-    end
-    if touchArm then
-        names.push(stickKeys[6])
-    end
-    fingerHolds("stick", names.filter(func(name) return name <> "" end))
+    fingerHolds("stick", padKeys(stickKeys))
 end
 
 ## A press while the controls are out: whether it was theirs.
@@ -88,7 +77,6 @@ end
 ## What is over and around the picture (at `x`, `y`, `w` wide): the speed, then the controls, the keys (`drawKeys`) or, with neither, the help.
 func drawControls(x, y, w, drawKeys, help)
     drawOverPicture(y, padShown() and besidePicture(x, w) or 0)
-    drawHideKeys()
     if padShown() then
         drawPad()
     elseif keysOut() then

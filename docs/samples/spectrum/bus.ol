@@ -6,7 +6,7 @@
 ## it is in (`videoDirty`), so that whoever draws the picture only draws what changed. There is no contention: the memory is as fast for the processor
 ## while the video chip reads it as at any other time (README.md says what that leaves out).
 
-import "../lib/keep.ol"
+import "../lib/bytes.ol"
 import "../lib/z80bus.ol"
 
 global videoDirty = [true].repeat(768)      ## cell c + 1 (row * 32 + column) has changed since the picture was last drawn

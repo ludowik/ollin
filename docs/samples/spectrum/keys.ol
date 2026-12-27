@@ -68,7 +68,7 @@ func keysTick(frame = nil)
     var withKey = anyHeld(HOST_LETTERS) or anyHeld(COMBO_NAMES)
     followHost(["shift"], withKey, false)
     followHost(["ctrl", "alt"], true, false)
-    pulseTick(frame, pressShifts)
+    pulseTick(frame)
 end
 
 func keysReset()

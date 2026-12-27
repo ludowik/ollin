@@ -49,7 +49,7 @@ keyTable = KEY_AT
 
 ## Whether the Oric's CAPS lock is on: "CAPS" is written at the end of the first row of its screen.
 func capsOn()
-    return holdsAt(mem, TEXT_SCREEN + 36 + 1, [0x43, 0x41, 0x50, 0x53])
+    return holdsText(mem, TEXT_SCREEN + 36 + 1, "CAPS")
 end
 
 ## Switches the CAPS lock, as the machine does for CTRL+T, once the characters already typed are through.
@@ -83,6 +83,7 @@ func pressShifts(p, down)
     end
     return pressShift(p, down) or p[4]
 end
+pulseShifts = pressShifts
 
 ## What the host's keyboard typed. The space bar is followed by `keysTick` while the host holds it, and is not typed a second time.
 func hostType(text)
@@ -104,7 +105,7 @@ func keysTick(frame = nil)
     var withKey = anyHeld(HELD)
     followHost(["shift", "alt"], withKey, false)
     followHost(["ctrl"], withKey or (ctrlChord and (anyHeld(HELD_WITH_CTRL) or anyHeld(["space"]))), false)
-    pulseTick(frame, pressShifts)
+    pulseTick(frame)
 end
 
 func keysReset()

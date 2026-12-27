@@ -54,7 +54,7 @@ keysResetState()
 typedQueue.push([1, 0])
 var seen = []
 for image = 0, 17 do
-    pulseTick(image // 3, pressShift)
+    pulseTick(image // 3)
     seen.push(keyDown("a") and 1 or 0)
 end
 check("a typed key is down for `pressFrames` frames of the machine", seen.join(""), "111111111000000000")
@@ -62,7 +62,7 @@ keysResetState()
 typedQueue.push([1, 0, true])
 seen = []
 for frame = 1, 5 do
-    pulseTick(frame, pressShift)
+    pulseTick(frame)
     seen.push(down())
 end
 check("its shift goes down a frame ahead, and up with it", seen.join(" "), "shift a,shift a,shift a,shift ")

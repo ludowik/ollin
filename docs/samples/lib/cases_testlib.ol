@@ -1,6 +1,6 @@
 ## The files of single-instruction cases that the processors are checked against (sm83_cases.bin, z80_cases.bin): `openCases` reads one, and the others take what comes next in it.
 
-import "keep.ol"
+import "bytes.ol"
 
 global caseBytes = []
 global casePos = 1

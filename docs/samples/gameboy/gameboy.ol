@@ -54,13 +54,10 @@ end
 
 func setup()
     setupCanvas("Nintendo Game Boy")
-    loadBackdrop("menu.jpg")
     onActivate = startProgram
     onRestored = restored
     gameSaved = hasGameSave
     snapshotOutdated = savedSinceQuick
-    saveLabel = SAVE_BUTTON
-    loadLabel = LOAD_BUTTON
     bootRom = file.read("roms/boot.rom")
     openMenu(menuEntries)
     vidImage = image.create(PIC_W, PIC_H)
@@ -104,19 +101,15 @@ func update()
 end
 
 func draw()
-    if drawFront("Nintendo Game Boy") then
+    if drawFront() then
         return
     end
-    var x, y, w, h = fitPicture(PIC_W, PIC_H, pictureRoom(), touchSeen and padLayout().pic or nil)
+    var x, y, w, h = fitPicture(PIC_W, PIC_H, touchSeen and padLayout().pic or nil)
     image.draw(vidImage, x, y, w, h)
     if paused then
         labelOnGround("PAUSED", x + w / 2, y + h / 2, 22, Color(1), "center")
     end
-    drawPad()
-    drawOverPicture(y, besidePicture(x, w))
-    if not touchSeen then
-        drawHelp("arrows move; c is A; x is B; return is start; backspace is select; m is the menu; s keeps a snapshot; l goes back to it; p pauses; r starts over; f held goes fast")
-    end
+    drawAround(x, y, w, drawPad, "arrows move; c is A; x is B; return is start; backspace is select; m is the menu; s keeps a snapshot; l goes back to it; p pauses; r starts over; f held goes fast")
 end
 
 ## ── The inputs ───────────────────────────────────────────────────────────────────────────────────────────────────────────────

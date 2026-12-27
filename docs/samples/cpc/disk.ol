@@ -66,12 +66,17 @@ func isDisk(bytes)
     return #bytes > DISK_HEADER and (holdsText(bytes, 1, PLAIN_MARK) or holdsText(bytes, 1, EXTENDED_MARK))
 end
 
+## The bytes of a sector whose header says `n`.
+func sectorSize(n)
+    return 128 << math.min(n, 7)
+end
+
 func readTrack(bytes, at, extended)
     var sectors = []
     var data = at + TRACK_HEADER
     for s = 0, bytes[at + 21] - 1 do
         var info = at + SECTOR_INFO + 8 * s
-        var size = 128 << math.min(bytes[info + 3], 7)
+        var size = sectorSize(bytes[info + 3])
         if extended then
             size = word16(bytes, info + 6)
         elseif bytes[info + 3] >= 6 then
@@ -201,23 +206,19 @@ func askedSize()
     if fdCommand[6] == 0 then
         return fdCommand[9]
     end
-    return 128 << math.min(fdCommand[6], 7)
+    return sectorSize(fdCommand[6])
 end
 
 ## The bytes a reading of the sector gives. An image that has the sector several times over is that of a weak one: each reading is one of them. One that has less than was asked for goes on with the gap.
 func bytesOf(s, size)
     var bytes = [GAP_BYTE].repeat(size)
-    bytes.overwrite(1, diskBytes, s.at + ownSize(s) * math.randInt(0, copiesOf(s) - 1), math.min(size, s.size))
+    bytes.overwrite(1, diskBytes, s.at + sectorSize(s.n) * math.randInt(0, copiesOf(s) - 1), math.min(size, s.size))
     return bytes
 end
 
-## The size its header gives it, and how many times the image has it.
-func ownSize(s)
-    return 128 << math.min(s.n, 7)
-end
-
+## How many times the image has the sector.
 func copiesOf(s)
-    return math.max(1, s.size // ownSize(s))
+    return math.max(1, s.size // sectorSize(s.n))
 end
 
 func startData(phase, s, bytes)
@@ -292,7 +293,7 @@ func dataDone()
     if fdPhase == "write" then
         var size = math.min(#fdBuffer, s.size)
         for copy = 0, copiesOf(s) - 1 do
-            diskBytes.overwrite(s.at + copy * ownSize(s), fdBuffer, 1, size)
+            diskBytes.overwrite(s.at + copy * sectorSize(s.n), fdBuffer, 1, size)
         end
         s.st1 = 0
         s.st2 = (fdCommand[1] & 31) == 9 and DELETED or 0

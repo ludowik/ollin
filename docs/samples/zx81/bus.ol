@@ -9,7 +9,7 @@
 ## data up there (PEEK, POKE, machine code that loads and stores) and cannot run code from it. The ROM only looks for RAM up to 8000, so its RAMTOP stays there
 ## whatever the pack: what is above it is for the program's own use.
 
-import "../lib/keep.ol"
+import "../lib/bytes.ol"
 
 global mem = [0].repeat(0x10000)
 global addrMask = 0x7FFF         ## the fetches of instructions and the video

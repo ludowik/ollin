@@ -102,7 +102,7 @@ padPress(5, start.x + 3, start.y + 3)
 check("and on Start, together", touchMask, PAD_SELECT | PAD_START)
 padRelease(4)
 padRelease(5)
-for name in ["MENU", LOAD_BUTTON, SAVE_BUTTON, "PAUSE", "RESET"] do
+for name in SHELL_BUTTONS.concat(["PAUSE"]) do
     var r = buttonRect(name)
     check("a press on {name} is given back", padPress(6, r.x + 3, r.y + 3), name)
     check("and holds nothing", touchMask == 0 and not touchFast, true)

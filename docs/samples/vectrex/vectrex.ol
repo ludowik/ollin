@@ -20,7 +20,6 @@ const MAX_CYCLES_PER_FRAME = 100000
 
 func setup()
     setupCanvas("Vectrex")
-    loadBackdrop("menu.jpg")
     onActivate = startProgram
     requireFile(BIOS_FILE, loadBios)
     openMenu(menuEntries)
@@ -63,7 +62,7 @@ func press(id, x, y)
 end
 
 func keyboard.pressed(key)
-    shellKey(key, ["m", "escape"])
+    shellKey(key, ["tab", "m", "escape"])
 end
 
 func update()
@@ -111,16 +110,12 @@ end
 
 func draw()
     gfx.antialias(playing())            ## for the lines of the beam; the letters of the menu are sharp without
-    if drawFront("Vectrex") then
+    if drawFront() then
         return
     end
-    var x, y, w, h = fitPicture(SCREEN_W, SCREEN_H, pictureRoom(), touchSeen and padLayout().pic or nil)
+    var x, y, w, h = fitPicture(SCREEN_W, SCREEN_H, touchSeen and padLayout().pic or nil)
     drawBeam(x, y, w, h)
-    drawPad()
-    drawOverPicture(y, besidePicture(x, w))
-    if not touchSeen then
-        drawHelp("arrows and A S D F, or touch the screen; M is the menu; F10 starts over")
-    end
+    drawAround(x, y, w, drawPad, "arrows and A S D F, or touch the screen; M is the menu; F10 starts over")
 end
 
 ## The mouse and the fingers (lib/emushell.ol): installed once the functions above exist.

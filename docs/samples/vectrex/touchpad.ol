@@ -12,6 +12,7 @@ import "beam.ol"
 import "../lib/area.ol"
 import "../lib/joystick.ol"
 import "../lib/thumbpad.ol"
+import "../lib/touchkeys.ol"
 import "../lib/touchscreen.ol"
 
 global pad = Joystick()
@@ -21,13 +22,10 @@ global holding = {}             ## finger -> the button it holds
 
 const BUTTON_COUNT = 4
 
-## The program's buttons: the menu (the keyboard has M), start over (F10), and F9 and F8, which go back to a snapshot and keep one (the same keys of the keyboard, lib/quicksave.ol).
-const TOUCH_BUTTONS = ["MENU", "RESET", "F9", "F8"]
-
 ## Where everything is, for the area as it is: the picture (`pic`), the resting place of the stick, the four discs (two rows of two, 1 2 above and 3 4 below, so that 4 is under the
 ## thumb) and the program's buttons. The discs fill the square of the stick, on the other side: the shared layout keeps clear of both what it keeps clear of the stick.
 func padLayout()
-    var g = thumbLayout(SCREEN_W, SCREEN_H, #TOUCH_BUTTONS)
+    var g = thumbLayout(SCREEN_W, SCREEN_H, #SHELL_BUTTONS)
     var r = g.stick.r * 0.46
     var gap = g.stick.r - r
     var cx = g.right - (g.stick.x - g.left)
@@ -35,13 +33,13 @@ func padLayout()
     for n = 0, BUTTON_COUNT - 1 do
         discs.push({x: cx + (n % 2 * 2 - 1) * gap, y: g.stick.y + (n // 2 * 2 - 1) * gap, r: r})
     end
-    return {pic: g.pic, stick: g.stick, discs: discs, strip: namedRects(TOUCH_BUTTONS, g.cells)}
+    return {pic: g.pic, stick: g.stick, discs: discs, strip: namedRects(SHELL_BUTTONS, g.cells)}
 end
 
 ## The button a finger at (x, y) is on, or nil. The disc is a quarter wider than the drawn one.
 func buttonAt(x, y)
     for n, c in padLayout().discs do
-        if math.hypot(x - c.x, y - c.y) <= c.r * 1.25 then
+        if inCircle(x, y, c, 1.25) then
             return n
         end
     end
@@ -116,12 +114,10 @@ func drawPad()
     pad.draw()
     for n, c in l.discs do
         var down = buttonHeld(n)
-        gfx.stroke(Color(1, down and 0.9 or 0.4), 2)
-        gfx.fill(Color(0.45, 0.65, 1.0, down and 0.6 or 0.12))
-        gfx.circle(c.x, c.y, c.r)
+        drawDisc(c, Color(0.45, 0.65, 1.0, down and 0.6 or 0.12), Color(1, down and 0.9 or 0.4))
         label("{n}", c.x, c.y, c.r * 0.8, Color(1, down and 1.0 or 0.6), "center")
     end
     for b in l.strip do
-        drawTouchKey(b.rect.x, b.rect.y, b.rect.w, b.rect.h, b.name, "", "", false, nil)
+        drawNamedRect(b)
     end
 end

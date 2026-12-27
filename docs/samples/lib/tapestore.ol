@@ -3,6 +3,7 @@
 ## list of names, oldest first, under "tapes". A new save of a name replaces the old one, and the oldest are forgotten past MAX_SAVED. The machine says what one of its files is
 ## (`tapeValid`), and its programs.ol puts `savedEntries()` in the menu; tapemenu.ol is the part of the screen. Imported with a path relative to the importing file, "../lib/tapestore.ol".
 
+import "bytes.ol"
 import "choices.ol"
 import "quicksave.ol"
 
@@ -12,47 +13,6 @@ const MAX_SAVED = 24
 const MAX_SAVED_IN_MENU = 5         ## the menu has room for a few: the others are still there for a LOAD of their name
 
 global tapeValid = nil          ## function(bytes) -> bool: whether they are a file of the machine
-
-## The value of each hexadecimal digit, capital or small, and the two digits of each byte.
-const HEX_VALUE = {}
-for i = 0, 15 do
-    HEX_VALUE["{i:X}"] = i
-    HEX_VALUE["{i:x}"] = i
-end
-const HEX_PAIR = []
-for b = 0, 255 do
-    HEX_PAIR.push("{b:02X}")
-end
-
-func bytesToHex(bytes)
-    var parts = []
-    for b in bytes do
-        parts.push(HEX_PAIR[b + 1])
-    end
-    return parts.join("")
-end
-
-## The bytes a text of hexadecimal digits holds, or nil when it is not one.
-func hexToBytes(text)
-    if typeof(text) <> "string" or text.len() % 2 <> 0 then
-        return nil
-    end
-    var bytes = []
-    var high = nil
-    for c in text do
-        var v = HEX_VALUE[c]
-        if v == nil then
-            return nil
-        end
-        if high == nil then
-            high = v
-        else
-            bytes.push(high * 16 + v)
-            high = nil
-        end
-    end
-    return bytes
-end
 
 ## The names of the programs that were saved, oldest first.
 func savedNames()
