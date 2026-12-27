@@ -47,7 +47,7 @@ async function runFromFullScreen(browser, base) {
   check('full screen: the bar fits', await page.evaluate(() => document.getElementById('bar').scrollWidth <= innerWidth), true)
   if (shots) await page.screenshot({ path: shots + '/debug-from.png' })
   await page.locator('#debug-link').click()
-  await page.waitForFunction(() => { const s = document.querySelector('#debug-status'); return s && s.textContent === 'Running' })
+  await page.waitForFunction(() => { const s = document.querySelector('.dbg-status'); return s && s.textContent === 'Running' })
   await page.locator('[data-debug=pause]').click()
   await page.waitForSelector('#debug-pane.stopped')
   check('full screen: the program is debugged in the editor', await page.locator('#debug-pane').isVisible(), true)
@@ -70,7 +70,7 @@ async function runPlain(browser, base) {
   await page.frames()[1].evaluate(() => { window.dispatchEvent(new Event('pagehide')) })
   await page.keyboard.press('F8')
   await page.waitForTimeout(300)
-  check('plain: it goes to its end', await page.locator('#debug-status').innerText(), 'The program has ended')
+  check('plain: it goes to its end', await page.locator('.dbg-status').innerText(), 'The program has ended')
   check('plain: what it printed', (await page.locator('.dbg-print').innerText()).trim(), '1')
   await page.close()
 }
@@ -82,7 +82,7 @@ async function run(browser, base, name, options) {
   await page.goto(base + '/index.html#/playground/sample/_debug.ol')
   await page.waitForFunction(() => window.__ollinView && window.__ollinView.state.doc.length > 100 && !document.getElementById('debug-btn').disabled)
   const line = (n) => page.locator('.cm-lineNumbers .cm-gutterElement', { hasText: new RegExp('^' + n + '$') })
-  const status = () => page.locator('#debug-status').innerText()
+  const status = () => page.locator('.dbg-status').innerText()
   const stoppedAt = (n) => page.waitForFunction((n) => {
     const at = document.querySelector('.cm-stopped')
     const view = window.__ollinView
@@ -148,8 +148,6 @@ async function run(browser, base, name, options) {
   await page.locator('.cm-line').nth(2).click()
   const inputmode = () => page.evaluate(() => window.__ollinView.contentDOM.getAttribute('inputmode'))
   check(name + ': the code brings no keyboard', await inputmode(), 'none')
-  check(name + ': the commands are above the code', await page.evaluate(() =>
-    document.getElementById('debug-bar').getBoundingClientRect().bottom <= document.getElementById('layout').getBoundingClientRect().top), true)
   await line(23).click()
   await page.waitForTimeout(600)
   await act('continue')
@@ -171,7 +169,7 @@ async function run(browser, base, name, options) {
   check(name + ': a loop without end is paused', Number(await variable('n')) > 1000, true)
   await page.locator('#run-btn').click()
   check(name + ': the program goes away', await page.locator('.dbg-stage iframe').count(), 0)
-  check(name + ': the code can be typed in again', await inputmode() + await page.locator('#debug-bar').isVisible(), 'textfalse')
+  check(name + ': the code can be typed in again', await inputmode() + await page.locator('#debug-pane').isVisible(), 'textfalse')
   check(name + ': and its mark in the editor', await page.locator('.cm-stopped').count(), 0)
   await page.locator('#run-btn').click()
   await page.waitForTimeout(600)

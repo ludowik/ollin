@@ -2048,7 +2048,6 @@ function setOutputVisible(visible) {
 const runBtn   = document.getElementById('run-btn')
 const debugBtn = document.getElementById('debug-btn')
 const debugPane = document.getElementById('debug-pane')
-const debugBar = document.getElementById('debug-bar')
 const stopBtn  = document.getElementById('stop-btn')
 let   isPaused  = false   // isRunning is declared above, read by onEditorFocus at init time
 
@@ -2085,7 +2084,7 @@ function setRunning(running) {
 }
 
 function showDebugger(visible) {
-  debugPane.hidden = debugBar.hidden = !visible
+  debugPane.hidden = !visible
   if (TOUCH) view.contentDOM.blur()   // a keyboard that is up goes, and none comes back at the end
   view.dispatch({})                   // the editor reads its attributes again (inputmode)
 }
@@ -2232,7 +2231,7 @@ function launchDebug() {
   outputPane.style.overflow = 'hidden'
   setRunning(true)
   stopBtn.style.display = 'none'      // the debugger has its own
-  debug = startDebug(debugPane, debugBar, programToRun(), {
+  debug = startDebug(debugPane, programToRun(), {
     breakpoints: () => breakpoints,
     onPlace(file, line) {
       stoppedAt = file === null ? null : { file: projectFile(file), line }
