@@ -33,7 +33,7 @@ It does not check the cartridge's header, as the maker's does. Any key or touch 
 
 **A cartridge's battery RAM is kept** in the store under the file name (`session.ol`: at most once in two seconds while a game writes it) and put back at the next power-on. A snapshot (S or F8, and L or F9 to go back to it; the buttons SAVE and LOAD on a touch screen) is the whole
 console at the moment, taken where the picture chip is steady (a snapshot asked for in the middle of a line is taken a few dots later), kept under the cartridge's file name, and trusted only when `sessionStateValid` accepts it.
-The snapshot holds the battery RAM too, so going back to it undoes what the game saved after it. When a cartridge has both a snapshot and a save of the game, starting it from the menu asks which to go on from,
+The snapshot holds the battery RAM too, so going back to it undoes what the game saved after it. When a cartridge has both a snapshot (or the place where it was left, `../lib/README.md`) and a save of the game, starting it from the menu asks which to go on from,
 and the later one stands out (`savedSinceQuick`). RESET, F10 or R switches the console off and on again with the game's save, once the player has said yes.
 A game that uses its battery RAM to work in (Super Mario Land 2, Wario Land, Kirby's Dream Land 2, Donkey Kong Land, Pokemon, Mole Mania) seems to have saved a moment after any snapshot, so its own save is the one that stands out.
 

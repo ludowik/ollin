@@ -119,6 +119,19 @@ export function releaseProgramHolds() {
   if (window.__ollinTextInput) window.__ollinTextInput.reset()   // a keyboard left up, a text still wanted
 }
 
+// Stops the program for good: it is told first (window.hidden), so that it keeps what it wants to find again.
+export function stopProgram(m) {
+  if (!m) return
+  try { m.programHidden(true) } catch (_) {}
+  try { m.pauseMainLoop() } catch (_) {}
+}
+
+// The page goes to the background or is closed: iOS may end it there without another word. Both events are needed, a
+// page that is closed or left while in sight only having the second in some browsers.
+const pageHidden = () => { try { running && running.programHidden(false) } catch (_) {} }
+document.addEventListener('visibilitychange', () => { if (document.hidden) pageHidden() })
+window.addEventListener('pagehide', pageHidden)
+
 // Runs `code` and routes the result through hooks supplied by the caller:
 //   hooks.onError(msg)    an error (top-level OR graphics frame), as an "error: …" string
 //   hooks.onRunning()     the program has opened a canvas (the graphics loop has started)
@@ -126,13 +139,15 @@ export function releaseProgramHolds() {
 //   hooks.filename        optional: the source file name shown in the errors
 //   hooks.dataScope       optional: the key of the `data` module's project scope
 let lastRun = 0
+let running = null       // the engine whose program may have something to keep when the page goes away
 export async function runProgram(m, code, canvasEl, hooks) {
   // An error inside a frame (update/draw): the WASM runtime (emscripten_frame) has already
   // stopped the loop and passes the message up to here.
   window.__ollinFrameError = (msg) => hooks.onError('error: ' + (msg || 'runtime error'))
   const run = ++lastRun
   // What the program before still wrote would be missing from the data read here: it stops first.
-  try { m.pauseMainLoop() } catch (_) {}
+  stopProgram(m)
+  running = m
   try {
     await (await dataModule).loadInto(m, hooks.dataScope || '_')
   } catch (e) {

@@ -15,6 +15,7 @@ import "speedmeter.ol"
 import "touchscreen.ol"
 
 const NOTICE_SECONDS = 3
+const LEFT_SECONDS = 30          ## how often the machine is kept while it runs: a phone may end the application without a word
 const HELP_SECONDS = 8
 const HELP_LINE = 20            ## as high as the ground of a line of 13, so that the lines touch
 
@@ -74,8 +75,13 @@ end
 
 ## ── The state ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-## Back to the menu, whatever the machine was doing: an error does not keep the player from choosing again.
+## Back to the menu, whatever the machine was doing: an error does not keep the player from choosing again. The program goes on from here when it is chosen again.
 func backToMenu()
+    keepPlace()
+    toMenu()
+end
+
+func toMenu()
     problem = nil
     inMenu = true
     downButton = nil
@@ -154,6 +160,17 @@ func takeSnapshot()
     showNotice("snapshot kept - " + loadWord() + " goes back to it")
 end
 
+global keptAt = 0               ## when the place of the program was last kept, or the program started (elapsedTime)
+
+## Keeps where the running program is, without a word, so that it goes on from there the next time: as it is left for the menu, as the application goes out of sight, and every
+## LEFT_SECONDS.
+func keepPlace()
+    if playing() then
+        leftSave()
+        keptAt = elapsedTime
+    end
+end
+
 ## Puts the kept snapshot back; returns whether there was one.
 func restoreSnapshot()
     if not quickLoad() then
@@ -172,8 +189,19 @@ func goBackToSnapshot()
     end
 end
 
-## The entry `i` of the menu is chosen: the program starts it, and a program that was started goes on from its last snapshot, the one kept in the store
-## when it was last played (none, and it begins at power-on). When the game has a save of its own as well, the player says which to go on from, the later one standing out.
+## Goes on from the last snapshot, where the program was left or the player's.
+func goOn()
+    if not hasLeft() then
+        goBackToSnapshot()
+        return
+    end
+    sessionRestore(quickLeft)
+    onRestored?()
+    showNotice("where you left off")
+end
+
+## The entry `i` of the menu is chosen: the program starts it, and a program that was started goes on from where it was left, or from the player's snapshot if that is later
+## (none, and it begins at power-on). When the game has a save of its own as well, the player says which to go on from, the later one standing out.
 func startEntry(i)
     if isSetting(entries[i]) then
         changeSetting(entries[i], 1)
@@ -183,10 +211,13 @@ func startEntry(i)
     if not playing() then
         return
     end
-    if hasQuick() and gameSaved <> nil and gameSaved() then
+    if latestState() == nil then
+        return
+    end
+    if gameSaved <> nil and gameSaved() then
         askWhichSave()
-    elseif hasQuick() then
-        goBackToSnapshot()
+    else
+        goOn()
     end
 end
 
@@ -198,23 +229,25 @@ end
 
 func askWhichSave()
     var older = snapshotOutdated()
-    ask({title: "GO ON FROM?", labels: ["The snapshot", "The game's own save"], chosen: older and 2 or 1, hint: older and "the game has saved since the snapshot" or nil,
+    ask({title: "GO ON FROM?", labels: [hasLeft() and "Where you left off" or "The snapshot", "The game's own save"], chosen: older and 2 or 1, hint: older and "the game has saved since" or nil,
         onAnswer: func(i)
             if i == 1 then
-                goBackToSnapshot()
+                goOn()
             else
-                showNotice("from the game's save - " + loadWord() + " for the snapshot")
+                showNotice("from the game's save" + (hasQuick() and " - " + loadWord() + " for the snapshot" or ""))
             end
-        end, onLeave: backToMenu})
+        end, onLeave: toMenu})     ## the machine has just been powered on: that is not a place to keep
 end
 
 ## The entry that is running is asked to start over: what was not saved is lost, so the player says so first. It goes through power-on again, and not through `startEntry`, which
-## would go back to the snapshot.
+## would go back to the snapshot. The player's snapshot stays.
 func askRestart()
+    keepPlace()             ## the application may be left while the question is up
     ask({title: "START OVER?", labels: ["No, go on", "Yes, start over"], chosen: 1, hint: "what was not saved is lost", onAnswer: func(i)
         if i == 2 then
             onActivate(choice)
             if playing() then
+                leftForget()
                 showNotice("started over")
             end
         end
@@ -459,6 +492,7 @@ func startGuarded(name, begin)
         end
         begin()
         quickOpen(name)
+        keptAt = elapsedTime
         holdOff()
         inMenu = false
     catch e
@@ -539,6 +573,9 @@ func runMachine(budget)
         return
     end
     speedEnd(totalCycles, CPU_HZ)
+    if elapsedTime - keptAt >= LEFT_SECONDS then
+        keepPlace()
+    end
 end
 
 ## One image of the host, the machine being given at most `most` cycles. `readInputs`, if there is one, is called before the machine runs.
@@ -565,6 +602,7 @@ func setupCanvas(name)
     gfx.canvas(480, 640, name)
     gfx.antialias(false)        ## the pixels of the machines and the letters stay sharp
     gfx.fitArea()
+    window.hidden = keepPlace
 end
 
 ## A picture of `picW` by `picH` as large as the room `room` high (and the area wide) allows, in the middle: x, y, width, height and the scale. With

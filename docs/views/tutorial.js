@@ -273,7 +273,7 @@ export async function init(ctx) {
     for (const ed of editors) {
       try { ed.destroy() } catch (_) {}
     }
-    try { ollin && ollin.pauseMainLoop() } catch (_) {}
+    Run.stopProgram(ollin)
     window.__ollinFrameError = undefined
   })
 

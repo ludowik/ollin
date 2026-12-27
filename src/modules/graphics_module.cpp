@@ -1592,6 +1592,22 @@ static double s_fps_ema = 0.0;           // the smoothed FPS, an exponential ave
 static MemoryWatch s_memory_watch;      // has the memory grown a lot (frame_rate.h)
 static RateWatch s_rate_watch;           // the best of it over the last seconds: what the screen gives (frame_rate.h)
 
+// Whether the program's loop runs, or can be resumed: not before gfx.run, nor after gfx.quit or an error.
+static bool s_loop_alive = false;
+
+// window.hidden(): the program goes out of sight and may never run again, so what it wants to keep is kept now.
+static void call_hidden_if_any() {
+    if (!s_loop_alive)
+        return;
+    VM* vm = VM::current();
+    Value win = vm->get_global("window");
+    if (!win.is_map())
+        return;
+    Value cb = win.map_get(Value(std::string("hidden")));
+    if (cb.is_callable())
+        vm->call_value(cb, nullptr, 0);
+}
+
 // Declares that the loop stopped: the next frame's gap covers the interruption, not running time.
 // Called by the host (the playground's pause and its capture, which resumes the loop for one frame)
 // and by the engine itself when the window comes back.
@@ -1606,8 +1622,14 @@ void gfx_clock_break() {
 // costs one frame's worth of time, which no animation can show.
 static bool s_window_active = true;
 
+static bool s_window_minimized = false;
+
 static void check_window_activity() {
-    bool active = IsWindowFocused() && !IsWindowMinimized();
+    bool minimized = IsWindowMinimized();
+    if (minimized && !s_window_minimized)
+        call_hidden_if_any();
+    s_window_minimized = minimized;
+    bool active = IsWindowFocused() && !minimized;
     if (active && !s_window_active)
         gfx_clock_break();
     s_window_active = active;
@@ -1707,6 +1729,7 @@ static int gfx_quit(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     (void)args;
     (void)argc;
+    s_loop_alive = false;
 #ifdef __EMSCRIPTEN__
     emscripten_cancel_main_loop();
 #else
@@ -1920,6 +1943,16 @@ static void render_frame(const Value& draw_fn, bool* tex, bool* drawing) {
 
 #ifdef __EMSCRIPTEN__
 static Value s_run_callback;
+
+static void stop_on_error(const std::exception& e) {
+    s_loop_alive = false;
+    emscripten_cancel_main_loop();
+    EM_ASM({
+        if (typeof window !== 'undefined' && window.__ollinFrameError)
+            window.__ollinFrameError(UTF8ToString($0));
+    }, e.what());
+}
+
 static void emscripten_frame() {
     // A runtime error in update() or draw() surfaces here, outside ollin_run's try/catch, since the loop
     // is asynchronous. Uncaught, the exception would crash the WASM silently and freeze the screen. We
@@ -1935,12 +1968,19 @@ static void emscripten_frame() {
             EndTextureMode();
         if (drawing)
             EndDrawing();
-        emscripten_cancel_main_loop();
-        EM_ASM({
-            if (typeof window !== 'undefined' && window.__ollinFrameError)
-                window.__ollinFrameError(UTF8ToString($0));
-        }, e.what());
+        stop_on_error(e);
     }
+}
+
+// Between two frames: the browser's events do not interrupt one.
+void gfx_program_hidden(bool last) {
+    try {
+        call_hidden_if_any();
+    } catch (const std::exception& e) {
+        stop_on_error(e);
+    }
+    if (last)
+        s_loop_alive = false;
 }
 #endif
 
@@ -1951,6 +1991,7 @@ static int gfx_run(CallCtx& ctx) {
     if (s_run_active)   // already started for this program, so the second call is ignored (see s_run_active)
         return ctx.ret(Value{});
     s_run_active = true;
+    s_loop_alive = true;
     Value fn = args[0];
     s_elapsed_time = 0.0;
     s_last_frame_time = -1.0;   // first frame: dt = 0, so there is no initial jump
@@ -1968,6 +2009,8 @@ static int gfx_run(CallCtx& ctx) {
         bool tex = false, drawing = false;
         render_frame(fn, &tex, &drawing);
     }
+    call_hidden_if_any();        // the window was closed; nothing after gfx.quit
+    s_loop_alive = false;
     if (s_target_ready) {
         UnloadRenderTexture(s_target);
         s_target_ready = false;

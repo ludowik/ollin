@@ -2020,7 +2020,7 @@ function setRunning(running) {
 }
 
 function clearAndStop() {
-  try { ollin && ollin.pauseMainLoop() } catch(_) {}
+  Run.stopProgram(ollin)
   canvasEl.style.display = 'none'
   outputEl.style.display = 'block'
   if (outputHdr) outputHdr.style.display = 'flex'
@@ -2145,7 +2145,7 @@ async function launch() {
     view.contentDOM.blur()
     await waitViewportRestored()
   }
-  try { ollin.pauseMainLoop() } catch(_) {}
+  Run.stopProgram(ollin)
   setRunning(false)
   outputEl.className = ''
   lastErrorLoc = null   // a new run: F4 must no longer aim at the previous error
@@ -2464,7 +2464,7 @@ disposers.push(() => {
 // running on a detached canvas, DESTROY the CM6 editor (which removes its global observers and
 // listeners, so nothing leaks on every revisit) and release the debug reference.
 disposers.push(() => {
-  try { ollin && ollin.pauseMainLoop() } catch (_) {}
+  Run.stopProgram(ollin)
   clearTimeout(autoexecTimer)   // no ghost restart after the view is unmounted
   try { view.destroy() } catch (_) {}
   if (window.__ollinView === view) window.__ollinView = undefined

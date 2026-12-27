@@ -139,7 +139,8 @@ func hasGameSave()
     return diskBytes <> nil and diskCount > 0
 end
 
-## Whether the program has saved on its disk since the snapshot, whose state has the `diskCount` of its time.
+## Whether the program has saved on its disk since its last snapshot, whose state has the `diskCount` of its time.
 func savedSinceQuick()
-    return diskBytes <> nil and hasQuick() and quick.diskCount < diskCount
+    var last = latestState()
+    return diskBytes <> nil and last <> nil and last.diskCount < diskCount
 end

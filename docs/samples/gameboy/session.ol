@@ -103,11 +103,12 @@ func hasGameSave()
     return keptRam <> nil
 end
 
-## Whether the game has saved since the snapshot. The RAM is compared and not a date: going back to a snapshot keeps its RAM again, with a later date.
+## Whether the game has saved since its last snapshot. The RAM is compared and not a date: going back to a snapshot keeps its RAM again, with a later date.
 ## A game that uses this RAM to work in (Super Mario Land 2, Pokemon) changes it all the time, and so seems to have saved: the player is asked which to go on from.
 func savedSinceQuick()
-    if keptRam == nil or not hasQuick() then
+    var last = latestState()
+    if keptRam == nil or last == nil then
         return false
     end
-    return not holdsAt(quick.cart.ram, 1, keptRam)
+    return not holdsAt(last.cart.ram, 1, keptRam)
 end

@@ -399,7 +399,7 @@ pre:hover .code-actions,
   <div class="logo">
     <h1>Ollin</h1>
     <p>Documentation</p>
-    <p style="font-size:0.72em;color:var(--muted);margin-top:4px">Version: <span data-build-date>2026-12-27 09:47</span></p>
+    <p style="font-size:0.72em;color:var(--muted);margin-top:4px">Version: <span data-build-date>2026-12-27 10:48</span></p>
   </div>
   <div class="section-label">Getting started</div>
   <a href="#intro">Introduction</a>
@@ -460,7 +460,7 @@ pre:hover .code-actions,
 <main>
 
 <div class="hero">
-  <h1>Ollin <span data-build-date style="font-size:0.34em;font-weight:600;color:var(--text-dim);letter-spacing:0;vertical-align:middle;margin-left:8px">2026-12-27 09:47</span></h1>
+  <h1>Ollin <span data-build-date style="font-size:0.34em;font-weight:600;color:var(--text-dim);letter-spacing:0;vertical-align:middle;margin-left:8px">2026-12-27 10:48</span></h1>
   <p class="subtitle">Minimal · Expressive · Dynamically typed · Compiled · Embeddable</p>
 
   <div class="badges">
@@ -3200,7 +3200,7 @@ image.endDraw()
     <tr><td><code>window.safeTop</code>, <code>window.safeRight</code>, <code>window.safeBottom</code>, <code>window.safeLeft</code></td><td>int</td><td>How far, in pixels, the parts of the screen that the device may cut off reach into the area: a notch, rounded corners, the home bar of a phone; <code>safeTop</code> also counts the small button that brings back the bar of the full-screen view, at the top right. A program draws over the whole area and keeps what must be touched — buttons, keys — out of these margins. Without any of these they are <code>0</code>, and they follow the area when it changes (<code>gfx.fitArea</code>).</td></tr>
   </tbody>
 </table>
-<p>One callback belongs to this module: <code>window.resized(w, h)</code>, called <strong>once per change</strong> of the area after a program asked to follow it with <code>gfx.fitArea()</code>. When it runs, <code>W</code>, <code>H</code>, <code>SIZE</code> and the others already hold the new size, so anything drawn from them has re-placed itself; the callback is for what the script <em>keeps</em> — a layout it computed once, a camera, a neutral position.</p>
+<p>Two callbacks belong to this module. <code>window.resized(w, h)</code> is called <strong>once per change</strong> of the area after a program asked to follow it with <code>gfx.fitArea()</code>. When it runs, <code>W</code>, <code>H</code>, <code>SIZE</code> and the others already hold the new size, so anything drawn from them has re-placed itself; the callback is for what the script <em>keeps</em> — a layout it computed once, a camera, a neutral position.</p>
 <pre data-no-run><code><span class="kw">global</span> portrait = <span class="kw">false</span>
 
 <span class="kw">func</span> setup()
@@ -3210,6 +3210,10 @@ image.endDraw()
 
 <span class="kw">func</span> window.resized(w, h)
     portrait = h &gt; w     <span class="cmt">## the phone was turned: choose another layout</span>
+<span class="kw">end</span></code></pre>
+<p><code>window.hidden()</code> is called when the program <strong>goes out of sight and may never run again</strong>: another application or another tab is brought up, the page or the window is closed, the program is stopped or its view left. It is the last chance to keep something with <code>data.set</code>, and it can be called several times, since a program that is brought back goes on. It is not called after <code>gfx.quit()</code>: a program that ends by itself has had the time to do so.</p>
+<pre data-no-run><code><span class="kw">func</span> window.hidden()
+    <span class="bi">data</span>.set(<span class="str">"position"</span>, position)     <span class="cmt">## the next run starts from there</span>
 <span class="kw">end</span></code></pre>
 <div class="callout tip">Most of the time you do not need <code>window</code>: the engine already supplies the globals <code>W</code> and <code>H</code> (the render area's width and height), <code>CX</code> and <code>CY</code> (the centre, that is <code>W/2</code> and <code>H/2</code>), and <code>SIZE</code> (<code>min(W, H)</code>, a size that fits either dimension), initialised from <code>window</code> before the run.</div>
 <pre data-no-run><code><span class="cmt">## W, H, CX, CY and SIZE come from the engine — no need for window here</span>

@@ -27,6 +27,28 @@ data.set(quickKey(), 5)
 check("what is not a state is not trusted", hasQuick(), false)
 quickForget()
 check("forgetting empties the store", data.get(quickKey()), nil)
+
+## Where the program was left, beside the snapshot of the player.
+quickOpen("quick a")
+quickSave()
+check("a snapshot alone is the latest", [hasLeft(), latestState() == quick].join(","), "false,true")
+leftSave()
+check("where the program was left is later", latestState() == quickLeft and quick <> quickLeft, true)
+quick = nil
+quickLeft = nil
+check("both are read back from the store, each its own", [hasLeft(), hasQuick(), quickLeft.n - quick.n].join(","), "true,true,1")
+quickSave()
+check("a snapshot the player takes is the latest again", [hasLeft(), latestState() == quick].join(","), "false,true")
+leftSave()
+quickOpen("quick b")
+check("the place belongs to its program", latestState(), nil)
+quickForgetOf("quick a")
+quickOpen("quick a")
+check("forgetting a program takes both away", latestState(), nil)
+data.set(leftKeyOf("quick a"), 5)
+check("a place that is not a state is not trusted", hasLeft(), false)
+quickForget()
+
 quickOpen("")
 quickSave()
 check("a program without a name keeps its snapshot in memory only", [quickLoad(), data.get(quickKey()) == nil].join(","), "true,true")

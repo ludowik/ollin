@@ -35,6 +35,8 @@ async function write(change) {
     const tx = await transaction(STORE, 'readwrite')
     const done = committed(tx)
     change(tx.objectStore(STORE))
+    // Now, and not once the browser finds nothing more to do: a page that goes away would lose the write.
+    tx.commit()
     await done
   } catch (e) {
     report(e)

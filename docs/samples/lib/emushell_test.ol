@@ -338,6 +338,8 @@ check("and says what", notice, "saved")
 
 ## ── Snapshots ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 quickForget()           ## the store of the run before
+kept = 0
+restores = 0
 global followed = 0
 onRestored = func() followed += 1 end
 check("another key is not for the snapshots", machineKey("a"), false)
@@ -435,8 +437,46 @@ check("escape goes back to the menu", [choosing(), question == nil, restores].jo
 quickForget()
 startEntry(1)
 check("a game with only its own save asks nothing", playing(), true)
+
+## ── Where the program was left ──────────────────────────────────────────────────────────────────
+quickSave()
+var mine = quick
+inMenu = false
+shellButton("MENU")
+check("the menu keeps the place, and not in the player's snapshot", [inMenu, quickLeft.n > mine.n, quick == mine].join(","), "true,true,true")
+var place = quickLeft
+keepPlace()
+check("nothing is kept on the menu", quickLeft == place, true)
+startEntry(1)
+check("the game's own save or the place", question.labels[1], "Where you left off")
+shellKey("escape", ["tab"])
+check("leaving that question keeps nothing: the machine was just powered on", [inMenu, quickLeft == place].join(","), "true,true")
 gameSaved = nil
 snapshotOutdated = nil
+startEntry(1)
+check("the program goes on from its place", notice, "where you left off")
+goBackToSnapshot()
+check("and F9 still goes to the player's snapshot", notice, "back to the snapshot")
+var keptBefore = kept
+elapsedTime += LEFT_SECONDS - 1
+runMachine(10)
+check("the place is not kept at each image", kept, keptBefore)
+elapsedTime += 1
+runMachine(10)
+runMachine(10)
+check("but every LEFT_SECONDS, once", kept, keptBefore + 1)
+askRestart()
+check("asking to start over keeps it, the application may be left there", kept, keptBefore + 2)
+answerQuestion(2)
+check("starting over forgets it, and not the player's snapshot", [hasLeft(), hasQuick()].join(","), "false,true")
+elapsedTime += LEFT_SECONDS
+fail = true
+runMachine(10)
+check("a machine that broke is not kept", hasLeft(), false)
+fail = false
+problem = nil
+quickForget()
+inMenu = false
 
 ## ── Starting over ──────────────────────────────────────────────────────────────────────────────
 quickSave()

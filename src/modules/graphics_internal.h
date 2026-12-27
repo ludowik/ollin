@@ -39,6 +39,8 @@ std::string gfx_take_capture();
 // as zero elapsed time. The host calls it around the playground's pause; the engine calls it itself
 // when the window comes back.
 void gfx_clock_break();
+// The host says that the program goes out of sight (window.hidden); `last` when it is not coming back.
+void gfx_program_hidden(bool last);
 
 // The HOST's switch for the memory and frame-rate readout (gfx.stats is the program's own). It is
 // not reset when a program starts: the readout is drawn only while both are on.

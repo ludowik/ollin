@@ -1,6 +1,6 @@
 // Tries the `data` module's storage on the web (docs/lib/pg-data.js) in Chromium: what one run writes the next one reads,
 // in a page of its own and by a restart in place; many megabytes are kept; each program has its own data, and all have
-// the shared one; a write that fails is said.
+// the shared one; a write that fails is said; a program that goes out of sight is told in time to keep something.
 // By hand, like test-file-browser.js (no browser in tests/run.sh):  NODE_PATH=$(npm root -g) node tools/test-data-browser.js
 const { chromium } = require('playwright')
 const { serveDocs } = require('./serve-docs')
@@ -23,6 +23,13 @@ for i = 1, 12 do
     data.set("big {i}", part + i)
 end
 print("done")`,
+  _data_hidden: `
+func draw()
+    gfx.clear(0.2)
+end
+func window.hidden()
+    data.set("hidden", data.get("hidden", 0) + 1)
+end`,
   _data_clear: `
 data.set("x", 1)
 data.clear()
@@ -73,6 +80,42 @@ server.listen(0, '127.0.0.1', async () => {
     const big = await run(who, '_data_big')
     await big.waitForTimeout(1500)
     check('12 MB are kept', (await printed(await run(who, '_data_big', `print(data.keys().join(","))`))).split(',').length, 12)
+
+    // The ways out of a program: another tab, the menu of the site, the page that is closed.
+    const hiddenCount = async (page) => page.evaluate(async () => {
+      const got = []
+      await (await import('/lib/pg-data.js')).loadInto({ dataReset() {}, dataPut: (...a) => got.push(a) }, 'sample:_data_hidden.ol')
+      return got.map((a) => a[2]).join()
+    })
+    const gone = await visitor()
+    const watcher = await gone.newPage()
+    await watcher.goto(base.replace('index.html', 'samples/index.json'))
+    const openGame = async () => {
+      const page = await gone.newPage()
+      await page.goto(`${base}#/run/sample/_data_hidden.ol`)
+      await page.waitForFunction(() => document.getElementById('canvas').style.display === 'block', null, { timeout: 30000 })
+      await page.waitForTimeout(500)
+      return page
+    }
+    const game = await openGame()
+    check('a program in sight is told nothing', await hiddenCount(watcher), '')
+    await game.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+      delete document.hidden
+    })
+    await game.waitForTimeout(300)
+    check('it is told that the page is hidden', await hiddenCount(watcher), 'i1')
+    await game.evaluate(() => { location.hash = '#/home' })
+    await game.waitForTimeout(1200)
+    check('and that its view is left', await hiddenCount(watcher), 'i2')
+    await game.evaluate(() => window.dispatchEvent(new Event('pagehide')))
+    await game.waitForTimeout(300)
+    check('once left it is not told again', await hiddenCount(watcher), 'i2')
+    const closed = await openGame()
+    await closed.close({ runBeforeUnload: true })
+    await watcher.waitForTimeout(500)
+    check('and that the page is closed', parseInt((await hiddenCount(watcher)).slice(1)) > 2, true)     // once or twice: two events of the browser say it
 
     // The browser has no room left: said once, and the program goes on.
     const full = await visitor()

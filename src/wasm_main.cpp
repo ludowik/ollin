@@ -101,6 +101,11 @@ static void clock_break_js() {
     gfx_clock_break();
 }
 
+// The host says that the program goes out of sight: the page is hidden or closed, or (`last`) its view is left for good.
+static void program_hidden_js(bool last) {
+    gfx_program_hidden(last);
+}
+
 // The host hides or shows the memory and frame-rate readout (the icon generator hides it before it
 // takes a picture). Independent of the program's own gfx.stats.
 static void set_stats_visible_js(bool visible) {
@@ -119,6 +124,7 @@ EMSCRIPTEN_BINDINGS(ollin) {
     emscripten::function("dataPut", &data_put);
     emscripten::function("requestCapture", &request_capture_js);
     emscripten::function("takeCapture", &take_capture_js);
+    emscripten::function("programHidden", &program_hidden_js);
     emscripten::function("clockBreak", &clock_break_js);
     emscripten::function("setStatsVisible", &set_stats_visible_js);
 }
