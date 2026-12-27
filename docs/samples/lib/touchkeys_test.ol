@@ -9,25 +9,24 @@ H = 400
 touchSeen = false
 assert(not keysOut(), "with no touch there are no keys")
 touchSeen = true
-assert(isLandscape() and not keysOut(), "sideways the keys are put away at first")
+assert(not keysOut(), "the keys are put away at first")
 keysHidden = false
 assert(keysOut(), "and out once they are asked for")
 hideKeysToggle()
-assert(keysHidden and keysCollapsed() and not keysOut(), "touched, the keys are put away")
+assert(keysHidden and not keysOut(), "touched, the keys are put away")
 hideKeysToggle()
 assert(keysHidden, "the click that comes with a touch, in the same frame, does not undo it")
 elapsedTime += 1
 hideKeysToggle()
-assert(not keysCollapsed(), "touched again, in another frame, they come back")
+assert(keysOut(), "touched again, in another frame, they come back")
 
 elapsedTime += 1
 hideKeysToggle()
 W = 400
 H = 800
-assert(not isLandscape() and not keysCollapsed(), "upright, nothing is hidden, whatever was chosen")
+assert(not isLandscape() and not keysOut(), "upright they are put away as well")
 W = 800
 H = 400
-assert(keysCollapsed(), "and the choice is remembered when the phone is turned back")
 
 ## A key that toggles acts once in a frame: a touch comes as a touch and as a click, and the second would undo the first.
 elapsedTime += 1
@@ -47,6 +46,7 @@ assert(visibleH() == H - 21, "the keys end above the home bar")
 window = {}
 W = 400
 H = 800
+keysHidden = false
 const TEST_KEYS = [
     [["1", "1", "", ""], ["2", "2", "", ""], ["3", "3", "", ""], ["4", "4", "", ""], ["5", "5", "", ""], ["6", "6", "", ""], ["7", "7", "", ""], ["8", "8", "", ""], ["9", "9", "", ""], ["0", "0", "", ""]],
     [["Q", "q", "", ""], ["W", "w", "", ""], ["E", "e", "", ""], ["R", "r", "", ""], ["T", "t", "", ""], ["Y", "y", "", ""], ["U", "u", "", ""], ["I", "i", "", ""], ["O", "o", "", ""], ["P", "p", "", ""]],
@@ -60,7 +60,7 @@ end
 var kx, ky, kw, kh = keyRect(keyGrid(), 2, 3)
 assert(keyAt(TEST_KEYS, kx + kw / 2, ky + kh / 2)[2] == "e", "the middle of key 3 of row 2 is E")
 assert(keyAt(TEST_KEYS, 5, 5) == nil, "a point above the keys is on none")
-assert(keyButtons(["BREAK"]).map(func(b) return b.name end).join(",") == "MENU,RESET,LOAD,SAVE,BREAK,KBD", "the buttons of every machine come first, KBD last")
+assert(keyButtons(["BREAK"]).map(func(b) return b.name end).join(",") == "MENU,RESET,LOAD,SAVE,BREAK,KEYS,KBD", "the buttons of every machine come first, KBD last")
 assert(buttonRect("MENU").y >= keyGrid().top + 4 * keyH(), "upright they are under the keys")
 
 ## A press on that keyboard: what is under the finger decides who gets it. The shell's part is a record of what it was given.
@@ -135,7 +135,7 @@ for shape in [[1366, 922], [700, 600], [700, 690], [844, 340]] do
         end
         for b in keyButtons(["BREAK"]) do
             assert(not overlap(b.rect, pic) and inside(b.rect) and b.rect.y + b.rect.h <= g.top, "{W} x {H}, border {inset}: {b.name} is beside the picture, over the keys")
-            assert((b.name <> "BREAK" and b.name <> "KBD") == (b.rect.x > W / 2), "{W} x {H}: the buttons of every machine are on the right")
+            assert((b.name <> "BREAK") == (b.rect.x > W / 2), "{W} x {H}: only the machine's own button is on the left")
         end
         assert(math.abs(x + w / 2 - W / 2) < 0.001 and math.abs(y + h / 2 - H / 2) < 0.001, "{W} x {H}, border {inset}: the picture is in the middle")
         assert(x - inset >= 0 and y - inset >= 0 and x + w + inset <= W + 0.001 and y + h + inset <= H + 0.001, "{W} x {H}, border {inset}: and in the area")

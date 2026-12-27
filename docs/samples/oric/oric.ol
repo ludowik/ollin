@@ -18,18 +18,11 @@ const COLORS = [Color(0, 0, 0), Color(1, 0, 0), Color(0, 1, 0), Color(1, 1, 0), 
 
 global vidImage = nil
 
-## The buttons of a touch screen: those of every machine, and the keys that the system keyboard has not. Upright they are rows under the picture, from the foot up; sideways the first two are on
-## both sides of it, with the joystick in place of the arrows.
-const FOOT_BUTTONS = SHELL_BUTTONS.concat(["CAPS", "KBD"])
-const KEY_BUTTONS = ["ESC", "DEL", "SPACE", "RETURN", "CTRL"]
-const ROWS = [FOOT_BUTTONS, ["<", "^", "v", ">"], KEY_BUTTONS]
-const STRIP_KEYS = {"ESC": "escape", "CTRL": "ctrl", "DEL": "backspace", "RETURN": "return", "<": "left", "^": "up", "v": "down", ">": "right", "SPACE": "space"}
-
 ## Starts the entry `i` of the menu from power-on.
 func startProgram(i)
     startGuarded(entryKey(entries[i]), func()
         powerOn(romBytes, entryBytes(entries[i]), entries[i][2])
-        stickSetup(stickOf(entries[i]), FOOT_BUTTONS, KEY_BUTTONS, pressStrip)
+        stickSetup(controlsOf(entries[i]), false)
     end)
 end
 
@@ -58,30 +51,6 @@ func paintLine(x, y, w, h, colour)
     gfx.rect(x, y, w, h)
 end
 
-## The buttons of all the rows, as `namedRects`.
-func stripButtons()
-    var list = []
-    for up, names in ROWS do
-        list = list.concat(namedRects(names, up == 1 and footRow(#names) or wideRow(#names, up - 1)))
-    end
-    return list
-end
-
-func buttonAt(x, y)
-    return namedRectAt(stripButtons(), x, y)
-end
-
-func drawStrip()
-    for b in stripButtons() do
-        drawNamedRect(b, fingerOn(STRIP_KEYS[b.name]))
-    end
-end
-
-## The picture's place: as large as the area above the controls allows, the pixels all the same size, in the middle.
-func pictureRect()
-    return stickPicture(SCREEN_W, SCREEN_H, roomAbove(#ROWS * footHeight()))
-end
-
 func draw()
     if drawFront() then
         return
@@ -92,30 +61,15 @@ func draw()
         ulaRender(paintLine)
         image.endDraw()
     end
-    var x, y, w, h = pictureRect()
+    var x, y, w, h = stickPicture(SCREEN_W, SCREEN_H, pictureRoom())
     image.draw(vidImage, x, y, w, h)
-    drawControls(x, y, w, drawStrip, "type on the keyboard; F2 is the caps lock; F8 and F9 keep and go back to a snapshot; F10 starts over; tab is the program menu")
+    drawControls(x, y, w, nil, "type on the keyboard; F2 is the caps lock; F8 and F9 keep and go back to a snapshot; F10 starts over; tab is the program menu")
 end
 
 ## The inputs
 
-func pressStrip(id, name)
-    if name <> "CAPS" then
-        pressButton(id, name, STRIP_KEYS[name])
-    elseif firstThisFrame("caps") then
-        toggleCaps()
-    end
-end
-
-## A press on the machine's screen: a button of the strip holds its key while it is down, the others act; anything else raises the system keyboard.
 func press(id, x, y)
-    if stickPress(id, x, y) then
-        return
-    end
-    var b = keyPressed(x, y, buttonAt)
-    if b <> nil then
-        pressStrip(id, b)
-    end
+    stickPress(id, x, y)
 end
 
 func keyboard.pressed(key)

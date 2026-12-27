@@ -72,7 +72,7 @@ The 40 keys of the ZX81 are 8 half-rows of 5, selected by the high byte of the p
 for four pictures and up for four before the next one, because the ROM scans the keyboard once a picture and debounces. On the host's keyboard
 a letter is the letter's key, which at the start of a line is a keyword (`P` is `PRINT`); typing whole words (`print`, and the functions: `chr$`) gives the keyword key too, by holding
 a word back until a non-letter or a short pause ends it. Backspace is SHIFT and 0, the arrows SHIFT and 5 to 8, escape is BREAK (SHIFT and SPACE). On a
-touch screen the keys of the machine are on the screen, with the keywords written on them (blue) and what SHIFT gives (orange); SHIFT latches for
+touch screen a program has a joystick and the keys it needs (`programs.ol`), and BASIC, or the button KEYS, the keys of the machine, with the keywords written on them (blue) and what SHIFT gives (orange); SHIFT latches for
 one key; KBD raises the system keyboard instead, which gives the picture the room (`keyboard.covered`).
 
 ## A snapshot at any moment

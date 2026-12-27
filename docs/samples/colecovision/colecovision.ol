@@ -17,7 +17,6 @@ global typedKey = nil           ## a keypad key typed on the host's keyboard (* 
 global typedUntil = 0
 
 const KEYPAD = DIGIT_ROWS.concat([["*", "0", "#"]])
-const STRIP = SHELL_BUTTONS.concat(["KEYPAD"])
 const HOST_DIRS = [["up", 1], ["right", 2], ["down", 4], ["left", 8]]
 
 ## Starts the entry `i` of the menu from power-on.
@@ -33,7 +32,7 @@ func setup()
     requireRom(ROM_FILE, loadBios)
     onActivate = startProgram
     onRestored = padReset
-    padSetup(PIC_W, PIC_H, STRIP, nil, KEYPAD, "L", "R")
+    padSetup(PIC_W, PIC_H, [], ["KEYPAD"], KEYPAD, "L", "R")
     openMenu(menuEntries)
     machineReset()
     vidImage = image.create(PIC_W, PIC_H)

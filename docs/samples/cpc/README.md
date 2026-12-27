@@ -14,7 +14,7 @@ An Amstrad CPC 6128 written entirely in Ollin, running the machine's own ROMs: i
 - `programs.ol`: the programs the menu offers; `games/README.md` describes the disks.
 - `programs/ollin.dsk`: a demo of ours, the Spectrum's one in this machine's machine code: the name in five colours, a net of lines, circles and a tune. Its source is `programs/ollin.asm`, and
   `python3 tools/cpc_disk.py docs/samples/cpc/programs/ollin.asm docs/samples/cpc/programs/ollin.dsk` makes the disk of it (`tests/check_cartridges.sh` checks that the two agree). `demo_test.ol` runs it.
-- `cpc.ol`: the screen, the inputs, the menu and the sound output (`../lib/emushell.ol`, shared with the other emulators); on a touch screen, `../lib/firepad.ol`, shared with the ColecoVision.
+- `cpc.ol`: the screen, the inputs, the menu and the sound output (`../lib/emushell.ol`, shared with the other emulators); on a touch screen, `../lib/keystick.ol`, the controls that `programs.ol` describes for each program, shared with the Oric, the ZX81 and the Spectrum.
 
 ## How the machine is made
 
@@ -38,8 +38,8 @@ there the next time; delete, on its line of the menu, forgets it. The files of `
 
 ## The keyboard
 
-A key of the host is the CPC's key of the same place or sign: a sign typed on a keyboard of another country is made of the CPC's keys that give it. COPY is F7 and CLR is delete; the function keys are F1 to F6, or the digits of the
-touch keypad. In a game the arrows are the joystick, space is both the space bar and the first button, alt the second.
+A key of the host is the CPC's key of the same place or sign: a sign typed on a keyboard of another country is made of the CPC's keys that give it. COPY is F7 and CLR is delete; the function keys are F1 to F6.
+In a game the arrows are the joystick, or the keys that the game has in its place (`programs.ol`), space is both the space bar and the first button, alt the second.
 
 ## What is verified, and what is not
 

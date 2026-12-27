@@ -1,27 +1,22 @@
 ## The keys drawn on a touch screen: where the picture and the keys have room (above the home bar and the system keyboard), and a button that puts the
-## keys away when the phone is held sideways, for the controls that a game is played with (keystick.ol).
+## keys away for the controls that a game is played with (keystick.ol).
 ## Upright the keys are under the picture. Held sideways they are half on its left and half on its right, so that it takes the whole height, in the middle.
 
 import "area.ol"
 import "gamekit.ol"
 import "touchscreen.ol"
 
-## The buttons that every machine has, first and in this order (`shellButton`, emushell.ol): the menu, starting over, going back to the snapshot, keeping one. The machine's own come after them, KBD last.
+## The buttons that every machine has, in this order (`shellButton`, emushell.ol): the menu, starting over, going back to the snapshot, keeping one. The others are above them, KBD last.
 const SHELL_BUTTONS = ["MENU", "RESET", "LOAD", "SAVE"]
 
-global keysHidden = true        ## a phone held sideways starts with the whole height for the picture (the user's choice)
-
-## The keys are out of the way: hidden, until the player asks for them, and only while the area is wider than it is tall.
-func keysCollapsed()
-    return keysHidden and isLandscape()
-end
+global keysHidden = true        ## the keys give their place to the joystick, until a program that is typed starts or the player asks for them
 
 ## The keys of the screen are drawn: a touch screen, no system keyboard up, and the keys not put away.
 func keysOut()
-    return touchSeen and not keyboardUp() and not keysCollapsed()
+    return touchSeen and not keyboardUp() and not keysHidden
 end
 
-## The keys are out in two halves, beside the picture. The button that puts them away is there with them; what takes their place has one that brings them back (KEYS, keystick.ol).
+## The keys are out in two halves, beside the picture. The button that puts them away is there with them; the joystick that takes their place has one that brings them back (KEYS, keystick.ol).
 func keysBeside()
     return keysOut() and isLandscape()
 end
@@ -73,14 +68,14 @@ end
 ## about three fifths of the height, so that the picture keeps its place above it. Beside the picture it has all that the buttons leave.
 func keyH()
     if keysBeside() then
-        return math.min(sideKeyW() * 1.6, (visibleH() - buttonsTop() - footHeight() - CLEAR) / 4)
+        return math.min(sideKeyW() * 1.6, (visibleH() - buttonsTop() - 2 * footHeight() - CLEAR) / 4)
     end
-    return math.min(math.clamp(W * 0.115, 36, 64), (visibleH() * 0.58 - footHeight()) / 4)
+    return math.min(math.clamp(W * 0.115, 36, 64), (visibleH() * 0.58 - 2 * footHeight()) / 4)
 end
 
-## The height of the four rows and of the buttons under them.
+## The height of the four rows and of the two rows of buttons under them.
 func keyboardHeight()
-    return 4 * keyH() + footHeight()
+    return 4 * keyH() + 2 * footHeight()
 end
 
 ## What the place of every key follows from, worked out once for all of them: each measure asks the page what its keyboard covers. `side` is the width of a half beside the picture.
@@ -104,18 +99,21 @@ func keyRect(g, row, n)
     return x + 2, g.top + (row - 1) * g.h + 2, cell - 4, g.h - 3
 end
 
-## The buttons that go with the keys, as `namedRects`: those of the shell, then the machine's `own` and KBD. Under the keys, or, beside the picture, over them: the shell's on the right with KEYS,
-## which puts the keys away, and the others on the left.
+const KEY_EXTRAS = ["KEYS", "KBD"]      ## what puts the keys away or brings them back, and the system keyboard
+const KEY_BUTTONS_WIDE = 4              ## the buttons in a row over a half of the keys
+
+## The buttons that go with the keys, as `namedRects`: those of the shell, at the foot, and above them the machine's `own` and KEY_EXTRAS. When the keys are beside the picture they are over them: the machine's own on
+## the left, the others on the right.
 func keyButtons(own)
-    var others = own.concat(["KBD"])
+    var others = own.concat(KEY_EXTRAS)
     if not keysBeside() then
-        var names = SHELL_BUTTONS.concat(others)
-        return namedRects(names, footRow(#names))
+        return namedRects(SHELL_BUTTONS, footRow(#SHELL_BUTTONS)).concat(namedRects(others, wideRows(#others, #KEY_EXTRAS)))
     end
     var g = keyGrid()
-    var cells = func(x, n) return firstOf(rowOf(x + 2, buttonsTop(), g.side - 4, footHeight() - 4, KEYS_ASIDE, 4), n) end
-    var names = SHELL_BUTTONS.concat(["KEYS"])
-    return namedRects(names, cells(g.left + g.width - g.side, #names)).concat(namedRects(others, cells(g.left, #others)))
+    var cells = func(x, names)
+        return namedRects(names, names.map(func(name, i) return rowOf(x + 2, buttonsTop() + (i - 1) // KEY_BUTTONS_WIDE * footHeight(), g.side - 4, footHeight() - 4, KEY_BUTTONS_WIDE, 4)[1 + (i - 1) % KEY_BUTTONS_WIDE] end))
+    end
+    return cells(g.left + g.width - g.side, SHELL_BUTTONS.concat(KEY_EXTRAS)).concat(cells(g.left, own))
 end
 
 ## The entry of `keys` that a point is on; nil for none.
@@ -131,13 +129,20 @@ func keyAt(keys, x, y)
     return nil
 end
 
-## A press on the button `name`: KBD raises the system keyboard, KEYS puts the keys away, those of the shell act, and another holds the key `key` of the machine, when it has one.
+## A press on the button `name`: KBD raises the system keyboard, KEYS puts the keys away, those of the shell act, and another does what `key` is: a function to call, or the
+## key of the machine, or the keys together, that it holds.
 func pressButton(id, name, key)
     if name == "KBD" then
         keyboard.show()
     elseif name == "KEYS" then
         hideKeysToggle()
-    elseif not shellButton(name) and key <> nil then
+    elseif shellButton(name) or key == nil then
+        return
+    elseif typeof(key) == "function" then
+        if firstThisFrame(name) then
+            key()
+        end
+    else
         fingerDown(id, key)
     end
 end
@@ -162,13 +167,18 @@ func pressKeyboard(id, x, y, keys, buttons, shifts)
     end
 end
 
+## The size of the letters for `text` to be in the width `w`: `most`, or smaller.
+func fittingSize(text, w, most)
+    return math.clamp(math.floor(w / (text.len() * 0.62)), 6, most)
+end
+
 func drawTouchKey(x, y, w, h, text, legend, keyword, lit, legendColour)
     gfx.strokeSize(1)
     gfx.fill(lit and Color(0.35) or Color(0.1))
     gfx.stroke(Color(0.5))
     gfx.rect(x, y, w, h, 6)
     gfx.noStroke()
-    var big = text.len() > 1 and (w < 34 and 9 or 11) or 17
+    var big = text.len() > 1 and fittingSize(text, w - 4, 11) or 17
     label(text, x + w / 2, y + h * (legend == "" and keyword == "" and 0.5 or 0.62), big, Color(0.9), "center")
     var small = keyword.len() + legend.len() > 8 and 6 or 7
     if keyword <> "" then

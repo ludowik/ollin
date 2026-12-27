@@ -1,10 +1,9 @@
 ## The CPC's keyboard and its joystick, which is a row of it, from the host's. The matrix is the machine's: 10 rows of 8 keys, the key at row r and column c being bit c of keyRows[r + 1]
 ## (../lib/keymatrix.ol). The host's letters, digits and named keys are held as long as the host holds them; a sign is typed as the key that makes it, with its SHIFT.
 ##
-## COPY is F7. The arrows are the cursor keys in BASIC. In a game (`inGame`, set by `powerOn`) they are the joystick, and the space bar is its fire button as well as itself, alt being the second one.
+## COPY is F7. The arrows are the cursor keys in BASIC. In a game (`inGame`, set by `powerOn`) they are the joystick, or the keys that the game has in its place (`playWith`), and the space bar is its fire button as well as itself, alt being the second one.
 
 import "../lib/keymatrix.ol"
-import "../lib/firepad.ol"
 
 keyTable = {
     "up": [0, 0], "right": [0, 1], "down": [0, 2], "f6": [0, 4], "f3": [0, 5],
@@ -32,18 +31,27 @@ releaseFrames = 3
 
 global inGame = false
 
-## What the keys of the host are in a game.
-const GAME_KEYS = {"up": ["joyup"], "down": ["joydown"], "left": ["joyleft"], "right": ["joyright"], "space": ["space", "fire"], "alt": ["fire2"]}
+const JOYSTICK = ["joyup", "joyright", "joydown", "joyleft", "fire", "fire2"]
+global gameKeys = {}            ## what the arrows, the space bar and alt are in a game
+
+## The game is played with the keys of `stick`: up, right, down, left, then the two buttons.
+func playWith(stick)
+    gameKeys = {"up": [stick[1]], "right": [stick[2]], "down": [stick[3]], "left": [stick[4]], "space": ["space", stick[5]], "alt": [stick[6]]}
+end
+playWith(JOYSTICK)
+
 const HELD = ["up", "down", "left", "right", "escape", "backspace", "delete", "f1", "f2", "f3", "f4", "f5", "f6", "f7"]
 
 func pressCpc(name, down)
     var names = [name]
-    if inGame and GAME_KEYS.has(name) then
-        names = GAME_KEYS[name]
+    if inGame and gameKeys.has(name) then
+        names = gameKeys[name]
     end
     for n in names do
-        var key = keyTable[n]
-        setKey(key[1], key[2], down)
+        if n <> "" then
+            var key = keyTable[n]
+            setKey(key[1], key[2], down)
+        end
     end
 end
 pressHook = pressCpc

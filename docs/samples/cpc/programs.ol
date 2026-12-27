@@ -2,6 +2,7 @@
 ## one the disk seems to want, `startCommand` of disk.ol)]. games/README.md describes the files of games/; the disk of programs/ is ours (ollin.asm, made into a disk by tools/cpc_disk.py); credits: docs/THIRD_PARTY.md.
 
 import "../lib/choices.ol"
+import "keys.ol"
 
 const PROGRAMS = [
     ["BASIC", "", ""],
@@ -23,6 +24,27 @@ const PROGRAMS = [
     ["Teodoro No Sabe Volar", "games/teodoro.dsk", "Games"],
     ["Uwol 2", "games/uwol2.dsk", "Games"]
 ]
+
+## The controls of the programs on a touch screen (../lib/keystick.ol), found by trying every key in the emulator. The games that ask for the joystick or the keyboard before they start take 1, the joystick.
+const FIRE_STICK = ["joyup", "joyright", "joydown", "joyleft", "fire", ""]
+const FIRE = ["FIRE", ""]
+const ESC_KEY = ["ESC", "escape"]
+const SPACE_KEY = ["SPACE", "space"]
+const JOYSTICK_GAME = {stick: FIRE_STICK, names: FIRE, buttons: [SPACE_KEY, ESC_KEY], keypad: true}
+const CONTROLS = {
+    "BASIC": {typed: true, buttons: [ESC_KEY]},
+    "Pinball Dreams": {stick: ["z", "m", "space", "z", "m", "z"], names: ["RIGHT", "LEFT"], buttons: [SPACE_KEY], keypad: true},
+    "Cheman": {stick: ["w", "d", "s", "a", "n", "return"], names: ["JUMP", "ENTER"], buttons: [ESC_KEY]},
+    "Cheril of the Bosque": {stick: ["up", "right", "down", "left", "space", ""], names: FIRE},
+    "Cuauhtemoc": {stick: FIRE_STICK, names: FIRE, buttons: [["ENTER", "return"], ESC_KEY]},
+    "Dawn of Kernel": {stick: JOYSTICK, names: ["FIRE", "FIRE 2"], buttons: [SPACE_KEY, ESC_KEY], keypad: true},
+    "Return of Traxtor": {stick: JOYSTICK, names: ["FIRE", "FIRE 2"], buttons: [SPACE_KEY, ESC_KEY], keypad: true},
+    "Sir Ababol 2": {stick: ["w", "d", "s", "a", "m", "n"], names: ["JUMP", "SWORD"], buttons: [["ENTER", "return"], ESC_KEY], keypad: true}
+}
+
+func controlsOf(entry)
+    return CONTROLS[entry[1]] or JOYSTICK_GAME
+end
 
 func menuEntries()
     return PROGRAMS

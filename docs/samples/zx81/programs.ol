@@ -19,15 +19,19 @@ const PROGRAMS = [
     ["Flight Simulation", "games/flight.p", "Games"]
 ]
 
-## The keys that the stick of the touch screen holds: the arrows of a game are the digits alone, those of BASIC have SHIFT.
-const STICKS = {
-    "BASIC": ["up", "right", "down", "left", "0", "return"],
-    "Mazogs": ["w", "d", "x", "a", "v", "return"]
-}
+## The controls of the programs on a touch screen (../lib/keystick.ol): the arrows of a game are the digits alone, those of BASIC have SHIFT. The names of the keys of Flight Simulation were found by trying them.
 const DIGIT_STICK = ["7", "8", "6", "5", "0", "return"]
+const CONTROLS = {
+    "BASIC": {typed: true, stick: ["up", "right", "down", "left", "0", "return"]},
+    "3D Monster Maze": {stick: ["7", "8", "6", "5", "", ""], buttons: [["START", "c"], ["HELP", "k"], ["STOP", "a"]]},
+    "ZX Chess": {typed: true, stick: DIGIT_STICK},
+    "Mazogs": {stick: ["w", "d", "x", "a", "v", ""], names: ["VIEW", ""], keypad: true, buttons: [["LEFT", "l"], ["RIGHT", "r"], ["GIVE UP", "y"]]},
+    "Flight Simulation": {stick: ["7", "8", "6", "5", "p", "o"], names: ["POWER+", "POWER-"],
+        buttons: [["YES", "y"], ["NO", "n"], ["FLAPS", "f"], ["GEAR", "g"], ["BEACON", "b"], ["CHART", "m"], ["ILS", "v"]]}
+}
 
-func stickOf(entry)
-    return STICKS[entry[1]] or DIGIT_STICK
+func controlsOf(entry)
+    return CONTROLS[entry[1]] or {stick: DIGIT_STICK}
 end
 
 const MEMORY_KEY = "memory"

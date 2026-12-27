@@ -124,6 +124,19 @@ func wideRow(n, up)
     return rowOf(safeLeft() + 4, visibleH() - (up + 1) * footHeight() + 2, W - safeLeft() - safeRight() - 8, footHeight() - 4, n, 6)
 end
 
+## The rows that `n` more take above it, and their rectangles, at the same places: from the top left, but for the last `aside` of them, which end the lowest row.
+func footRowsFor(n)
+    return math.ceil(n / FOOT_CELLS)
+end
+
+func wideRows(n, aside = 0)
+    var cells = []
+    for up = footRowsFor(n), 1, -1 do
+        cells = cells.concat(wideRow(FOOT_CELLS, up))
+    end
+    return cells.filter(func(r, i) return i <= n - aside or i > #cells - aside end)
+end
+
 ## The top of the buttons that are beside the picture.
 func buttonsTop()
     return safeTop() + 8

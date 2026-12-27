@@ -4,7 +4,7 @@
 import "firepad.ol"
 import "emu_testlib.ol"
 
-padSetup(256, 192, SHELL_BUTTONS.concat(["KEYPAD"]), nil, [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], ["*", "0", "#"]], "L", "R")
+padSetup(256, 192, [], ["KEYPAD"], [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], ["*", "0", "#"]], "L", "R")
 
 ## ── The layout ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 for shape in [[420, 800], [390, 844], [800, 390], [844, 390], [1024, 768], [1366, 922]] do
@@ -99,11 +99,18 @@ check("a reset lets go of everything and shuts the keypad", touchDirs + (touchFi
 
 ## Two rows
 var one = padLayout()
-padSetup(768, 272, ["MENU", "KBD"], ["ESC", "SPACE", "RETURN"], [["1"]], "1", "2")
+padSetup(768, 272, ["ESC", "SPACE", "ENTER"], ["KBD"], [["1"]], "1", "")
 var two = padLayout()
-check("the upper row is right above the other", [two.strip[3].name, two.strip[3].rect.y < two.strip[1].rect.y, math.abs(two.strip[1].rect.y - one.strip[1].rect.y) < 0.001].join(","), "ESC,true,true")
-check("its buttons are given back too", padPress(7, two.strip[4].rect.x + 3, two.strip[4].rect.y + 3), "SPACE")
+check("the upper row is right above the other", [two.strip[5].name, two.strip[5].rect.y < two.strip[1].rect.y, math.abs(two.strip[1].rect.y - one.strip[1].rect.y) < 0.001].join(","), "ESC,true,true")
+check("its buttons are given back too", padPress(7, two.strip[6].rect.x + 3, two.strip[6].rect.y + 3), "SPACE")
+check("a round button that says nothing is not there", padHit(two.arm.x, two.arm.y), nil)
+W = 844
+H = 390
+var aside = padLayout().strip
+check("beside the picture the program's own buttons are on the left, and the extras with those of every machine", aside.filter(func(b) return b.rect.x < W / 2 end).map(func(b) return b.name end).join(","), "ESC,SPACE,ENTER")
+padSetup(768, 272, [], ["KBD"], [["1"]], "1", "2", false)
+check("without a joystick there is nothing but the buttons", [padHit(padLayout().stick.x, padLayout().stick.y), padHit(padLayout().fire.x, padLayout().fire.y)].join(","), "nil,nil")
 keyboard = {isUp: func() return true end}
-check("with the system keyboard up the controls are not there", padPress(7, two.strip[4].rect.x + 3, two.strip[4].rect.y + 3), nil)
+check("with the system keyboard up the controls are not there", padPress(7, aside[1].rect.x + 3, aside[1].rect.y + 3), nil)
 
 print("firepad: ALL GREEN")

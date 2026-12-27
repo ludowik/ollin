@@ -1,6 +1,7 @@
 ## A session of the CPC (session.ol): the boot, the keyboard (keys.ol) as the BASIC sees it, the joystick, the sound and the snapshots.
 
 import "session.ol"
+import "programs.ol"
 import "cpc_testlib.ol"
 
 global held = {}
@@ -125,5 +126,17 @@ enter("a=5")
 sessionRestore(kept)
 enter("cls:?a")
 check("and gives the machine back", screenRows()[1].trim(), "1234")
+
+## The controls of a touch screen
+checkControls(PROGRAMS, CONTROLS, keyTable)
+inGame = true
+playWith(controlsOf(["Cheril of the Bosque"]).stick)
+pressKey("left", true)
+check("in a game that has no use for the joystick the arrows are the keys it is played with", [keyDown("left"), keyDown("joyleft")].join(","), "true,false")
+pressKey("left", false)
+playWith(JOYSTICK)
+pressKey("alt", true)
+check("and in the others they and alt are the joystick", keyDown("fire2"), true)
+pressKey("alt", false)
 
 print("cpc session: ALL GREEN")

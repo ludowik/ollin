@@ -127,3 +127,18 @@ func valuesOf(read, limit, step)
     end
     return list
 end
+
+## The controls that a machine describes (lib/keystick.ol): each is for a program of its list, the keys exist on the machine (in `keys`, or in `made` for those it makes of others), and the buttons fit beside the picture.
+func checkControls(programs, controls, keys, made = nil)
+    var known = func(key) return key == "" or keys.has(key) or (made <> nil and made.has(key)) end
+    for title in controls.keys() do
+        var c = controls[title]
+        check("{title}: a program of the list", #programs.filter(func(e) return e[1] == title end), 1)
+        check("{title}: the joystick has six keys of the machine", c.stick == nil or c.stick == false or (#c.stick == 6 and #c.stick.filter(known) == 6), true)
+        check("{title}: at most eight buttons", #(c.buttons or []) <= 8, true)
+        for b in c.buttons or [] do
+            var held = typeof(b[2]) == "string" and [b[2]] or b[2]
+            check("{title}: {b[1]} is a key of the machine", typeof(held) == "function" or #held.filter(known) == #held, true)
+        end
+    end
+end

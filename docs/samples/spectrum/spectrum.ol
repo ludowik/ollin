@@ -19,7 +19,7 @@ func startProgram(i)
     startGuarded(entryKey(entries[i]), func()
         var tape, snapshot = entryMedia(entries[i])
         powerOn(romBytes, tape, snapshot)
-        stickSetup(stickOf(entries[i]))
+        stickSetup(controlsOf(entries[i]), true)
     end)
 end
 

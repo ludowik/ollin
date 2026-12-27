@@ -223,9 +223,9 @@ func shiftLatched(name)
     return latchedShifts.has(name)
 end
 
-## A finger is on the key `name`; with `shifted`, the latched shifts go down with it and are used up.
+## A finger is on the key `name`, or on a button that is several keys (their names); with `shifted`, the latched shifts go down with it and are used up.
 func fingerDown(id, name, shifted = false)
-    var names = [name]
+    var names = typeof(name) == "array" and name or [name]
     if shifted then
         names = names.concat(latchedShifts)
         latchedShifts = []

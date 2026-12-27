@@ -9,8 +9,8 @@ In all of them the arrows are the joystick and space its button, unless the tabl
 |---|---|---|
 | Batman Forever | the demo that won at Forever 2011, a tour of what the machine can do | Any key starts it |
 | Pinball Dreams | the four tables of the Amiga's game | Space passes the titles; F1 to F4 choose a table |
-| Cheman | platforms: jump on the drummers and carry the medallions | Return starts; escape chooses the keys |
-| Cheril of the Bosque | seen from above, in a forest | Space starts |
+| Cheman | platforms: jump on the drummers and carry the medallions | Return starts; escape chooses the keys. The game knows no joystick: A and D walk, N jumps, and the arrows and space are given to it as those |
+| Cheril of the Bosque | seen from above, in a forest | Space starts; the game is played with the cursor keys, not the joystick |
 | Cuauhtemoc | the lost treasure of the last Aztec king, running and jumping | Space starts |
 | Dawn of Kernel | a ship in a mining base that a rogue program has taken | Space passes the story, 1 chooses the joystick, space starts |
 | Golden Tail | a ninja after the thirty pieces of a talisman | Space passes the story, 1 chooses the joystick, space starts |

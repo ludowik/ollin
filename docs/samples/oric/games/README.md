@@ -43,6 +43,6 @@ were saved from, switched off, and found again as they were: 1337 and Athanor 2.
 |---|---|---|
 | Athanor (in French) | 4 | Space passes the titles. Commands are typed: `NORD`, `AIDE`… |
 | Blake's 7 | 8 | ESC skips the story, then the explanations. The arrows move the pointer, space clicks; on an object, 1 to 9 are the actions. Later, ESC opens the options |
-| Space 1999 (in French) | 14 | ESC skips the story, then ESC again plays, CTRL goes on with the saved game. Q and A walk, X turns |
-| 1337 | 22 | ESC skips the introduction, N refuses the tutorial, 1 launches. Docked, 0 is the page of the saves: S goes down to a slot, return takes it, then S saves |
+| Space 1999 (in French) | 14 | ESC skips the story, then ESC again plays, CTRL goes on with the saved game. M and B walk, Z and X turn, CTRL acts, ESC puts down, `-` and `=` choose the object, T changes character |
+| 1337 | 22 | ESC skips the introduction, N refuses the tutorial, 1 launches. S and X climb and dive, N and M roll, A fires, T arms a missile. Docked, 0 is the page of the saves: S goes down to a slot, return takes it, then S saves |
 | Athanor 2 (in French) | – | Space passes the titles. Commands are typed: `NORD`, `SAVE`, `LOAD`… |

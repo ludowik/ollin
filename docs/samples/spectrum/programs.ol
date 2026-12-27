@@ -20,12 +20,20 @@ const PROGRAMS = [
     ["The Lords of Midnight", "games/lordsofmidnight.tap", "Games"]
 ]
 
-## The games that take a Kempston joystick, which the stick of the touch screen is (machine.ol): it holds no key for them. Bruce Lee and Cauldron ask for it in their menu.
-const KEMPSTON_STICK = ["", "", "", "", "", "return"]
-const KEMPSTON_GAMES = ["Manic Miner", "Jet Set Willy", "Bruce Lee", "Cauldron"]
+## The controls of the programs on a touch screen (../lib/keystick.ol). The joystick is a Kempston one (machine.ol), which holds no key, for the games that take it; Bruce Lee and Cauldron ask for it in their menu.
+const KEMPSTON = ["", "", "", "", "", "return"]
+const FIRE_ENTER = ["FIRE", "ENTER"]
+const CONTROLS = {
+    "BASIC": {typed: true},
+    "Manic Miner": {stick: KEMPSTON, names: ["JUMP", "ENTER"]},
+    "Jet Set Willy": {stick: KEMPSTON, names: ["JUMP", "ENTER"]},
+    "Bruce Lee": {stick: KEMPSTON, names: FIRE_ENTER, buttons: [["A", "a"], ["B", "b"], ["C", "c"]]},
+    "Cauldron": {stick: KEMPSTON, names: FIRE_ENTER, keypad: true},
+    "The Lords of Midnight": {typed: true}
+}
 
-func stickOf(entry)
-    return KEMPSTON_GAMES.has(entry[1]) and KEMPSTON_STICK or ARROW_STICK
+func controlsOf(entry)
+    return CONTROLS[entry[1]] or {}
 end
 
 tapeValid = func(bytes) return #tapeInfo(bytes) > 0 end

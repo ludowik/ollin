@@ -333,4 +333,7 @@ for name in ["games/jetsetwilly.tap", "games/brucelee.tap", "games/cauldron.tap"
     check("without a tape error", onScreen("Tape loading error"), false)
 end
 
+## The controls of a touch screen
+checkControls(PROGRAMS, CONTROLS, keyTable)
+
 print("spectrum machine: ALL GREEN")

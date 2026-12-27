@@ -7,7 +7,7 @@ keyTable = {"up": [0, 0], "right": [0, 1], "down": [0, 2], "left": [0, 3], "spac
 global shellPressed = []
 func shellButton(name)
     shellPressed.push(name)
-    return name <> nil
+    return SHELL_BUTTONS.has(name)
 end
 func besidePicture(x, w)
     return 0
@@ -17,17 +17,19 @@ W = 844
 H = 390
 touchSeen = true
 keyboard = nil
-stickSetup(ARROW_STICK)
-check("sideways the controls are there at first", padShown(), true)
-keysHidden = false
-check("with the keys out the controls are not there", padShown(), false)
-check("and a press is not theirs", stickPress(1, 100, 300), false)
-elapsedTime = 1
-hideKeysToggle()
-check("put away, the keys give them their place", padShown(), true)
+stickSetup({}, true)
+check("the controls are there at first", padShown(), true)
 W = 390
 H = 844
-check("upright the keys are there again", padShown(), false)
+check("upright too", padShown() and not keysOut(), true)
+elapsedTime = 1
+hideKeysToggle()
+check("with the keys out the controls are not there", padShown() or not keysOut(), false)
+check("and a press is not theirs", stickPress(1, 100, 300), false)
+stickSetup({typed: true}, true)
+check("a program that is typed starts with the keys", keysOut(), true)
+stickSetup({}, true)
+check("and the next one with the joystick", padShown(), true)
 W = 844
 H = 390
 
@@ -55,8 +57,10 @@ stickRelease(3)
 stickTick()
 check("and nothing is left", keyRows[1], 0)
 
-stickSetup(["", "right", "", "left", "a", "return"])
+stickSetup({stick: ["", "right", "", "left", "a", "return"]}, true)
 check("the button says the key it holds", [padSpec.fire, padSpec.arm].join(","), "A,ENTER")
+stickSetup({stick: ["", "right", "", "left", "a", "return"], names: ["JUMP", ""]}, true)
+check("or what it does", [padSpec.fire, padSpec.arm].join(","), "JUMP,")
 stickPress(1, l.stick.x, l.stick.y)
 padMove(1, l.stick.x, l.stick.y - l.stick.r)
 stickTick()
@@ -96,11 +100,32 @@ check("beside the joystick it keeps its shape", math.abs(w / h - 256 / 192) < 0.
 check("with a border of ten of its pixels", math.abs(m - w / 256 * 10) < 0.001, true)
 check("and is clear of the joystick with it", discClearOf(l.stick, rectOf(x - m, y - m, w + 2 * m, h + 2 * m)), true)
 
-## A machine with buttons of its own
-var acted = []
-stickSetup(ARROW_STICK, ["MENU", "KBD"], ["ESC", "RET"], func(id, name) acted.push(name) end)
-pressNamed(1, "ESC")
-check("its buttons are for it, those of the left too", acted.join(","), "ESC")
-check("and are on the left", padLayout().strip.filter(func(b) return b.name == "ESC" end)[1].rect.x < W / 2, true)
+## A program with buttons of its own
+global acted = 0
+stickSetup({keypad: true, buttons: [["JUMP", "a"], ["BREAK", ["space", "return"]], ["CAPS", func() acted += 1 end]]}, true)
+check("its buttons come first, then those of the keypad and the keyboard", padSpec.upper.join(","), "JUMP,BREAK,CAPS,KEYPAD,KEYS,KBD")
+pressNamed(1, "JUMP")
+check("one holds its key", [keyRows[1], padLit("JUMP"), padLit("BREAK")].join(","), "64,true,false")
+stickRelease(1)
+pressNamed(1, "BREAK")
+check("one holds two", keyRows[1], 16 | 32)
+stickRelease(1)
+check("until it is let go", keyRows[1], 0)
+elapsedTime = 6
+pressNamed(1, "CAPS")
+pressNamed("mouse", "CAPS")
+check("one calls a function, once for a finger that is also the mouse", acted, 1)
+
+## A machine that has no keys on the screen
+global raised = 0
+keyboard = {show: func() raised += 1 end}
+stickSetup({typed: true, stick: false}, false)
+check("a program that is typed asks for the system keyboard", raised, 1)
+check("which KBD brings back, and there is no KEYS", padSpec.upper.join(","), "KBD")
+stickPress(1, padLayout().stick.x, padLayout().stick.y)
+check("and so does a touch anywhere but on a button", raised, 2)
+stickSetup({}, false)
+stickPress(1, W / 2, H / 2)
+check("in a game a touch that misses does not", raised, 2)
 
 print("keystick: ALL GREEN")

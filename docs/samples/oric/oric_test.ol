@@ -495,4 +495,7 @@ for name in savedNames() do
 end
 check("the test leaves nothing saved", data.keys().len(), 0)
 
+## The controls of a touch screen
+checkControls(PROGRAMS, CONTROLS, keyTable)
+
 print("oric machine: ALL GREEN")

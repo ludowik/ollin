@@ -468,4 +468,7 @@ for bad in [nil, 17, "48"] do
 end
 data.delete(MEMORY_KEY)
 
+## The controls of a touch screen
+checkControls(PROGRAMS, CONTROLS, keyTable, ["up", "right", "down", "left"])
+
 print("zx81: ALL GREEN")

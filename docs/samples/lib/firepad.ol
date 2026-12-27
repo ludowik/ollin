@@ -12,10 +12,10 @@ import "touchscreen.ol"
 
 global padSpec = nil
 
-## `picW` by `picH` is the picture, `strip` the buttons of the foot row and `upper` those of a row above it (nil for none), `keys` the keypad, row by row, and `fire` and `arm` what the two round buttons say.
-## A button called KEYPAD opens the keypad.
-func padSetup(picW, picH, strip, upper, keys, fire, arm)
-    padSpec = {picW: picW, picH: picH, strip: strip, upper: upper, keys: keys, fire: fire, arm: arm}
+## `picW` by `picH` is the picture. The buttons are those of every machine, then `own`, those of the program, and `extras`, the ones that go with the former when they are beside the picture; one called KEYPAD
+## opens the keypad `keys`, row by row. `fire` and `arm` are what the two round buttons say, "" for a button that is not there; without a `stick` there is neither them nor the joystick.
+func padSetup(picW, picH, own, extras, keys, fire, arm, stick = true)
+    padSpec = {picW: picW, picH: picH, upper: own.concat(extras), aside: #extras, keys: keys, fire: fire, arm: arm, stick: stick}
 end
 
 ## The rows of a keypad that every machine has.
@@ -28,6 +28,7 @@ func padShown()
     return touchSeen and not keyboardUp() and padWanted()
 end
 
+global padLit = nil             ## function(name): whether a button of the rows is lit, for the program
 global keypadOpen = false
 global touchDirs = 0
 global touchFire = false
@@ -37,7 +38,7 @@ global touchKey = nil
 ## Where everything is, for the area as it is: the picture (x, y, w, h and the scale of a pixel), the joystick (centre and radius), the fire buttons (centre and
 ## radius), the keys of the keypad, and the row of buttons.
 func padLayout()
-    var g = thumbLayout(padSpec.picW, padSpec.picH, #padSpec.strip, padSpec.upper <> nil and #padSpec.upper or nil)
+    var g = thumbLayout(padSpec.picW, padSpec.picH, #SHELL_BUTTONS, #padSpec.upper, padSpec.aside)
     var fire, arm = buttonPair(g, -1)
     var R = g.stick.r
     var kw = math.min(R * 0.66, W * 0.1)
@@ -47,11 +48,16 @@ func padLayout()
             keys.push({name: name, rect: rectOf(g.left + (col - 1) * (kw + 4), g.cy - R * 1.1 + (row - 1) * (kw * 0.85 + 4), kw, kw * 0.85)})
         end
     end
-    var strip = namedRects(padSpec.strip, g.cells)
-    if padSpec.upper <> nil then
-        strip = strip.concat(namedRects(padSpec.upper, g.upper))
-    end
+    var strip = namedRects(SHELL_BUTTONS, g.cells).concat(namedRects(padSpec.upper, g.upper))
     return {pic: g.pic, columns: g.columns, stick: g.stick, fire: fire, arm: arm, keys: keys, strip: strip}
+end
+
+func hasFire()
+    return padSpec.stick and padSpec.fire <> ""
+end
+
+func hasArm()
+    return padSpec.stick and padSpec.arm <> ""
 end
 
 ## What is at the point: ["stick"], ["fire"], ["arm"], ["key", "5"], ["button", "MENU"] or nil.
@@ -61,10 +67,10 @@ func padHit(x, y)
     if name <> nil then
         return ["button", name]
     end
-    if inCircle(x, y, l.fire) then
+    if hasFire() and inCircle(x, y, l.fire) then
         return ["fire"]
     end
-    if inCircle(x, y, l.arm) then
+    if hasArm() and inCircle(x, y, l.arm) then
         return ["arm"]
     end
     if keypadOpen then
@@ -72,7 +78,7 @@ func padHit(x, y)
         if name <> nil then
             return ["key", name]
         end
-    elseif inStickZone(x, y, l.stick) then
+    elseif padSpec.stick and inStickZone(x, y, l.stick) then
         return ["stick"]
     end
     return nil
@@ -163,12 +169,16 @@ func drawPad()
         for k in l.keys do
             drawNamedRect(k, touchKey == k.name, k.name.upper())
         end
-    else
+    elseif padSpec.stick then
         drawStick(l.stick, heldKnob(), base, edge)
     end
-    drawRoundButton(l.fire, touchFire, [1, 0.3, 0.2], padSpec.fire, edge)
-    drawRoundButton(l.arm, touchArm, [0.3, 0.5, 1], padSpec.arm, edge)
+    if hasFire() then
+        drawRoundButton(l.fire, touchFire, [1, 0.3, 0.2], padSpec.fire, edge)
+    end
+    if hasArm() then
+        drawRoundButton(l.arm, touchArm, [0.3, 0.5, 1], padSpec.arm, edge)
+    end
     for b in l.strip do
-        drawNamedRect(b, b.name == "KEYPAD" and keypadOpen)
+        drawNamedRect(b, b.name == "KEYPAD" and keypadOpen or (padLit?(b.name) or false))
     end
 end

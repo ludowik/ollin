@@ -15,8 +15,9 @@ const STICK_SIDE = 0.38         ## a direction is held from this part of the way
 global fingers = {}             ## finger -> what it holds: ["stick", dx, dy] for the joystick, anything the program puts there for its buttons
 
 const PAIR_HIGH = 2.48          ## what the two round buttons take of the height at the most, as steep as they come (`buttonPair`), in radii of the joystick
-const KEY_LEAST = 34            ## a button beside the picture is at least this high, or there are no buttons there
+const KEY_LEAST = 26            ## a button beside the picture is at least this high, or there are no buttons there
 const KEY_MOST = 46
+const COLUMN_ROWS = 4           ## the rows of two that the buttons beside the picture are made to fit in, however many they are: they are at the same place on every machine
 
 ## The radius of a joystick beside the picture, before it shrinks, when the controls end at the height `foot`.
 func fullRadius(foot)
@@ -44,34 +45,35 @@ func layoutOf(picW, picH, s, py, R, cy, foot, side)
 end
 
 ## The layout with the buttons beside the picture, nil when they do not fit there.
-func columnLayout(picW, picH, stripCount, upperCount)
+func columnLayout(picW, picH, stripCount, upperCount, aside)
     var g = besideLayout(picW, picH, pictureRoom() - 2 * PICTURE_GAP, pictureRoom() / 2, visibleH(), 12)
     g.foot = visibleH() - MARGIN
     g.columns = true
-    ## The size of the buttons is that of the largest controls and of three rows, whatever the picture and their number: they are at the same place on every machine.
+    ## The size of the buttons is that of the largest controls, whatever the picture.
     var R = fullRadius(visibleH())
-    var rows = math.max(3, math.ceil(math.max(stripCount, upperCount or 0) / 2))
-    var h = math.min(KEY_MOST, (g.foot - R * PAIR_HIGH - buttonsTop()) / rows - MARGIN)
+    var rows = math.max(COLUMN_ROWS, math.ceil(math.max(stripCount + aside, (upperCount or 0) - aside) / 2))
+    var h = math.min(KEY_MOST, (g.foot - R * PAIR_HIGH - buttonsTop()) / rows - 6)
     if h < KEY_LEAST then
         return nil
     end
     var w = R * STICK_LEAST * STICK_WIDTH
-    g.cells = pairsOf(g.right - w, buttonsTop(), w, h, stripCount, 6)
+    var onRight = pairsOf(g.right - w, buttonsTop(), w, h, stripCount + aside, 6)
+    g.cells = firstOf(onRight, stripCount)
     if upperCount <> nil then
-        g.upper = pairsOf(g.left, buttonsTop(), w, h, upperCount, 6)
+        g.upper = pairsOf(g.left, buttonsTop(), w, h, upperCount - aside, 6).concat(onRight.filter(func(r, i) return i > stripCount end))
     end
     return g
 end
 
 ## Where the shared parts go, for the area as it is. The controls are never over the picture. On an area wider than it is tall they are beside it, and it is in the middle, in width and in height, as
 ## high as the area unless that leaves them no room. Upright the picture is at the top, at `uprightScale`, with the controls under it; when the area is too low for that, they are under it or beside it, whichever
-## leaves it larger. The row of `stripCount` buttons is at the foot, above the home bar, and a program that has more buttons than one row holds asks for a second row, `upperCount` buttons, right above it.
-## Beside the picture the buttons stand in rows of two above the controls instead (`columns`), if they are high enough there: the second row's on the left and the others on the right.
+## leaves it larger. The row of `stripCount` buttons is at the foot, above the home bar, and a program that has more buttons than one row holds asks for `upperCount` more, in rows of at most FOOT_CELLS right above it.
+## Beside the picture the buttons stand in rows of two above the controls instead (`columns`), if they are high enough there: the upper ones on the left, but for the last `aside` of them, which follow the others on the right.
 ## Gives the picture (x, y, w, h and the scale of a pixel), the joystick (centre and radius), the cells of the foot row (`cells`) and of the upper one (`upper`, nil when none was
 ## asked for), the top of the rows (`foot`), where the round controls end at the lowest, the radius `r` of a round button, the margins `left` and `right`, the width `side` that the controls have between a margin and the picture
 ## beside them (nil when they are under it), `cy` being the height they are centred on.
-func thumbLayout(picW, picH, stripCount, upperCount = nil)
-    var foot = visibleH() - footHeight() * (upperCount <> nil and 2 or 1)
+func thumbLayout(picW, picH, stripCount, upperCount = nil, aside = 0)
+    var foot = visibleH() - footHeight() * (1 + footRowsFor(upperCount or 0))
     var middle = foot / 2
     var most = foot - 2 * PICTURE_GAP
     if isLandscape() then
@@ -79,7 +81,7 @@ func thumbLayout(picW, picH, stripCount, upperCount = nil)
         most = 2 * (foot - middle - PICTURE_GAP)
     end
     var g = besideLayout(picW, picH, most, middle, foot, 6)
-    var columns = columnLayout(picW, picH, stripCount, upperCount)
+    var columns = columnLayout(picW, picH, stripCount, upperCount, aside)
     if columns <> nil and (isLandscape() or columns.pic.s > g.pic.s * 1.01) then
         g = columns
     end
@@ -98,7 +100,7 @@ func thumbLayout(picW, picH, stripCount, upperCount = nil)
     end
     g.cells = footRow(stripCount)
     if upperCount <> nil then
-        g.upper = wideRow(upperCount, 1)
+        g.upper = wideRows(upperCount, aside)
     end
     return g
 end
@@ -225,5 +227,5 @@ func drawRoundButton(c, held, rgb, text, edge)
         alpha = 0.7
     end
     drawDisc(c, Color(rgb[1], rgb[2], rgb[3], alpha), edge)
-    label(text, c.x, c.y, 16, Color(1), "center")
+    label(text, c.x, c.y, fittingSize(text, c.r * 1.8, 16), Color(1), "center")
 end

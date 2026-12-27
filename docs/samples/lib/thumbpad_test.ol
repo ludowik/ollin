@@ -121,6 +121,9 @@ check("with too many buttons for the sides they stay at the foot", thumbLayout(7
 W = 420
 H = 800
 var two = thumbLayout(160, 144, 2, 6)
+var many = thumbLayout(160, 144, 4, 9, 2)
+check("more buttons than a row holds take several, at the places of the foot row", #many.upper.filter(func(r) return math.abs(r.w - many.cells[1].w) < 0.001 end), 9)
+check("the first from the top left, the last two at the end of the lowest", [many.upper[1].x, many.upper[7].x, many.upper[8].x, many.upper[9].x].map(func(x) return math.round((x - many.cells[1].x) / (many.cells[2].x - many.cells[1].x)) end).join(","), "0,0,4,5")
 check("a second row has a cell for each of its buttons", #two.upper, 6)
 check("and the foot row keeps its own", #two.cells, 2)
 check("the second row is right above the foot row", two.upper[1].y + two.upper[1].h <= two.cells[1].y, true)

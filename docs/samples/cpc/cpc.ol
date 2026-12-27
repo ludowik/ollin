@@ -5,17 +5,11 @@ import "session.ol"
 import "programs.ol"
 import "../lib/emushell.ol"
 import "../lib/diskmenu.ol"
-import "../lib/firepad.ol"
+import "../lib/keystick.ol"
 
 const ROM_FILE = "roms/cpc6128.rom"
 const MAX_CYCLES_PER_FRAME = 160000     ## what one frame of the host may run: a slower machine plays in slow motion
 const SHOWN_H = 2 * PIC_H               ## a line of the television is as high as two of the picture's pixels
-
-const STRIP = SHELL_BUTTONS.concat(["KEYPAD", "KBD"])
-const TOUCH_KEYPAD = DIGIT_ROWS.concat([["y", "0", "n"]])
-const JOYSTICK = ["joyup", "joyright", "joydown", "joyleft", "fire", "fire2"]
-const KEY_BUTTONS = {ESC: "escape", COPY: "f7", DEL: "backspace", SPACE: "space", RETURN: "return"}
-const KEY_ROW = ["ESC", "DEL", "SPACE", "RETURN", "COPY"]
 
 global vidImage = nil
 
@@ -23,7 +17,8 @@ global vidImage = nil
 func startProgram(i)
     startGuarded(entryKey(entries[i]), func()
         powerOn(romBytes, entryFile(entries[i]), entryKey(entries[i]), entries[i][4])
-        padReset()
+        stickSetup(controlsOf(entries[i]), false)
+        playWith(stickKeys)
     end)
 end
 
@@ -33,7 +28,6 @@ func setup()
     onActivate = startProgram
     onRestored = padReset
     followDisk()
-    padSetup(PIC_W, SHOWN_H, STRIP, KEY_ROW, TOUCH_KEYPAD, "1", "2")
     openMenu(menuEntries)
     machineReset()
     startSound(psgRate, psgFeed)
@@ -42,7 +36,7 @@ end
 
 func update()
     keepDiskLeft()
-    updateMachine(MAX_CYCLES_PER_FRAME, func() fingerHolds("stick", padKeys(JOYSTICK)) end)
+    updateMachine(MAX_CYCLES_PER_FRAME, stickTick)
 end
 
 func renderPicture()
@@ -58,23 +52,15 @@ func draw()
         return
     end
     renderPicture()
-    var x, y, w, h = fitPicture(PIC_W, SHOWN_H, padPicture())
+    var x, y, w, h = stickPicture(PIC_W, SHOWN_H, pictureRoom())
     image.draw(vidImage, x, y, w, h)
-    drawAround(x, y, w, drawPad, "type on the keyboard; in a game the arrows are the joystick, space and alt fire; F10 starts over; tab is the program menu")
+    drawControls(x, y, w, nil, "type on the keyboard; in a game the arrows are the joystick, space and alt fire; F10 starts over; tab is the program menu")
 end
 
 ## The inputs
 
 func press(id, x, y)
-    var button = padPress(id, x, y)
-    if button <> nil then
-        pressButton(id, button, KEY_BUTTONS[button])
-    end
-end
-
-func release(id)
-    padRelease(id)
-    fingerUp(id)
+    stickPress(id, x, y)
 end
 
 func keyboard.pressed(key)
@@ -82,5 +68,5 @@ func keyboard.pressed(key)
 end
 
 ## The mouse and the fingers (lib/emushell.ol): installed once the functions above exist.
-followScreenPointers(press, release, padMove)
+followScreenPointers(press, stickRelease, padMove)
 followTyping(hostType)

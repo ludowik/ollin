@@ -23,7 +23,7 @@ func startProgram(i)
     startGuarded(snapshotName(entry), func()
         var tape = entryBytes(entry)
         powerOn(romBytes, tape, entryLines(entry, tape))
-        stickSetup(stickOf(entry))
+        stickSetup(controlsOf(entry), true)
     end)
 end
 
