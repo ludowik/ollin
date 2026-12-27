@@ -61,6 +61,12 @@ global lineTaken = false        ## the line that is going by is in the picture a
 global lineMode = 1
 global penColours = nil         ## the Colors of the pens as they are, nil once one has changed
 
+## Where the characters of a line go, worked out again once a register has been written (`lineShape`): how many are cut off on the left, how many are seen, and the place of the first.
+global lineMade = nil
+global lineSkip = 0
+global lineChars = 0
+global lineAt = 0
+
 ## Puts the line that is going by in the picture, with the colours of now.
 func takeLine()
     lineTaken = true
@@ -78,11 +84,16 @@ func takeLine()
     if not displayOn or (crtc[9] & 0x30) == 0x30 then
         return
     end
-    var left = crtc[1] + 1 - crtc[3] - LEFT
-    var skip = math.max(0, -left)
-    var chars = math.min(crtc[2], PIC_CHARS - left) - skip
-    at += 2 * (left + skip)
-    var address = rowAddress + skip
+    if lineMade <> lineShape then
+        lineMade = lineShape
+        var left = crtc[1] + 1 - crtc[3] - LEFT
+        lineSkip = math.max(0, -left)
+        lineChars = math.min(crtc[2], PIC_CHARS - left) - lineSkip
+        lineAt = 2 * (left + lineSkip)
+    end
+    var chars = lineChars
+    at += lineAt
+    var address = rowAddress + lineSkip
     ## the chip counts 1024 characters in a block of 2 KB, and goes on in the next bank after the last
     while chars > 0 do
         var column = address & 0x3FF
@@ -114,9 +125,22 @@ func endLine()
 end
 
 func endPicture()
-    shownPicture.overwrite(1, picture)
-    shownModes.overwrite(1, lineModes)
-    shownColours.overwrite(1, lineColours)
+    if lineY >= TOP + PIC_H then
+        ## all its lines were made: the two change places, which saves the copy
+        var last = shownPicture
+        shownPicture = picture
+        picture = last
+        last = shownModes
+        shownModes = lineModes
+        lineModes = last
+        last = shownColours
+        shownColours = lineColours
+        lineColours = last
+    else
+        shownPicture.overwrite(1, picture)
+        shownModes.overwrite(1, lineModes)
+        shownColours.overwrite(1, lineColours)
+    end
     pictureReady = true
 end
 
@@ -141,7 +165,10 @@ func eachBand(paint)
     var from = 1
     for y = 2, PIC_H + 1 do
         if y > PIC_H or shownModes[y] <> shownModes[from] then
-            paint(blockOf(shownPicture, (from - 1) * CODES + 1, (y - from) * CODES), CODE_RUNS[shownModes[from] + 1], from - 1, blockOf(shownColours, from, y - from))
+            var lines = y - from
+            var whole = lines == PIC_H          ## a picture of one mode, which most are, goes as it is, without a copy
+            paint(whole and shownPicture or blockOf(shownPicture, (from - 1) * CODES + 1, lines * CODES), CODE_RUNS[shownModes[from] + 1], from - 1,
+                whole and shownColours or blockOf(shownColours, from, lines))
             from = y
         end
     end

@@ -103,6 +103,9 @@ end
 ## Where the bytes of a bank are: an array and the index of the first.
 func bankAt(b)
     var shown = LAYOUTS[busLayout + 1]
+    if b < 4 and shown[b + 1] == b then
+        return ramView, b * BANK + 1
+    end
     for q = 0, 3 do
         if shown[q + 1] == b then
             return ramView, q * BANK + 1

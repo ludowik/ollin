@@ -22,17 +22,15 @@ const disposers = []   // the global listeners to remove on unmount
 // Storage through the abstraction layer (pg-provider): `Store` is the working store (local by
 // default), `GH` the remote provider (GitHub by default). Plugging in another backend happens in
 // pg-provider.js, with no change to the call sites.
-const Prov  = await import('../lib/pg-provider.js?v=' + ctx.v)
-const Store = await Prov.getProvider(ctx.v)
-const GH    = await Prov.getRemote(ctx.v)
-const Run   = await import('../lib/pg-run.js?v=' + ctx.v)   // execution shared with run.html
-const Fmt   = await import('../lib/pg-format.js?v=' + ctx.v)   // the on-demand formatter
-const [Samples, Thumb] = await Promise.all([
+const [[Store, GH], Run, Fmt, Samples, Thumb, { pinToVisualViewport }, { createRemoteSync }] = await Promise.all([
+  import('../lib/pg-provider.js?v=' + ctx.v).then((m) => Promise.all([m.getProvider(ctx.v), m.getRemote(ctx.v)])),
+  import('../lib/pg-run.js?v=' + ctx.v),       // execution shared with run.html
+  import('../lib/pg-format.js?v=' + ctx.v),    // the on-demand formatter
   import('../lib/pg-samples.js?v=' + ctx.v),   // the catalogue of examples
   import('../lib/pg-thumb.js?v=' + ctx.v),     // the picture of a project's tile
+  import('../lib/pg-viewport.js?v=' + ctx.v),
+  import('../lib/pg-sync.js?v=' + ctx.v),
 ])
-const { pinToVisualViewport } = await import('../lib/pg-viewport.js?v=' + ctx.v)
-const { createRemoteSync } = await import('../lib/pg-sync.js?v=' + ctx.v)
 
 // The remote-save coordinator: every local save of a linked project schedules a deferred GitHub
 // push (debounced, single-flight, offline-tolerant). The actual machinery is supplied further

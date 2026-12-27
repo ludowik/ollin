@@ -762,6 +762,7 @@ template <class Pixel> class PixelRuns {
             run->resize(1);
             return pixel_from(v, run->data());
         }
+        run->reserve(v.aptr->items.size());
         for (const Value& item : v.aptr->items) {
             Pixel p;
             if (!pixel_from(item, &p))
@@ -801,14 +802,23 @@ class RowColors {
     }
 
     void put(const int64_t* numbers, size_t count, Color* pixels) {
-        for (size_t i = 0; i < count; i++) {
+        while (count > 0) {
             if (left_ == 0)
                 next_row();
-            left_--;
-            if (numbers[i] < 1 || numbers[i] > (int64_t)table_.size())
-                throw std::runtime_error("image.setPixels: row " + std::to_string(row_) + " has no color " +
-                                         std::to_string(numbers[i]));
-            pixels[i] = table_[(size_t)numbers[i] - 1];
+            const size_t n = std::min(count, left_);
+            const Color* table = table_.data();
+            const uint64_t size = table_.size();
+            for (size_t i = 0; i < n; i++) {
+                const uint64_t at = (uint64_t)numbers[i] - 1;
+                if (at >= size)
+                    throw std::runtime_error("image.setPixels: row " + std::to_string(row_) + " has no color " +
+                                             std::to_string(numbers[i]));
+                pixels[i] = table[at];
+            }
+            left_ -= n;
+            numbers += n;
+            pixels += n;
+            count -= n;
         }
     }
 
@@ -867,8 +877,8 @@ static int img_set_pixels(CallCtx& ctx) {
     const bool by_row = argc >= 5 && !args[4].is_nil();
     if (by_row && !args[4].is_array())
         throw std::runtime_error(std::string(FN) + ": the colors of the rows must be an array of arrays of Colors");
-    std::vector<Color> pixels(room);
-    Color* next = pixels.data();
+    const std::unique_ptr<Color[]> pixels(new Color[room]);   // not cleared: only what is given is read back
+    Color* next = pixels.get();
     size_t total;
     if (by_row) {
         RowColors colors(args[4], w);
@@ -892,7 +902,7 @@ static int img_set_pixels(CallCtx& ctx) {
     bool was_open = h.pixels_open;
     pixels_open(h);
     if (h.cpu.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8A8) {
-        std::memcpy((Color*)h.cpu.data + first * w, pixels.data(), total * sizeof(Color));
+        std::memcpy((Color*)h.cpu.data + first * w, pixels.get(), total * sizeof(Color));
     } else {
         for (size_t i = 0; i < total; i++)
             ImageDrawPixel(&h.cpu, (int)(i % w), (int)(first + i / w), pixels[i]);

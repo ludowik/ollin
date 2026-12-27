@@ -1468,6 +1468,62 @@ func z80PollTurn(pc, last)
     return 0, 0
 end
 
+const FOR_EVER = 1 << 60
+
+## function(port, clock): what the port gives at `clock` and for how many T-states it goes on giving it, a read changing nothing; nil for a machine that does not say
+global ioSteady = nil
+
+## The opcodes that a loop which only waits begins with.
+global WAIT_FIRST = [false].repeat(256)
+for op in [0x05, 0x0D, 0x15, 0x1D, 0x25, 0x2D, 0x3D, 0x0B, 0x1B, 0x3A, 0x7E, 0xBE, 0xED] do
+    WAIT_FIRST[op + 1] = true
+end
+
+## The loop from `pc` to the jump at `last`, taken at the clock `now`, when it only waits: the T-states and the opcode fetches of a turn, and how many turns at most are like the one that has just
+## ended; 0 when it does anything else. It waits for a counter (`z80CountDown` brings it down), for a port that the machine knows (`ioSteady`), or for a byte (`z80PollTurn`).
+func z80WaitTurn(pc, last, now)
+    var ram = mem
+    var op = ram[pc + 1]
+    var size = last - pc
+    if op == 0x3A or op == 0x7E then
+        var turn, fetches = z80PollTurn(pc, last)
+        return turn, fetches, FOR_EVER
+    elseif op == 0xBE then
+        if size == 1 then
+            return T7 + 12, 2, FOR_EVER
+        end
+    elseif op == 0xED then
+        if size == 3 and ram[pc + 2] == 0x78 and ram[pc + 3] == 0x1F and (ram[last + 1] == 0x30 or ram[last + 1] == 0x38) and ioSteady <> nil then
+            var turn = T_IO_C + 4 + 12
+            var v, still = ioSteady((rg[1] << 8) | rg[2], now)
+            return turn, 4, ((v & 1) <> 0) == (ram[last + 1] == 0x38) and still // turn or 0       ## the port may have changed since the turn read it
+        end
+    elseif ram[last + 1] <> 0x20 then
+        return 0, 0, 0
+    elseif (op & 7) == 5 then
+        if size == 1 then
+            return 4 + 12, 2, rg[(op >> 3) + 1] - 1
+        end
+    elseif size == 3 and ram[pc + 2] == (op == 0x0B and 0x78 or 0x7A) and ram[pc + 3] == (op == 0x0B and 0xB1 or 0xB3) then
+        var i = (op >> 4) * 2 + 1
+        return T6 + 4 + 4 + 12, 4, ((rg[i] << 8) | rg[i + 1]) - 1
+    end
+    return 0, 0, 0
+end
+
+## Takes `k` turns off the counter of the loop at `pc`, if it has one. The turn that is left to run sets the flags.
+func z80CountDown(pc, k)
+    var op = mem[pc + 1]
+    if op == 0x0B or op == 0x1B then
+        var i = (op >> 4) * 2 + 1
+        var v = ((rg[i] << 8) | rg[i + 1]) - k
+        rg[i] = v >> 8
+        rg[i + 1] = v & 0xFF
+    elseif op < 0x3A or op == 0x3D then
+        rg[(op >> 3) + 1] -= k
+    end
+end
+
 global fastPaths = true         ## false: `z80Advance` runs one instruction at a time, which the tests of the machines compare with
 
 ## Runs the processor for `bound` T-states during which nothing changes around it, or a little more, or for one instruction when it has to be so; returns what it ran.
@@ -1507,6 +1563,7 @@ func z80Burst(bound)
     var sp = regSP
     var wz = regWZ
     var q = regQ
+    var waits = WAIT_FIRST
     var noPoll = -1            ## a loop that was seen not to wait: a search or a copy would be looked at again at each of its turns
     while acc < bound do
         if pc > lastOk then
@@ -1689,13 +1746,13 @@ func z80Burst(bound)
                 pc = (pc + d) & m16
                 wz = pc
                 t = 12
-                if d < -3 and d > -20 and pc <> noPoll and pc >= stopBelow then
-                    var first = ram[pc + 1]
-                    if first == 0x3A or first == 0x7E then
-                        var turn, fetches = z80PollTurn(pc, pc - d - 2)
+                if d < -2 and d > -20 and pc <> noPoll and pc >= stopBelow then
+                    if waits[ram[pc + 1] + 1] then
+                        var turn, fetches, most = z80WaitTurn(pc, pc - d - 2, base + acc + t)
                         if turn > 0 then
-                            var k = (bound - acc - t) // turn - 1
+                            var k = math.min((bound - acc - t) // turn - 1, most)
                             if k > 0 then
+                                z80CountDown(pc, k)
                                 rc += k * fetches
                                 t += k * turn
                             end
@@ -1970,6 +2027,59 @@ func z80Burst(bound)
                 wz = regWZ
                 q = (ed & 1) == 0 and xs[7] or 0
                 rc += 1
+            elseif (ed & 0xC6) == 0x40 and ed <> 0x70 then
+                ## IN r,(C) and OUT (C),r
+                var port = (xs[1] << 8) | xs[2]
+                wz = (port + 1) & m16
+                q = 0
+                if (ed & 1) == 0 then
+                    var v = 0
+                    if ioIn <> nil then
+                        totalCycles = base + acc
+                        v = ioIn(port)
+                    end
+                    xs[(ed >> 3) - 7] = v
+                    q = (xs[7] & FC) | SZ53P[v + 1]
+                    xs[7] = q
+                elseif ioOut <> nil then
+                    totalCycles = base + acc
+                    ioOut(port, ed <> 0x71 and xs[(ed >> 3) - 7] or 0)
+                    ram = mem
+                end
+                if nmiPending or burstLeave then
+                    bound = 0
+                end
+                rc += 1
+                pc += 2
+                t = T_IO_C
+            elseif ed == 0xA0 then
+                ## LDI, which programs unroll to copy a picture
+                var hl = (xs[5] << 8) | xs[6]
+                var de = (xs[3] << 8) | xs[4]
+                var bc = (((xs[1] << 8) | xs[2]) - 1) & m16
+                var v = ram[hl + 1]
+                if de >= plainFrom then
+                    ram[de + 1] = v
+                else
+                    wr(de, v)
+                end
+                hl = (hl + 1) & m16
+                de = (de + 1) & m16
+                xs[5] = hl >> 8
+                xs[6] = hl & m8
+                xs[3] = de >> 8
+                xs[4] = de & m8
+                xs[1] = bc >> 8
+                xs[2] = bc & m8
+                var m = v + xs[8]
+                q = (xs[7] & (FS | FZ | FC)) | (m & FX) | ((m << 4) & FY)
+                if bc <> 0 then
+                    q = q | FP
+                end
+                xs[7] = q
+                rc += 1
+                pc += 2
+                t = T_BLOCK
             elseif ed == 0xB0 then
                 var hl = (xs[5] << 8) | xs[6]
                 var de = (xs[3] << 8) | xs[4]

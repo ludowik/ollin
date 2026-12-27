@@ -58,8 +58,11 @@ func rasterReset()
     lineTimes()
 end
 
+global lineShape = 0            ## counts the writes to the registers: what is worked out from them is good while it stays the same (video.ol)
+
 ## What the registers say of the time of a line. A pulse that would go past the line is taken to end with it.
 func lineTimes()
+    lineShape += 1
     lineLength = (crtc[1] + 1) * T_CHAR
     pulseEnd = 0
     if (crtc[4] & 15) > 0 and crtc[3] <= crtc[1] then
@@ -174,14 +177,28 @@ func rasterSync(now)
     while rasterDue <= now do
         if not lineEndSeen and pulseEnd > 0 then
             lineEndSeen = true
+            rasterDue = lineT + lineLength
             countLine()
         else
             lineT += lineLength
             lineEndSeen = false
+            rasterDue = lineT + (pulseEnd > 0 and pulseEnd or lineLength)
             startLine()
         end
-        nextDue()
     end
+end
+
+## How many lines begin before the first at which the vertical pulse may, that one counted.
+func linesToPulse()
+    if adjustLine > 0 or lastLine then
+        return 1
+    end
+    var rows = charRow < crtc[8] and crtc[8] <= crtc[5] and crtc[8] - charRow or crtc[5] - charRow + 1
+    var toPulse = math.max(1, rows * (crtc[10] + 1) - rowLine)
+    if rowLine > crtc[10] then
+        toPulse = math.min(toPulse, 32 - rowLine)       ## R9 has been set under the line that goes by: the count goes round, and the same row begins again
+    end
+    return toPulse
 end
 
 ## The T-states from `now` to the first line that may ask for an interrupt, once `rasterSync(now)` has been done: at least 1. A line at which the vertical pulse may begin is such a line, since
@@ -191,15 +208,7 @@ func rasterWait(now)
     if vsyncWait > 0 then
         lines = math.min(lines, vsyncWait)
     else
-        var toPulse = 1
-        if adjustLine == 0 and not lastLine then
-            var rows = charRow < crtc[8] and crtc[8] <= crtc[5] and crtc[8] - charRow or crtc[5] - charRow + 1
-            toPulse = math.max(1, rows * (crtc[10] + 1) - rowLine)
-            if rowLine > crtc[10] then
-                toPulse = math.min(toPulse, 32 - rowLine)       ## R9 has been set under the line that goes by: the count goes round, and the same row begins again
-            end
-        end
-        lines = math.min(lines, toPulse + 1)
+        lines = math.min(lines, linesToPulse() + 1)
     end
     var first = lineT + pulseEnd
     if lineEndSeen or pulseEnd == 0 then

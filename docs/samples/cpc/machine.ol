@@ -155,12 +155,22 @@ func ioInCpc(port)
     return v
 end
 
+## The bit 0 of the port B follows the vertical pulse, and nothing else changes.
+func ioSteadyCpc(port, clock)
+    if (port & 0xFF00) <> 0xF500 then
+        return 0, 0
+    end
+    rasterSync(clock)
+    return ppiRead(1), lineT + lineLength * (vsyncLeft > 0 and vsyncLeft or linesToPulse()) - 1 - clock
+end
+
 ## The machine as it is at power-on, with the ROMs loaded by loadRoms. The RAM is cleared.
 func machineReset()
     busReset()
     ioIn = ioInCpc
     ioOut = ioOutCpc
     irqAck = interruptTaken
+    ioSteady = ioSteadyCpc
     plainReads = true
     cpuReset()
     totalCycles = 0
@@ -182,7 +192,10 @@ func machineRun(budget)
     var limit = start + budget
     while totalCycles < limit do
         rasterSync(totalCycles)
-        var bound = math.min(limit - totalCycles, rasterWait(totalCycles))
+        var bound = limit - totalCycles
+        if not displayOn or (not lineEndSeen and (vsyncWait > 0 or intLines == LINES_INT - 1)) then
+            bound = math.min(bound, rasterWait(totalCycles))
+        end
         if displayOn then
             bound = math.min(bound, lineT + lineLength - totalCycles)       ## the picture is read line by line (video.ol): what the program writes behind the beam must not show before the next one
         end

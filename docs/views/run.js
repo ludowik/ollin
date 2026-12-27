@@ -7,14 +7,20 @@
 
 export async function init(ctx) {
   const { getOllin } = ctx
+  const engine = getOllin()        // downloaded while the program is read
+  engine.catch(() => {})           // told where it is awaited
   let mod = null   // the WASM module, captured by stop(); nothing smuggled through a global
 
   // Shared modules, cache-busted with the app's version token: one session reuses the same URL,
   // so the module registry does not grow.
-  const Store = await (await import('../lib/pg-provider.js?v=' + ctx.v)).getProvider(ctx.v)
-  const Thumb = await import('../lib/pg-thumb.js?v=' + ctx.v)   // the picture of a project's tile
-  const { loadProjectIntoRuntime, launchProgram, resumeLoop, leaveProgram, sampleScope, sampleFromAnchor, fetchSample, watchRenderArea } = await import('../lib/pg-run.js?v=' + ctx.v)
-  const { pinToVisualViewport, keepPageAtTop } = await import('../lib/pg-viewport.js?v=' + ctx.v)
+  // Independent, so together: one after the other they cost a trip to the server each.
+  const [Store, Thumb, Run, { pinToVisualViewport, keepPageAtTop }] = await Promise.all([
+    import('../lib/pg-provider.js?v=' + ctx.v).then((m) => m.getProvider(ctx.v)),
+    import('../lib/pg-thumb.js?v=' + ctx.v),   // the picture of a project's tile
+    import('../lib/pg-run.js?v=' + ctx.v),
+    import('../lib/pg-viewport.js?v=' + ctx.v),
+  ])
+  const { loadProjectIntoRuntime, launchProgram, resumeLoop, leaveProgram, sampleScope, sampleFromAnchor, fetchSample, watchRenderArea } = Run
 
   // The full-screen bar sticks to the top of the visible area when the keyboard opens. PHONES
   // only, not tablets or iPads, which get the desktop interface: a coarse pointer AND a small
@@ -249,7 +255,7 @@ export async function init(ctx) {
   }
 
   try {
-    mod = await getOllin()
+    mod = await engine
   } catch (err) {
     statusEl.textContent = ''
     showText('error: WASM — ' + (err?.message ?? err))

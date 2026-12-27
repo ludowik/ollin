@@ -196,6 +196,10 @@ static int arr_repeat(CallCtx& ctx) {
     arr_check_size(count * (double)items.size(), "array.repeat");
     const size_t n = (size_t)count;
     std::vector<Value>& out = result.aptr->items;
+    if (items.size() == 1) {   // the way a program makes a table: one fill, not n insertions
+        out.assign(n, items[0]);
+        return ctx.ret(result);
+    }
     out.reserve(n * items.size());
     for (size_t i = 0; i < n; i++)
         out.insert(out.end(), items.begin(), items.end());

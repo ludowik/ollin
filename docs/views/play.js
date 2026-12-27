@@ -17,10 +17,13 @@
 
 export async function init(ctx) {
   const { getOllin } = ctx
+  const [Run, Samples, { keepPageAtTop }] = await Promise.all([
+    import('../lib/pg-run.js?v=' + ctx.v),
+    import('../lib/pg-samples.js?v=' + ctx.v),
+    import('../lib/pg-viewport.js?v=' + ctx.v),
+  ])
   const { sampleFromAnchor, fetchSample, loadProjectIntoRuntime, launchProgram, preloadProgramAssets, resumeLoop, leaveProgram, sampleScope,
-          isStandaloneApp, watchRenderArea } = await import('../lib/pg-run.js?v=' + ctx.v)
-  const Samples = await import('../lib/pg-samples.js?v=' + ctx.v)
-  const { keepPageAtTop } = await import('../lib/pg-viewport.js?v=' + ctx.v)
+          isStandaloneApp, watchRenderArea } = Run
 
   const $ = (id) => document.getElementById(id)
   const gate = $('gate')
