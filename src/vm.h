@@ -53,6 +53,7 @@ class VM {
     // CallCtx writes its return values into regs through the index it carries, the pointer it was
     // handed being invalidated by any call that grows the register file.
     friend struct CallCtx;
+    friend class Debugger;
 
   public:
     void execute(Chunk chunk);

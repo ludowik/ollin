@@ -5,7 +5,7 @@
 // multi-line strings during a reindentation).
 import {
   EditorState,
-  EditorView, lineNumbers, keymap, drawSelection, highlightActiveLine, highlightActiveLineGutter,
+  EditorView, keymap, drawSelection, highlightActiveLine, highlightActiveLineGutter,
   defaultKeymap, historyKeymap, history, indentWithTab,
   syntaxHighlighting, indentUnit, codeFolding, foldGutter, foldKeymap, foldService,
   autocompletion, completionKeymap, acceptCompletion,
@@ -22,7 +22,7 @@ const disposers = []   // the global listeners to remove on unmount
 // Storage through the abstraction layer (pg-provider): `Store` is the working store (local by
 // default), `GH` the remote provider (GitHub by default). Plugging in another backend happens in
 // pg-provider.js, with no change to the call sites.
-const [[Store, GH], Run, Fmt, Samples, Thumb, { pinToVisualViewport }, { createRemoteSync }] = await Promise.all([
+const [[Store, GH], Run, Fmt, Samples, Thumb, { pinToVisualViewport }, { createRemoteSync }, Marks, { startDebug }] = await Promise.all([
   import('../lib/pg-provider.js?v=' + ctx.v).then((m) => Promise.all([m.getProvider(ctx.v), m.getRemote(ctx.v)])),
   import('../lib/pg-run.js?v=' + ctx.v),       // execution shared with run.html
   import('../lib/pg-format.js?v=' + ctx.v),    // the on-demand formatter
@@ -30,6 +30,8 @@ const [[Store, GH], Run, Fmt, Samples, Thumb, { pinToVisualViewport }, { createR
   import('../lib/pg-thumb.js?v=' + ctx.v),     // the picture of a project's tile
   import('../lib/pg-viewport.js?v=' + ctx.v),
   import('../lib/pg-sync.js?v=' + ctx.v),
+  import('../lib/cm-breakpoints.js?v=' + ctx.v),
+  import('../lib/pg-debug.js?v=' + ctx.v),
 ])
 
 // The remote-save coordinator: every local save of a linked project schedules a deferred GitHub
@@ -428,10 +430,48 @@ const softTab = (view) => {
 // deletes an empty "()" pair in one go.
 const editKeymap = [{ key: 'Tab', run: acceptCompletion }, { key: 'Tab', run: softTab }, ...closeBracketsKeymap, ...completionKeymap, indentWithTab, ...defaultKeymap, ...historyKeymap, ...foldKeymap]
 
+// The breakpoints of the current project, { file: [lines] }: kept from one visit to the next, on this device.
+let breakpoints = {}
+let debug = null       // the debugger's session, while a program is debugged (lib/pg-debug.js)
+let stoppedAt = null   // where it is stopped: { file, line }
+const breakpointsKey = () => 'ollin-breakpoints:' + (isExample() ? exampleFile : currentProject.id)
+
+function loadBreakpoints() {
+  breakpoints = {}
+  try {
+    breakpoints = JSON.parse(localStorage.getItem(breakpointsKey())) || {}
+  } catch (_) {}
+}
+
+function saveBreakpoints() {
+  try {
+    if (Object.keys(breakpoints).length) localStorage.setItem(breakpointsKey(), JSON.stringify(breakpoints))
+    else localStorage.removeItem(breakpointsKey())
+  } catch (_) {}
+}
+
+// The files a debugged program was started with are no longer those of the project.
+function forgetFile(path) {
+  if (debug) clearAndStop()
+  setBreakpointsOf(path, null)
+}
+
+function setBreakpointsOf(file, lines) {
+  if (lines && lines.length) breakpoints[file] = lines
+  else delete breakpoints[file]
+  saveBreakpoints()
+}
+
+function onBreakpoints(lines) {
+  if (!currentProject || !currentFile) return
+  setBreakpointsOf(currentFile, lines)
+  if (debug) debug.sendBreakpoints()
+}
+
 // The editor's extensions, reused to recreate a BLANK state on every file load (setEditorText),
 // which gives each file its own clean undo history (see setEditorText).
 const editorExtensions = [
-      ollinLang, syntaxHighlighting(ollinHighlight), lineNumbers(), ollinTheme,
+      ollinLang, syntaxHighlighting(ollinHighlight), Marks.debugMarks(onBreakpoints), ollinTheme,
       EditorView.lineWrapping,
       // On iOS Safari the predictive "QuickType" bar intercepts the first Backspace, which then
       // seems to do nothing, and doubles characters. autocorrect, autocapitalize and spellcheck
@@ -484,7 +524,8 @@ const editorExtensions = [
         const chk = document.getElementById('autoexec-chk')
         if (chk && chk.checked) {
           clearTimeout(autoexecTimer)
-          autoexecTimer = setTimeout(() => relaunch(), 2000)
+          // Never under the feet of someone who reads the state of a stopped program.
+          autoexecTimer = setTimeout(() => { if (!debug) relaunch() }, 2000)
         }
       }),
 ]
@@ -499,6 +540,12 @@ const SHORTCUTS = [
     { keys: ['Alt', 'Shift', '↵'], desc: 'Run and turn Auto on (re-runs on every edit)' },
     { keys: ['Esc'],        desc: 'Stop the run under way' },
     { keys: ['F4'],         desc: 'Go to the first error' },
+  ]},
+  { cat: 'Debugging (touch a line number to set a breakpoint)', items: [
+    { keys: ['F8'],           desc: 'Continue, or pause now' },
+    { keys: ['F10'],          desc: 'Next line' },
+    { keys: ['F11'],          desc: 'Step into the function called' },
+    { keys: ['Shift', 'F11'], desc: 'Run to the end of the function' },
   ]},
   { cat: 'Editing', items: [
     { keys: ['Tab'],            desc: 'Indent at the caret (or accept the completion when the popup is open)' },
@@ -628,6 +675,13 @@ const onGlobalKeydown = e => {
     stopExec()
     return
   }
+  if (debug && (e.key === 'F8' || e.key === 'F10' || e.key === 'F11')) {
+    e.preventDefault()
+    e.stopImmediatePropagation()
+    if (e.key === 'F8') debug.toggle()
+    else debug.act(e.key === 'F10' ? 'over' : e.shiftKey ? 'out' : 'into')
+    return
+  }
   // The Cmd/Ctrl+K then C or U chord, by physical code, which sidesteps character substitutions.
   if ((e.metaKey || e.ctrlKey) && e.code === 'KeyK' && view.hasFocus) {
     e.preventDefault()
@@ -666,7 +720,7 @@ disposers.push(() => window.removeEventListener('keydown', onGlobalKeydown, true
 let isRunning = false   // declared early: onEditorFocus reads it as soon as the init calls view.focus()
 const onEditorFocus = () => {
   window.__ollinKbdBlocked = true
-  if (isPhone && isRunning) clearAndStop()
+  if (isPhone && isRunning && !debug) clearAndStop()
 }
 const onEditorBlur  = () => { window.__ollinKbdBlocked = false }
 view.dom.addEventListener('focusin', onEditorFocus)
@@ -857,8 +911,14 @@ function setEditorText(text) {
   // undoable — Ctrl+Z would otherwise empty the file — and each file has its own history, without
   // which a Ctrl+Z after switching files would bring back the previous file's content. setState
   // replaces the document and the history in one go.
-  view.setState(EditorState.create({ doc: text, extensions: editorExtensions }))
+  view.setState(Marks.withBreakpoints(EditorState.create({ doc: text, extensions: editorExtensions }),
+                                      breakpoints[currentFile] || []))
   loadingFile = false
+  markStopped()
+}
+
+function markStopped() {
+  Marks.showStopped(view, stoppedAt && stoppedAt.file === currentFile ? stoppedAt.line : null)
 }
 
 function flushEditorToFile() {
@@ -1005,6 +1065,8 @@ async function renameFile(path) {
   delete currentProject.files[path]
   if (currentProject.entry === path) currentProject.entry = name
   if (currentFile === path) currentFile = name
+  setBreakpointsOf(name, breakpoints[path])
+  forgetFile(path)
   await persist(currentProject)
   localStorage.setItem(fileKey(currentProject.id), currentFile)
   setEditorText(currentProject.files[currentFile] ?? '')
@@ -1017,6 +1079,7 @@ async function deleteFile(path) {
   delete currentProject.files[path]
   if (currentProject.entry === path) currentProject.entry = scripts(currentProject)[0]
   if (currentFile === path) currentFile = currentProject.entry
+  forgetFile(path)
   await persist(currentProject)
   setEditorText(currentProject.files[currentFile] ?? '')
   renderGhRail(); renderFiles()
@@ -1156,6 +1219,7 @@ async function loadProject(id) {
   applyRail()
   const files = scripts(p)
   const last = localStorage.getItem(fileKey(id))
+  loadBreakpoints()
   currentFile = (last && p.files[last] !== undefined) ? last
               : (p.files[p.entry] !== undefined ? p.entry : files[0])
   setEditorText(p.files[currentFile] ?? '')
@@ -1860,6 +1924,7 @@ async function loadExample(file) {
     files: bundle.files, resources: bundle.resources,
   }
   currentFile = bundle.entry
+  loadBreakpoints()
   setEditorText(currentProject.files[bundle.entry] ?? '')
   setStructuralUI(false)         // no creating, renaming or deleting on a sample
   renderGhRail(); renderFiles()
@@ -1980,6 +2045,8 @@ function setOutputVisible(visible) {
 }
 
 const runBtn   = document.getElementById('run-btn')
+const debugBtn = document.getElementById('debug-btn')
+const debugPane = document.getElementById('debug-pane')
 const stopBtn  = document.getElementById('stop-btn')
 let   isPaused  = false   // isRunning is declared above, read by onEditorFocus at init time
 
@@ -1993,6 +2060,7 @@ let cancelThumb = null
 
 function setRunning(running) {
   isRunning = running
+  debugBtn.style.display = running ? 'none' : ''   // its place is Pause's while a program runs
   if (running) {
     runBtn.classList.add('running')
     runBtn.innerHTML = ICON_STOP + '<span class="btn-label"> Stop</span>'
@@ -2016,6 +2084,11 @@ function setRunning(running) {
 
 function clearAndStop() {
   Run.stopProgram(ollin)
+  if (debug) {
+    debug.close()
+    debug = null
+    debugPane.hidden = true
+  }
   canvasEl.style.display = 'none'
   outputEl.style.display = 'block'
   if (outputHdr) outputHdr.style.display = 'flex'
@@ -2081,21 +2154,20 @@ function renderErrorWithLink(text) {
   outputEl.appendChild(document.createTextNode(text.slice(loc.index + loc.str.length)))
 }
 
+// The project key of a file the engine names (an import's path): an exact match, otherwise by base name, the project's keys
+// possibly differing from the resolved path. null: none.
+function projectFile(file) {
+  if (!file || !currentProject) return null
+  if (currentProject.files[file] !== undefined) return file
+  const base = file.split('/').pop()
+  return scripts(currentProject).find(f => f.split('/').pop() === base) || null
+}
+
 // Opens the offending file if need be and puts the cursor on the line, selected so it stays
 // highlighted until the next keystroke. Called when the link is CLICKED.
 function gotoError(loc) {
   if (!loc) return
-  let file = loc.file
-  // Resolves the named file (the import's path) to a project key: an exact match, otherwise by
-  // base name, the project's keys possibly differing from the resolved path.
-  if (file && currentProject) {
-    if (currentProject.files[file] === undefined) {
-      const base = file.split('/').pop()
-      file = scripts(currentProject).find(f => f === file || f.split('/').pop() === base) || null
-    }
-  } else {
-    file = null
-  }
+  const file = projectFile(loc.file)
   if (file && file !== currentFile) openFile(file)
   const doc = view.state.doc
   const n = Math.max(1, Math.min(loc.line, doc.lines))
@@ -2129,6 +2201,45 @@ function waitViewportRestored(timeout = 500) {
   })
 }
 
+// The program as it is in the editor: its code, the ONE name for the file being run — the base its imports resolve
+// against, both while preloading and inside the engine, which derives its base directory from this very string — and the
+// key of its data: the project's id, or 'sample:<file>' for a sample.
+function programToRun() {
+  flushEditorToFile()
+  return {
+    project: currentProject,
+    code: currentProject ? (currentProject.files[currentProject.entry] ?? '') : view.state.doc.toString(),
+    entryName: currentProject ? (currentProject.entry || '') : (exampleFile || ''),
+    dataScope: isExample() ? Run.sampleScope(exampleFile) : (currentProject && currentProject.id),
+  }
+}
+
+// Starts the same program in the debugger.
+function launchDebug() {
+  if (!ollin) return
+  clearAndStop()
+  clearTimeout(autoexecTimer)
+  setOutputVisible(true)
+  outputEl.style.display = 'none'
+  outputPane.style.overflow = 'hidden'
+  debugPane.hidden = false
+  setRunning(true)
+  stopBtn.style.display = 'none'      // the debugger has its own
+  debug = startDebug(debugPane, programToRun(), {
+    breakpoints: () => breakpoints,
+    onPlace(file, line) {
+      stoppedAt = file === null ? null : { file: projectFile(file), line }
+      if (stoppedAt && stoppedAt.file && stoppedAt.file !== currentFile) openFile(stoppedAt.file)
+      else markStopped()
+    },
+    onKey: onGlobalKeydown,
+    onFail(msg) {
+      showOutput(msg)
+      outputPane.style.overflow = 'hidden'
+    },
+  })
+}
+
 // Starts the execution, from cold. It does not toggle: see run(), relaunch() and stopExec().
 async function launch() {
   if (!ollin) return
@@ -2152,15 +2263,10 @@ async function launch() {
   // reads __ollinRenderW/H first (see window_module.cpp).
   setOutputVisible(true)
   Run.publishRenderArea(outputPane)
-  flushEditorToFile()
+  const { code, entryName, dataScope } = programToRun()
   // Preloading, execution and error handling: logic SHARED with the standalone mode (run.html)
   // through pg-run.js, so there is no duplication and no drift.
   Run.loadProjectIntoRuntime(ollin, currentProject)
-  const code = currentProject ? (currentProject.files[currentProject.entry] ?? '')
-                              : view.state.doc.toString()
-  // ONE name for the file being run: the base its imports resolve against, both while preloading
-  // and inside the engine, which derives its base directory from this very string.
-  const entryName = currentProject ? (currentProject.entry || '') : (exampleFile || '')
   // In sample or draft mode the 3D models referenced (gfx.model("x.obj")) are preloaded from
   // samples/; user projects go through their own resources.
   if (!currentProject) {
@@ -2169,8 +2275,7 @@ async function launch() {
   }
   await Run.runProgram(ollin, code, canvasEl, {
     filename:  entryName,
-    // The project's id, or 'sample:<file>' for a sample.
-    dataScope: isExample() ? Run.sampleScope(exampleFile) : (currentProject && currentProject.id),
+    dataScope,
     onError:   (msg) => { setRunning(false); showOutput(msg) },
     onRunning: () => {
       outputPane.style.overflow = 'hidden'
@@ -2197,11 +2302,12 @@ function run() {
   launch()
 }
 
-// Alt+Enter runs, or RESTARTS from cold when a program is already running.
+// Alt+Enter runs, or RESTARTS from cold when a program is already running, in the debugger if that is where it is.
 function relaunch() {
   if (!ollin) return
+  const again = debug ? launchDebug : launch
   if (isRunning) clearAndStop()
-  launch()
+  again()
 }
 
 // Escape stops the running program, and does nothing otherwise.
@@ -2210,6 +2316,7 @@ function stopExec() {
 }
 
 runBtn.addEventListener('click', run)
+debugBtn.addEventListener('click', launchDebug)
 
 // Auto mode (a deferred restart), available on every target. There is no pointer restriction: a
 // touch device with a keyboard, an iPad say, edits as much as a desktop. The button is visible as
@@ -2253,8 +2360,14 @@ function doFormat() {
   const oldLine = view.state.doc.lineAt(head)
   const contentCol = Math.max(0, head - oldLine.from - (oldLine.text.length - oldLine.text.trimStart().length))
   const ln = oldLine.number
-  view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: r.code } })
-  const nl = view.state.doc.line(Math.min(ln, view.state.doc.lines))   // the same line number, the count being preserved
+  // Line by line, the count being preserved: what is attached to a line (a breakpoint, a fold) stays on it.
+  const changes = []
+  r.code.split('\n').forEach((text, i) => {
+    const line = view.state.doc.line(i + 1)
+    if (text !== line.text) changes.push({ from: line.from, to: line.to, insert: text })
+  })
+  view.dispatch({ changes })
+  const nl = view.state.doc.line(Math.min(ln, view.state.doc.lines))
   const newIndent = nl.text.length - nl.text.trimStart().length
   view.dispatch({ selection: { anchor: Math.min(nl.from + newIndent + contentCol, nl.to) }, scrollIntoView: true })
   view.focus()
@@ -2387,6 +2500,7 @@ const statusEl = document.getElementById('status')
 getOllin().then(m => {
   ollin              = m
   runBtn.disabled    = false
+  debugBtn.disabled  = false
   statusEl.textContent = 'Ready ✓'
   setTimeout(() => { statusEl.textContent = '' }, 2000)
 }).catch(err => {
@@ -2461,6 +2575,7 @@ disposers.push(() => {
 // running on a detached canvas, DESTROY the CM6 editor (which removes its global observers and
 // listeners, so nothing leaks on every revisit) and release the debug reference.
 disposers.push(() => {
+  if (debug) debug.close()
   Run.leaveProgram(ollin)
   clearTimeout(autoexecTimer)   // no ghost restart after the view is unmounted
   try { view.destroy() } catch (_) {}

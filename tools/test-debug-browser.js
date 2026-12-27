@@ -1,0 +1,167 @@
+// The playground's debugger in a real browser (by hand: NODE_PATH=$(npm root -g) node tools/test-debug-browser.js
+// [folder for its screenshots]). What the engine does at a stop is checked without a browser by tests/check_debugger.sh; here,
+// what depends on one: a stop in the middle of an image, a pause during a long computation, the panel, the breakpoints.
+const { chromium } = require('playwright')
+const { serveDocs, checker, CHROMIUM_ARGS } = require('./serve-docs')
+
+const SOURCE = `var frames, longest = 0, 0
+var ball = {"x": 10, "speed": [3, 4]}
+func move(b, dt)
+    var before = b.x
+    b.x = before + 2
+    return b.x
+end
+func longLoop()
+    var n = 0
+    while true do
+        n = n + 1
+    end
+end
+func setup()
+    gfx.canvas(W, H)
+    print("ready")
+end
+func draw()
+    gfx.clear(Color(0, 0, 1))
+    frames = frames + 1
+    gfx.fill(Color(1, 0, 0))
+    gfx.rect(0, 0, W, H / 2)
+    move(ball, deltaTime)
+    gfx.fill(Color(0, 1, 0))
+    gfx.rect(0, H / 2, W, H / 2)
+    if deltaTime > longest then longest = deltaTime end
+end
+func mouse.pressed()
+    longLoop()
+end
+`
+const shots = process.argv[2]
+const { check, failed } = checker()
+
+// A program without a canvas, whose page goes out of sight while it is stopped: its end is still told.
+async function runPlain(browser, base) {
+  const page = await browser.newPage()
+  page.setDefaultTimeout(4000)
+  await page.goto(base + '/index.html#/playground/sample/_plain.ol')
+  await page.waitForFunction(() => window.__ollinView && window.__ollinView.state.doc.length > 5 && !document.getElementById('debug-btn').disabled)
+  await page.locator('.cm-lineNumbers .cm-gutterElement', { hasText: /^2$/ }).click()
+  await page.locator('#debug-btn').click()
+  await page.waitForSelector('#debug-pane.stopped')
+  await page.frames()[1].evaluate(() => { window.dispatchEvent(new Event('pagehide')) })
+  await page.keyboard.press('F8')
+  await page.waitForTimeout(300)
+  check('plain: it goes to its end', await page.locator('.dbg-status').innerText(), 'The program has ended')
+  check('plain: what it printed', (await page.locator('.dbg-print').innerText()).trim(), '1')
+  await page.close()
+}
+
+async function run(browser, base, name, options) {
+  const page = await (await browser.newContext(options)).newPage()
+  page.setDefaultTimeout(4000)
+  page.on('pageerror', (e) => check(name + ': no error in the page', e.message, ''))
+  await page.goto(base + '/index.html#/playground/sample/_debug.ol')
+  await page.waitForFunction(() => window.__ollinView && window.__ollinView.state.doc.length > 100 && !document.getElementById('debug-btn').disabled)
+  const line = (n) => page.locator('.cm-lineNumbers .cm-gutterElement', { hasText: new RegExp('^' + n + '$') })
+  const status = () => page.locator('.dbg-status').innerText()
+  const stoppedAt = (n) => page.waitForFunction((n) => {
+    const at = document.querySelector('.cm-stopped')
+    const view = window.__ollinView
+    return at && document.querySelector('#debug-pane.stopped') && view.state.doc.lineAt(view.posAtDOM(at)).number === n
+  }, n, { timeout: 8000 }).then(() => true, () => false)
+  const variable = (n) => page.evaluate((n) => {
+    const rows = [...document.querySelectorAll('.dbg-variables .dbg-var-head')]
+    const row = rows.find((r) => r.querySelector('.dbg-name').textContent === n)
+    return row ? row.querySelector('.dbg-value').textContent : null
+  }, n)
+  const act = (action) => page.locator('[data-debug=' + action + ']').click()
+
+  await line(23).click()
+  check(name + ': a click sets a breakpoint', await page.locator('.cm-lineNumbers .cm-breakpoint').count(), 1)
+  const edit = (change) => page.evaluate((c) => window.__ollinView.dispatch({ changes: c }), change)
+  const marked = () => page.locator('.cm-lineNumbers .cm-breakpoint').allInnerTexts().then((t) => t.join())
+  await edit({ from: 0, insert: '    \n  ' })
+  check(name + ': it follows its line down', await marked(), '24')
+  await edit({ from: 0, to: 5 })
+  check(name + ': and up', await marked(), '23')
+  await page.locator('#format-btn').click()
+  check(name + ': and stays through Format', await marked() + await page.evaluate(() => window.__ollinView.state.doc.line(1).text), '23var frames, longest = 0, 0')
+  await page.locator('#debug-btn').click()
+  check(name + ': it stops there', await stoppedAt(23), true)
+  check(name + ': the output of the program', (await page.locator('.dbg-print').innerText()).trim(), 'ready')
+  check(name + ': its variables', await variable('frames'), '1')
+  // Half of the image is drawn: red above, and the blue of the background below.
+  const image = await page.locator('.dbg-stage').screenshot()
+  const pixels = await page.evaluate(async (b64) => {
+    const img = new Image()
+    img.src = 'data:image/png;base64,' + b64
+    await img.decode()
+    const c = document.createElement('canvas')
+    c.width = img.width
+    c.height = img.height
+    const g = c.getContext('2d')
+    g.drawImage(img, 0, 0)
+    const at = (y) => [...g.getImageData(img.width / 2, img.height * y, 1, 1).data].slice(0, 3)
+    return [at(0.25), at(0.75)]
+  }, image.toString('base64'))
+  check(name + ': the image as far as it is drawn', pixels.map(([r, , b]) => (r > 200 && b < 90 ? 'red' : b > 200 && r < 90 ? 'blue' : r + ' ' + b)).join(), 'red,blue')
+
+  await act('into')
+  check(name + ': into the function', await stoppedAt(4), true)
+  check(name + ': two calls in the stack', await page.locator('.dbg-call').count(), 2)
+  await page.locator('.dbg-var-head', { hasText: 'b' }).first().click()
+  await page.waitForTimeout(100)
+  check(name + ': the fields of its argument', await variable('x'), '10')
+  await act('over')
+  await stoppedAt(5)
+  await act('over')
+  check(name + ': the next line', await stoppedAt(6), true)
+  await page.waitForTimeout(100)
+  check(name + ': what was open stays open, and shows the change', await page.locator('.dbg-value.changed', { hasText: '12' }).count(), 1)
+  if (shots) await page.screenshot({ path: shots + '/debug-' + name + '.png' })
+  await act('out')
+  check(name + ': out of it', await stoppedAt(24), true)
+
+  await line(23).click()
+  await page.waitForTimeout(600)
+  await act('continue')
+  await page.waitForTimeout(400)
+  check(name + ': it runs on without the breakpoint', await status(), 'Running')
+  await act('pause')
+  await page.waitForSelector('#debug-pane.stopped')
+  const frames = Number(await variable('frames'))
+  check(name + ': images went by', frames > 5, true)
+  check(name + ': the time spent stopped does not count', Number(await variable('longest')) < 0.4, true)
+  await act('continue')
+  const box = await page.locator('.dbg-stage').boundingBox()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.waitForTimeout(700)
+  await page.mouse.up()
+  await act('pause')
+  await page.waitForSelector('#debug-pane.stopped', { timeout: 8000 }).catch(() => {})
+  check(name + ': a loop without end is paused', Number(await variable('n')) > 1000, true)
+  await page.locator('#run-btn').click()
+  check(name + ': the program goes away', await page.locator('.dbg-stage iframe').count(), 0)
+  check(name + ': and its mark in the editor', await page.locator('.cm-stopped').count(), 0)
+  await page.locator('#run-btn').click()
+  await page.waitForTimeout(600)
+  check(name + ': the normal run still works', await page.evaluate(() => document.getElementById('canvas').style.display), 'block')
+  await page.close()
+}
+
+;(async () => {
+  const server = serveDocs({ '/samples/_debug.ol': ['text/plain', SOURCE], '/samples/_plain.ol': ['text/plain', 'var a = 1\nprint(a)\n'] })
+  await new Promise((resolve) => server.listen(0, resolve))
+  const base = 'http://localhost:' + server.address().port
+  const browser = await chromium.launch({ args: CHROMIUM_ARGS })
+  try {
+    await runPlain(browser, base)
+    await run(browser, base, 'computer', { viewport: { width: 1280, height: 800 } })
+    await run(browser, base, 'phone', { viewport: { width: 390, height: 760 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true })
+  } catch (e) {
+    check('the scenario went to its end', e.message, '')
+  }
+  await browser.close()
+  server.close()
+  process.exit(failed() ? 1 : 0)
+})()

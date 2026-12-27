@@ -110,40 +110,49 @@ if(EMSCRIPTEN)
         target_compile_definitions(raylib PRIVATE SUPPORT_FILEFORMAT_JPG=1)
     endif()
 
-    add_executable(ollin_wasm src/wasm_main.cpp ${OLLIN_SOURCES} src/modules/graphics_module.cpp src/modules/graphics3d.cpp src/modules/graphics_quat.cpp src/modules/keyboard_module.cpp src/modules/mouse_module.cpp src/modules/window_module.cpp src/modules/image_module.cpp src/modules/ui_module.cpp src/modules/engine_font.cpp src/modules/webcam_module.cpp src/modules/audio_module.cpp src/modules/sound_output.cpp src/modules/touch_module.cpp src/modules/motion_module.cpp src/modules/https_engine_web.cpp)
-    target_include_directories(ollin_wasm PRIVATE src libs)
-    target_compile_options(ollin_wasm PRIVATE -Wall -Wextra -fexceptions)
-    set_target_properties(ollin_wasm PROPERTIES OUTPUT_NAME "ollin" SUFFIX ".js")
-    target_link_libraries(ollin_wasm PRIVATE raylib)
-    target_link_options(ollin_wasm PRIVATE
-        -sMODULARIZE=1
-        -sEXPORT_NAME=OllinModule
-        # FIXED memory, with no growth — MANDATORY for iOS and WebKit. Since emsdk
-        # 6.0.x, with ALLOW_MEMORY_GROWTH the WASM memory is a resizable ArrayBuffer
-        # when the browser supports it. WebKit, however, REFUSES a
-        # typed view over a resizable ArrayBuffer as an argument to
-        # glTexImage2D, hence "srcData must be an instance of ArrayBufferView" on EVERY
-        # texture upload: every graphics script crashes on iOS, while Chrome tolerates it, hence
-        # an iOS-only bug. Fixed memory guarantees an ordinary ArrayBuffer, whose views
-        # are accepted. 128 MB is roomy for the playground: the interpreter plus
-        # raylib, about 40 MB, plus the user's data.
-        -sALLOW_MEMORY_GROWTH=0
-        -sINITIAL_MEMORY=134217728
-        -sNO_EXIT_RUNTIME=1
-        # The C stack of the program: emscripten's default is 64 KB, which a chain of coroutines each resuming the next overran
-        # at about 30 levels (the tab crashed, with no message) — each level is a run_goto and a resume on this stack. A megabyte
-        # holds the 100 levels the engine allows (k_max_co_depth in vm.h: raise one and the other) with room to spare, and counts inside
-        # INITIAL_MEMORY.
-        -sSTACK_SIZE=1048576
-        -sDISABLE_EXCEPTION_CATCHING=0
-        -sUSE_GLFW=3
-        -sMAX_WEBGL_VERSION=2
-        -sMIN_WEBGL_VERSION=2
-        --bind
-    )
-    if(CMAKE_BUILD_TYPE STREQUAL "Debug")
-        target_link_options(ollin_wasm PRIVATE -sASSERTIONS=1)
-    endif()
+    function(add_web_engine target output)
+        add_executable(${target} src/wasm_main.cpp ${OLLIN_SOURCES} ${ARGN} src/modules/graphics_module.cpp src/modules/graphics3d.cpp src/modules/graphics_quat.cpp src/modules/keyboard_module.cpp src/modules/mouse_module.cpp src/modules/window_module.cpp src/modules/image_module.cpp src/modules/ui_module.cpp src/modules/engine_font.cpp src/modules/webcam_module.cpp src/modules/audio_module.cpp src/modules/sound_output.cpp src/modules/touch_module.cpp src/modules/motion_module.cpp src/modules/https_engine_web.cpp)
+        target_include_directories(${target} PRIVATE src libs)
+        target_compile_options(${target} PRIVATE -Wall -Wextra -fexceptions)
+        set_target_properties(${target} PROPERTIES OUTPUT_NAME "${output}" SUFFIX ".js")
+        target_link_libraries(${target} PRIVATE raylib)
+        target_link_options(${target} PRIVATE
+            -sMODULARIZE=1
+            -sEXPORT_NAME=OllinModule
+            # FIXED memory, with no growth — MANDATORY for iOS and WebKit. Since emsdk
+            # 6.0.x, with ALLOW_MEMORY_GROWTH the WASM memory is a resizable ArrayBuffer
+            # when the browser supports it. WebKit, however, REFUSES a
+            # typed view over a resizable ArrayBuffer as an argument to
+            # glTexImage2D, hence "srcData must be an instance of ArrayBufferView" on EVERY
+            # texture upload: every graphics script crashes on iOS, while Chrome tolerates it, hence
+            # an iOS-only bug. Fixed memory guarantees an ordinary ArrayBuffer, whose views
+            # are accepted. 128 MB is roomy for the playground: the interpreter plus
+            # raylib, about 40 MB, plus the user's data.
+            -sALLOW_MEMORY_GROWTH=0
+            -sINITIAL_MEMORY=134217728
+            -sNO_EXIT_RUNTIME=1
+            # The C stack of the program: emscripten's default is 64 KB, which a chain of coroutines each resuming the next overran
+            # at about 30 levels (the tab crashed, with no message) — each level is a run_goto and a resume on this stack. A megabyte
+            # holds the 100 levels the engine allows (k_max_co_depth in vm.h: raise one and the other) with room to spare, and counts inside
+            # INITIAL_MEMORY.
+            -sSTACK_SIZE=1048576
+            -sDISABLE_EXCEPTION_CATCHING=0
+            -sUSE_GLFW=3
+            -sMAX_WEBGL_VERSION=2
+            -sMIN_WEBGL_VERSION=2
+            --bind
+        )
+        if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+            target_link_options(${target} PRIVATE -sASSERTIONS=1)
+        endif()
+    endfunction()
+    add_web_engine(ollin_wasm ollin)
+    # The debug engine (src/debugger.h), which a page loads in place of the other. Asyncify is what lets the program stop in
+    # the middle of C++ while the browser goes on: it costs size and speed, hence a build of its own. Its stack holds every
+    # C++ frame of the stopped program (4 KB by default, which one run_goto fills).
+    add_web_engine(ollin_wasm_debug ollin-debug src/debugger.cpp)
+    target_compile_definitions(ollin_wasm_debug PRIVATE OLLIN_DEBUGGER)
+    target_link_options(ollin_wasm_debug PRIVATE -sASYNCIFY=1 -sASYNCIFY_STACK_SIZE=1048576)
     # The date stamp is optional: a missing script does not break the build.
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/update_build_date.py")
         add_custom_command(TARGET ollin_wasm POST_BUILD
@@ -194,6 +203,13 @@ else()
     endif()
     target_compile_options(ollin PRIVATE -Wall -Wextra)
 
+    # The debug engine without a browser (src/debugger.h), for its tests: tests/check_debugger.sh builds and drives it.
+    add_executable(ollin_debug EXCLUDE_FROM_ALL src/main.cpp src/disasm.cpp src/debugger.cpp ${OLLIN_SOURCES} ${OLLIN_GRAPHICS_SOURCE} src/modules/window_module.cpp)
+    target_compile_definitions(ollin_debug PRIVATE OLLIN_DEBUGGER ${OLLIN_GRAPHICS_DEFINES})
+    target_include_directories(ollin_debug PRIVATE src libs)
+    target_link_libraries(ollin_debug PRIVATE ${OLLIN_GRAPHICS_LIB})
+    target_compile_options(ollin_debug PRIVATE -Wall -Wextra)
+
     # Unit tests of the units no script can reach on its own (tests/check_unit.sh builds and runs it).
     add_executable(unit_tests EXCLUDE_FROM_ALL tests/unit/paths_test.cpp tests/unit/frame_rate_test.cpp tests/unit/ui_text_edit_test.cpp tests/unit/rng_test.cpp tests/unit/sound_stream_test.cpp src/modules/sound_stream.cpp src/paths.cpp src/source_registry.cpp)
     target_include_directories(unit_tests PRIVATE src)
@@ -223,7 +239,7 @@ else()
 
     find_program(EMCC emcc)
     if(EMCC)
-        set(WASM_SOURCES ${OLLIN_SOURCES} src/wasm_main.cpp src/modules/graphics_module.cpp src/modules/graphics3d.cpp src/modules/graphics_quat.cpp src/modules/keyboard_module.cpp src/modules/mouse_module.cpp src/modules/window_module.cpp src/modules/image_module.cpp src/modules/ui_module.cpp src/modules/engine_font.cpp src/modules/audio_module.cpp src/modules/sound_output.cpp src/modules/touch_module.cpp src/modules/motion_module.cpp src/modules/https_engine_web.cpp)
+        set(WASM_SOURCES ${OLLIN_SOURCES} src/wasm_main.cpp src/debugger.cpp src/modules/graphics_module.cpp src/modules/graphics3d.cpp src/modules/graphics_quat.cpp src/modules/keyboard_module.cpp src/modules/mouse_module.cpp src/modules/window_module.cpp src/modules/image_module.cpp src/modules/ui_module.cpp src/modules/engine_font.cpp src/modules/audio_module.cpp src/modules/sound_output.cpp src/modules/touch_module.cpp src/modules/motion_module.cpp src/modules/https_engine_web.cpp)
         # The HEADERS too: the engine's types and its instruction format live there, so a change
         # confined to them left the SERVED artefact built from the previous sources — silently,
         # since the target reported itself up to date. Globbed, and at configure time only: the

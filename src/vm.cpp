@@ -1,4 +1,7 @@
 #include "vm.h"
+#ifdef OLLIN_DEBUGGER
+#include "debugger.h"
+#endif
 #include "modules/array_module.h"
 #include "modules/map_module.h"
 #include "modules/modules.h"
@@ -225,7 +228,7 @@ std::string VM::invoke_str(Value obj) { // by value: the call may overwrite the 
     FuncIdx fi = resolve_func_val(str_fn, frame_upvals, CALL_NOT_CALLABLE);
     int call_base = (int)regs.size();
     uint32_t saved_ip = ip;
-    ip = push_frame_copied(fi, &obj, 1, std::move(frame_upvals), 0, -1); // self is the first argument
+    ip = push_frame_copied(fi, &obj, 1, std::move(frame_upvals), saved_ip, -1); // self is the first argument
     run_nested(call_stack.size() - 1);
     std::string result;
     if ((int)regs.size() > call_base)
@@ -2143,7 +2146,16 @@ dispatch_loop:
         NEXT();
     }
 
+#ifdef OLLIN_DEBUGGER
+    op_DEBUG:
+        debugger().at_marker(*this, Bx);
+        NEXT();
+#endif
+
     op_HALT:
+#ifdef OLLIN_DEBUGGER
+        debugger().top_level_ends(*this);
+#endif
         close_upvals();
         call_stack.pop_back();
         return;

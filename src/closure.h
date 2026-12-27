@@ -157,6 +157,9 @@ class ClosureRef {
     Closure* operator->() const {
         return p_;
     }
+    Closure* get() const {
+        return p_;
+    }
 
   private:
     Closure* p_ = nullptr;

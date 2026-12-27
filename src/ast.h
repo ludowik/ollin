@@ -136,6 +136,11 @@ struct Stmt {
     virtual void written_names(std::vector<std::string>& out) const {
         (void)out;
     }
+    // Whether the debugger stops before it: not where stopping would show nothing (a declaration, a `do`, which is its
+    // statements).
+    virtual bool is_step() const {
+        return true;
+    }
     virtual ~Stmt() = default;
 };
 // Base for read-only visitors: any method left un-overridden is a no-op.
@@ -422,6 +427,9 @@ struct WhileStmt : Stmt {
     void for_each_expr(const ChildFn& f) const override {
         f(*cond);
     }
+    bool is_step() const override { // each of its turns is, at the head of the loop
+        return false;
+    }
     void accept(StmtVisitor& v) const override {
         v.visit(*this);
     }
@@ -473,6 +481,9 @@ struct FuncDeclStmt : Stmt {
         for (auto& d : defaults)
             if (d)
                 f(*d);
+    }
+    bool is_step() const override {
+        return false;
     }
     void accept(StmtVisitor& v) const override {
         v.visit(*this);
@@ -610,6 +621,9 @@ struct BlockStmt : Stmt {
     }
     void for_each_expr(const ChildFn&) const override { // carries no expression of its own
     }
+    bool is_step() const override {
+        return false;
+    }
     void accept(StmtVisitor& v) const override {
         v.visit(*this);
     }
@@ -621,6 +635,9 @@ struct DoStmt : Stmt {
         f(body);
     }
     void for_each_expr(const ChildFn&) const override { // carries no expression of its own
+    }
+    bool is_step() const override {
+        return false;
     }
     void accept(StmtVisitor& v) const override {
         v.visit(*this);
@@ -721,6 +738,9 @@ struct ClassDeclStmt : Stmt {
         for (auto& m : methods)
             m->for_each_expr(f); // a method's own expressions are its default values
     }
+    bool is_step() const override {
+        return false;
+    }
     void accept(StmtVisitor& v) const override {
         v.visit(*this);
     }
@@ -747,6 +767,9 @@ struct EnumDeclStmt : Stmt {
             f(*obj_expr);
         for (auto& it : items)
             f(*it.value);
+    }
+    bool is_step() const override {
+        return false;
     }
     void accept(StmtVisitor& v) const override {
         v.visit(*this);

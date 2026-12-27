@@ -22,6 +22,7 @@ enum class OpForm {
     ABX_CLASS,  // Bx is the constant of a class name, shifted by one, its low bit telling of a parent
     ABX_SWITCH, // Bx is a switch table
     BX_JUMP,    // Bx alone, a code address
+    BX,         // Bx alone, a plain number
     ABC_K,      // C is a constant
     ABC_KB,     // B is a constant
     ABC_FUNC,   // B is a function
@@ -97,6 +98,9 @@ std::string operands(const Chunk& ch, const std::vector<FuncDebug>& funcs, Instr
         break;
     case OpForm::BX_JUMP:
         text << "->" << bx;
+        break;
+    case OpForm::BX:
+        text << bx;
         break;
     }
     std::string note;

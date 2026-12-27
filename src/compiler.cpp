@@ -579,6 +579,30 @@ void Compiler::compile_into(const Expr& e, int dest, bool dest_at_top) {
     }
 }
 
+#ifdef OLLIN_DEBUGGER
+static std::shared_ptr<const DebugInfo::Names> visible_names(const ScopeTables& scopes) {
+    std::map<std::string, int> names;
+    scopes.regs.collect(names);
+    return std::make_shared<DebugInfo::Names>(names.begin(), names.end());
+}
+
+void Compiler::emit_marker(const Stmt& s) {
+    if (s.line <= 0) // a node the parser made up
+        return;
+    note_line(s.line, s.file_idx);
+    auto& markers = debug_info_.markers;
+    auto locals = visible_names(scopes());
+    int func = fn().proto_idx;
+    if (!markers.empty() && markers.back().func == func && *markers.back().locals == *locals)
+        locals = markers.back().locals;
+    markers.push_back({s.sloc(), func, (CodeAddr)chunk.current_pos(), std::move(locals)});
+    chunk.emit(make_bx(Op::DEBUG, markers.size() - 1));
+}
+#else
+void Compiler::emit_marker(const Stmt&) {
+}
+#endif
+
 Chunk Compiler::compile(const Program& prog) {
     chunk.source_files = prog.source_files;
     reg_top_ = 0;
@@ -587,7 +611,9 @@ Chunk Compiler::compile(const Program& prog) {
     PreScan scan = collect_globals(prog.stmts, declared_globals_, enum_names_, chunk.source_files);
     for (const FuncDeclStmt* f : scan.certain_funcs)
         global_funcs_.insert(f->name);
+#ifndef OLLIN_DEBUGGER // an inlined body has no frame to show, nor to step into
     collect_inlinable(scan.certain_funcs, scan.decls);
+#endif
     // An enum whose name is declared once, never reassigned, and declared where the statement is
     // CERTAIN to run has one value per member for the whole program, so `Colour.RED` can become a
     // constant load (see fold_enum_member). A declaration inside a function or under an `if` may
@@ -615,6 +641,9 @@ Chunk Compiler::compile(const Program& prog) {
     bump_reg_count();
 
     compile_stmt_seq(prog.stmts);
+#ifdef OLLIN_DEBUGGER
+    debug_info_.program = visible_names(scopes());
+#endif
     // Same guard as for functions: a register is named in one instruction field, and without it a
     // top-level script needing more than k_max_reg of them was silently truncated.
     check_reg_count("top-level code");
@@ -767,6 +796,8 @@ void Compiler::compile_stmt_seq(const std::vector<std::unique_ptr<Stmt>>& body) 
         // reg_count_ is lowered for the statement, so that it says how high THIS one went.
         int outer_count = reg_count_;
         reg_count_ = saved;
+        if (stmt->is_step())
+            emit_marker(*stmt);
         stmt->accept(*this);
         int hi = reg_count_;
         reg_count_ = std::max(outer_count, hi);
@@ -914,6 +945,7 @@ void Compiler::compile_condition(const Expr& cond, std::vector<size_t>& false_ju
 void Compiler::visit(const WhileStmt& s) {
     note_line(s.line, s.file_idx);
     CodeAddr loop_start = chunk.current_pos();
+    emit_marker(s);
     std::vector<size_t> exit_patches;
     compile_condition(*s.cond, exit_patches);
 
@@ -1299,7 +1331,7 @@ FuncIdx Compiler::compile_func_body(const std::string& name, const std::vector<s
 
     FuncProto fp{func_addr, (Field)n_fixed, variadic, is_static, defaults_idx, 0, {}};
     FuncIdx func_idx = chunk.add_func(fp);
-    func_debug_.push_back({name, 0}); // add_func appends, so this entry has the same index
+    func_debug_.push_back({name, func_addr, 0}); // add_func appends, so this entry has the same index
 
     fn_stack_.back().proto_idx = func_idx;
     if (on_registered)
@@ -1312,6 +1344,11 @@ FuncIdx Compiler::compile_func_body(const std::string& name, const std::vector<s
     chunk.funcs[func_idx].reg_count = (Field)reg_count_;
     chunk.patch_jump(jump_patch, chunk.current_pos());
     func_debug_[func_idx].end = chunk.current_pos();
+#ifdef OLLIN_DEBUGGER
+    debug_info_.captured.resize(func_debug_.size());
+    for (const auto& up : fn().upvals)
+        debug_info_.captured[func_idx].push_back({up.first, up.second});
+#endif
     return func_idx;
 }
 

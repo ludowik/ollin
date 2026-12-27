@@ -1,0 +1,73 @@
+#pragma once
+// The debugger, in the DEBUG ENGINE only (OLLIN_DEBUGGER, a build of its own: `ollin_debug`, docs/wasm/ollin-debug.*). The
+// normal engine holds none of it, neither the opcode nor a test, because one more handler in run_goto costs every program.
+// The compiler puts a DEBUG instruction before each statement; at one of them the program may stop, and it waits INSIDE the
+// handler, on the processor's own stack, so it can stop anywhere, under a native function (sort, map) included.
+#include "debug_info.h"
+#include <functional>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+class VM;
+
+class Debugger {
+  public:
+    // Gives the host a message (JSON) and waits for its next command. A stop sends the state of the program, and goes on
+    // sending the answers to `frame` and `expand` until a command makes the program run again.
+    std::function<std::string(const std::string&)> wait;
+    // Lets the host live during a long computation, and gives the commands that came meanwhile, one a line.
+    std::function<std::string()> breathe;
+
+    void load(DebugInfo info, const Chunk& chunk);
+    // breakpoints {"file": [lines]} | pause: accepted at any time.
+    void command(const std::string& text);
+    void at_marker(VM& vm, Wide index);
+    // The program's top level ends: the variables its functions captured leave their registers.
+    void top_level_ends(VM& vm);
+    // The host has just had the hand: the next breathe is a whole period away.
+    void breathed();
+
+  private:
+    enum class Step { NONE, INTO, OVER, OUT, PAUSE };
+    struct Place { // a paused call, innermost first
+        std::string name;
+        int marker = -1;
+        const Value* regs = nullptr;
+        const Closure* closure = nullptr;
+    };
+    struct Release {
+        void operator()(Upvalue* uv) const {
+            close_and_release(uv);
+        }
+    };
+
+    DebugInfo info_;
+    std::vector<std::string> files_;
+    std::map<std::string, std::vector<int>> breakpoints_;
+    std::vector<uint8_t> armed_; // per marker
+    Step step_ = Step::NONE;
+    size_t step_depth_ = 0;
+    Wide last_marker_ = 0;
+    double last_breath_ = 0;
+    unsigned since_check_ = 0;
+    const Value* program_regs_ = nullptr;
+    std::map<int, std::unique_ptr<Upvalue, Release>> program_captured_;
+    std::vector<Place> places_; // the innermost ones, a page of them at most
+    std::vector<Value> refs_; // the containers shown at this stop, which `expand` names by their index
+
+    void arm();
+    bool stops_at(Wide index, size_t depth) const;
+    void stop(VM& vm, Wide index, size_t depth);
+    int marker_before(CodeAddr pc, int func) const;
+    int function_at(CodeAddr pc) const;
+    void find_places(VM& vm);
+    // The messages, as values that become JSON.
+    Value state(const VM& vm, const char* reason);
+    Value scopes(const VM& vm, size_t place);
+    Value expand(size_t ref, size_t from);
+    Value variable(const std::string& name, const Value& v);
+};
+
+Debugger& debugger();

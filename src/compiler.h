@@ -2,6 +2,9 @@
 #include "ast.h"
 #include "chunk.h"
 #include "scope_tables.h"
+#ifdef OLLIN_DEBUGGER
+#include "debug_info.h"
+#endif
 #include <deque>
 #include <functional>
 #include <optional>
@@ -18,8 +21,20 @@ class Compiler : public StmtVisitor, public ExprVisitor {
         return func_debug_;
     }
 
+#ifdef OLLIN_DEBUGGER
+    DebugInfo take_debug_info() {
+        debug_info_.funcs = func_debug_;
+        return std::move(debug_info_);
+    }
+#endif
+
   private:
     std::vector<FuncDebug> func_debug_;
+#ifdef OLLIN_DEBUGGER
+    DebugInfo debug_info_;
+#endif
+    // The DEBUG instruction before a statement; nothing in the normal engine.
+    void emit_marker(const Stmt& s);
     Chunk chunk;
     // One frame per enclosing LOOP a `break` or a `continue` could target, innermost last (a
     // switch opens none). A frame records the try depth where it was opened, and each function

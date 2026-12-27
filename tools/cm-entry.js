@@ -2,10 +2,10 @@
 // Packed by esbuild (see the "build:cm" script and the build-playground.yml workflow), so
 // the playground no longer depends on the esm.sh CDN.
 // It re-exports only the symbols docs/playground.html uses.
-export { EditorState } from '@codemirror/state'
+export { EditorState, StateField, StateEffect, RangeSet, MapMode } from '@codemirror/state'
 export {
   EditorView, lineNumbers, keymap, drawSelection,
-  highlightActiveLine, highlightActiveLineGutter,
+  highlightActiveLine, highlightActiveLineGutter, Decoration, GutterMarker, gutterLineClass,
 } from '@codemirror/view'
 export { defaultKeymap, historyKeymap, history, indentWithTab } from '@codemirror/commands'
 export {

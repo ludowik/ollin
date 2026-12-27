@@ -35,6 +35,9 @@ Color gfx_to_color(const Value& v);
 void gfx_request_capture();
 std::string gfx_take_capture();
 
+// The debug engine: shows what a frame has drawn so far. Out of a frame, nothing.
+void gfx_show_unfinished_frame();
+
 // Declares that the render loop stopped, so the next frame's wall gap is an interruption and counts
 // as zero elapsed time. The host calls it around the playground's pause; the engine calls it itself
 // when the window comes back.

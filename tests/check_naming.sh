@@ -43,11 +43,11 @@ def strip(text):
     out = []; i = 0; n = len(text)
     while i < n:
         c = text[i]
-        # An EM_ASM(...) block is JavaScript stringified by the macro, not C++, so the whole
+        # An EM_ASM(...) or EM_JS(...) block is JavaScript stringified by the macro, not C++, so the whole
         # span is neutralised (balanced brackets, ignoring the comments and strings inside).
         # Otherwise its JS identifiers (getElementById, srcObject…) would be taken for C++
         # camelCase.
-        ma = re.match(r'\b(?:MAIN_THREAD_)?EM_ASM\w*\s*\(', text[i:])
+        ma = re.match(r'\b(?:MAIN_THREAD_)?EM_(?:ASM|ASYNC_JS|JS)\w*\s*\(', text[i:])
         if ma:
             k = i + ma.end() - 1  # the position of the '('
             depth = 0; j = k

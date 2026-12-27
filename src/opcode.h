@@ -56,6 +56,11 @@ constexpr uint64_t k_max_code = k_bx_max; // instructions in a program (a jump t
 // used to be a second list, kept in the same order by hand. X(name, form): the form says how the disassembler reads
 // the operands (see disasm.cpp); it does not change the encoding, which is ABC, ABx or Bx as the opcode's comment says.
 // ⚠ A comment here must be a /* */ one: a // comment would swallow the line continuation that follows it.
+#ifdef OLLIN_DEBUGGER
+#define OLLIN_DEBUG_OPCODE(X) X(DEBUG, BX)  /* a statement starts, the marker Bx: the program may stop there (debugger.h) */
+#else
+#define OLLIN_DEBUG_OPCODE(X)
+#endif
 #define OLLIN_OPCODES(X) \
     X(LOAD_K, ABX_K)             /* R[A] = K[Bx] */ \
     X(LOAD_NIL, A)               /* R[A] = nil */ \
@@ -137,6 +142,7 @@ constexpr uint64_t k_max_code = k_bx_max; // instructions in a program (a jump t
     X(GET_INDEXK, ABC_K)         /* R[A] = R[B][K[C]]: the key is a constant (a field name, a literal index) */ \
     X(SET_INDEXK, ABC_KB)        /* R[A][K[B]] = R[C] */ \
     X(CONCAT, ABC)               /* R[A] = R[B] .. R[B+C-1] joined as text */ \
+    OLLIN_DEBUG_OPCODE(X) \
     X(HALT, NONE)
 
 enum class Op : OpByte {

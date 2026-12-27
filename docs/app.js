@@ -84,19 +84,20 @@ try {
   Object.keys(localStorage).filter((k) => k.startsWith('ollin-data:') || k === 'ollin-pg-code').forEach((k) => localStorage.removeItem(k))
 } catch (_) {}
 
-// The shared WASM runtime: one instance for the whole app.
+// The shared WASM runtime: one instance for the whole app, of the engine that the first view to ask for it declares
+// (ROUTES). The debug view asks for another, in a page of its own.
 let ollinPromise = null
-function getOllin() {
+function getOllin(engine = 'ollin') {
   if (ollinPromise) return ollinPromise
   ollinPromise = new Promise((resolve, reject) => {
     const s = document.createElement('script')
-    s.src = 'wasm/ollin.js?' + V
+    s.src = 'wasm/' + engine + '.js?' + V
     s.onload = () => {
       const dir = s.src.replace(/\?.*$/, '').replace(/[^/]*$/, '')
       OllinModule(wireModule({
         locateFile: f => dir + f + '?' + V,
         canvas: document.getElementById('canvas'),
-        print: () => {},
+        print: (text) => { if (window.__ollinPrint) window.__ollinPrint(text) },
         printErr: () => {},
       })).then((module) => {
         // A handle for the console and for tools (tools/gen_sample_icons.js hides the readout through it),
@@ -129,6 +130,7 @@ const ROUTES = {
   playground: { html: 'views/playground.html', js: './views/playground.js', viewport: VIEWPORT_LOCKED },
   run:        { html: 'views/run.html',        js: './views/run.js',        viewport: VIEWPORT_LOCKED + ', viewport-fit=cover', transient: true },
   play:       { html: 'views/play.html',       js: './views/play.js',       viewport: VIEWPORT_LOCKED + ', user-scalable=no, viewport-fit=cover', transient: true, lock: true },
+  debug:      { html: 'views/debug.html',      js: './views/debug.js',      viewport: VIEWPORT_LOCKED, transient: true, engine: 'ollin-debug' },
   perf:       { html: 'views/perf.html',       js: './views/perf.js',       viewport: VIEWPORT_PLAIN },
 }
 const DEFAULT_VIEW = 'home'
@@ -211,7 +213,7 @@ async function mount(view, anchor) {
     if (stale()) {
       return
     }
-    const ctx = { root: viewEl, getOllin, hardReload, navigate, v: V, anchor }
+    const ctx = { root: viewEl, getOllin: () => getOllin(route.engine), hardReload, navigate, v: V, anchor }
     // Armed BEFORE the init: a view that rewrites page-global state while it starts (the kiosk's manifest)
     // must not be superseded half-way, which no cleanup would then undo.
     if (route.lock) {

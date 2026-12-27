@@ -178,7 +178,7 @@ export async function runProgram(m, code, canvasEl, hooks) {
   }
   let out
   try {
-    out = m.execute(code, hooks.filename || '')
+    out = await m.execute(code, hooks.filename || '')   // a promise when the debug engine stopped on the way
   } catch (e) {
     // A SYNCHRONOUS hard trap (an in-place restart on iOS) is caught here, which raises the
     // diagnostic overlay WITH the stack — the name of the faulting function — that the text

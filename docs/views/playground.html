@@ -491,6 +491,34 @@ canvas#canvas {
 }
 .file-act:hover { background: var(--border); color: var(--text); }
 
+/* ── the debugger ──────────────────────────────────────────────────────────── */
+#debug-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#debug-pane[hidden] { display: none; }
+#debug-pane ~ #output { max-height: 30%; flex: none; }     /* the error of a program that failed, under its state */
+.dbg-stage { flex: 1 1 50%; min-height: 0; background: var(--bg); }
+.dbg-stage iframe { display: block; width: 100%; height: 100%; border: none; }
+#divider.dragging ~ #output-pane iframe { pointer-events: none; }   /* it would take the moves of the drag */
+.dbg-bar.app-bar { height: 44px; padding: 0 8px; gap: 6px; border-top: 1px solid var(--border); }
+.dbg-status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); }
+.stopped .dbg-status { color: var(--yellow); }
+.dbg-panel { flex: 1 1 50%; min-height: 0; overflow-y: auto; font: 12.5px/1.5 var(--mono); padding: 6px 0; }
+.dbg-panel button { font: inherit; color: inherit; background: none; border: none; text-align: left; cursor: pointer; width: 100%; }
+.dbg-panel button:hover { background: var(--surface2); }
+#debug-pane:not(.stopped) .dbg-stack, #debug-pane:not(.stopped) .dbg-variables { opacity: 0.45; pointer-events: none; }
+.dbg-call { display: flex; justify-content: space-between; gap: 12px; padding: 3px 12px; }
+.dbg-call.active { background: var(--surface2); box-shadow: inset 2px 0 0 var(--yellow); }
+.dbg-at { color: var(--dim); }
+.dbg-title { padding: 8px 12px 2px; font: 600 11px system-ui, sans-serif; color: var(--dim); text-transform: uppercase; letter-spacing: 0.4px; }
+.dbg-var-head { display: flex; gap: 6px; padding: 2px 12px 2px 8px; }
+.dbg-arrow { flex: 0 0 12px; color: var(--dim); }
+.dbg-name { color: var(--accent); overflow-wrap: anywhere; }
+.dbg-value { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.dbg-string { color: var(--green); }
+.dbg-value.changed { color: var(--yellow); font-weight: 600; }
+.dbg-children { padding-left: 16px; }
+.dbg-panel .dbg-more { padding: 2px 26px; color: var(--accent); }
+.dbg-print:not(:empty) { margin-top: 8px; padding: 6px 12px; border-top: 1px solid var(--border); color: var(--green); white-space: pre-wrap; overflow-wrap: anywhere; }
+
 /* ── mobile ──────────────────────────────────────────────────────────────── */
 @media (max-width: 640px) {
   #layout { flex-direction: column; }
@@ -514,7 +542,9 @@ canvas#canvas {
   .btn-label { display: none; }
   #run-btn kbd { display: none; }
   #status { display: none; }
-  #run-btn, #stop-btn { padding: 0 8px; }
+  /* Nine buttons on the width of a phone. */
+  #toolbar { gap: 4px; }
+  #toolbar .bar-btn:not(.icon-only), #run-btn, #stop-btn { padding: 0 6px; }
 }
 </style>
 
@@ -553,6 +583,10 @@ canvas#canvas {
   <button id="run-btn" disabled>
     <svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor"><path d="M3 2l11 6-11 6V2z"/></svg>
     <span class="btn-label">Run</span><kbd>Alt+↵</kbd>
+  </button>
+  <button id="debug-btn" class="bar-btn" disabled title="Run step by step: touch a line number to set a breakpoint">
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4.5" y="5" width="7" height="8.5" rx="3.5"/><path d="M8 5v8.5M5.5 4.5a2.5 2.5 0 015 0M4.5 9H1.5M14.5 9h-3M4.8 6.8L2.3 5M11.2 6.8L13.7 5M4.9 11.5l-2.4 2M11.1 11.5l2.4 2"/></svg>
+    <span class="btn-label">Debug</span>
   </button>
   <button id="stop-btn" disabled title="Pause / Resume" style="display:none">
     <svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="2" width="4" height="12" rx="1"/><rect x="10" y="2" width="4" height="12" rx="1"/></svg>
@@ -593,6 +627,33 @@ canvas#canvas {
   </div>
   <div id="divider" style="display:none"></div>
   <div id="output-pane" style="display:none">
+    <!-- The debugger (lib/pg-debug.js): the program's own page above, its state below. -->
+    <div id="debug-pane" hidden>
+      <div class="dbg-stage"></div>
+      <div class="dbg-bar app-bar">
+        <button class="bar-btn" data-debug="continue" title="Continue (F8)">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M2 2.5h2.5v11H2zM6.5 2.5l8 5.5-8 5.5z"/></svg><span class="btn-label">Continue</span>
+        </button>
+        <button class="bar-btn" data-debug="pause" title="Pause now (F8)">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><rect x="3.5" y="2.5" width="3.2" height="11" rx="1"/><rect x="9.3" y="2.5" width="3.2" height="11" rx="1"/></svg><span class="btn-label">Pause</span>
+        </button>
+        <button class="bar-btn" data-debug="over" title="Next line (F10)">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 9a6 6 0 0111.5-1.5M14 3.5v4h-4"/><circle cx="8" cy="12.5" r="1.2" fill="currentColor"/></svg><span class="btn-label">Next</span>
+        </button>
+        <button class="bar-btn" data-debug="into" title="Step into the function called (F11)">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 1.5v8M4.5 6L8 9.5 11.5 6"/><circle cx="8" cy="13" r="1.2" fill="currentColor"/></svg><span class="btn-label">Into</span>
+        </button>
+        <button class="bar-btn" data-debug="out" title="Run to the end of this function (Shift+F11)">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 9.5v-8M4.5 5L8 1.5 11.5 5"/><circle cx="8" cy="13" r="1.2" fill="currentColor"/></svg><span class="btn-label">Out</span>
+        </button>
+        <span class="dbg-status" role="status"></span>
+      </div>
+      <div class="dbg-panel">
+        <div class="dbg-stack"></div>
+        <div class="dbg-variables"></div>
+        <div class="dbg-print"></div>
+      </div>
+    </div>
     <div id="output">Ready.</div>
   </div>
 </div>

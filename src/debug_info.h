@@ -1,0 +1,21 @@
+#pragma once
+#include "chunk.h"
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+// What the compiler knows and the VM does not need: kept out of the Chunk.
+struct DebugInfo {
+    using Names = std::vector<std::pair<std::string, int>>; // a variable, and its register or its upvalue index
+    struct Marker {
+        SourceLoc loc;
+        int func;     // index in Chunk::funcs, -1 for the top level
+        CodeAddr pc;
+        std::shared_ptr<const Names> locals; // those visible there, shared by the statements that see the same ones
+    };
+    std::vector<Marker> markers; // in the order of the code
+    std::vector<Names> captured; // per function
+    std::vector<FuncDebug> funcs;
+    std::shared_ptr<const Names> program = std::make_shared<Names>(); // the variables of the top level once it has run
+};

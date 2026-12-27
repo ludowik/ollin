@@ -24,6 +24,9 @@
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #endif
+#ifdef OLLIN_DEBUGGER
+#include "../debugger.h"
+#endif
 
 // gfx_to_int is provided inline by graphics_internal.h, shared between 2D and 3D.
 // gfx_to_color is declared in graphics_internal.h and defined here; graphics3d.cpp reads it too.
@@ -1950,7 +1953,30 @@ static void stop_on_error(const std::exception& e) {
     }, e.what());
 }
 
+#ifdef OLLIN_DEBUGGER
+// A program stopped inside a frame has drawn into the frame's target, which nobody sees before the frame ends. The page gets
+// a COPY to lay over the canvas: composing it here, in the middle of whatever the script is drawing (3D, a shader, a clip,
+// a blend mode), would have to put all of that back, and a blit to the multisampled screen is refused.
+void gfx_show_unfinished_frame() {
+    if (!s_frame_target_bound)
+        return;
+    rlDrawRenderBatchActive();
+    const unsigned int drawing = rlGetActiveFramebuffer();
+    rlEnableFramebuffer(s_target.id);
+    unsigned char* pixels = rlReadScreenPixels(s_targetW, s_targetH);
+    rlEnableFramebuffer(drawing);
+    float scale = 1.0f, off_x = 0.0f, off_y = 0.0f;
+    const bool viewport = view_geometry(&scale, &off_x, &off_y);
+    EM_ASM({ window.__ollinDebug.picture(HEAPU8.slice($0, $0 + $1 * $2 * 4), $1, $2, $3, $4); }, pixels, s_targetW,
+           s_targetH, viewport ? s_view_w * scale : s_logicalW, viewport ? s_view_h * scale : s_logicalH);
+    MemFree(pixels);
+}
+#endif
+
 static void emscripten_frame() {
+#ifdef OLLIN_DEBUGGER
+    debugger().breathed();
+#endif
     // A runtime error in update() or draw() surfaces here, outside ollin_run's try/catch, since the loop
     // is asynchronous. Uncaught, the exception would crash the WASM silently and freeze the screen. We
     // catch it, stop the loop, and hand the message to the playground to display in place of the

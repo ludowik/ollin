@@ -5,6 +5,9 @@
 #include "parser.h"
 #include "paths.h"
 #include "vm.h"
+#ifdef OLLIN_DEBUGGER
+#include "debugger.h"
+#endif
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
@@ -19,6 +22,26 @@ static void append_program(Program& dst, Program src) {
         dst.stmts.push_back(std::move(s));
     // source_files entries from src are already in the shared table — no merge needed
 }
+
+#ifdef OLLIN_DEBUGGER
+// The debug engine out of a browser: the commands come from the standard input, one a line, those before `run` first, and
+// each message of the debugger is a line of the output. The end of the input lets the program go on by itself.
+static void debug_from_stdin(Compiler& compiler, const Chunk& chunk) {
+    Debugger& d = debugger();
+    d.load(compiler.take_debug_info(), chunk);
+    d.wait = [&d](const std::string& message) {
+        std::cout << message << std::endl;
+        std::string line;
+        if (std::getline(std::cin, line))
+            return line;
+        d.command("breakpoints {}");
+        return std::string("continue");
+    };
+    std::string line;
+    while (std::getline(std::cin, line) && line != "run")
+        d.command(line);
+}
+#endif
 
 int main(int argc, char* argv[]) {
     // `ollin --dump <script>` compiles the script and prints its bytecode instead of running it; `ollin --opcodes`
@@ -82,6 +105,9 @@ int main(int argc, char* argv[]) {
             return 0;
         }
         VM vm;
+#ifdef OLLIN_DEBUGGER
+        debug_from_stdin(compiler, chunk);
+#endif
         vm.execute(std::move(chunk));
         vm.run_entry_hooks(); // setup(), then draw() through gfx.run: logic shared by the native and WASM builds
     } catch (const std::exception& e) {

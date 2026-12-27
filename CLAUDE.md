@@ -71,6 +71,7 @@ exclut MSVC) ; le WASM passe par Clang et exécute la même VM. Cibles : Windows
 | `src/value.h`, `closure.h`, `coroutine.*`, `collections/` | valeurs de 16 octets, comptage de références, pools |
 | `src/compiler.*`, `scope_tables.h` | portées, registres, inlining, table de `switch` |
 | `src/vm.*` | `run_goto`, convention d'appel (`push_frame`), cache de `GET_INDEX` |
+| `src/debugger.*`, `docs/lib/pg-debug.js` | le débogueur : un SECOND moteur (`ollin_debug`, `docs/wasm/ollin-debug.*`, macro `OLLIN_DEBUGGER`), pour que le normal n'en porte rien |
 | `src/paths.*` | la seule règle de résolution d'un chemin (imports, ressources) |
 | `src/modules/` | modules natifs ; ceux qui exigent un écran ont un `*_stub.cpp`. `graphics_*` = module `gfx` |
 | `src/shaders/` | GLSL embarqué à la configuration CMake |
@@ -162,7 +163,7 @@ Chacun a coûté un bug réel. `/code-review` vérifie cette liste.
 - **Tout chemin qui quitte un corps** (`break`, `continue`, `return`, `throw`) ferme ses upvalues et dépile ses `try`,
   ceux d'un `return` APRÈS l'évaluation des valeurs.
 - **Nœud d'AST nouveau** : répondre à `exported_names`, `for_each_body`, `for_each_expr`/`for_each_child`,
-  `variable_name` et `written_names`. Un oubli sur ceux qui ont un défaut est silencieux.
+  `variable_name`, `written_names` et `is_step`. Un oubli sur ceux qui ont un défaut est silencieux.
 - **État d'exécution ajouté à la VM** : l'ajouter aussi à `CoState` et à `swap_exec_state`.
 - **Appeler du code Ollin** (rappel, `__str`, setter) peut déplacer ou détruire ce qu'on tient : identités `{slot, gen}`,
   aucune référence gardée à travers l'appel, arguments copiés avant.

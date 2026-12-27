@@ -13,10 +13,11 @@ struct UpvalDesc {
     Field idx;     // register index (is_local) or upvalue index of enclosing closure
 };
 
-// What the disassembler knows of a function and the VM does not need: its name and where its body ends. The compiler
+// What the disassembler and the debugger know of a function and the VM does not need: its name and where its body is. The compiler
 // keeps a list of these beside the Chunk, never in it (cf. Compiler::func_debug).
 struct FuncDebug {
     std::string name;
+    CodeAddr start = 0;
     CodeAddr end = 0;
 };
 

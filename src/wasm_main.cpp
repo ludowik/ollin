@@ -10,6 +10,10 @@
 #include "paths.h"
 #include "source_registry.h"
 #include "vm.h"
+#ifdef OLLIN_DEBUGGER
+#include "debugger.h"
+#include <raylib.h>
+#endif
 #include <emscripten.h>
 #include <emscripten/bind.h>
 #include <iostream>
@@ -20,6 +24,41 @@
 
 // VM persists across ollin_run() calls so graphics frame callbacks remain valid.
 static std::unique_ptr<VM> s_vm;
+
+#ifdef OLLIN_DEBUGGER
+// The page's side of the debugger, window.__ollinDebug (docs/lib/pg-debug.js): both return a promise of the next command,
+// and Asyncify suspends the C++ until it comes. The page calls nothing else in the engine meanwhile.
+EM_JS_DEPS(ollin_debugger, "$stringToNewUTF8,$UTF8ToString");
+EM_ASYNC_JS(char*, debug_wait_js, (const char* message), {
+    return stringToNewUTF8(await window.__ollinDebug.wait(UTF8ToString(message)));
+});
+EM_ASYNC_JS(char*, debug_breathe_js, (), {
+    return stringToNewUTF8(await window.__ollinDebug.breathe());
+});
+
+static std::string taken(char* text) {
+    std::string command = text;
+    free(text);
+    return command;
+}
+
+static void debugger_attach(Compiler& compiler, const Chunk& chunk) {
+    Debugger& d = debugger();
+    d.wait = [](const std::string& message) {
+        gfx_show_unfinished_frame();
+        std::string command = taken(debug_wait_js(message.c_str()));
+        gfx_clock_break();
+        return command;
+    };
+    d.breathe = [] { return taken(debug_breathe_js()); };
+    SetTraceLogLevel(LOG_WARNING); // the output is shown here, and raylib's start says forty lines
+    d.load(compiler.take_debug_info(), chunk);
+}
+
+static void debug_command_js(const std::string& text) {
+    debugger().command(text);
+}
+#endif
 
 static std::string ollin_run(const std::string& source, const std::string& filename) {
     modules_reset();   // each module forgets what it kept for the previous program (k_modules, modules.cpp)
@@ -36,13 +75,21 @@ static std::string ollin_run(const std::string& source, const std::string& filen
     const std::string base_dir = path_dir(fname);
     program_dir_set(base_dir);   // the resources a script names are looked for beside it
     std::ostringstream out;
-    std::streambuf* saved = std::cout.rdbuf(out.rdbuf());
+    std::streambuf* saved = std::cout.rdbuf();
+#ifndef OLLIN_DEBUGGER // which shows each line as it is printed: the program may stop before the end
+    std::cout.rdbuf(out.rdbuf());
+#endif
     try {
         auto imported = std::make_shared<std::unordered_set<std::string>>();
         auto source_files = std::make_shared<std::vector<std::string>>();
         source_files->push_back(fname);
-        s_vm->execute(Compiler().compile(
-            Parser(Lexer(source, fname, 0).tokenize(), base_dir, imported, nullptr, source_files).parse()));
+        Compiler compiler;
+        Chunk chunk = compiler.compile(
+            Parser(Lexer(source, fname, 0).tokenize(), base_dir, imported, nullptr, source_files).parse());
+#ifdef OLLIN_DEBUGGER
+        debugger_attach(compiler, chunk);
+#endif
+        s_vm->execute(std::move(chunk));
         s_vm->run_entry_hooks(); // setup(), then draw() through gfx.run: shared logic, with the is_map guard
     } catch (const std::exception& e) {
         std::cout.rdbuf(saved);
@@ -126,5 +173,8 @@ EMSCRIPTEN_BINDINGS(ollin) {
     emscripten::function("takeCapture", &take_capture_js);
     emscripten::function("programHidden", &program_hidden_js);
     emscripten::function("clockBreak", &clock_break_js);
+#ifdef OLLIN_DEBUGGER
+    emscripten::function("debugCommand", &debug_command_js);
+#endif
     emscripten::function("setStatsVisible", &set_stats_visible_js);
 }

@@ -1,0 +1,354 @@
+#include "debugger.h"
+#include "modules/json_module.h"
+#include "modules/modules.h"
+#include "vm.h"
+#include <algorithm>
+#include <chrono>
+#include <set>
+#include <sstream>
+
+Debugger& debugger() {
+    static Debugger d;
+    return d;
+}
+
+static constexpr double k_breath_seconds = 0.25;
+static constexpr size_t k_page = 100;      // elements sent for one `expand`, and calls sent at a stop
+static constexpr size_t k_text_max = 200;  // bytes of a string shown
+
+static double now_seconds() {
+    using namespace std::chrono;
+    return duration<double>(steady_clock::now().time_since_epoch()).count();
+}
+
+void Debugger::load(DebugInfo info, const Chunk& chunk) {
+    info_ = std::move(info);
+    files_ = chunk.source_files; // step_ stays: a pause may have been asked while the program was loaded
+    program_regs_ = nullptr;
+    program_captured_.clear();
+    refs_.clear();
+    places_.clear();
+    arm();
+    breathed();
+}
+
+void Debugger::breathed() {
+    last_breath_ = now_seconds();
+}
+
+// A line that holds no statement (blank, a comment, the header of a function) stops at the next one that does. A line
+// written `if x then return end` holds several: only the first of each function stops, or one breakpoint would stop twice.
+void Debugger::arm() {
+    armed_.assign(info_.markers.size(), 0);
+    for (size_t f = 0; f < files_.size(); ++f) {
+        auto it = breakpoints_.find(files_[f]);
+        if (it == breakpoints_.end())
+            continue;
+        std::set<int> lines;
+        for (const auto& m : info_.markers)
+            if (m.loc.file_idx == f)
+                lines.insert(m.loc.line);
+        std::set<int> wanted;
+        for (int line : it->second) {
+            auto at = lines.lower_bound(line);
+            if (at != lines.end())
+                wanted.insert(*at);
+        }
+        std::set<std::pair<int, int>> seen;
+        for (size_t i = 0; i < info_.markers.size(); ++i) {
+            const auto& m = info_.markers[i];
+            if (m.loc.file_idx == f && wanted.count(m.loc.line) && seen.insert({m.func, m.loc.line}).second)
+                armed_[i] = 1;
+        }
+    }
+}
+
+void Debugger::command(const std::string& text) {
+    size_t end = text.find('\n');
+    if (end != std::string::npos) {
+        command(text.substr(0, end));
+        command(text.substr(end + 1));
+        return;
+    }
+    std::istringstream in(text);
+    std::string word;
+    in >> word;
+    if (word == "pause") {
+        step_ = Step::PAUSE;
+    } else if (word == "breakpoints") {
+        std::string json;
+        std::getline(in, json);
+        breakpoints_.clear();
+        Value map = json_decode(json, "debugger");
+        if (map.is_map())
+            map.mptr->for_each([&](const Value& file, const Value& lines) {
+                for (int64_t i = 1; lines.is_array() && i <= lines.array_size(); ++i)
+                    breakpoints_[file.as_string()].push_back((int)lines.array_get(i).as_int());
+            });
+        arm();
+    }
+}
+
+bool Debugger::stops_at(Wide index, size_t depth) const {
+    if (armed_[index])
+        return true;
+    // Another line than the one left, or the same one reached again: a loop, or a new call.
+    auto moved = [&] {
+        const SourceLoc& a = info_.markers[index].loc;
+        const SourceLoc& b = info_.markers[last_marker_].loc;
+        return a.line != b.line || a.file_idx != b.file_idx || index <= last_marker_;
+    };
+    switch (step_) {
+    case Step::NONE:
+        return false;
+    case Step::PAUSE:
+        return true;
+    case Step::INTO:
+        return depth != step_depth_ || moved();
+    case Step::OVER:
+        return depth < step_depth_ || (depth == step_depth_ && moved());
+    case Step::OUT:
+        return depth < step_depth_;
+    }
+    return false;
+}
+
+void Debugger::at_marker(VM& vm, Wide index) {
+    if (!program_regs_) // the first statement is the top level's, and its registers never move
+        program_regs_ = vm.regs.data();
+    if (breathe && ++since_check_ >= 1024) {
+        since_check_ = 0;
+        if (now_seconds() - last_breath_ > k_breath_seconds) {
+            std::string text = breathe();
+            breathed();
+            if (!text.empty())
+                command(text);
+        }
+    }
+    if (step_ == Step::NONE && !armed_[index])
+        return;
+    // A coroutine has a call stack of its own, above everything its resumer has called.
+    size_t depth = (size_t)vm.co_depth_ * 10000000 + vm.call_stack.size();
+    if (stops_at(index, depth))
+        stop(vm, index, depth);
+}
+
+void Debugger::stop(VM& vm, Wide index, size_t depth) {
+    const char* reason = armed_[index] ? "breakpoint" : step_ == Step::PAUSE ? "pause" : "step";
+    find_places(vm);
+    Value message = state(vm, reason);
+    for (;;) {
+        std::string text = wait(json_encode(message, "debugger"));
+        std::istringstream in(text);
+        std::string word;
+        size_t number = 0, from = 0;
+        in >> word >> number >> from;
+        if (word == "frame") {
+            message = scopes(vm, number);
+        } else if (word == "expand") {
+            message = expand(number, from);
+        } else if (word == "breakpoints") {
+            command(text);
+            message = Value::make_map();
+        } else {
+            step_ = word == "into" ? Step::INTO : word == "over" ? Step::OVER : word == "out" ? Step::OUT : Step::NONE;
+            break;
+        }
+    }
+    step_depth_ = depth;
+    last_marker_ = index;
+    places_.clear();
+    refs_.clear();
+    breathed();
+}
+
+void Debugger::top_level_ends(VM& vm) {
+    program_regs_ = vm.regs.data();
+    const auto& frame = vm.call_stack.back();
+    if (!frame.open_upvals)
+        return;
+    for (Upvalue* uv : *frame.open_upvals) {
+        ++uv->refcount;
+        program_captured_[uv->reg_idx].reset(uv);
+    }
+}
+
+int Debugger::function_at(CodeAddr pc) const {
+    int found = -1;
+    for (size_t i = 0; i < info_.funcs.size(); ++i)
+        if (info_.funcs[i].start <= pc && pc < info_.funcs[i].end &&
+            (found < 0 || info_.funcs[i].start > info_.funcs[found].start))
+            found = (int)i;
+    return found;
+}
+
+// The statement that holds the instruction `pc`: the last marker before it in the same function, whose own code surrounds
+// the functions declared inside it.
+int Debugger::marker_before(CodeAddr pc, int func) const {
+    auto it = std::upper_bound(info_.markers.begin(), info_.markers.end(), pc,
+                               [](CodeAddr at, const DebugInfo::Marker& m) { return at < m.pc; });
+    while (it != info_.markers.begin()) {
+        --it;
+        if (it->func == func)
+            return (int)(it - info_.markers.begin());
+    }
+    return -1;
+}
+
+void Debugger::find_places(VM& vm) {
+    places_.clear();
+    CodeAddr pc = vm.ip - 1; // ip is past the instruction that runs, a marker here and a call in the frames below
+    for (size_t i = vm.call_stack.size(); i-- > 0;) {
+        const auto& frame = vm.call_stack[i];
+        Place p;
+        int func = function_at(pc);
+        p.marker = marker_before(pc, func);
+        p.name = func < 0 ? "program" : info_.funcs[func].name;
+        p.regs = vm.regs.data() + frame.reg_base;
+        p.closure = frame.closure.get();
+        places_.push_back(p);
+        if (frame.return_ip == 0 || places_.size() == k_page)
+            break;
+        pc = frame.return_ip - 1;
+    }
+}
+
+static std::string clipped(std::string s) {
+    if (s.size() <= k_text_max)
+        return s;
+    size_t n = k_text_max;
+    while (n > 0 && ((unsigned char)s[n] & 0xC0) == 0x80) // never inside a UTF-8 character
+        --n;
+    return s.substr(0, n) + "…";
+}
+
+static bool has_content(const Value& v) {
+    return (v.is_array() && v.array_size() > 0) || ((v.is_map() || v.is_class()) && v.mptr->size() > 0);
+}
+
+static Value record(std::initializer_list<std::pair<const char*, Value>> fields) {
+    Value m = Value::make_map();
+    for (const auto& [name, v] : fields)
+        m.map_set(Value(name), v);
+    return m;
+}
+
+// Never through __str: showing a value must not run the program.
+Value Debugger::variable(const std::string& name, const Value& v) {
+    std::string text;
+    if (v.is_string())
+        text = json_encode(Value(clipped(v.as_string())), "debugger");
+    else if (v.is_array())
+        text = "array of " + std::to_string(v.array_size());
+    else if (v.is_map() && v.class_of().is_nil())
+        text = "map of " + std::to_string(v.mptr->size());
+    else if (v.is_map())
+        text = v.class_of().class_name();
+    else
+        text = value_to_string_plain(v);
+    Value out = record({{"name", Value(name)}, {"text", Value(text)}, {"type", Value(v.type_name())}});
+    if (has_content(v)) {
+        out.map_set(Value("ref"), Value((int64_t)refs_.size()));
+        refs_.push_back(v);
+    }
+    return out;
+}
+
+Value Debugger::expand(size_t ref, size_t from) {
+    Value items = Value::make_array();
+    size_t total = 0;
+    if (ref < refs_.size()) {
+        const Value held = refs_[ref]; // `variable` appends to refs_
+        if (held.is_array()) {
+            total = (size_t)held.array_size();
+            for (size_t i = from; i < total && i < from + k_page; ++i)
+                items.array_push(variable("[" + std::to_string(i + 1) + "]", held.array_get((int64_t)i + 1)));
+        } else {
+            total = held.mptr->size();
+            size_t i = 0;
+            held.mptr->for_each([&](const Value& k, const Value& v) {
+                if (i >= from && i < from + k_page)
+                    items.array_push(variable(value_to_string_plain(k), v));
+                ++i;
+            });
+        }
+    }
+    return record({{"variables", items}, {"total", Value((int64_t)total)}});
+}
+
+static const Value& upvalue_value(const Upvalue& uv) {
+    return uv.closed ? uv.val : uv.file[uv.frame_base + uv.reg_idx];
+}
+
+// A function, a class or a module is what the program is made of, not what it is doing.
+static bool is_state(const Value& v) {
+    return !v.is_callable() && !(v.is_map() && v.mptr->kind != Map::PLAIN);
+}
+
+Value Debugger::scopes(const VM& vm, size_t place) {
+    refs_.clear();
+    Value groups = Value::make_array();
+    auto group = [&](const char* title, std::vector<std::pair<std::string, const Value*>> vars) {
+        std::sort(vars.begin(), vars.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+        Value items = Value::make_array();
+        for (const auto& [name, v] : vars)
+            items.array_push(variable(name, *v));
+        if (!vars.empty())
+            groups.array_push(record({{"title", Value(title)}, {"variables", items}}));
+    };
+
+    bool top_level = false;
+    if (place < places_.size() && places_[place].marker >= 0) {
+        const Place& p = places_[place];
+        const auto& marker = info_.markers[p.marker];
+        top_level = marker.func < 0;
+        std::vector<std::pair<std::string, const Value*>> vars;
+        std::set<std::string> seen;
+        for (const auto& [name, reg] : *marker.locals) {
+            seen.insert(name);
+            if (!top_level || is_state(p.regs[reg]))
+                vars.push_back({name, &p.regs[reg]});
+        }
+        if (p.closure && marker.func >= 0)
+            for (const auto& [name, index] : info_.captured[marker.func])
+                if (index < (int)p.closure->upvals.size() && !seen.count(name))
+                    vars.push_back({name, &upvalue_value(*p.closure->upvals[index])});
+        group(top_level ? "Program" : "Function", std::move(vars));
+    }
+    std::vector<std::pair<std::string, const Value*>> vars;
+    if (!top_level)
+        for (const auto& [name, reg] : *info_.program) {
+            auto it = program_captured_.find(reg);
+            const Value& v = it != program_captured_.end() ? upvalue_value(*it->second) : program_regs_[reg];
+            if (is_state(v))
+                vars.push_back({name, &v});
+        }
+    group("Program", std::move(vars));
+
+    static const std::set<std::string> engine = [] {
+        std::set<std::string> names(builtin_module_names().begin(), builtin_module_names().end());
+        names.insert(builtin_func_names().begin(), builtin_func_names().end());
+        return names;
+    }();
+    vars.clear();
+    for (size_t i = 0; i < vm.globals.size() && i < vm.ch->identifiers.size(); ++i) {
+        const std::string& name = vm.ch->identifiers[i];
+        if (vm.globals_init[i] && !engine.count(name) && is_state(vm.globals[i]))
+            vars.push_back({name, &vm.globals[i]});
+    }
+    group("Globals", std::move(vars));
+    return record({{"scopes", groups}});
+}
+
+Value Debugger::state(const VM& vm, const char* reason) {
+    Value frames = Value::make_array();
+    for (const Place& p : places_) {
+        SourceLoc loc = p.marker >= 0 ? info_.markers[p.marker].loc : SourceLoc{};
+        std::string file = loc.file_idx < files_.size() ? files_[loc.file_idx] : "";
+        frames.array_push(record({{"name", Value(p.name)}, {"file", Value(file)}, {"line", Value((int64_t)loc.line)}}));
+    }
+    Value out = scopes(vm, 0);
+    out.map_set(Value("reason"), Value(reason));
+    out.map_set(Value("frames"), frames);
+    return out;
+}

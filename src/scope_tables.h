@@ -2,6 +2,7 @@
 #include <cstdint> // uint32_t/uint64_t, required by robin_hood.h
 #include "robin_hood.h"
 #include "value.h"
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
@@ -94,6 +95,12 @@ public:
     bool contains(const std::string& k) const {
         return find(k) != nullptr;
     }
+    // Every name visible here, once, with what it stands for.
+    void collect(std::map<std::string, V>& out) const {
+        for (auto it = frames_.rbegin(); it != frames_.rend(); ++it)
+            for (const auto& e : *it)
+                out.emplace(e.first, e.second);
+    }
     void set(const std::string& k, V v) {
         frames_.back()[k] = std::move(v);
     }
@@ -143,6 +150,10 @@ public:
     }
     bool contains(const std::string& k) const {
         return m_.count(k) != 0;
+    }
+    void collect(std::map<std::string, V>& out) const {
+        for (const auto& e : m_)
+            out.emplace(e.first, e.second);
     }
     void set(const std::string& k, V v) {
         m_[k] = std::move(v);
