@@ -21,13 +21,14 @@ func visibleH()
     return math.min(H * (1 - coveredShare()), H - safeBottom())
 end
 
-global keysHidden = false
-
-func isLandscape()
-    return W > H
+## The height that a picture may use with nothing under it: down to the edge of the device, the home bar being over it.
+func pictureRoom()
+    return H * (1 - coveredShare())
 end
 
-## The keys are out of the way: hidden by the player, and only while the area is wider than it is tall.
+global keysHidden = true        ## a phone held sideways starts with the whole height for the picture (the user's choice)
+
+## The keys are out of the way: hidden, until the player asks for them, and only while the area is wider than it is tall.
 func keysCollapsed()
     return keysHidden and isLandscape()
 end
@@ -62,9 +63,9 @@ func fitClearOfHide(picW, picH, room, inset = 0)
     return fitClearOf(picW, picH, room, r.x + r.w + CLEAR, r.y + r.h + CLEAR, inset)
 end
 
-## The height left for the picture above the keys of the screen, which take `taken` while they are out.
+## The height left for the picture: above the keys of the screen, which take `taken`, while they are out.
 func roomAbove(taken)
-    return visibleH() - (keysOut() and taken or 0)
+    return keysOut() and visibleH() - taken or pictureRoom()
 end
 
 ## The start of a press on the screen of a machine that has a keyboard: what `find(x, y)` says is under it, nil when the press is already dealt with. The button that

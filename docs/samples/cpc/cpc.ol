@@ -57,7 +57,7 @@ func draw()
         return
     end
     renderPicture()
-    var x, y, w, h = fitPicture(PIC_W, SHOWN_H, visibleH(), padPicture())
+    var x, y, w, h = fitPicture(PIC_W, SHOWN_H, pictureRoom(), padPicture())
     image.draw(vidImage, x, y, w, h)
     drawPad()
     drawOverPicture(y, besidePicture(x, w))

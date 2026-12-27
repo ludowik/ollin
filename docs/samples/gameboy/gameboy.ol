@@ -107,7 +107,7 @@ func draw()
     if drawFront("Nintendo Game Boy") then
         return
     end
-    var x, y, w, h = fitPicture(PIC_W, PIC_H, visibleH(), touchSeen and padLayout().pic or nil)
+    var x, y, w, h = fitPicture(PIC_W, PIC_H, pictureRoom(), touchSeen and padLayout().pic or nil)
     image.draw(vidImage, x, y, w, h)
     if paused then
         labelOnGround("PAUSED", x + w / 2, y + h / 2, 22, Color(1), "center")

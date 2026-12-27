@@ -114,7 +114,7 @@ func draw()
     if drawFront("Vectrex") then
         return
     end
-    var x, y, w, h = fitPicture(SCREEN_W, SCREEN_H, visibleH(), touchSeen and padLayout().pic or nil)
+    var x, y, w, h = fitPicture(SCREEN_W, SCREEN_H, pictureRoom(), touchSeen and padLayout().pic or nil)
     drawBeam(x, y, w, h)
     drawPad()
     drawOverPicture(y, besidePicture(x, w))

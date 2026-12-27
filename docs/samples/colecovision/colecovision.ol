@@ -67,7 +67,7 @@ func draw()
     if drawFront("ColecoVision") then
         return
     end
-    var x, y, w, h, s = fitPicture(PIC_W, PIC_H, visibleH(), padPicture())
+    var x, y, w, h, s = fitPicture(PIC_W, PIC_H, pictureRoom(), padPicture())
     gfx.noStroke()
     gfx.fill(shade(0))
     gfx.rect(x, y, w, h)

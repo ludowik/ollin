@@ -18,6 +18,8 @@ H = 390
 touchSeen = true
 keyboard = nil
 stickSetup(ARROW_STICK)
+check("sideways the controls are there at first", padShown(), true)
+keysHidden = false
 check("with the keys out the controls are not there", padShown(), false)
 check("and a press is not theirs", stickPress(1, 100, 300), false)
 elapsedTime = 1

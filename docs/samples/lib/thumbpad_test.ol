@@ -83,6 +83,28 @@ for picture in [[160, 144], [256, 192], [768, 544], [33, 41]] do
 end
 W = 390
 H = 844
+## Wider than tall, the picture is in the middle of the screen, the home bar or not.
+for bar in [0, 21] do
+    window = {safeTop: 30, safeBottom: bar}
+    for picture in [[160, 144], [256, 192], [768, 544], [33, 41]] do
+        for shape in [[844, 390], [932, 430], [667, 375], [1194, 834], [1366, 1024], [1024, 768], [1024, 1000]] do
+            W = shape[1]
+            H = shape[2]
+            for rows in [nil, 5] do
+                var l = thumbLayout(picture[1], picture[2], 6, rows)
+                var name = "{picture[1]}x{picture[2]} in {W}x{H}, bar {bar}, rows {rows}"
+                check("{name}: in the middle of the width and of the height", math.abs(l.pic.x + l.pic.w / 2 - W / 2) < 0.001 and math.abs(l.pic.y + l.pic.h / 2 - H / 2) < 0.001, true)
+                check("{name}: with the buttons beside it", l.columns, true)
+                check("{name}: and clear of the joystick", discClearOf(l.stick, l.pic), true)
+            end
+            var x, y, w, h = fitClearOf(picture[1], picture[2], pictureRoom())
+            check("{W}x{H}: and so is it without the controls", math.abs(x + w / 2 - W / 2) < 0.001 and math.abs(y + h / 2 - H / 2) < 0.001, true)
+        end
+    end
+end
+window = {safeTop: 30}
+W = 390
+H = 844
 check("upright the picture starts right under it, still as wide as the area", [thumbLayout(160, 144, 6).pic.y, thumbLayout(160, 144, 6).pic.w].join(","), "30,390")
 
 window = {safeLeft: 59, safeRight: 59, safeBottom: 0}

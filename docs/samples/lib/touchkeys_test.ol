@@ -8,7 +8,9 @@ H = 400
 touchSeen = false
 assert(not keysOut() and not hideKeysAt(10, 10), "with no touch there are no keys, and no button")
 touchSeen = true
-assert(isLandscape() and keysOut(), "the keys are out until the button is touched")
+assert(isLandscape() and not keysOut(), "sideways the keys are put away at first")
+keysHidden = false
+assert(keysOut(), "and out once they are asked for")
 assert(hideKeysAt(10, 10) and not hideKeysAt(200, 200), "the button is a corner of the area")
 hideKeysToggle()
 assert(keysHidden and keysCollapsed() and not keysOut(), "touched, the keys are put away")
@@ -104,7 +106,7 @@ keyboard = nil
 
 assert(roomAbove(100) == visibleH() - 100, "the picture stands above the keys")
 touchSeen = false
-assert(roomAbove(100) == visibleH(), "and takes their place when they are not out")
+assert(roomAbove(100) == pictureRoom(), "and takes their place when they are not out")
 touchSeen = true
 
 ## The picture beside the button that puts the keys away: with its border it is clear of it, whatever the shape of the area.
