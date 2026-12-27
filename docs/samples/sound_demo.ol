@@ -247,9 +247,8 @@ end
 
 func keyboard.pressed(key)
     ## The digits 1 to 8 play the eight notes, which is enough to try it on a physical keyboard.
-    var i = DIGIT[key]
-    if i then
-        playBuffer(i)
+    if DIGIT.has(key) then
+        playBuffer(DIGIT[key])
     end
 end
 

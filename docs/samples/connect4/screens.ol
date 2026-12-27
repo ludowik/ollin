@@ -146,7 +146,7 @@ func keyPlay(key)
         moveHover(1)
     elseif key == "space" or key == "return" or key == "down" then
         humanDrop(hover)
-    elseif DIGIT_COLUMN[key] <> nil then
+    elseif DIGIT_COLUMN.has(key) then
         hover = DIGIT_COLUMN[key]
         humanDrop(hover)
     elseif key == "u" or key == "backspace" then

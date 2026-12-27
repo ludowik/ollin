@@ -38,7 +38,7 @@ const HELD = ["up", "down", "left", "right", "escape", "backspace", "delete", "f
 
 func pressCpc(name, down)
     var names = [name]
-    if inGame and GAME_KEYS[name] <> nil then
+    if inGame and GAME_KEYS.has(name) then
         names = GAME_KEYS[name]
     end
     for n in names do

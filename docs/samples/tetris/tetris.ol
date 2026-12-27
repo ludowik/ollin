@@ -72,9 +72,8 @@ func loadStyle()
 end
 
 func keyboard.pressed(key)
-    var commands = KEY_COMMANDS[key]
-    if commands then
-        for command in commands do
+    if KEY_COMMANDS.has(key) then
+        for command in KEY_COMMANDS[key] do
             command()
         end
     elseif key == "space" and game.state <> "play" then

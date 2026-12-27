@@ -91,7 +91,7 @@ end
 func keyColors(key)
     if key == "AC" or key == "+/-" or key == "%" then
         return FUNCTION_FILL, DARK_INK
-    elseif SYMBOLS[key] <> nil or key == "=" then
+    elseif SYMBOLS.has(key) or key == "=" then
         return OPERATOR_FILL, DARK_INK
     end
     return DIGIT_FILL, LIGHT_INK
@@ -101,7 +101,7 @@ func keyLabel(key)
     if key == "AC" then
         return calcClearLabel(calc)
     end
-    if SYMBOLS[key] <> nil then
+    if SYMBOLS.has(key) then
         return SYMBOLS[key]
     end
     return key

@@ -157,7 +157,7 @@ func cardGameKey(key)
     repaint()
     if session.screen <> "game" then
         keyOnScreen(key)
-    elseif TABLE_KEYS[key] <> nil then
+    elseif TABLE_KEYS.has(key) then
         actOnTable(TABLE_KEYS[key])
     elseif endShown() and (key == "return" or key == "space") then
         newGame()

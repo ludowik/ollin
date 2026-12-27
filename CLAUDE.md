@@ -201,6 +201,8 @@ Chacun a coûté un bug réel. `/code-review` vérifie cette liste.
 - Animer avec `elapsedTime` ou `deltaTime`, jamais `time()`.
 - Au navigateur, une image ou un modèle se précharge par son nom : l'écrire en toutes lettres dans le code, pas le composer.
 - Un identifiant, un indice ou un compte qui peut valoir 0 se compare à `nil`, jamais par véracité.
+- Une table indexée par un nom de touche se teste par `.has(key)` : la touche `delete` est aussi une méthode des tables, donc
+  `TABLE[key] <> nil` est vrai et l'appel plante.
 - Un champ animé par `tween` est flottant entre ses bornes : l'arrondir avant de s'en servir d'indice.
 - Un son demandé dans `setup()` ne s'entend pas : le navigateur attend un geste.
 - Un rappel d'entrée déclaré deux fois : le dernier l'emporte en silence. Les garder dans le fichier d'entrée. Même effet

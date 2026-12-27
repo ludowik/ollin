@@ -45,7 +45,7 @@ func keyboard.pressed(key)
         if not begin() and paused then
             paused = false
         end
-    elseif KEY_BUTTON[key] <> nil then
+    elseif KEY_BUTTON.has(key) then
         pressButton(KEY_BUTTON[key])
     end
 end
