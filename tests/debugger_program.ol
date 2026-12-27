@@ -39,4 +39,7 @@ func setup()
     score = score + inner
     total = 100
     score = total
+    ball.x = 8
+    list[2] = 5
+    score = 0
 end

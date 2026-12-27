@@ -81,7 +81,8 @@ const el = (tag, className, text) => {
 
 // The variables of a stopped program, as trees whose branches are asked for when they open. What was open stays open at
 // the next stop, and a value that changed since the last one is marked.
-function createVariables(root, link) {
+// What the last step changed and the variables of the call shown go in `near`, the rest in `far`, below the call stack.
+function createVariables(near, far, link) {
   const open = new Set()
   let before = new Map()
   let now = new Map()
@@ -147,11 +148,14 @@ function createVariables(root, link) {
         before = now
         now = new Map()
       }
-      root.textContent = ''
+      near.textContent = ''
+      far.textContent = ''
       const groups = scopes.map((scope) => {
         const group = el('div')
         group.appendChild(el('div', 'dbg-title', scope.title))
-        root.appendChild(group)
+        const isNear = ['Changed', place === 'program' ? 'Program' : 'Function'].includes(scope.title)
+        const side = isNear ? near : far
+        side.appendChild(group)
         return [scope, group]
       })
       // The rows first, all of them; the branches that were open then come one after the other.
@@ -170,7 +174,8 @@ function createVariables(root, link) {
     },
     clear() {
       ++drawing
-      root.textContent = ''
+      near.textContent = ''
+      far.textContent = ''
     },
   }
 }
@@ -185,7 +190,7 @@ export function startDebug(root, bar, program, { breakpoints, onPlace, onKey, on
   const statusEl = bar.querySelector('#debug-status'), stackEl = part('stack'), printEl = part('print')
   const buttons = [...bar.querySelectorAll('[data-debug]')]
   const link = createLink(showStop)
-  const variables = createVariables(part('variables'), link)
+  const variables = createVariables(part('near'), part('variables'), link)
   let running = false   // the program, stopped or not: neither loading nor ended
 
   const sendBreakpoints = () => link.send('breakpoints ' + JSON.stringify(breakpoints()))

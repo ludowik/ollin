@@ -505,7 +505,7 @@ canvas#canvas {
 .dbg-panel { flex: 1 1 50%; min-height: 0; overflow-y: auto; font: 12.5px/1.5 var(--mono); padding: 6px 0; }
 .dbg-panel button { font: inherit; color: inherit; background: none; border: none; text-align: left; cursor: pointer; width: 100%; }
 .dbg-panel button:hover { background: var(--surface2); }
-#debug-pane:not(.stopped) .dbg-stack, #debug-pane:not(.stopped) .dbg-variables { opacity: 0.45; pointer-events: none; }
+#debug-pane:not(.stopped) .dbg-near, #debug-pane:not(.stopped) .dbg-stack, #debug-pane:not(.stopped) .dbg-variables { opacity: 0.45; pointer-events: none; }
 .dbg-call { display: flex; justify-content: space-between; gap: 12px; padding: 3px 12px; }
 .dbg-call.active { background: var(--surface2); box-shadow: inset 2px 0 0 var(--yellow); }
 .dbg-at { color: var(--dim); }
@@ -654,6 +654,7 @@ canvas#canvas {
     <div id="debug-pane" hidden>
       <div class="dbg-stage"></div>
       <div class="dbg-panel">
+        <div class="dbg-near"></div>
         <div class="dbg-stack"></div>
         <div class="dbg-variables"></div>
         <div class="dbg-print"></div>

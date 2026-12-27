@@ -89,7 +89,7 @@ async function run(browser, base, name, options) {
     return at && document.querySelector('#debug-pane.stopped') && view.state.doc.lineAt(view.posAtDOM(at)).number === n
   }, n, { timeout: 8000 }).then(() => true, () => false)
   const variable = (n) => page.evaluate((n) => {
-    const rows = [...document.querySelectorAll('.dbg-variables .dbg-var-head')]
+    const rows = [...document.querySelectorAll('.dbg-near .dbg-var-head, .dbg-variables .dbg-var-head')]
     const row = rows.find((r) => r.querySelector('.dbg-name').textContent === n)
     return row ? row.querySelector('.dbg-value').textContent : null
   }, n)
@@ -137,6 +137,10 @@ async function run(browser, base, name, options) {
   check(name + ': the next line', await stoppedAt(6), true)
   await page.waitForTimeout(100)
   check(name + ': what was open stays open, and shows the change', await page.locator('.dbg-value.changed', { hasText: '12' }).count(), 1)
+  check(name + ': the change first, then the locals, above the call stack', await page.evaluate(() =>
+    [...document.querySelectorAll('.dbg-panel .dbg-title, .dbg-panel .dbg-stack')].slice(0, 3).map((e) => e.textContent.slice(0, 8)).join()),
+    'Changed,Function,move_deb')
+  check(name + ': what the step changed', await page.locator('.dbg-near .dbg-var-head').first().innerText().then((t) => t.replace(/\s+/g, ' ').trim()), 'b.x 12')
   if (shots) await page.screenshot({ path: shots + '/debug-' + name + '.png' })
   await act('out')
   check(name + ': out of it', await stoppedAt(24), true)

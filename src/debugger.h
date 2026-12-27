@@ -55,6 +55,9 @@ class Debugger {
     const Value* program_regs_ = nullptr;
     std::map<int, std::unique_ptr<Upvalue, Release>> program_captured_;
     std::vector<Place> places_; // the innermost ones, a page of them at most
+    // What was shown at the last stop, to tell what a step has changed: the text of each variable and, for a container of a
+    // page at most, of each element, under the scope they are in.
+    std::map<std::string, std::map<std::string, std::string>> last_texts_;
     std::vector<Value> refs_; // the containers shown at this stop, which `expand` names by their index
 
     void arm();
@@ -65,7 +68,10 @@ class Debugger {
     void find_places(VM& vm);
     // The messages, as values that become JSON.
     Value state(const VM& vm, const char* reason);
+    using Variables = std::vector<std::pair<std::string, const Value*>>;
     Value scopes(const VM& vm, size_t place);
+    std::vector<std::pair<std::string, Variables>> visible(const VM& vm, size_t place) const;
+    Value changes(const std::vector<std::pair<std::string, Variables>>& groups);
     Value expand(size_t ref, size_t from);
     Value variable(const std::string& name, const Value& v);
 };

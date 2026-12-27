@@ -68,10 +68,17 @@ stops("line after line, without entering a function nor a coroutine", [16], ["br
 stops("an error caught", [30], ["over", "over", "continue"], ["fails:30 program:33", "program:35", "setup:38"])
 m = stops("a function called after the top level", [38], ["over", "over", "over", "continue"],
           ["setup:38", "setup:39", "setup:40", "setup:41"])
-check("a captured variable the program ended with", variables(m[0], "Function"), {"total": "34"})
-check("the same once it is written", variables(m[3], "Function"), {"inner": "34", "total": "100"})
+check("a captured variable the program ended with", variables(m[0], "Function"), {"ball": "Ball", "list": "array of 3", "total": "34"})
+check("the same once it is written", variables(m[3], "Function"), {"ball": "Ball", "inner": "34", "list": "array of 3", "total": "100"})
 check("and the variable of the top level it is", variables(m[3], "Program")["total"], "100")
 
+m = drive([38], ["over"] * 6 + ["continue"])
+check("what each step has changed", [variables(s, "Changed") for s in m],
+      [{}, {"inner": "34"}, {"score": "38"}, {"total": "100"}, {"score": "100"}, {"ball.x": "8"}, {"list[2]": "5"}])
+m = drive([12, 16], ["continue", "over", "into", "into"])
+check("nothing after a run, and the locals of a new call are not changes",
+      [variables(s, "Changed") for s in m[:5]],
+      [{}, {}, {"sum": "11"}, {"i": "2", "total": "11"}, {}])
 m = drive([12], ["expand 0", "expand 1", "frame 1", "frame 9", "breakpoints {}", "continue"])
 check("the elements of a list", [(v["name"], v["text"]) for v in m[2]["variables"]], [("[1]", "3"), ("[2]", "1"), ("[3]", "2")])
 check("the fields of an object", [(v["name"], v["text"]) for v in m[1]["variables"]], [("x", "7")])
