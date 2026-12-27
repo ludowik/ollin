@@ -60,13 +60,13 @@ end
 var kx, ky, kw, kh = keyRect(keyGrid(), 2, 3)
 assert(keyAt(TEST_KEYS, kx + kw / 2, ky + kh / 2)[2] == "e", "the middle of key 3 of row 2 is E")
 assert(keyAt(TEST_KEYS, 5, 5) == nil, "a point above the keys is on none")
-assert(keyButtons(["BREAK"]).map(func(b) return b.name end).join(",") == "MENU,RESET,LOAD,SAVE,BREAK,KEYS,KBD", "the buttons of every machine come first, KBD last")
+assert(keyButtons(["BREAK"]).map(func(b) return b.name end).join(",") == "MENU,RESET,LOAD,SAVE,PAUSE,FAST,BREAK,KEYS,KBD", "the buttons of every machine come first, KBD last")
 assert(buttonRect("MENU").y >= keyGrid().top + 4 * keyH(), "upright they are under the keys")
 
 ## A press on that keyboard: what is under the finger decides who gets it. The shell's part is a record of what it was given.
 global shellPressed = []
 global keyboardShown = 0
-func shellButton(name)
+func shellButton(name, id)
     if name == "MENU" then
         shellPressed.push(name)
         return true

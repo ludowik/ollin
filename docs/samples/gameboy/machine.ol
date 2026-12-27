@@ -671,9 +671,3 @@ func machineAudio(stream)
     apuRun(clockT)
     apuFeed(stream)
 end
-
-## Once a frame, when the sound is not wanted (the machine runs faster than it plays): the chip goes on, and what it made is dropped.
-func machineSilence()
-    apuRun(clockT)
-    apuDiscard()
-end

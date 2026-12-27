@@ -11,7 +11,6 @@ import "../lib/thumbpad.ol"
 import "../lib/touchscreen.ol"
 
 const STRIP = ["SELECT", "START"]
-const UPPER = SHELL_BUTTONS.concat(["PAUSE", "FAST"])
 const STRIP_MASK = {SELECT: PAD_SELECT, START: PAD_START}      ## the buttons that the console has: the others are the program's
 
 const DPAD_RGB = [0.08, 0.08, 0.1]
@@ -20,8 +19,6 @@ const RIM_RGB = [0.38, 0.05, 0.2]
 const PILL_ANGLE = -15                    ## the two small buttons slope up to the right, as on the console
 
 global touchMask = 0
-global touchFast = false       ## a finger is on the fast forward button
-global paused = false          ## the machine is stopped (by the button or the key): the picture stays, and the button is lit
 
 ## Select and Start side by side in the middle of their row, as on the console, and not two keys that share it; beside the picture, right above the pad.
 func pillRects(g)
@@ -38,10 +35,10 @@ end
 ## Where everything is, for the area as it is: the picture (x, y, w, h and the scale of a pixel), the direction pad (centre and radius), the A and B buttons (centre and
 ## radius) and the buttons, the pills first and then the program's row at the foot.
 func padLayout()
-    var g = thumbLayout(PIC_W, PIC_H, #UPPER, #STRIP)
+    var g = thumbLayout(PIC_W, PIC_H, #SHELL_BUTTONS, #STRIP)
     var a, b = buttonPair(g, 1)
     var strip = namedRects(STRIP, pillRects(g))
-    for b in namedRects(UPPER, g.cells) do
+    for b in namedRects(SHELL_BUTTONS, g.cells) do
         strip.push(b)
     end
     return {pic: g.pic, columns: g.columns, side: g.side, stick: g.stick, a: a, b: b, strip: strip}
@@ -69,13 +66,10 @@ end
 ## What the fingers hold, worked out again.
 func padSync()
     touchMask = 0
-    touchFast = false
     var r = padLayout().stick.r
     for id, h in fingers do
         if h[1] == "stick" then
             touchMask = touchMask | stickToMask(stickDirs(h[2], h[3], r))
-        elseif h[1] == "fast" then
-            touchFast = true
         else
             touchMask = touchMask | h[2]
         end
@@ -100,8 +94,7 @@ func padReset()
     padSync()
 end
 
-## A finger goes down at (x, y). Returns the button that it is on, when that is one of the program's that acts at once (a button of the console is held, and so is fast forward:
-## it lasts as long as the finger).
+## A finger goes down at (x, y). Returns the button that it is on, when that is one of the program's (a button of the console is held).
 func padPress(id, x, y)
     if not touchSeen then
         return nil
@@ -112,9 +105,7 @@ func padPress(id, x, y)
     end
     if hit[1] == "strip" then
         var mask = STRIP_MASK[hit[2]]
-        if hit[2] == "FAST" then
-            fingers[id] = ["fast"]
-        elseif mask == nil then
+        if mask == nil then
             return hit[2]
         else
             fingers[id] = ["button", mask]
@@ -220,8 +211,7 @@ func drawPad()
         if mask <> nil then
             drawPill(b.rect, b.name, (touchMask & mask) <> 0)
         else
-            var lit = (b.name == "FAST" and touchFast) or (b.name == "PAUSE" and paused)
-            drawNamedRect(b, lit)
+            drawNamedRect(b)
         end
     end
 end

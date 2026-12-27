@@ -19,10 +19,12 @@ func highPassScale(samples, x1, y1, pole, gain)
     return x1, y1
 end
 
+global chipMuted = false        ## the machine runs faster than its sound can play (fast forward)
+
 ## Once a frame: `take()` gives the samples the chip has made to `stream` (an engine `sound.stream` at the chip's `rate`) if the device plays and the stream is not
-## full; otherwise `discard()` drops them.
+## full, and it is not muted; otherwise `discard()` drops them.
 func chipFeed(stream, rate, take, discard)
-    if audio.isReady() and stream.queued() < rate * CHIP_MAX_QUEUED_SECONDS then
+    if not chipMuted and audio.isReady() and stream.queued() < rate * CHIP_MAX_QUEUED_SECONDS then
         stream.write(take())
     else
         discard()

@@ -53,7 +53,7 @@ end
 
 ## A press the menu did not take: the program's own buttons act, the rest is what the fingers hold. A finger also comes as the mouse, which has no part in the controls.
 func press(id, x, y)
-    if shellButton(stripButtonAt(x, y)) then
+    if shellButton(stripButtonAt(x, y), id) then
         return
     end
     if id <> "mouse" then

@@ -102,3 +102,8 @@ func drawKey(look, r, text, enabled, primary)
     gfx.noStroke()
     label(text, r.x + r.w / 2, r.y + r.h / 2, 20, ink, "center")
 end
+
+## The size of the letters for `text` to be in the width `w`: `most`, or smaller.
+func fittingSize(text, w, most)
+    return math.clamp(math.floor(w / (text.len() * 0.62)), 6, most)
+end

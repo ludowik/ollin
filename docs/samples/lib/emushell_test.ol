@@ -326,6 +326,30 @@ runMachine(40)
 check("an error of the machine is shown", problem, "the machine broke")
 problem = nil
 fail = false
+
+## ── Pause and fast forward ───────────────────────────────────────────────────────────────────────────────────────────────────
+inMenu = false
+deltaTime = 0.001
+elapsedTime += 1
+ran = []
+check("PAUSE is a button of the shell", shellButton("PAUSE", 1) and shellButton("PAUSE", "mouse"), true)
+check("and stops the machine, once for a finger that is also the mouse", [updateMachine(100), #ran].join(","), "false,0")
+elapsedTime += 1
+check("F7 lets it go on", machineKey("f7") and updateMachine(100), true)
+check("at its speed, with its sound", [ran.join(","), fast, chipMuted].join(","), "1,false,false")
+shellButton("FAST", 1)
+shellButton("FAST", "mouse")
+updateMachine(100)
+check("under a finger FAST runs it several times as fast, without sound", [ran[2], fast, chipMuted].join(","), "4,true,true")
+fastFingers[1] = nil
+fastFingers["mouse"] = nil
+updateMachine(100)
+check("until the finger is lifted", [ran[3], fast, chipMuted].join(","), "1,false,false")
+paused = true
+startGuarded("other", func() end)
+check("a program that starts is not stopped", paused, false)
+inMenu = true
+deltaTime = 0
 check("a notice lasts a few seconds", (showNotice("saved") or noticeUntil) - elapsedTime, NOTICE_SECONDS)
 check("and says what", notice, "saved")
 
@@ -358,8 +382,8 @@ check("on a touch screen it names the buttons", notice, "snapshot kept - LOAD go
 quickForget()
 machineKey("f9")
 check("and so does the refusal", notice, "no snapshot yet - SAVE takes one")
-check("the SAVE button keeps a snapshot", shellButton("SAVE"), true)
-check("a key of the host is no button", shellButton("F8"), false)
+check("the SAVE button keeps a snapshot", shellButton("SAVE", 1), true)
+check("a key of the host is no button", shellButton("F8", 1), false)
 touchSeen = false
 
 ## ── A line that is a setting ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -432,7 +456,7 @@ check("a game with only its own save asks nothing", playing(), true)
 quickSave()
 var mine = quick
 inMenu = false
-shellButton("MENU")
+shellButton("MENU", 1)
 check("the menu keeps the place, and not in the player's snapshot", [inMenu, quickLeft.n > mine.n, quick == mine].join(","), "true,true,true")
 var place = quickLeft
 keepPlace()
@@ -537,7 +561,7 @@ choice = 3
 inMenu = false
 
 started = []
-check("RESET is a button of the shell", shellButton("RESET") and question <> nil, true)
+check("RESET is a button of the shell", shellButton("RESET", 1) and question <> nil, true)
 var ax, ay, aw, ah = choiceRect(2, nil)
 tapAt(ax + 5, ay + 5)
 check("the tap that asked does not answer", question <> nil, true)
@@ -550,17 +574,17 @@ quickForget()
 inMenu = true
 
 ## ── The buttons of the screen ────────────────────────────────────────────────────────────────────────────────────────────────
-check("a button that is not the shell's is left to the program", shellButton("KBD"), false)
-check("and so is no button at all", shellButton(nil), false)
+check("a button that is not the shell's is left to the program", shellButton("KBD", 1), false)
+check("and so is no button at all", shellButton(nil, 1), false)
 var before = kept
-check("SAVE is the shell's", shellButton("SAVE"), true)
+check("SAVE is the shell's", shellButton("SAVE", 1), true)
 check("it keeps the machine", kept, before + 1)
-check("a finger that also comes as a click is still on it", shellButton("SAVE"), true)
+check("a finger that also comes as a click is still on it", shellButton("SAVE", 1), true)
 check("and does not keep a second snapshot", kept, before + 1)
-check("LOAD is the shell's", shellButton("LOAD"), true)
+check("LOAD is the shell's", shellButton("LOAD", 1), true)
 check("it goes back", notice, "back to the snapshot")
 inMenu = false
-check("MENU is the shell's", shellButton("MENU"), true)
+check("MENU is the shell's", shellButton("MENU", 1), true)
 check("it brings the menu up", inMenu, true)
 
 ## ── The photograph behind the menu ───────────────────────────────────────────────────────────────────────────────────────────

@@ -35,7 +35,8 @@ func stickSetup(described, own)
     controls = described
     stickKeys = controls.stick or ARROW_STICK
     keysHidden = not (own and controls.typed)
-    var extras = (controls.keypad and ["KEYPAD"] or []).concat(own and KEY_EXTRAS or ["KBD"])
+    ## A machine with its keys on the screen has the digits there: with a KEYPAD too the buttons beside the picture would need a row more.
+    var extras = own and KEY_EXTRAS or (controls.keypad and ["KEYPAD", "KBD"] or ["KBD"])
     padSetup(4, 3, (controls.buttons or []).map(func(k) return k[1] end), extras, TOUCH_KEYPAD, stickLabel(1), stickLabel(2), controls.stick <> false)
     padReset()
     if controls.typed and not own then

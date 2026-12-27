@@ -58,7 +58,7 @@ frames(1)
 inGame = true
 held = {left: true, space: true, alt: true}
 frames(1)
-check("in a game they are the joystick, and space is itself and the button", ["left", "joyleft", "space", "fire", "fire2", "f7"].map(func(n) return keyDown(n) end).join(","), "false,true,true,true,true,false")
+check("in a game they are the joystick, and space is itself and the button", ["left", "joyleft", "space", "fire", "fire2", "f4"].map(func(n) return keyDown(n) end).join(","), "false,true,true,true,true,false")
 held = {["delete"]: true}
 frames(1)
 check("delete, which is also the name of a method of the maps, is the CLR key", keyDown("delete"), true)

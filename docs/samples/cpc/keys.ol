@@ -1,14 +1,14 @@
 ## The CPC's keyboard and its joystick, which is a row of it, from the host's. The matrix is the machine's: 10 rows of 8 keys, the key at row r and column c being bit c of keyRows[r + 1]
 ## (../lib/keymatrix.ol). The host's letters, digits and named keys are held as long as the host holds them; a sign is typed as the key that makes it, with its SHIFT.
 ##
-## COPY is F7. The arrows are the cursor keys in BASIC. In a game (`inGame`, set by `powerOn`) they are the joystick, or the keys that the game has in its place (`playWith`), and the space bar is its fire button as well as itself, alt being the second one.
+## COPY is F4, and only the first three of the function keys are there: F6 and up are the emulator's. The arrows are the cursor keys in BASIC. In a game (`inGame`, set by `powerOn`) they are the joystick, or the keys that the game has in its place (`playWith`), and the space bar is its fire button as well as itself, alt being the second one.
 
 import "../lib/keymatrix.ol"
 
 keyTable = {
-    "up": [0, 0], "right": [0, 1], "down": [0, 2], "f6": [0, 4], "f3": [0, 5],
-    "left": [1, 0], "f7": [1, 1], "f5": [1, 4], "f1": [1, 5], "f2": [1, 6],
-    "delete": [2, 0], "[": [2, 1], "return": [2, 2], "]": [2, 3], "f4": [2, 4], "shift": [2, 5], "ctrl": [2, 7],
+    "up": [0, 0], "right": [0, 1], "down": [0, 2], "f3": [0, 5],
+    "left": [1, 0], "f4": [1, 1], "f1": [1, 5], "f2": [1, 6],
+    "delete": [2, 0], "[": [2, 1], "return": [2, 2], "]": [2, 3], "shift": [2, 5], "ctrl": [2, 7],
     "^": [3, 0], "-": [3, 1], "@": [3, 2], "p": [3, 3], ";": [3, 4], ":": [3, 5], "/": [3, 6], ".": [3, 7],
     "0": [4, 0], "9": [4, 1], "o": [4, 2], "i": [4, 3], "l": [4, 4], "k": [4, 5], "m": [4, 6], ",": [4, 7],
     "8": [5, 0], "7": [5, 1], "u": [5, 2], "y": [5, 3], "h": [5, 4], "j": [5, 5], "n": [5, 6], "space": [5, 7],
@@ -40,7 +40,7 @@ func playWith(stick)
 end
 playWith(JOYSTICK)
 
-const HELD = ["up", "down", "left", "right", "escape", "backspace", "delete", "f1", "f2", "f3", "f4", "f5", "f6", "f7"]
+const HELD = ["up", "down", "left", "right", "escape", "backspace", "delete", "f1", "f2", "f3", "f4"]
 
 func pressCpc(name, down)
     var names = [name]

@@ -6,6 +6,7 @@
 ## counts it; and the three functions that quicksave.ol asks for. The program gives `onActivate`, the function that starts an entry of the menu, and `afterRun` if it has something to do in the time of an
 ## image (the sound). Imported with a path relative to the importing file, "../lib/emushell.ol".
 
+import "chipout.ol"
 import "choices.ol"
 import "draw.ol"
 import "gamekit.ol"
@@ -18,6 +19,7 @@ import "touchkeys.ol"
 const NOTICE_SECONDS = 3
 const LEFT_SECONDS = 30          ## how often the machine is kept while it runs: a phone may end the application without a word
 const HELP_SECONDS = 8
+const FAST_RATE = 4             ## fast forward: the machine runs at most this many times as fast as the real one
 const HELP_LINE = 20            ## as high as the ground of a line of 13, so that the lines touch
 
 global problem = nil            ## what went wrong, shown until the player goes back to the menu: a file that is missing, an error of the machine
@@ -84,6 +86,7 @@ end
 
 func toMenu()
     problem = nil
+    fastFingers = {}
     inMenu = true
     listAgain()
     choiceRevealed = 0          ## its line may have moved out of view
@@ -176,6 +179,7 @@ func restoreSnapshot()
     if not quickLoad() then
         return false
     end
+    paused = false
     onRestored?()
     return true
 end
@@ -254,10 +258,21 @@ func askRestart()
     end})
 end
 
-## A button of the screen that every emulator has: MENU, RESET, the one that keeps a snapshot and the one that goes back to it; whether `name` was one of them.
-func shellButton(name)
+global fastFingers = {}         ## the fingers that hold FAST
+global fastKeys = ["f6"]        ## and the keys of the host that do the same
+
+func pauseToggle()
+    paused = not paused
+end
+
+## A button of the screen that every emulator has (SHELL_BUTTONS), under the finger `id`; whether `name` was one of them.
+func shellButton(name, id)
     if name == nil or not SHELL_BUTTONS.has(name) then
         return false
+    end
+    if name == "FAST" then
+        fastFingers[id] = true
+        return true
     end
     if not firstThisFrame(name) then
         return true
@@ -268,13 +283,15 @@ func shellButton(name)
         askRestart()
     elseif name == "SAVE" then
         takeSnapshot()
+    elseif name == "PAUSE" then
+        pauseToggle()
     else
         goBackToSnapshot()
     end
     return true
 end
 
-## F8 keeps a snapshot, F9 goes back to it and F10 starts the program over; whether `key` was one of them.
+## F7 stops the machine or lets it go on, F8 keeps a snapshot, F9 goes back to it and F10 starts the program over; whether `key` was one of them.
 func machineKey(key)
     if key == "f8" then
         takeSnapshot()
@@ -284,6 +301,9 @@ func machineKey(key)
         return true
     elseif key == "f10" then
         askRestart()
+        return true
+    elseif key == "f7" then
+        pauseToggle()
         return true
     end
     return false
@@ -548,6 +568,7 @@ func startGuarded(name, begin)
             throw missing
         end
         begin()
+        paused = false
         quickOpen(name)
         keptAt = elapsedTime
         holdOff()
@@ -576,6 +597,7 @@ func followScreenPointers(press, release, move)
         menuDragTo("mouse", y)
     end
     mouse.released = func(x, y)
+        fastFingers["mouse"] = nil
         release("mouse")
         menuLift("mouse")
     end
@@ -591,6 +613,7 @@ func followScreenPointers(press, release, move)
         menuDragTo(id, y)
     end
     touch.released = func(id, x, y)
+        fastFingers[id] = nil
         release(id)
         menuLift(id)
     end
@@ -631,15 +654,20 @@ func runMachine(budget)
     end
 end
 
-## One image of the host, the machine being given at most `most` cycles. `readInputs`, if there is one, is called before the machine runs.
+## One image of the host, the machine being given at most `most` cycles, or more while it runs fast. `readInputs`, if there is one, is called before the machine runs. Whether it ran.
 func updateMachine(most, readInputs = nil)
     pressTick()
-    if playing() then
+    var runs = playing() and not paused
+    fast = runs and (#fastFingers > 0 or #fastKeys.filter(hostKeyHeld) > 0)
+    chipMuted = fast
+    if runs then
         readInputs?()
-        runMachine(frameBudget(most))
-    else
+        runMachine(frameBudget(most, fast and FAST_RATE or 1))
+    end
+    if fast or not runs then
         speedReset()
     end
+    return runs
 end
 
 ## The sound of the machine goes out at `rate`: `feed(stream)` is called after each image.
@@ -725,9 +753,12 @@ func besidePicture(x, w)
 end
 
 ## What every machine shows over its picture: the speed when the machine does not keep up, at the top right (left of the `taken` pixels
-## that buttons may have there, `besidePicture`), and the message of `showNotice`, from `y`.
+## that buttons may have there, `besidePicture`), that it is stopped, and the message of `showNotice`, from `y`.
 func drawOverPicture(y, taken = 0)
     drawSpeed(W - 4 - taken)
+    if paused then
+        labelOnGround("PAUSED", CX, y + 60, 22, Color(1), "center")
+    end
     if elapsedTime < noticeUntil then
         labelOnGround(notice, CX, y + 14, 15, Color(1, 0.8, 0.2), "center")
     end

@@ -75,7 +75,7 @@ check("a press on a button of the row is given back", padPress(4, l.strip[1].rec
 check("and holds nothing", touchDirs + (touchFire and 1 or 0), 0)
 func pressKeypadButton()
     elapsedTime += 1
-    check("KEYPAD is not the program's", padPress(4, l.strip[5].rect.x + 3, l.strip[5].rect.y + 3), nil)
+    check("KEYPAD is not the program's", padPress(4, l.strip[#l.strip].rect.x + 3, l.strip[#l.strip].rect.y + 3), nil)
 end
 pressKeypadButton()
 check("it opens the keypad", keypadOpen, true)
@@ -101,8 +101,8 @@ check("a reset lets go of everything and shuts the keypad", touchDirs + (touchFi
 var one = padLayout()
 padSetup(768, 272, ["ESC", "SPACE", "ENTER"], ["KBD"], [["1"]], "1", "")
 var two = padLayout()
-check("the upper row is right above the other", [two.strip[5].name, two.strip[5].rect.y < two.strip[1].rect.y, math.abs(two.strip[1].rect.y - one.strip[1].rect.y) < 0.001].join(","), "ESC,true,true")
-check("its buttons are given back too", padPress(7, two.strip[6].rect.x + 3, two.strip[6].rect.y + 3), "SPACE")
+check("the upper row is right above the other", [two.strip[7].name, two.strip[7].rect.y < two.strip[1].rect.y, math.abs(two.strip[1].rect.y - one.strip[1].rect.y) < 0.001].join(","), "ESC,true,true")
+check("its buttons are given back too", padPress(7, two.strip[8].rect.x + 3, two.strip[8].rect.y + 3), "SPACE")
 check("a round button that says nothing is not there", padHit(two.arm.x, two.arm.y), nil)
 W = 844
 H = 390

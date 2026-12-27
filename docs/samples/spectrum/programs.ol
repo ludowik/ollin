@@ -28,7 +28,7 @@ const CONTROLS = {
     "Manic Miner": {stick: KEMPSTON, names: ["JUMP", "ENTER"]},
     "Jet Set Willy": {stick: KEMPSTON, names: ["JUMP", "ENTER"]},
     "Bruce Lee": {stick: KEMPSTON, names: FIRE_ENTER, buttons: [["A", "a"], ["B", "b"], ["C", "c"]]},
-    "Cauldron": {stick: KEMPSTON, names: FIRE_ENTER, keypad: true},
+    "Cauldron": {stick: KEMPSTON, names: FIRE_ENTER},
     "The Lords of Midnight": {typed: true}
 }
 

@@ -6,8 +6,11 @@ import "area.ol"
 import "gamekit.ol"
 import "touchscreen.ol"
 
-## The buttons that every machine has, in this order (`shellButton`, emushell.ol): the menu, starting over, going back to the snapshot, keeping one. The others are above them, KBD last.
-const SHELL_BUTTONS = ["MENU", "RESET", "LOAD", "SAVE"]
+## The buttons that every machine has, in this order (`shellButton`, emushell.ol): the menu, starting over, going back to the snapshot, keeping one, stopping the machine, and running it fast for as long as the button is held. The others are above them, KBD last.
+const SHELL_BUTTONS = ["MENU", "RESET", "LOAD", "SAVE", "PAUSE", "FAST"]
+
+global paused = false           ## the machine is stopped, its picture staying on the screen
+global fast = false             ## it runs as fast as it can, without sound
 
 global keysHidden = true        ## the keys give their place to the joystick, until a program that is typed starts or the player asks for them
 
@@ -136,7 +139,7 @@ func pressButton(id, name, key)
         keyboard.show()
     elseif name == "KEYS" then
         hideKeysToggle()
-    elseif shellButton(name) or key == nil then
+    elseif shellButton(name, id) or key == nil then
         return
     elseif typeof(key) == "function" then
         if firstThisFrame(name) then
@@ -167,11 +170,6 @@ func pressKeyboard(id, x, y, keys, buttons, shifts)
     end
 end
 
-## The size of the letters for `text` to be in the width `w`: `most`, or smaller.
-func fittingSize(text, w, most)
-    return math.clamp(math.floor(w / (text.len() * 0.62)), 6, most)
-end
-
 func drawTouchKey(x, y, w, h, text, legend, keyword, lit, legendColour)
     gfx.strokeSize(1)
     gfx.fill(lit and Color(0.35) or Color(0.1))
@@ -192,7 +190,8 @@ end
 
 ## A button of a list of `namedRects` (thumbpad.ol), with its name or `text`.
 func drawNamedRect(b, lit = false, text = nil)
-    drawTouchKey(b.rect.x, b.rect.y, b.rect.w, b.rect.h, text or b.name, "", "", lit, nil)
+    var on = lit or (paused and b.name == "PAUSE") or (fast and b.name == "FAST")
+    drawTouchKey(b.rect.x, b.rect.y, b.rect.w, b.rect.h, text or b.name, "", "", on, nil)
 end
 
 ## Draws the keys and the buttons, a latched shift lit.

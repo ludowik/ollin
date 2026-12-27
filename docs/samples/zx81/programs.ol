@@ -25,7 +25,7 @@ const CONTROLS = {
     "BASIC": {typed: true, stick: ["up", "right", "down", "left", "0", "return"]},
     "3D Monster Maze": {stick: ["7", "8", "6", "5", "", ""], buttons: [["START", "c"], ["HELP", "k"], ["STOP", "a"]]},
     "ZX Chess": {typed: true, stick: DIGIT_STICK},
-    "Mazogs": {stick: ["w", "d", "x", "a", "v", ""], names: ["VIEW", ""], keypad: true, buttons: [["LEFT", "l"], ["RIGHT", "r"], ["GIVE UP", "y"]]},
+    "Mazogs": {stick: ["w", "d", "x", "a", "v", ""], names: ["VIEW", ""], buttons: [["LEFT", "l"], ["RIGHT", "r"], ["GIVE UP", "y"]]},
     "Flight Simulation": {stick: ["7", "8", "6", "5", "p", "o"], names: ["POWER+", "POWER-"],
         buttons: [["YES", "y"], ["NO", "n"], ["FLAPS", "f"], ["GEAR", "g"], ["BEACON", "b"], ["CHART", "m"], ["ILS", "v"]]}
 }

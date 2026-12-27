@@ -38,7 +38,7 @@ there the next time; delete, on its line of the menu, forgets it. The files of `
 
 ## The keyboard
 
-A key of the host is the CPC's key of the same place or sign: a sign typed on a keyboard of another country is made of the CPC's keys that give it. COPY is F7 and CLR is delete; the function keys are F1 to F6.
+A key of the host is the CPC's key of the same place or sign: a sign typed on a keyboard of another country is made of the CPC's keys that give it. COPY is F4 and CLR is delete; the function keys are F1 to F3.
 In a game the arrows are the joystick, or the keys that the game has in its place (`programs.ol`), space is both the space bar and the first button, alt the second.
 
 ## What is verified, and what is not

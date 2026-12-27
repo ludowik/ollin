@@ -15,7 +15,7 @@ for shape in [[420, 800], [390, 844], [800, 390], [844, 390], [1024, 768], [900,
     check("{name}: so are the two buttons", discInside(l.a) and discInside(l.b), true)
     check("{name}: the buttons do not overlap each other", apart(l.a, l.b), true)
     check("{name}: or the pad", apart(l.stick, l.a) and apart(l.stick, l.b), true)
-    check("{name}: there is a button for each of the eight names", #l.strip, #STRIP + #UPPER)
+    check("{name}: there is a button for each of the eight names", #l.strip, #STRIP + #SHELL_BUTTONS)
     if l.columns then
         check("{name}: the buttons beside the picture are clear of everything", columnsClear(l.strip.map(func(b) return b.rect end), l.pic, [l.stick, l.a, l.b]), true)
         continue
@@ -102,19 +102,11 @@ padPress(5, start.x + 3, start.y + 3)
 check("and on Start, together", touchMask, PAD_SELECT | PAD_START)
 padRelease(4)
 padRelease(5)
-for name in SHELL_BUTTONS.concat(["PAUSE"]) do
+for name in SHELL_BUTTONS do
     var r = buttonRect(name)
     check("a press on {name} is given back", padPress(6, r.x + 3, r.y + 3), name)
-    check("and holds nothing", touchMask == 0 and not touchFast, true)
+    check("and holds nothing", touchMask == 0, true)
 end
-var fastKey = buttonRect("FAST")
-check("a press on fast forward is not given back: it is held", padPress(9, fastKey.x + 3, fastKey.y + 3), nil)
-check("while the finger is on it fast forward is on", touchFast, true)
-padMove(9, l.a.x, l.a.y)
-check("a finger that slides from it onto A does not press A", touchMask & PAD_A, 0)
-check("and goes on holding fast forward", touchFast, true)
-padRelease(9)
-check("lifted, it ends", touchFast, false)
 check("a press where nothing is does nothing", padPress(7, 3, l.pic.y + 3), nil)
 padPress(8, l.a.x, l.a.y)
 padReset()

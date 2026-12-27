@@ -80,7 +80,7 @@ end
 
 ## A press the menu did not take: the program's own buttons act, and the rest is what the fingers hold.
 func press(id, x, y)
-    shellButton(padPress(id, x, y))
+    shellButton(padPress(id, x, y), id)
 end
 
 func keyboard.pressed(key)

@@ -9,66 +9,41 @@ import "../lib/area.ol"
 import "../lib/touchkeys.ol"
 
 const MAX_CYCLES_PER_FRAME = 140000     ## what one frame of the host may run (two frames of the console): a slower machine plays in slow motion
-const FAST_RATE = 4             ## fast forward: the machine runs this many times as fast as the real one, and without sound
 
 ## What the host's keys hold: [key, button].
 const HOST_KEYS = [["right", PAD_RIGHT], ["left", PAD_LEFT], ["up", PAD_UP], ["down", PAD_DOWN], ["c", PAD_A], ["x", PAD_B], ["backspace", PAD_SELECT], ["return", PAD_START]]
-
-global fast = false             ## fast forward is on: a finger on its button or its key held
 
 ## Starts the entry `i` of the menu from power-on.
 func startProgram(i)
     startGuarded(entryKey(entries[i]), func()
         powerOn(file.read(entries[i][2]), entryKey(entries[i]), bootWanted())
         padReset()
-        paused = false
     end)
 end
 
-## The buttons of the screen that are not the console's: the shell's (menu, starting over, snapshots) and the program's own.
-func programButton(name)
-    if shellButton(name) or not firstThisFrame(name) then
-        return
-    end
-    if name == "PAUSE" then
-        paused = not paused
-    end
-end
-
-## Once the machine runs, the first letter of a button of the program's row acts as the button does; whether `key` was one of them. Fast forward is not: it is held (buttonsTick).
+## Once the machine runs, the first letter of a button of the program's row acts as the button does; whether `key` was one of them. Fast forward is not: it is held (`fastKeys`).
 func buttonKey(key)
-    for name in UPPER do
+    for name in SHELL_BUTTONS do
         if name <> "FAST" and name.lower().startsWith(key) then
-            programButton(name)
+            shellButton(name, "key")
             return true
         end
     end
     return false
 end
 
-## A snapshot was put back, by F9 or as its cartridge started.
-func restored()
-    paused = false
-    padReset()
-end
-
 func setup()
     setupCanvas("Nintendo Game Boy")
     onActivate = startProgram
-    onRestored = restored
+    onRestored = padReset
+    fastKeys.push("f")
     gameSaved = hasGameSave
     snapshotOutdated = savedSinceQuick
     bootRom = file.read("roms/boot.rom")
     openMenu(menuEntries)
     vidImage = image.create(PIC_W, PIC_H)
     renderLcd()
-    startSound(APU_RATE, func(stream)
-        if fast then
-            machineSilence()
-        else
-            machineAudio(stream)
-        end
-    end)
+    startSound(APU_RATE, machineAudio)
 end
 
 ## The player goes straight to the game, with the keys that are down not yet its own, nor the tap: the engine gives a finger twice in an image, as the mouse and as
@@ -79,25 +54,17 @@ func cutBoot()
     holdOff()
 end
 
-## Once a frame: the buttons are what the host's keys and the fingers hold together, and fast forward is on while its button or its key is down.
+## Once a frame: the buttons are what the host's keys and the fingers hold together.
 func buttonsTick()
-    fast = touchFast or hostKeyHeld("f")
     machineButtons(touchMask | hostMask(HOST_KEYS))
 end
 
 func update()
-    pressTick()
-    if not playing() or paused then
+    if updateMachine(MAX_CYCLES_PER_FRAME, buttonsTick) then
+        keepRam(deltaTime)
+    else
         flushRam()
-        speedReset()
-        return
     end
-    buttonsTick()
-    runMachine(frameBudget(MAX_CYCLES_PER_FRAME, fast and FAST_RATE or 1))
-    if fast then
-        speedReset()
-    end
-    keepRam(deltaTime)
 end
 
 func draw()
@@ -106,9 +73,6 @@ func draw()
     end
     var x, y, w, h = fitPicture(PIC_W, PIC_H, touchSeen and padLayout().pic or nil)
     image.draw(vidImage, x, y, w, h)
-    if paused then
-        labelOnGround("PAUSED", x + w / 2, y + h / 2, 22, Color(1), "center")
-    end
     drawAround(x, y, w, drawPad, "arrows move; c is A; x is B; return is start; backspace is select; m is the menu; s keeps a snapshot; l goes back to it; p pauses; r starts over; f held goes fast")
 end
 
@@ -118,7 +82,7 @@ end
 func press(id, x, y)
     var button = padPress(id, x, y)
     if button <> nil then
-        programButton(button)
+        shellButton(button, id)
     elseif booting then
         padRelease(id)
         cutBoot()

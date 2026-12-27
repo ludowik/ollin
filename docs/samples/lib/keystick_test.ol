@@ -5,7 +5,7 @@ import "emu_testlib.ol"
 
 keyTable = {"up": [0, 0], "right": [0, 1], "down": [0, 2], "left": [0, 3], "space": [0, 4], "return": [0, 5], "a": [0, 6]}
 global shellPressed = []
-func shellButton(name)
+func shellButton(name, id)
     shellPressed.push(name)
     return SHELL_BUTTONS.has(name)
 end
@@ -103,7 +103,7 @@ check("and is clear of the joystick with it", discClearOf(l.stick, rectOf(x - m,
 ## A program with buttons of its own
 global acted = 0
 stickSetup({keypad: true, buttons: [["JUMP", "a"], ["BREAK", ["space", "return"]], ["CAPS", func() acted += 1 end]]}, true)
-check("its buttons come first, then those of the keypad and the keyboard", padSpec.upper.join(","), "JUMP,BREAK,CAPS,KEYPAD,KEYS,KBD")
+check("its buttons come first, then those of the keyboard", padSpec.upper.join(","), "JUMP,BREAK,CAPS,KEYS,KBD")
 pressNamed(1, "JUMP")
 check("one holds its key", [keyRows[1], padLit("JUMP"), padLit("BREAK")].join(","), "64,true,false")
 stickRelease(1)
@@ -124,7 +124,8 @@ check("a program that is typed asks for the system keyboard", raised, 1)
 check("which KBD brings back, and there is no KEYS", padSpec.upper.join(","), "KBD")
 stickPress(1, padLayout().stick.x, padLayout().stick.y)
 check("and so does a touch anywhere but on a button", raised, 2)
-stickSetup({}, false)
+stickSetup({keypad: true}, false)
+check("a program that asks for digits has the keypad", padSpec.upper.join(","), "KEYPAD,KBD")
 stickPress(1, W / 2, H / 2)
 check("in a game a touch that misses does not", raised, 2)
 
