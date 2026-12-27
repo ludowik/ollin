@@ -116,7 +116,7 @@ H = 600
 keysHidden = false
 touchSeen = false
 var fx, fy, fw, fh = fitBetweenKeys(200, 150, 600)
-assert(fw == 700, "with no touch the picture takes all the room")
+assert(fw == 696, "with no touch the picture takes all the room")
 touchSeen = true
 for shape in [[1366, 922], [700, 600], [700, 690], [844, 340]] do
     W = shape[1]
@@ -144,7 +144,7 @@ end
 W = 390
 H = 740
 fx, fy, fw, fh = fitBetweenKeys(200, 150, 740)
-assert(fw == 390, "upright the picture has the whole width")
+assert(fw == 386, "upright the picture has the whole width")
 
 ## The system keyboard: it takes the place of the keys; the bar that a hardware keyboard leaves only pushes them up.
 W = 1366

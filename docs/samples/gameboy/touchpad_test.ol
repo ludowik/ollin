@@ -45,7 +45,7 @@ for shape in [[420, 800], [390, 844], [800, 390], [844, 390], [1024, 768], [900,
 end
 W = 420
 H = 800
-check("upright, the picture is at the top and as wide as the area", padLayout().pic.w, 420)
+check("upright, the picture is as wide as the area, less two pixels on each side", padLayout().pic.w, 416)
 check("and the controls are under it", padLayout().stick.y > padLayout().pic.y + padLayout().pic.h, true)
 W = 844
 H = 390

@@ -51,7 +51,7 @@ for size in [[970, 1250], [1366, 922], [1024, 660], [390, 740], [390, 844], [844
     end
 end
 area(390, 844)
-check("upright, the picture is at the top and the program's buttons at the foot", padLayout().pic.y == 0 and padLayout().strip[1].rect.y > 780, true)
+check("upright, the picture is at the top and the program's buttons at the foot", padLayout().pic.y == 2 and padLayout().strip[1].rect.y > 780, true)
 fresh()
 var menu = padLayout().strip[1].rect
 check("the program's buttons are not there before the first touch", stripButtonAt(menu.x + 5, menu.y + 5), nil)

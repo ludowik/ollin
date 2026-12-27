@@ -31,8 +31,9 @@ check("and the joystick is free", heldKnob(), nil)
 W = 420
 H = 800
 var up = thumbLayout(160, 144, 5)
-check("upright, the picture is as wide as the area", up.pic.w, 420)
-check("and at the top", up.pic.y, 0)
+check("upright, the picture is as wide as the area, less two pixels on each side", up.pic.w, 416)
+check("and at the top", up.pic.y, 2)
+check("one that is taller than it is wide is as high as the area is wide", [thumbLayout(33, 41, 4).pic.h, thumbLayout(33, 41, 4).pic.y].join(","), "420,2")
 check("the joystick is under it", up.stick.y > up.pic.y + up.pic.h, true)
 check("the row has a cell for each button", #up.cells, 5)
 
@@ -105,13 +106,13 @@ end
 window = {safeTop: 30}
 W = 390
 H = 844
-check("upright the picture starts right under it, still as wide as the area", [thumbLayout(160, 144, 6).pic.y, thumbLayout(160, 144, 6).pic.w].join(","), "30,390")
+check("upright the picture starts right under it, still as wide", [thumbLayout(160, 144, 6).pic.y, thumbLayout(160, 144, 6).pic.w].join(","), "32,386")
 
 window = {safeLeft: 59, safeRight: 59, safeBottom: 0}
 W = 932
 H = 376
 var phone = thumbLayout(768, 544, 6, 5)
-check("on a phone held sideways the picture has the whole height", [phone.columns, math.abs(phone.pic.h - H) < 0.001].join(","), "true,true")
+check("on a phone held sideways the picture has the whole height, less two pixels above and below", [phone.columns, math.abs(phone.pic.h - (H - 4)) < 0.001].join(","), "true,true")
 check("the buttons are beside it, the second row's on the left and the others on the right, clear of the notch", phone.upper[1].x >= 59 and phone.upper[5].x < phone.pic.x and phone.cells[1].x >= phone.pic.x + phone.pic.w and phone.cells[6].x + phone.cells[6].w <= W - 59, true)
 check("and high enough for a finger", phone.cells[1].h >= KEY_LEAST, true)
 window = {}

@@ -36,7 +36,7 @@ func fitBetweenKeys(picW, picH, room, inset = 0)
         return fitClearOf(picW, picH, room, inset)
     end
     var side = math.max(safeLeft(), safeRight()) + KEYS_ASIDE * sideKeyW() + CLEAR + inset
-    return fitLargest(picW, picH, [rectOf(side, inset, W - 2 * side, room - 2 * inset)])
+    return fitLargest(picW, picH, [rectOf(side, inset + PICTURE_GAP, W - 2 * side, room - 2 * (inset + PICTURE_GAP))])
 end
 
 ## The height left for the picture: above the keys of the screen, which take `taken`, while they are out under it.

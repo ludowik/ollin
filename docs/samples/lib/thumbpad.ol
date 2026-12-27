@@ -45,7 +45,7 @@ end
 
 ## The layout with the buttons beside the picture, nil when they do not fit there.
 func columnLayout(picW, picH, stripCount, upperCount)
-    var g = besideLayout(picW, picH, pictureRoom(), pictureRoom() / 2, visibleH(), 12)
+    var g = besideLayout(picW, picH, pictureRoom() - 2 * PICTURE_GAP, pictureRoom() / 2, visibleH(), 12)
     g.foot = visibleH() - MARGIN
     g.columns = true
     ## The size of the buttons is that of the largest controls and of three rows, whatever the picture and their number: they are at the same place on every machine.
@@ -63,31 +63,38 @@ func columnLayout(picW, picH, stripCount, upperCount)
     return g
 end
 
-## Where the shared parts go, for the area as it is. The controls are never over the picture. On an area wider than it is tall they are beside it, and it is in the middle, in width and in height. Otherwise they are beside it or under it, the picture being at the top (below what the page has there, `safeTop`); whichever leaves the picture larger. The row of `stripCount` buttons is at the foot, above the home bar, and a program that has more buttons
-## than one row holds asks for a second row, `upperCount` buttons, right above it. On an area that is wide and low those rows would cost the picture its height: when it is larger without them, and always on one wider than it is tall if they are high enough there, the buttons
-## stand in rows of two above the controls instead (`columns`), the second row's on the left and the others on the right, and the picture has the whole height.
+## Where the shared parts go, for the area as it is. The controls are never over the picture. On an area wider than it is tall they are beside it, and it is in the middle, in width and in height, as
+## high as the area unless that leaves them no room. Upright the picture is at the top, at `uprightScale`, with the controls under it; when the area is too low for that, they are under it or beside it, whichever
+## leaves it larger. The row of `stripCount` buttons is at the foot, above the home bar, and a program that has more buttons than one row holds asks for a second row, `upperCount` buttons, right above it.
+## Beside the picture the buttons stand in rows of two above the controls instead (`columns`), if they are high enough there: the second row's on the left and the others on the right.
 ## Gives the picture (x, y, w, h and the scale of a pixel), the joystick (centre and radius), the cells of the foot row (`cells`) and of the upper one (`upper`, nil when none was
 ## asked for), the top of the rows (`foot`), where the round controls end at the lowest, the radius `r` of a round button, the margins `left` and `right`, the width `side` that the controls have between a margin and the picture
 ## beside them (nil when they are under it), `cy` being the height they are centred on.
 func thumbLayout(picW, picH, stripCount, upperCount = nil)
     var foot = visibleH() - footHeight() * (upperCount <> nil and 2 or 1)
     var middle = foot / 2
-    var most = foot
+    var most = foot - 2 * PICTURE_GAP
     if isLandscape() then
         middle = pictureRoom() / 2
-        most = 2 * (foot - middle)
+        most = 2 * (foot - middle - PICTURE_GAP)
     end
     var g = besideLayout(picW, picH, most, middle, foot, 6)
-    var above = math.min(W / picW, (foot - safeTop() - math.min(foot * 0.3, ZONE_LEAST)) / picH)
-    if not isLandscape() and above > g.pic.s then
-        var py = safeTop()
-        var zoneH = foot - py - picH * above
-        var R = math.clamp(math.min(zoneH * 0.42, W * 0.2), 24, 110)
-        g = layoutOf(picW, picH, above, py, R, py + picH * above + zoneH / 2, foot, nil)
-    end
     var columns = columnLayout(picW, picH, stripCount, upperCount)
     if columns <> nil and (isLandscape() or columns.pic.s > g.pic.s * 1.01) then
-        return columns
+        g = columns
+    end
+    if not isLandscape() then
+        var py = safeTop() + PICTURE_GAP
+        var full = uprightScale(picW, picH)
+        var above = math.min(full, (foot - py - math.min(foot * 0.3, ZONE_LEAST)) / picH)
+        if above == full or above > g.pic.s then
+            var zoneH = foot - py - picH * above
+            var R = math.clamp(math.min(zoneH * 0.42, W * 0.2), 24, 110)
+            g = layoutOf(picW, picH, above, py, R, py + picH * above + zoneH / 2, foot, nil)
+        end
+    end
+    if g.columns then
+        return g
     end
     g.cells = footRow(stripCount)
     if upperCount <> nil then

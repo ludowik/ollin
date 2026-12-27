@@ -82,12 +82,26 @@ end
 
 const CORNER = 60               ## what the page's button takes of the width at the top right of the area, over the height safeTop() (docs/views/run.html)
 
-## The place of a picture as large as the room `room` high allows, in the middle, `inset` pixels being left round it, and clear of the page's button at the top right. It is beside that or under it, whichever leaves the picture larger; on an area wider than it is tall it stays in the middle of the height too. Gives what `fitLargest` does.
+const PICTURE_GAP = 2           ## between a picture and the edges of the area
+
+## The scale of a picture on an area taller than it is wide: it has all the width, less the gaps, and one that is taller than it is wide is as high as the area is wide.
+func uprightScale(picW, picH)
+    return picW >= picH and (W - 2 * PICTURE_GAP) / picW or W / picH
+end
+
+## The place of a picture in the room `room` high, with a border of `inset` pixels round it that counts as the picture. Upright it is at the top, under the page's button, at `uprightScale`, or smaller if
+## the room is too low. On an area wider than it is tall it is in the middle, as large as the height allows, beside the button or under it, whichever leaves it larger. Gives what `fitLargest` does.
 func fitClearOf(picW, picH, room, inset = 0)
-    var beside = (safeTop() > 0 and CORNER or 0) + inset
-    var under = safeTop() + inset
-    var foot = isLandscape() and under or inset
-    return fitLargest(picW, picH, [rectOf(beside, inset, W - 2 * beside, room - 2 * inset), rectOf(inset, under, W - 2 * inset, room - under - foot)])
+    if not isLandscape() then
+        var top = safeTop() + PICTURE_GAP
+        var full = uprightScale(picW, picH) * picW
+        var s = math.min((full - 2 * inset) / picW, (room - top - PICTURE_GAP - 2 * inset) / picH)
+        return (W - picW * s) / 2, top + inset, picW * s, picH * s, s
+    end
+    var gap = PICTURE_GAP + inset
+    var beside = (safeTop() > 0 and CORNER or 0) + gap
+    var under = safeTop() + gap
+    return fitLargest(picW, picH, [rectOf(beside, gap, W - 2 * beside, room - 2 * gap), rectOf(gap, under, W - 2 * gap, room - 2 * under)])
 end
 
 func firstOf(list, n)
