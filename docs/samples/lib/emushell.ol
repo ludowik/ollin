@@ -697,7 +697,7 @@ func drawMenu()
     drawChoices(machineTitle, choiceLabels(entries), choice, hint, choiceGroups(entries), pressedLine())
 end
 
-const SURROUND = Color(0.22)    ## around the picture of every machine: its edges show, and the keys stay darker than it
+const SURROUND = Color(26 / 255, 29 / 255, 46 / 255)    ## around the picture of every machine: the colour of the bar of the page (--surface), which goes on above it on a phone
 
 ## What is drawn in place of the machine when there is something to say or to choose: the problem, the menu, or the question. Returns whether it was.
 ## It is on black; the machine that is drawn next, when nothing was, is on SURROUND.

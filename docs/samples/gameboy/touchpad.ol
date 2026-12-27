@@ -150,6 +150,10 @@ func drawDpad(c, mask)
     gfx.push()
     gfx.rectMode("center")
     gfx.noStroke()
+    ## its outline, a cross 2 pixels larger under it: the body is nearly the colour of what is around the picture
+    gfx.fill(Color(0.6))
+    gfx.rect(c.x, c.y, long * 2 + 4, half * 2 + 4)
+    gfx.rect(c.x, c.y, half * 2 + 4, long * 2 + 4)
     gfx.fill(body)
     gfx.rect(c.x, c.y, half * 2, half * 2)
     for arm in ARMS do
