@@ -38,7 +38,7 @@ window = {safeTop: 30}
 W = 400
 H = 800
 px, py, pw, ph = fitClearOf(100, 50, 800)
-assert(pw == 396 and px == 2 and py == 32, "upright, the picture keeps the whole width, less two pixels on each side, and is lower")
+assert(pw == 396 and px == 2 and py == 40, "upright, the picture keeps the whole width, less two pixels on each side, and is lower")
 W = 900
 H = 400
 px, py, pw, ph = fitClearOf(100, 100, 400)
@@ -46,11 +46,11 @@ assert(ph == 396 and py == 2 and px + pw <= 900 - CORNER, "sideways, it keeps th
 window = nil
 W = 400
 H = 800
-px, py, pw, ph = fitClearOf(100, 100, 400)
-assert(pw == 396 and py == 2, "without the button it has everything")
+px, py, pw, ph = fitClearOf(100, 100, 800)
+assert(pw == 396 and py == 10, "without the button it has everything")
 px, py, pw, ph = fitClearOf(80, 100, 800)
 assert(ph == 400 and px == 40, "one that is taller than it is wide is as high as the area is wide, in the middle")
 px, py, pw, ph = fitClearOf(100, 50, 800, 10)
-assert(pw == 376 and px == 12 and py == 12, "a border counts as the picture")
+assert(pw == 376 and px == 12 and py == 20, "a border counts as the picture")
 
 print("area ok")

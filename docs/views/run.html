@@ -33,7 +33,7 @@
     #bar.folds { position:absolute; top:0; left:0; right:0; z-index:5; background:rgba(26, 29, 46, 0.95);
                  padding-left:max(14px, env(safe-area-inset-left)); padding-right:max(14px, env(safe-area-inset-right)); }
     #bar.folds:not(.open) { display:none; }
-    /* #unfold is always at the top right. A phone held sideways has a margin there, which the notch takes on both sides and where a program
+    /* #unfold is at the top right of an area wider than it is tall. A phone held sideways has a margin there, which the notch takes on both sides and where a program
        puts nothing to touch: the button is in it, above the height of the notch itself. Everywhere else it lies over the program, which has
        the whole screen all the same: the height it takes is part of window.safeTop (--page-top, read by pg-run.js), and it is for the
        program to keep its picture lower. --beside is the test "is the margin 44 px or more": hugely positive when it is,
@@ -50,6 +50,14 @@
       touch-action:manipulation; }
     /* A finger may miss it by a little, but not reach below --page-top. */
     #unfold::after { content:""; position:absolute; inset:-2px -8px -2px -16px; }
+
+    /* Upright the bar keeps its height at the top, whether it is out or not, so that the picture of a program does not move, and what brings
+       it back is a touch where it was: #unfold is that whole strip, and is not drawn. */
+    @media (orientation: portrait) {
+      #stage-wrap { --page-top: calc(var(--inset-top) + var(--bar-h)); }
+      #bar.folds:not(.open) + #unfold { top:0; left:0; right:0; width:auto; height:calc(var(--inset-top) + var(--bar-h)); background:none; border:none; }
+      #unfold::after, #unfold svg { display:none; }
+    }
 
     /* The program fills the whole screen, notch and home bar included (as in the kiosk); the program is told how far the
        parts the device may cut off reach into its area (window.safeTop/Right/Bottom/Left), and keeps what must be touched out of them. */

@@ -86,7 +86,7 @@ func thumbLayout(picW, picH, stripCount, upperCount = nil, aside = 0)
         g = columns
     end
     if not isLandscape() then
-        var py = safeTop() + PICTURE_GAP
+        var py = uprightTop()
         var full = uprightScale(picW, picH)
         var above = math.min(full, (foot - py - math.min(foot * 0.3, ZONE_LEAST)) / picH)
         if above == full or above > g.pic.s then

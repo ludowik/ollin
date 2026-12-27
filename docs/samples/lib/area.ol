@@ -83,17 +83,23 @@ end
 const CORNER = 60               ## what the page's button takes of the width at the top right of the area, over the height safeTop() (docs/views/run.html)
 
 const PICTURE_GAP = 2           ## between a picture and the edges of the area
+const PAGE_GAP = 10             ## between the bar of the page and a picture under it, upright
+
+## Where a picture starts on an area taller than it is wide.
+func uprightTop()
+    return safeTop() + PAGE_GAP
+end
 
 ## The scale of a picture on an area taller than it is wide: it has all the width, less the gaps, and one that is taller than it is wide is as high as the area is wide.
 func uprightScale(picW, picH)
     return picW >= picH and (W - 2 * PICTURE_GAP) / picW or W / picH
 end
 
-## The place of a picture in the room `room` high, with a border of `inset` pixels round it that counts as the picture. Upright it is at the top, under the page's button, at `uprightScale`, or smaller if
+## The place of a picture in the room `room` high, with a border of `inset` pixels round it that counts as the picture. Upright it is at the top, under the page's bar, at `uprightScale`, or smaller if
 ## the room is too low. On an area wider than it is tall it is in the middle, as large as the height allows, beside the button or under it, whichever leaves it larger. Gives what `fitLargest` does.
 func fitClearOf(picW, picH, room, inset = 0)
     if not isLandscape() then
-        var top = safeTop() + PICTURE_GAP
+        var top = uprightTop()
         var full = uprightScale(picW, picH) * picW
         var s = math.min((full - 2 * inset) / picW, (room - top - PICTURE_GAP - 2 * inset) / picH)
         return (W - picW * s) / 2, top + inset, picW * s, picH * s, s

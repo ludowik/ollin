@@ -32,8 +32,8 @@ W = 420
 H = 800
 var up = thumbLayout(160, 144, 5)
 check("upright, the picture is as wide as the area, less two pixels on each side", up.pic.w, 416)
-check("and at the top", up.pic.y, 2)
-check("one that is taller than it is wide is as high as the area is wide", [thumbLayout(33, 41, 4).pic.h, thumbLayout(33, 41, 4).pic.y].join(","), "420,2")
+check("and at the top", up.pic.y, 10)
+check("one that is taller than it is wide is as high as the area is wide", [thumbLayout(33, 41, 4).pic.h, thumbLayout(33, 41, 4).pic.y].join(","), "420,10")
 check("the joystick is under it", up.stick.y > up.pic.y + up.pic.h, true)
 check("the row has a cell for each button", #up.cells, 5)
 
@@ -106,7 +106,7 @@ end
 window = {safeTop: 30}
 W = 390
 H = 844
-check("upright the picture starts right under it, still as wide", [thumbLayout(160, 144, 6).pic.y, thumbLayout(160, 144, 6).pic.w].join(","), "32,386")
+check("upright the picture starts under it, still as wide", [thumbLayout(160, 144, 6).pic.y, thumbLayout(160, 144, 6).pic.w].join(","), "40,386")
 
 window = {safeLeft: 59, safeRight: 59, safeBottom: 0}
 W = 932

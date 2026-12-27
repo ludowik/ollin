@@ -40,13 +40,25 @@ export async function init(ctx) {
   pane.appendChild(canvasEl)
   const unwatchArea = watchRenderArea(pane)   // a rotation resizes the pane: the engine follows (gfx.fitArea)
 
-  // The bar (run.html) is out while the program loads, folded once it runs, brought back by its
-  // button and folded again by a touch on the program. A text keeps it in its place above, where it hides no line.
+  // The bar (run.html) is out while the program loads, and brought back by its button. It folds after BAR_SECONDS without
+  // a touch on it; on an area wider than it is tall, where it covers the program, as soon as the program runs or is touched. A text keeps it in its place above, where it hides no line.
   const bar = document.getElementById('bar')
   const unfoldBtn = document.getElementById('unfold')
+  const BAR_SECONDS = 5
+  const upright = window.matchMedia('(orientation: portrait)')
+  let foldTimer = 0
   const foldBar = () => bar.classList.remove('open')
-  unfoldBtn.addEventListener('click', () => bar.classList.add('open'))
-  pane.addEventListener('pointerdown', () => { if (!paused) foldBar() })
+  const foldLater = () => {
+    clearTimeout(foldTimer)
+    foldTimer = setTimeout(() => (paused ? foldLater() : foldBar()), BAR_SECONDS * 1000)
+  }
+  const foldUnlessUpright = () => (upright.matches ? foldLater() : foldBar())
+  unfoldBtn.addEventListener('click', () => {
+    bar.classList.add('open')
+    foldLater()
+  })
+  bar.addEventListener('pointerdown', foldLater)
+  pane.addEventListener('pointerdown', () => { if (!paused && !upright.matches) foldBar() })
 
   function showText(text) {
     bar.classList.remove('folds')
@@ -75,6 +87,7 @@ export async function init(ctx) {
     if (cancelThumb) cancelThumb()
     cancelThumb = null
     statusEl.textContent = ''
+    clearTimeout(foldTimer)      // it stays out while the program loads
     bar.classList.add('folds', 'open')
     const entryName = project ? (project.entry || '') : (exampleFile || '')
     await launchProgram(mod, {
@@ -90,7 +103,7 @@ export async function init(ctx) {
         // preventScroll, otherwise mobile scrolls to bring the canvas into the viewport.
         onRunning: () => {
           statusEl.textContent = ''
-          foldBar()
+          foldUnlessUpright()
           try { canvasEl.focus({ preventScroll: true }) } catch (_) {}
           scheduleThumbnail()
         },
@@ -215,6 +228,7 @@ export async function init(ctx) {
 
   const stop = () => {
     if (cancelThumb) cancelThumb()
+    clearTimeout(foldTimer)
     unwatchArea()
     leaveProgram(mod)
     unpinViewport()

@@ -20,6 +20,11 @@ end
 const TITLE_AT = 0.08
 const LIST_AT = 0.2
 
+## The title is lower on an upright area so low that the bar of the page would cover it.
+func choiceTitleY()
+    return isLandscape() and H * TITLE_AT or math.max(H * TITLE_AT, uprightTop() + 16)
+end
+
 ## Every button has the same height, in every list. A grouped list that is too long for the area scrolls (`choiceScroll`): it runs off the bottom edge, which cuts a
 ## button in two and so tells that there is more, and a button that would reach into the title is not shown. A list with no groups does not scroll (its length is not known here).
 const BUTTON_H = 54
@@ -190,7 +195,7 @@ const PRESS_IN = 3              ## how much smaller, on each side, a button is w
 ## `labels` are the texts of the buttons, `chosen` the one that stands out and `pressed` the one that is held down (nil: none); `hint` is a line at the foot for what is not
 ## obvious, or nil for none.
 func drawChoices(title, labels, chosen, hint, groups, pressed = nil)
-    label(title, CX, H * TITLE_AT, 32, palette.WHITE, "center")
+    label(title, CX, choiceTitleY(), 32, palette.WHITE, "center")
     if choiceScrolls(groups) then
         choiceScrollBy(0, groups)
         if chosen <> choiceRevealed then
