@@ -30,6 +30,11 @@ end
 func window.hidden()
     data.set("hidden", data.get("hidden", 0) + 1)
 end`,
+  _data_slow: `
+data.set("started", 1)
+func never()
+    image.load("_slow.png")
+end`,
   _data_clear: `
 data.set("x", 1)
 data.clear()
@@ -82,11 +87,12 @@ server.listen(0, '127.0.0.1', async () => {
     check('12 MB are kept', (await printed(await run(who, '_data_big', `print(data.keys().join(","))`))).split(',').length, 12)
 
     // The ways out of a program: another tab, the menu of the site, the page that is closed.
-    const hiddenCount = async (page) => page.evaluate(async () => {
+    const keptOf = (page, scope) => page.evaluate(async (scope) => {
       const got = []
-      await (await import('/lib/pg-data.js')).loadInto({ dataReset() {}, dataPut: (...a) => got.push(a) }, 'sample:_data_hidden.ol')
-      return got.map((a) => a[2]).join()
-    })
+      await (await import('/lib/pg-data.js')).loadInto({ dataReset() {}, dataPut: (...a) => got.push(a) }, scope)
+      return got.filter((a) => a[0] === 0).map((a) => a[2]).join()
+    }, scope)
+    const hiddenCount = (page) => keptOf(page, 'sample:_data_hidden.ol')
     const gone = await visitor()
     const watcher = await gone.newPage()
     await watcher.goto(base.replace('index.html', 'samples/index.json'))
@@ -116,6 +122,19 @@ server.listen(0, '127.0.0.1', async () => {
     await closed.close({ runBeforeUnload: true })
     await watcher.waitForTimeout(500)
     check('and that the page is closed', parseInt((await hiddenCount(watcher)).slice(1)) > 2, true)     // once or twice: two events of the browser say it
+
+    // A view that is left while its program is still being fetched.
+    const early = await gone.newPage()
+    await early.route('**/_slow.png*', async (route) => {
+      await new Promise((done) => setTimeout(done, 1500))
+      await route.fulfill({ status: 404, body: '' }).catch(() => {})
+    })
+    const asked = early.waitForRequest('**/_slow.png*')
+    await early.goto(`${base}#/run/sample/_data_slow.ol`)
+    await asked
+    await early.evaluate(() => { location.hash = '#/home' })
+    await early.waitForTimeout(2500)
+    check('a program whose view was left as it loaded does not start', await keptOf(watcher, 'sample:_data_slow.ol'), '')
 
     // The browser has no room left: said once, and the program goes on.
     const full = await visitor()

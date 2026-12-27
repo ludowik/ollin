@@ -35,6 +35,8 @@ check("a LOAD of its name brings it back", onScreen("ONE"), true)
 
 boot(entryBytes(entry), entryLines(entry, mine))
 check("its line of the menu loads it and runs it", runUntil(func() return onScreen("ONE") end), true)
+powerOn(ROM, entryBytes(entry), entryLines(entry, mine))
+check("so it is when a snapshot is put back at any moment", shownThroughSnapshots("ONE"), true)
 func linesOf(program)
     var lines = entryLines(program, file.read(program[2]))
     return lines and lines.join(",") or "none"

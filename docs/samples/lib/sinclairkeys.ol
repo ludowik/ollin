@@ -65,7 +65,7 @@ end
 
 func pushKey(name, shift, sign)
     var key = keyTable[name]
-    typedQueue.push([key[1], key[2], shift, sign])
+    typedQueue.push([key[1], key[2], shift, sign == true])
 end
 
 ## Queues the key that makes the character `ch`, with what it needs held; a character the machine cannot make is dropped.

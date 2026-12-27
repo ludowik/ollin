@@ -15,7 +15,7 @@ const LOAD_DELAY = 40               ## images between the end of a tape and the 
 global frameClock = 0               ## emulated cycles since the last image
 global booting = false
 global bootEnd = 0                  ## when a boot that never comes to its prompt is given up
-global autoText = nil               ## what is typed once the machine is at its prompt, nil once it is done
+global autoText = nil               ## what is typed once the machine is at its prompt, nil for nothing
 global runAfter = false             ## a BASIC program that does not start by itself: RUN when the tape is loaded
 global runDelay = 0
 
@@ -93,9 +93,8 @@ func runSession(budget)
         end
         if autoText <> nil then
             typeText(autoText)
+            autoText = nil
         end
-    elseif not booting and not keysBusy() then
-        autoText = nil
     end
     if runAfter and tapeFinished() then
         runAfter = false
@@ -117,12 +116,12 @@ end
 func sessionState()
     keepDisk()
     return {machine: machineState(), booting: booting, runAfter: runAfter, frameClock: frameClock, runDelay: runDelay, frames: vidFrames,
-            tapePos: tapePos, tapeLen: tapeBytes == nil and 0 or #tapeBytes, autoText: autoText, diskCount: diskCount}
+            tapePos: tapePos, tapeLen: tapeBytes == nil and 0 or #tapeBytes, autoText: autoText, diskCount: diskCount, typing: typingState()}
 end
 
 func sessionStateValid(state)
     return isShaped(state, ["booting", "runAfter"], {frameClock: [0, FRAME_CYCLES], runDelay: [0, 1000], frames: [0, 1 << 40], tapePos: [1, 1 << 40], tapeLen: [0, 1 << 40],
-        diskCount: [0, 1 << 40]}, {}) and machineStateValid(state.machine) and (state.autoText == nil or typeof(state.autoText) == "string")
+        diskCount: [0, 1 << 40]}, {}) and machineStateValid(state.machine) and typingStateValid(state.typing) and (state.autoText == nil or typeof(state.autoText) == "string")
 end
 
 func sessionRestore(state)
@@ -130,15 +129,13 @@ func sessionRestore(state)
     machineRestore(state.machine)
     ulaResume(state.frames)
     keysReset()
+    typingRestore(state.typing, pressShifts)
     booting = state.booting
     bootEnd = totalCycles + BOOT_LIMIT
     runAfter = state.runAfter
     frameClock = state.frameClock
     runDelay = state.runDelay
     autoText = state.autoText
-    if autoText <> nil and not booting then
-        typeText(NEWLINE + autoText)        ## the snapshot was taken while it was being typed: what is there of the line is thrown away
-    end
     if tapeBytes <> nil and #tapeBytes == state.tapeLen then
         tapePos = state.tapePos
     end

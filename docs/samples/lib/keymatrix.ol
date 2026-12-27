@@ -4,6 +4,7 @@
 ## is its table of keys (`keyTable`: name -> [row, column]), the way a character is made of keys, and what the matrix is read for.
 
 import "hostkeys.ol"
+import "keep.ol"
 
 ## The characters a string literal cannot hold on their own: a double quote ends it, a backslash is two in it, and a newline is written by its code.
 const QUOTE = string.fromCode(34)
@@ -280,6 +281,32 @@ func keysResetState()
     digitsTyped = {}
     keyCount = [0].repeat(8 * #keyRows)
     clearKeys()
+end
+
+## The typing that goes on, for a snapshot of the machine: what is still to press, and the key that is down. Without it the line that starts a program would stay half typed.
+func typingState()
+    return {queue: typedQueue.map(func(p) return p.copy() end), pulse: pulse and pulse.copy() or nil, frames: pulseFrames}
+end
+
+func isPulse(p)
+    return isArrayOf(p, 3, 5, func(v) return isBool(v) or isWhole(v, 0, 9) end) and isWhole(p[1], 0, #keyRows - 1) and isWhole(p[2], 0, 7)
+end
+
+func typingStateValid(s)
+    return isShaped(s, [], {frames: [-100, 100]}, {}) and isArrayOf(s.queue, 0, 1 << 20, isPulse) and (s.pulse == nil or isPulse(s.pulse))
+end
+
+## Goes on with it, every key being up; `shifts` is that of `pulseTick`.
+func typingRestore(s, shifts)
+    typedQueue = s.queue.map(func(p) return p.copy() end)
+    pulse = s.pulse and s.pulse.copy() or nil
+    pulseFrames = s.frames
+    if pulse <> nil then
+        shifts(pulse, true)
+        if pulseFrames > 0 then
+            setKey(pulse[1], pulse[2], true)
+        end
+    end
 end
 
 func setMatrixRows(rows)

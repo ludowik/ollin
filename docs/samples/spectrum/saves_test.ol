@@ -54,6 +54,8 @@ check("a name nothing was saved under waits, as without a tape", onScreen("0 OK"
 var mine = savedTape("MINE")
 boot(mine)
 check("a saved program in the drive is run, since it does not start by itself", runUntil(func() return onScreen("ONE") end), true)
+powerOn(ROM, mine, nil)
+check("so it is when a snapshot is put back at any moment", shownThroughSnapshots("ONE"), true)
 check("the drive is at its end", [tapeFinished(), tapeDrive == nil].join(","), "true,true")
 images(60)
 enter("30 REM NEWER", 2)

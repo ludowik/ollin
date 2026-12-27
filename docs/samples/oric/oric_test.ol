@@ -155,6 +155,17 @@ check("a tape without the auto-run flag is read to its end", runUntilTapeRead(30
 check("and its program is not running yet", nameDrawn(), false)
 check("until a RUN is typed for it", runUntilTrue(nameDrawn, 900), true)
 
+## Every tenth image goes through a snapshot, until the program runs.
+powerOn(TEST_ROM, plain)
+var images = 0
+check("the CLOAD and the RUN are typed all the same when a snapshot is put back at any moment", runUntilTrue(func()
+    images += 1
+    if images % 10 == 0 then
+        sessionRestore(sessionState())
+    end
+    return nameDrawn()
+end, 5000), true)
+
 boot(DEMO)
 for i = 1, 200 do
     runSession(CPU_HZ // 144)

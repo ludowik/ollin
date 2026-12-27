@@ -35,11 +35,11 @@ export function reqAsync(request) {
   })
 }
 
-// Resolves once what a transaction wrote is kept: a full disk is only known then.
+// Resolves once what a transaction wrote is kept: a full disk is only known then. A failed request aborts the
+// transaction, whose `error` is not set before that.
 export function committed(transaction) {
   return new Promise((resolve, reject) => {
     transaction.oncomplete = () => resolve()
-    transaction.onerror    = () => reject(transaction.error)
     transaction.onabort    = () => reject(transaction.error)
   })
 }

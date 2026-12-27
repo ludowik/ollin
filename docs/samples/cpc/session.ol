@@ -10,7 +10,7 @@ const BOOT_STEP = 6             ## how many of them go by in an image
 
 global booting = false
 
-global startText = nil          ## what is typed once BASIC is ready, nil once it is done
+global startText = nil          ## what is typed once BASIC is ready, nil for nothing
 
 ## The CPC as it is at power-on, with the image `disk` in its drive, whose file `start` is run once BASIC is ready (nil: the one the disk seems to want). Without a disk (nil) it is the BASIC, with an empty disk to
 ## save on. What the programs write is kept under `name`.
@@ -40,12 +40,10 @@ func runSession(budget)
         booting = totalCycles < BOOT_FRAMES * FRAME_T
         if not booting and startText <> nil then
             typeText(startText + NEWLINE)
+            startText = nil
         end
     else
         machineRun(budget)
-        if not keysBusy() then
-            startText = nil
-        end
     end
     keepDiskSoon(CPU_HZ // 2)
     keysTick(frameCount)
@@ -54,11 +52,11 @@ end
 ## A snapshot at any moment (lib/quicksave.ol)
 func sessionState()
     keepDisk()
-    return {machine: machineState(), booting: booting, startText: startText, diskCount: diskCount}
+    return {machine: machineState(), booting: booting, startText: startText, diskCount: diskCount, typing: typingState()}
 end
 
 func sessionStateValid(state)
-    return isShaped(state, ["booting"], {diskCount: [0, 1 << 40]}, {}) and machineStateValid(state.machine) and (state.startText == nil or typeof(state.startText) == "string")
+    return isShaped(state, ["booting"], {diskCount: [0, 1 << 40]}, {}) and machineStateValid(state.machine) and typingStateValid(state.typing) and (state.startText == nil or typeof(state.startText) == "string")
 end
 
 func sessionRestore(state)
@@ -66,9 +64,7 @@ func sessionRestore(state)
     machineRestore(state.machine)
     videoResume()
     keysReset()
+    typingRestore(state.typing, pressShift)
     booting = state.booting
     startText = state.startText
-    if startText <> nil and not booting then
-        typeText(NEWLINE + startText + NEWLINE)         ## the snapshot was taken while it was being typed: what is there of the line is thrown away
-    end
 end

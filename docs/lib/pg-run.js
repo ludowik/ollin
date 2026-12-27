@@ -119,11 +119,21 @@ export function releaseProgramHolds() {
   if (window.__ollinTextInput) window.__ollinTextInput.reset()   // a keyboard left up, a text still wanted
 }
 
-// Stops the program for good: it is told first (window.hidden), so that it keeps what it wants to find again.
+let lastStart = 0        // counts the starts and the stops
+
+// Whether nothing was started nor stopped since the stopProgram that gave `start`. A launch asks after each wait: the
+// view may have been left meanwhile, or another program started.
+export const isLatest = (start) => start === lastStart
+
+// Stops the program for good: it is told first (window.hidden), so that it keeps what it wants to find again. A program
+// that is still being launched does not start. Gives what `isLatest` takes.
 export function stopProgram(m) {
-  if (!m) return
-  try { m.programHidden(true) } catch (_) {}
-  try { m.pauseMainLoop() } catch (_) {}
+  const start = ++lastStart
+  if (m) {
+    try { m.programHidden(true) } catch (_) {}
+    try { m.pauseMainLoop() } catch (_) {}
+  }
+  return start
 }
 
 // The page goes to the background or is closed: iOS may end it there without another word. Both events are needed, a
@@ -138,23 +148,22 @@ window.addEventListener('pagehide', pageHidden)
 //   hooks.onOutput(text)  the text output of a non-graphics program
 //   hooks.filename        optional: the source file name shown in the errors
 //   hooks.dataScope       optional: the key of the `data` module's project scope
-let lastRun = 0
 let running = null       // the engine whose program may have something to keep when the page goes away
 export async function runProgram(m, code, canvasEl, hooks) {
+  // What the program before still wrote would be missing from the data read here: it stops first, and its last error
+  // goes to its own hooks.
+  const start = stopProgram(m)
   // An error inside a frame (update/draw): the WASM runtime (emscripten_frame) has already
   // stopped the loop and passes the message up to here.
   window.__ollinFrameError = (msg) => hooks.onError('error: ' + (msg || 'runtime error'))
-  const run = ++lastRun
-  // What the program before still wrote would be missing from the data read here: it stops first.
-  stopProgram(m)
   running = m
   try {
-    await (await dataModule).loadInto(m, hooks.dataScope || '_')
+    await (await dataModule).loadInto(m, hooks.dataScope || '_', () => isLatest(start))
   } catch (e) {
     hooks.onError('error: ' + (e && e.message ? e.message : e))
     return
   }
-  if (run !== lastRun) return     // another program was started meanwhile
+  if (!isLatest(start)) return
   let out
   try {
     out = m.execute(code, hooks.filename || '')
@@ -222,7 +231,9 @@ export function isStandaloneApp() {
 //   assets      the promise of preloadProgramAssets, when the caller started it earlier (the kiosk does, while
 //               its launch screen is up); otherwise it is started here
 export async function launchProgram(m, { code, entryName, dataScope, v, pane, canvasEl, hooks, assets }) {
+  const start = stopProgram(m)
   await (assets || preloadProgramAssets(m, code, v, entryName))
+  if (!isLatest(start)) return
   // FRESH render dimensions are handed to the engine (the `window` module reads
   // __ollinRenderW/H first). Without this, the value set by the playground PERSISTS on window,
   // and W/H stay frozen at the old size in full screen.

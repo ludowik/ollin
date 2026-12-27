@@ -62,17 +62,18 @@ end
 ## It is the machine with what is still to be typed, and where the tape was: the one in the drive is the one the program was started with (a program loaded by name from the
 ## saved ones is not looked for again).
 func sessionState()
-    return {machine: machineState(), booting: booting, autoRun: autoRun.copy(), tapePos: tapePos, fromDrive: fromDrive()}
+    return {machine: machineState(), booting: booting, autoRun: autoRun.copy(), tapePos: tapePos, fromDrive: fromDrive(), typing: typingState()}
 end
 
 func sessionStateValid(state)
-    return isShaped(state, ["booting", "fromDrive"], {tapePos: [1, 1 << 40]}, {}) and machineStateValid(state.machine)
+    return isShaped(state, ["booting", "fromDrive"], {tapePos: [1, 1 << 40]}, {}) and machineStateValid(state.machine) and typingStateValid(state.typing)
         and isArrayOf(state.autoRun, 0, 100, func(l) return typeof(l) == "string" end)
 end
 
 func sessionRestore(state)
     machineRestore(state.machine)
     keysReset()
+    typingRestore(state.typing, pressShifts)
     booting = state.booting
     autoRun = state.autoRun.copy()
     tapePos = state.tapePos

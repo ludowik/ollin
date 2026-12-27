@@ -56,18 +56,19 @@ func runSession(budget)
 end
 
 ## A snapshot at any moment (lib/quicksave.ol)
-## It is the machine, and where the tape was: a game that goes back to the tape finds it where it was, and one taken while the machine boots still loads it.
+## It is the machine, what is being typed, and where the tape was: a game that goes back to the tape finds it where it was, and one taken while the machine boots still loads it.
 func sessionState()
-    return {machine: machineState(), booting: booting, runAfter: runAfter, tapePos: drivePos()}
+    return {machine: machineState(), booting: booting, runAfter: runAfter, tapePos: drivePos(), typing: typingState()}
 end
 
 func sessionStateValid(state)
-    return isShaped(state, ["booting", "runAfter"], {tapePos: [1, 1 << 40]}, {}) and machineStateValid(state.machine)
+    return isShaped(state, ["booting", "runAfter"], {tapePos: [1, 1 << 40]}, {}) and machineStateValid(state.machine) and typingStateValid(state.typing)
 end
 
 func sessionRestore(state)
     machineRestore(state.machine)
     keysReset()
+    typingRestore(state.typing, pressShifts)
     booting = state.booting
     runAfter = state.runAfter
     returnToDrive()

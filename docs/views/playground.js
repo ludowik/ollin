@@ -2138,15 +2138,16 @@ function waitViewportRestored(timeout = 500) {
 async function launch() {
   if (!ollin) return
   clearTimeout(autoexecTimer)   // every start (button, Alt+Enter, auto) counts as a restart, so cancel the pending one
+  const start = Run.stopProgram(ollin)
+  setRunning(false)
   // Starting with the keyboard OPEN, on a touch device: close it first and wait for the viewport
   // to come back. Otherwise the render area would be measured REDUCED, by the keyboard, giving too
   // small a canvas and a wrong size once the keyboard closed.
   if (isPhone && document.activeElement === view.contentDOM) {
     view.contentDOM.blur()
     await waitViewportRestored()
+    if (!Run.isLatest(start)) return
   }
-  Run.stopProgram(ollin)
-  setRunning(false)
   outputEl.className = ''
   lastErrorLoc = null   // a new run: F4 must no longer aim at the previous error
   // Show the area BEFORE execute, then MEASURE in JS and hand the result to the engine: reading
@@ -2169,6 +2170,7 @@ async function launch() {
   // samples/; user projects go through their own resources.
   if (!currentProject) {
     await Run.preloadProgramAssets(ollin, code, ctx.v, entryName)
+    if (!Run.isLatest(start)) return
   }
   await Run.runProgram(ollin, code, canvasEl, {
     filename:  entryName,
