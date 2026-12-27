@@ -22,7 +22,7 @@ const LIST_AT = 0.2
 
 ## The title is lower on an upright area so low that the bar of the page would cover it.
 func choiceTitleY()
-    return isLandscape() and H * TITLE_AT or math.max(H * TITLE_AT, uprightTop() + 16)
+    return isLandscape() and H * TITLE_AT or math.max(H * TITLE_AT, uprightTop() + 24)
 end
 
 ## Every button has the same height, in every list. A grouped list that is too long for the area scrolls (`choiceScroll`): it runs off the bottom edge, which cuts a

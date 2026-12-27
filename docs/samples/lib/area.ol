@@ -83,11 +83,10 @@ end
 const CORNER = 60               ## what the page's button takes of the width at the top right of the area, over the height safeTop() (docs/views/run.html)
 
 const PICTURE_GAP = 2           ## between a picture and the edges of the area
-const PAGE_GAP = 10             ## between the bar of the page and a picture under it, upright
 
 ## Where a picture starts on an area taller than it is wide.
 func uprightTop()
-    return safeTop() + PAGE_GAP
+    return safeTop() + PICTURE_GAP
 end
 
 ## The scale of a picture on an area taller than it is wide: it has all the width, less the gaps, and one that is taller than it is wide is as high as the area is wide.

@@ -169,7 +169,7 @@ var fx, fy, fw, fh, fs = fitPicture(100, 50)
 check("a picture is as wide as the area, less two pixels on each side", fw, W - 4)
 check("with its height in proportion", fh, (W - 4) / 2)
 check("at the scale", fs, (W - 4) / 100)
-check("and at the top", fy, 10)
+check("and at the top", fy, 2)
 H = 100
 var gx, gy, gw, gh, gs = fitPicture(100, 50)
 H = 640
