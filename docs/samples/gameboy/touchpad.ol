@@ -155,15 +155,14 @@ func drawDpad(c, mask)
     gfx.rect(c.x, c.y, long * 2 + 4, half * 2 + 4)
     gfx.rect(c.x, c.y, half * 2 + 4, long * 2 + 4)
     gfx.fill(body)
-    gfx.rect(c.x, c.y, half * 2, half * 2)
+    gfx.rect(c.x, c.y, long * 2, half * 2)
+    gfx.rect(c.x, c.y, half * 2, long * 2)
     for arm in ARMS do
         var along = (long - half)
         var w = arm[1] <> 0 and along or half * 2
         var h = arm[2] <> 0 and along or half * 2
         var x = c.x + arm[1] * reach
         var y = c.y + arm[2] * reach
-        gfx.fill(body)
-        gfx.rect(x, y, w, h)
         if (mask & arm[3]) <> 0 then
             gfx.fill(Color(1, 1, 1, 0.3))
             gfx.rect(x, y, w, h)
