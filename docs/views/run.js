@@ -239,11 +239,15 @@ export async function init(ctx) {
   // route, fetched fresh, so a refresh takes the repository's version again), or the ACTIVE
   // PROJECT from IndexedDB.
   const exampleFile = sampleFromAnchor(ctx.anchor)
-  // The "Editor" link preserves the current sample; otherwise it would go back to project mode.
+  // The links to the editor preserve the current sample; otherwise they would go back to project mode.
+  const debugLink = document.getElementById('debug-link')
   if (exampleFile) {
-    const back = document.getElementById('editor-link')
-    if (back) back.setAttribute('href', '#/playground/sample/' + exampleFile)
+    for (const link of [debugLink, document.getElementById('editor-link')]) {
+      link.setAttribute('href', '#/playground/sample/' + exampleFile)
+    }
   }
+  // On the page rather than in the route: reloading the editor must not start the program again.
+  debugLink.addEventListener('click', () => { window.__ollinDebugOnOpen = true })
   let project = null
   let code = null
   if (exampleFile) {

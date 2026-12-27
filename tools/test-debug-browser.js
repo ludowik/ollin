@@ -38,6 +38,26 @@ end
 const shots = process.argv[2]
 const { check, failed } = checker()
 
+// The full-screen view's Debug button opens the editor and starts the program there, once: not again when it is reloaded.
+async function runFromFullScreen(browser, base) {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true })).newPage()
+  page.setDefaultTimeout(6000)
+  await page.goto(base + '/index.html#/run/sample/_debug.ol')
+  await page.waitForFunction(() => document.getElementById('canvas').style.display === 'block')
+  check('full screen: the bar fits', await page.evaluate(() => document.getElementById('bar').scrollWidth <= innerWidth), true)
+  if (shots) await page.screenshot({ path: shots + '/debug-from.png' })
+  await page.locator('#debug-link').click()
+  await page.waitForFunction(() => { const s = document.querySelector('.dbg-status'); return s && s.textContent === 'Running' })
+  await page.locator('[data-debug=pause]').click()
+  await page.waitForSelector('#debug-pane.stopped')
+  check('full screen: the program is debugged in the editor', await page.locator('#debug-pane').isVisible(), true)
+  await page.reload()
+  await page.waitForFunction(() => document.getElementById('debug-btn') && !document.getElementById('debug-btn').disabled)
+  await page.waitForTimeout(300)
+  check('full screen: a reload does not start it again', await page.locator('#debug-pane').isVisible(), false)
+  await page.close()
+}
+
 // A program without a canvas, whose page goes out of sight while it is stopped: its end is still told.
 async function runPlain(browser, base) {
   const page = await browser.newPage()
@@ -156,6 +176,7 @@ async function run(browser, base, name, options) {
   const browser = await chromium.launch({ args: CHROMIUM_ARGS })
   try {
     await runPlain(browser, base)
+    await runFromFullScreen(browser, base)
     await run(browser, base, 'computer', { viewport: { width: 1280, height: 800 } })
     await run(browser, base, 'phone', { viewport: { width: 390, height: 760 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true })
   } catch (e) {

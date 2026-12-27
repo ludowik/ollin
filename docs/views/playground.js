@@ -2015,7 +2015,7 @@ async function initProjects() {
   const id = (active && list.some(p => p.id === active)) ? active : (list[0] && list[0].id)
   if (id) await loadProject(id)
 }
-initProjects()
+const projectsReady = initProjects()
 
 // Output.
 const outputEl   = document.getElementById('output')
@@ -2495,6 +2495,9 @@ newResBtn.addEventListener('click', () => imgFileInput.click())
 // WASM.
 const statusEl = document.getElementById('status')
 
+const debugOnOpen = window.__ollinDebugOnOpen   // the full-screen view's Debug button (run.js)
+window.__ollinDebugOnOpen = undefined
+
 // The SHARED WASM runtime, loaded once by app.js and reused by every view. It is already bound to
 // the shell's shared <canvas>.
 getOllin().then(m => {
@@ -2503,6 +2506,9 @@ getOllin().then(m => {
   debugBtn.disabled  = false
   statusEl.textContent = 'Ready ✓'
   setTimeout(() => { statusEl.textContent = '' }, 2000)
+  return projectsReady
+}).then(() => {
+  if (debugOnOpen && view.dom.isConnected) launchDebug()   // connected: the view was not left meanwhile
 }).catch(err => {
   statusEl.textContent = 'WASM error: ' + (err?.message ?? err)
 })
