@@ -250,7 +250,9 @@ async function mount(view, anchor) {
     console.error('Failed to mount the view "' + view + '":', e)
     viewEl.innerHTML = '<div style="padding:40px;text-align:center;font-family:system-ui,sans-serif;color:#dde4ef">' +
       '<p style="color:#f87171;font-weight:600;margin-bottom:12px">The view failed to load.</p>' +
+      '<p id="view-error" style="margin-bottom:12px;overflow-wrap:anywhere"></p>' +
       '<button onclick="location.reload()" style="background:#9ba1ff;color:#fff;border:none;border-radius:7px;padding:9px 20px;font-size:14px;cursor:pointer">Reload</button></div>'
+    document.getElementById('view-error').textContent = String(e && e.message || e)   // a phone has no console
     currentView = null
   }
 }
