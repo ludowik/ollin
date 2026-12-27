@@ -28,7 +28,7 @@ func setup()
     loadBackdrop("menu.jpg")
     requireRom(ROM_FILE, loadRom)
     onActivate = startProgram
-    entries = menuEntries()
+    openMenu(menuEntries)
     tapeWritten = programSaved
     machineReset()
     startSound(AUDIO_RATE, func(stream) beeperFeed(stream, totalCycles) end)

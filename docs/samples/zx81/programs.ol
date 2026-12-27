@@ -34,7 +34,7 @@ const MEMORY_KEY = "memory"
 
 tapeValid = isProgramFile
 tapeLibrary = savedTape
-tapeSnapshots = func(label) return RAM_SIZES.map(func(kb) return "{label} {kb}K" end) end
+snapshotNames = func(key) return RAM_SIZES.map(func(kb) return "{key} {kb}K" end) end
 
 ## The lines of the menu: BASIC and the tapes that are there, the programs saved from the BASIC (lib/tapestore.ol), then the setting. An entry is [label, file, group, run]: the file of a tape ("" for none), the title
 ## of the group it is listed under ("" for none), and the lines typed once the tape is loaded when RUN alone would not do.

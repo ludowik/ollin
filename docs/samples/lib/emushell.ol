@@ -84,6 +84,8 @@ end
 func toMenu()
     problem = nil
     inMenu = true
+    listAgain()
+    choiceRevealed = 0          ## its line may have moved out of view
     downButton = nil
     changedAt = elapsedTime
 end
@@ -462,26 +464,57 @@ func typeAhead(text)
     return false
 end
 
-## The menu stands on the line `title`, if there is one.
-func chooseTitle(title)
-    for i = 1, #entries do
-        if entries[i][1] == title then
+global listEntries = nil        ## function(): the lines of the menu, as programs.ol has them
+
+## The menu has the lines that `list` gives. Called by `setup()`.
+func openMenu(list)
+    listEntries = list
+    entries = byLastSnapshot(list())
+end
+
+## The lines are taken again: a program was saved or forgotten, or the one that was left comes first now.
+func listAgain()
+    if listEntries <> nil then
+        replaceEntries(byLastSnapshot(listEntries()))
+    end
+end
+
+## Within each group, the programs that have a snapshot, the latest first, then the others by name (the user's choice). A line without a file (the BASIC, a program saved from it, a setting)
+## keeps its place.
+func byLastSnapshot(list)
+    var dates = quickDates()
+    var run = 0
+    var before = ["", ""]
+    var lines = list.map(func(entry)
+        if entry[2] == "" or before[2] == "" or entry[3] <> before[3] then
+            run += 1
+        end
+        before = entry
+        return {entry: entry, run: run, date: lastSnapshot(dates, entryKey(entry)), title: entry[1].lower()}
+    end)
+    lines.sort(func(a, b)
+        if a.run <> b.run then
+            return a.run < b.run
+        elseif a.date <> b.date then
+            return a.date > b.date
+        end
+        return a.title < b.title
+    end)
+    return lines.map(func(line) return line.entry end)
+end
+
+## The list of the menu changes: the menu stays on its line, which is kept at the end when the new list has it no more (`askRestart` starts that line).
+func replaceEntries(list)
+    var running = entries[choice]
+    entries = list
+    for i, entry in entries do
+        if entry[1] == running[1] and entry[2] == running[2] then
             choice = i
             return
         end
     end
-end
-
-## The list of the menu changes while a program runs: the menu stays on its line, which is kept at the end when the new list has it no more (`askRestart` starts that line).
-func replaceEntries(list)
-    var running = entries[choice]
-    entries = list
-    choice = 0
-    chooseTitle(running[1])
-    if choice == 0 then
-        entries.push(running)
-        choice = #entries
-    end
+    entries.push(running)
+    choice = #entries
 end
 
 ## Starts a program, whose snapshots are kept under `name`: `begin` powers the machine on, and the menu gives way to it unless that fails (`problem`).

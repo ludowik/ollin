@@ -12,7 +12,7 @@ func programSaved(name, bytes, title = nil)
     var called = title or name
     try
         saveTape(name, bytes)
-        replaceEntries(menuEntries())
+        listAgain()
         showNotice("saved {called}")
     catch e
         showNotice("could not save {called}")
@@ -24,10 +24,12 @@ func forgetKey(key)
     if not choosing() or (key <> "delete" and key <> "backspace") then
         return false
     end
-    if not forgetSaved(entries[choice]) then
+    if forgetSaved(entries[choice]) then
+        openMenu(menuEntries)
+        choice = math.min(choice, #entries)
+    else
         forgetOther?(entries[choice])
+        listAgain()
     end
-    entries = menuEntries()
-    choice = math.min(choice, #entries)
     return true
 end

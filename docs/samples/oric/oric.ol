@@ -39,7 +39,7 @@ func setup()
     requireRom(ROM_FILE, loadRom)
     onActivate = startProgram
     followDisk()
-    entries = menuEntries()
+    openMenu(menuEntries)
     tapeWritten = programSaved
     machineReset()
     startSound(psgRate, psgFeed)

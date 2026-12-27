@@ -62,7 +62,7 @@ func setup()
     saveLabel = SAVE_BUTTON
     loadLabel = LOAD_BUTTON
     bootRom = file.read("roms/boot.rom")
-    entries = menuEntries()
+    openMenu(menuEntries)
     vidImage = image.create(PIC_W, PIC_H)
     renderLcd()
     startSound(APU_RATE, func(stream)

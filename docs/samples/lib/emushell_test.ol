@@ -165,10 +165,6 @@ check("a typed letter finds the first title that begins with it", typeAhead("B")
 check("which is chosen", choice, 2)
 check("a letter that no title begins with finds none", typeAhead("z"), false)
 check("and leaves the choice", choice, 2)
-chooseTitle("Bravo")
-check("a title is chosen by its name", choice, 3)
-chooseTitle("Nothing")
-check("a title that is not there leaves the choice", choice, 3)
 var fx, fy, fw, fh, fs = fitPicture(100, 50, 400)
 check("a picture is as wide as the area, when the room is high", fw, W)
 check("with its height in proportion", fh, W / 2)
@@ -505,7 +501,34 @@ replaceEntries([["New", "", ""], ["A", "", ""], ["B", "", ""], ["C", "", ""]])
 check("a list that grew above the line leaves the menu on it", entries[choice][1], "C")
 replaceEntries([["New", "", ""], ["A", "", ""]])
 check("a line the new list has no more is kept at its end", [#entries, choice, entries[choice][1]].join(","), "3,3,C")
+
+## The order of the menu: the programs that have a snapshot first in their group, the latest first, then by name.
+func order()
+    return entries.map(func(entry) return entry[1] end).join(",")
+end
+data.set(DATES_KEY, {old: 100, new: 200.5, wrong: "x", BASIC: 900})
+openMenu(func() return [["BASIC", "", ""], ["Zoo", "zoo", "Demos"], ["Old", "old", "Demos"], ["zebra", "z", "Games"], ["Wrong", "wrong", "Games"], ["New", "new", "Games"], ["Apple", "a", "Games"],
+    ["Saved 2", "", "Saved"], ["Saved 1", "", "Saved"], ["Level", "", SETTINGS_GROUP]] end)
+check("the lines of the menu are in their order", order(), "BASIC,Old,Zoo,New,Apple,Wrong,zebra,Saved 2,Saved 1,Level")
+choice = 7
+problem = nil
+question = nil
+inMenu = false
+quickOpen("z")
+backToMenu()
+check("a program that is left comes first, and the menu stays on it", order() + " " + entries[choice][1], "BASIC,Old,Zoo,zebra,New,Apple,Wrong,Saved 2,Saved 1,Level zebra")
+quickForget()
+listAgain()
+check("until its snapshots are forgotten", order(), "BASIC,Old,Zoo,New,Apple,Wrong,zebra,Saved 2,Saved 1,Level")
+snapshotNames = func(key) return [key, key + " big"] end
+data.set(DATES_KEY, {new: 200, "a big": 300})
+listAgain()
+check("a program that has several names has the date of the latest", order(), "BASIC,Old,Zoo,Apple,New,Wrong,zebra,Saved 2,Saved 1,Level")
+data.delete(DATES_KEY)
+listEntries = nil
 entries = [["A", "", ""], ["B", "", ""], ["C", "", ""]]
+choice = 3
+inMenu = false
 
 started = []
 check("RESET is a button of the shell", shellButton("RESET") and question <> nil, true)

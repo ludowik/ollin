@@ -34,7 +34,7 @@ func setup()
     onActivate = startProgram
     tapeWritten = programSaved
     recallMemory()
-    entries = menuEntries()
+    openMenu(menuEntries)
 end
 
 func update()

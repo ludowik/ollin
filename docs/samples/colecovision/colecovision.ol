@@ -35,7 +35,7 @@ func setup()
     onActivate = startProgram
     onRestored = padReset
     padSetup(PIC_W, PIC_H, STRIP, nil, KEYPAD, "L", "R")
-    entries = menuEntries()
+    openMenu(menuEntries)
     machineReset()
     vidImage = image.create(PIC_W, PIC_H)
     vblankHook = renderTiles

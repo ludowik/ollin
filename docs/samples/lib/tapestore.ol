@@ -12,7 +12,6 @@ const MAX_SAVED = 24
 const MAX_SAVED_IN_MENU = 5         ## the menu has room for a few: the others are still there for a LOAD of their name
 
 global tapeValid = nil          ## function(bytes) -> bool: whether they are a file of the machine
-global tapeSnapshots = func(label) return [label] end       ## the names the snapshots of the program are kept under
 
 ## The value of each hexadecimal digit, capital or small, and the two digits of each byte.
 const HEX_VALUE = {}
@@ -72,7 +71,7 @@ end
 ## Forgets the snapshots of the machine that ran the program `name`: a program saved again under the name would otherwise start from the memory of the old one, and the store would
 ## fill with snapshots of programs that are gone.
 func dropTapeSnapshots(name)
-    for snapshot in tapeSnapshots(savedLabel(name)) do
+    for snapshot in snapshotNames(savedLabel(name)) do
         quickForgetOf(snapshot)
     end
 end

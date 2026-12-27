@@ -33,7 +33,7 @@ func setup()
     onRestored = padReset
     followDisk()
     padSetup(PIC_W, SHOWN_H, STRIP, KEY_ROW, TOUCH_KEYPAD, "1", "2")
-    entries = menuEntries()
+    openMenu(menuEntries)
     machineReset()
     startSound(psgRate, psgFeed)
     vidImage = image.create(PIC_W, PIC_H)

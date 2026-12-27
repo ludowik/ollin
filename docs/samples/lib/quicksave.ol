@@ -25,10 +25,29 @@ func leftKeyOf(name)
     return "left " + name
 end
 
+const DATES_KEY = "snapshot dates"
+
 func quickStore(key, state)
     if quickName <> "" then
         data.set(key, state)
+        var dates = quickDates()
+        dates[quickName] = time()
+        data.set(DATES_KEY, dates)
     end
+end
+
+## When a snapshot of each program was last stored (time()), by the name of the program: the states themselves are too long to read for that.
+func quickDates()
+    var dates = data.get(DATES_KEY)
+    return typeof(dates) == "map" and dates or {}
+end
+
+global snapshotNames = func(key) return [key] end       ## the names that the snapshots of an entry of the menu are kept under, from its `entryKey`: several for a machine that comes in several sizes
+
+## When a snapshot of the entry was last stored, 0 for never.
+func lastSnapshot(dates, key)
+    var known = snapshotNames(key).filter(func(name) return isNumber(dates[name], 0, 1 << 60) end)
+    return known.reduce(func(last, name) return math.max(last, dates[name]) end, 0)
 end
 
 ## A state of the store, nil when there is none or when it cannot be put back.
@@ -101,6 +120,15 @@ func quickForgetOf(name)
     if name <> "" then
         data.delete(quickKeyOf(name))
         data.delete(leftKeyOf(name))
+        var dates = quickDates()
+        if dates.has(name) then
+            dates[name] = nil
+            if #dates == 0 then
+                data.delete(DATES_KEY)
+            else
+                data.set(DATES_KEY, dates)
+            end
+        end
     end
 end
 

@@ -23,7 +23,7 @@ func setup()
     loadBackdrop("menu.jpg")
     onActivate = startProgram
     requireFile(BIOS_FILE, loadBios)
-    entries = menuEntries()
+    openMenu(menuEntries)
     startSound(psgRate, psgFeed)
 end
 
