@@ -54,7 +54,7 @@ held["space"] = true
 frames(1)
 check("and space is space", [keyDown("space"), keyDown("fire")].join(","), "true,false")
 held = {}
-frames(1)
+frames(pressFrames)
 inGame = true
 held = {left: true, space: true, alt: true}
 frames(1)
@@ -63,7 +63,7 @@ held = {["delete"]: true}
 frames(1)
 check("delete, which is also the name of a method of the maps, is the CLR key", keyDown("delete"), true)
 held = {}
-frames(1)
+frames(pressFrames)
 check("all let go", keyRows.map(func(r) return "{r}" end).join(""), "0000000000")
 fingerHolds("stick", ["joyup", "joyleft", "fire", "5"])
 check("the controls of the touch screen hold the same keys", ["joyup", "joyleft", "joydown", "fire", "5"].map(func(n) return keyDown(n) end).join(","), "true,true,false,true,true")

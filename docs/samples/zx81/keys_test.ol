@@ -119,11 +119,17 @@ check("nothing is left down", keyRows.join(","), "0,0,0,0,0,0,0,0")
 
 var held = {}
 keyboard = fakeKeyboard(func() return held end)
+## A key let go stays down until it has been so for a few images.
+func letGo(name)
+    held[name] = false
+    for i = 1, pressFrames do
+        keysTick()
+    end
+end
 held["left"] = true
 keysTick()
 check("a key the host holds is down on the matrix", keyDown("5") and keyDown("shift"), true)
-held["left"] = false
-keysTick()
+letGo("left")
 check("and goes up with it", keyRows.join(","), "0,0,0,0,0,0,0,0")
 
 ## A Return pressed right after a fast line takes its turn behind the characters still to be typed.

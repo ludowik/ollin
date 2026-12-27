@@ -88,9 +88,28 @@ held["space"] = false
 followHost(["return", "space"], true, true)
 held["space"] = true
 holdOff()
-followHost(["return", "space"], true, true)
+for i = 1, pressFrames do
+    followHost(["return", "space"], true, true)
+end
 check("a key that answers a question is not the machine's when the machine goes on", keyDown("space"), false)
 check("nor is one that the machine had before", keyDown("return"), false)
+keysResetState()
+heldOver = []
+held = {"return": true}
+seen = []
+for i = 1, 6 do
+    followHost(["return"], true, true)
+    held = {}
+    seen.push(keyDown("return") and 1 or 0)
+end
+check("a key let go at once stays down as long as a typed one", seen.join(""), "111000")
+held = {"return": true}
+for i = 1, 6 do
+    followHost(["return"], true, true)
+end
+held = {}
+followHost(["return"], true, true)
+check("and one that was held goes up at once", keyDown("return"), false)
 keyboard = nil
 
 print("key matrix: ALL GREEN")

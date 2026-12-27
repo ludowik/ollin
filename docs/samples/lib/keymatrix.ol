@@ -19,6 +19,7 @@ global pulse = nil                  ## the one being pressed
 global pulseFrames = 0          ## how long it stays down yet (0 while only its shifts are down), or, below 0, the pause after it
 global pulseClock = nil             ## the frame of the machine in which the typed characters last moved
 global heldKeys = {}                ## name -> its state in `followHost`
+global heldFrames = {}              ## name -> for how many images it has been down there
 global pressHook = nil              ## a function (name, down) for a machine whose key of that name is not one key of the matrix (nil: the table's)
 
 global pressFrames = 3              ## how long a typed character stays down, then up (a machine that scans its keyboard slowly sets more)
@@ -57,7 +58,8 @@ end
 
 ## Follows the host's keys of `names`: one goes down on the matrix when the host's does, and up when it lets go. With `ordered`, a key that goes down
 ## while typed characters are still waiting takes its turn behind them, as a pulse of its own, instead of overtaking them: a Return pressed right
-## after a fast line would otherwise run the line before its last characters were typed.
+## after a fast line would otherwise run the line before its last characters were typed. A key let go at once stays down as long as a typed character does, or the machine
+## might not look at its keyboard in the meantime.
 func followHost(names, allowed, ordered)
     for name in names do
         var down = allowed and hostKeyHeld(name)
@@ -69,13 +71,17 @@ func followHost(names, allowed, ordered)
                 heldKeys[name] = "queued"
             else
                 heldKeys[name] = true
+                heldFrames[name] = 0
                 pressKey(name, true)
             end
-        elseif state and not down then
+        elseif state and not down and (state <> true or heldFrames[name] >= pressFrames) then
             if state == true then
                 pressKey(name, false)
             end
             heldKeys[name] = false
+        end
+        if heldKeys[name] == true then
+            heldFrames[name] += 1
         end
     end
 end
@@ -99,7 +105,7 @@ func followPlain()
     var digits = digitsTyped.keys()
     followHost(digits, true, false)
     for d in digits do
-        if not hostKeyDown(d) then
+        if not hostKeyDown(d) and not heldKeys[d] then
             digitsTyped[d] = nil
         end
     end

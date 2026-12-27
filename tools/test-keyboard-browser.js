@@ -74,6 +74,7 @@ const programTouch = `
 global typedLog = ""
 global keyLog = ""
 global taps = 0
+global returns = 0
 func keyboard.typed(text)
     typedLog += "[" + text + "]"
 end
@@ -82,7 +83,7 @@ func keyboard.pressed(key)
     if key == "f2" then
         keyboard.hide()
     elseif key == "f1" then
-        assert(false, "TYPED=" + typedLog + " KEYS=" + keyLog + " TAPS=" + taps)
+        assert(false, "TYPED=" + typedLog + " KEYS=" + keyLog + " TAPS=" + taps + " RETURNS=" + returns)
     end
 end
 func mouse.pressed(x, y)
@@ -90,6 +91,9 @@ func mouse.pressed(x, y)
     keyboard.show()
 end
 func draw()
+    if keyboard.isDown("return") then
+        returns += 1
+    end
     gfx.clear(palette.BLACK)
 end
 `
@@ -202,7 +206,14 @@ server.listen(0, '127.0.0.1', async () => {
     await session.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'x', code: 'KeyX', windowsVirtualKeyCode: 88 })
     await phone.waitForTimeout(150)
     await key('Backspace', 'Backspace', 8)
-    await key('Enter', 'Enter', 13)
+    // Down and up with no frame between them, as an on-screen keyboard sends it.
+    for (let n = 0; n < 5; n++) {
+      await phone.evaluate(() => {
+        for (const type of ['keydown', 'keyup'])
+          document.activeElement.dispatchEvent(new KeyboardEvent(type, { key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true }))
+      })
+      await phone.waitForTimeout(120)
+    }
     const typedWhileUp = await sinkState()
     await key('F2', 'F2', 113)         // the script calls keyboard.hide()
     await phone.waitForTimeout(300)
@@ -220,6 +231,7 @@ server.listen(0, '127.0.0.1', async () => {
       ['the tap still reached mouse.pressed', typeof touchMessage === 'string' && /TAPS=[1-9]/.test(touchMessage)],
       ['the text arrived once, the curly apostrophe straight', typeof touchMessage === 'string' && touchMessage.includes("TYPED=[é]['][ab][x] ") && !touchMessage.includes('[é][é]')],
       ['backspace and return stayed key names', typeof touchMessage === 'string' && /KEYS=x,backspace,return,/.test(touchMessage)],
+      ['a key let go at once is down for one frame', typeof touchMessage === 'string' && touchMessage.endsWith('RETURNS=5')],
       ['the sink kept the focus while typing', typedWhileUp.sink === true],
       ['hide() gave the focus back', afterHide.sink === false],
     ]

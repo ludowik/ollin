@@ -4,7 +4,9 @@
 #include "utf8.h"
 #include "value.h"
 #include "vm.h"
+#include <algorithm>
 #include <cctype>
+#include <iterator>
 #include <raylib.h>
 #include <string>
 #ifdef __EMSCRIPTEN__
@@ -105,8 +107,16 @@ static int key_code(std::string name) {
     return -1;
 }
 
+// The keys whose press reached the program this frame. A keyboard may send the press and the release together (the one of a
+// phone does), and the key is then up again before any frame could see it down: it counts as down for the frame of its press.
+static bool s_pressed_now[512];
+
+static bool key_down(int code) {
+    return IsKeyDown(code) || s_pressed_now[code];
+}
+
 // keyboard.isDown(key): is the key down right now? shift, ctrl and alt test both sides of the
-// keyboard.
+// keyboard, and return the one of the keypad too.
 static int kbd_is_down(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     if (s_blocked || ui_editing())
@@ -126,7 +136,7 @@ static int kbd_is_down(CallCtx& ctx) {
     else {
         int code = key_code(name);
         if (code >= 0)
-            down = IsKeyDown(code);
+            down = key_down(code) || (code == KEY_ENTER && key_down(KEY_KP_ENTER));
     }
     return ctx.ret(Value::make_bool(down));
 }
@@ -309,7 +319,7 @@ static int kbd_hide(CallCtx& ctx) {
 // reset would produce a keyboard.released with no keyboard.pressed.
 void keyboard_reset() {
     for (int i = 0; i < 512; i++)
-        s_down[i] = false;
+        s_down[i] = s_pressed_now[i] = false;
 #ifdef __EMSCRIPTEN__
     EM_ASM({
         var t = window.__ollinTextInput;
@@ -325,6 +335,7 @@ bool keyboard_pressed_any() {
 
 void keyboard_poll() {
     s_pressed_any = false;
+    std::fill(std::begin(s_pressed_now), std::end(s_pressed_now), false);
     s_blocked = query_blocked();   // refreshed once per frame, and read by is_down without querying the DOM again
     VM* vm = VM::current();
     Value kbd = vm->get_global("keyboard");
@@ -381,7 +392,7 @@ void keyboard_poll() {
         if (ui_edit_key(name))
             continue;
         if (key >= 0 && key < 512)
-            s_down[key] = true;
+            s_down[key] = s_pressed_now[key] = true;
         if (want_press)
             vm->call_value(pressed, Value(name));
     }

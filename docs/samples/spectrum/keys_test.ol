@@ -68,30 +68,33 @@ pressKey("a", false)
 ## The host's keys
 var held = {}
 keyboard = fakeKeyboard(func() return held end)
+## A key let go stays down until it has been so for a few images.
+func letGo(name)
+    held[name] = false
+    for i = 1, pressFrames do
+        keysTick()
+    end
+end
 keysReset()
 held["o"] = true
 keysTick()
 check("a held key goes down on the matrix", keyDown("o"), true)
-held["o"] = false
-keysTick()
+letGo("o")
 check("and up with the host's", keyDown("o"), false)
 held["left"] = true
 keysTick()
 check("the left arrow is CAPS SHIFT and 5", keyDown("shift") and keyDown("5"), true)
-held["left"] = false
-keysTick()
+letGo("left")
 plainArrows = true
 held["left"] = true
 keysTick()
 check("for a game the left arrow is the key 5 alone: CAPS SHIFT with it is a key of the bottom row, a jump", keyDown("5") and not keyDown("shift"), true)
-held["left"] = false
-keysTick()
+letGo("left")
 plainArrows = false
 held["escape"] = true
 keysTick()
 check("escape is BREAK: CAPS SHIFT and space", keyDown("shift") and keyDown("space"), true)
-held["escape"] = false
-keysTick()
+letGo("escape")
 check("and everything is up again", keyDown("shift") or keyDown("space") or keyDown("5"), false)
 held["shift"] = true
 keysTick()
@@ -100,13 +103,11 @@ held["a"] = true
 keysTick()
 check("with a letter it is", keyDown("shift") and keyDown("a"), true)
 held["a"] = false
-held["shift"] = false
-keysTick()
+letGo("shift")
 held["ctrl"] = true
 keysTick()
 check("ctrl is SYMBOL SHIFT", keyDown("symbol"), true)
-held["ctrl"] = false
-keysTick()
+letGo("ctrl")
 check("and lets go", keyDown("symbol"), false)
 
 ## Characters typed on the host
@@ -126,8 +127,7 @@ hostType("1")
 check("and one that types its digit is held", queued(), "")
 keysTick()
 check("on the matrix", keyDown("1"), true)
-held["1"] = false
-keysTick()
+letGo("1")
 check("until the host lets go", keyDown("1"), false)
 hostType("$")
 check("a symbol is always typed: its key is not the character", queued(), "3,3s")
@@ -145,8 +145,7 @@ held["escape"] = true
 holdOff()
 keysTick()
 check("escape, when it answered a question, does not break into the program", keyRows.join(","), "0,0,0,0,0,0,0,0")
-held["escape"] = false
-keysTick()
+letGo("escape")
 held["escape"] = true
 keysTick()
 check("it does the next time", keyRows.join(","), "1,0,0,0,0,0,0,1")
