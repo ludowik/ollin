@@ -215,6 +215,19 @@ server.listen(0, '127.0.0.1', async () => {
       await phone.waitForTimeout(120)
     }
     const typedWhileUp = await sinkState()
+    // Back from another application: the keyboard is gone (Chromium has none), the focus may have stayed or not.
+    const focusCount = () => phone.evaluate(() => window.__focusLog.length)
+    const beforeStale = await focusCount()
+    await holdTouch(phone, session, box.x, box.y)
+    const staleTap = { ...(await sinkState()), focuses: (await focusCount()) - beforeStale }
+    await phone.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+      delete document.hidden
+    })
+    const whileHidden = await sinkState()
+    await holdTouch(phone, session, box.x, box.y)
+    const afterReturn = await sinkState()
     await key('F2', 'F2', 113)         // the script calls keyboard.hide()
     await phone.waitForTimeout(300)
     const afterHide = await sinkState()
@@ -233,6 +246,8 @@ server.listen(0, '127.0.0.1', async () => {
       ['backspace and return stayed key names', typeof touchMessage === 'string' && /KEYS=x,backspace,return,/.test(touchMessage)],
       ['a key let go at once is down for one frame', typeof touchMessage === 'string' && touchMessage.endsWith('RETURNS=5')],
       ['the sink kept the focus while typing', typedWhileUp.sink === true],
+      ['a tap takes the focus anew when the keyboard has gone without it', staleTap.sink && staleTap.mode === 'text' && staleTap.focuses === 1],
+      ['a page that is hidden gives the focus back, and the next tap takes it again', !whileHidden.sink && afterReturn.sink && afterReturn.mode === 'text'],
       ['hide() gave the focus back', afterHide.sink === false],
     ]
     for (const [name, ok2] of checks) {

@@ -130,6 +130,12 @@ export function installTextInput(canvas) {
       }
     }, 250)
   }
+  // The keyboard does not outlive the page's being hidden, but the focus may: it goes too, so that the next tap starts afresh.
+  const onVisibility = () => {
+    note('visibility ' + document.visibilityState)
+    if (document.hidden && focused()) sink.blur()
+  }
+  document.addEventListener('visibilitychange', onVisibility)
   window.addEventListener('resize', onResize)
   if (vv) vv.addEventListener('resize', onVisualResize)
 
@@ -201,6 +207,9 @@ export function installTextInput(canvas) {
       note('show() ' + (focused() ? 'focused: inputmode text' : 'asked, waiting for a touchend'))
       if (blocked()) return
       if (focused()) {
+        // Let come before, and not there: the system has put it away and left the focus, as when the user comes back from another
+        // application. Only a focus taken anew brings it back, which is for the touchend.
+        if (shown && !api.isUp()) askedAt = performance.now()
         raise()
         return
       }
@@ -246,9 +255,10 @@ export function installTextInput(canvas) {
   // finger was down. Then the focus is taken with inputmode "text" from the start, which is the case an iPhone was
   // measured to accept (a focus() inside a gesture, on an element that wants a keyboard).
   function arm() {
-    if (shown) return
-    dismissed = false
     const asked = performance.now() - askedAt < ASK_LIFETIME
+    if (shown && !asked) return
+    if (shown) release()
+    dismissed = false
     note('touchend arms the sink, asked=' + asked)
     askedAt = -Infinity
     if (asked) raise()
@@ -296,6 +306,7 @@ export function installTextInput(canvas) {
 
   return () => {
     if (window.__ollinTextInput === api) delete window.__ollinTextInput
+    document.removeEventListener('visibilitychange', onVisibility)
     window.removeEventListener('resize', onResize)
     if (vv) vv.removeEventListener('resize', onVisualResize)
     clearTimeout(goneTimer)
