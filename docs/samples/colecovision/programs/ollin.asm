@@ -68,28 +68,7 @@ cells:  out (vdp),a
 
         ld hl,name              ; the name, a cell of the screen to a block
         ld d,1
-row_of: ld e,1
-block:  ld a,(hl)
-        inc hl
-        push hl
-        cp $23
-        call z,paint
-        pop hl
-        inc e
-        ld a,e
-        cp 30
-        jr nz,block
-        ld a,d
-        add a,a
-        add a,a
-        add a,12
-        call note
-        ld c,4
-        call images
-        inc d
-        ld a,d
-        cp 6
-        jr nz,row_of
+        include "../../lib/ollin_name.asm"
 
 again:  call wipe
         ld b,0                  ; the net: 18 lines, and each turned upside down
@@ -178,32 +157,7 @@ over:   ld c,90
         call images
         jp again
 
-; The next band takes the next colour
-recolour:
-        ld a,(colour_now)
-        ld c,a
-        call next_of
-        ld (colour_now),a
-        ld a,(band_now)
-        push af
-        call band
-        pop af
-        call next_of
-        ld (band_now),a
-        or a
-        ret nz
-        ld a,(colour_now)       ; a round is over: the colours have moved by one
-        call next_of
-        ld (colour_now),a
-        ret
-
-; The number after A, from 0 to 4
-next_of:
-        inc a
-        cp 5
-        ret nz
-        xor a
-        ret
+        include "../../lib/ollin_colours.asm"
 
 ; Puts out the lines and gives each band its colour
 wipe:   ld hl,$0700

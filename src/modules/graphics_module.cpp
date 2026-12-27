@@ -348,6 +348,17 @@ static bool host_area(int* w, int* h) {
 }
 #endif
 
+// Calls window.<name> if the program defined it.
+static void call_window(const char* name, Value* args, int argc) {
+    VM* vm = VM::current();
+    Value win = vm->get_global("window");
+    if (!win.is_map())
+        return;
+    Value cb = win.map_get(Value(std::string(name)));
+    if (cb.is_callable())
+        vm->call_value(cb, args, argc);
+}
+
 // Follows the host's area when the program asked for it, then tells the script through
 // window.resized(w, h) — once per change, after W, H and the rest already hold the new size.
 static void follow_area() {
@@ -368,15 +379,8 @@ static void follow_area() {
         return;
     }
     resize_area(w, h);
-    VM* vm = VM::current();
-    Value win = vm->get_global("window");
-    if (!win.is_map())
-        return;
-    Value cb = win.map_get(Value(std::string("resized")));
-    if (cb.is_callable()) {
-        Value args[2] = {Value((int64_t)w), Value((int64_t)h)};
-        vm->call_value(cb, args, 2);
-    }
+    Value args[2] = {Value((int64_t)w), Value((int64_t)h)};
+    call_window("resized", args, 2);
 #endif
 }
 
@@ -1597,15 +1601,8 @@ static bool s_loop_alive = false;
 
 // window.hidden(): the program goes out of sight and may never run again, so what it wants to keep is kept now.
 static void call_hidden_if_any() {
-    if (!s_loop_alive)
-        return;
-    VM* vm = VM::current();
-    Value win = vm->get_global("window");
-    if (!win.is_map())
-        return;
-    Value cb = win.map_get(Value(std::string("hidden")));
-    if (cb.is_callable())
-        vm->call_value(cb, nullptr, 0);
+    if (s_loop_alive)
+        call_window("hidden", nullptr, 0);
 }
 
 // Declares that the loop stopped: the next frame's gap covers the interruption, not running time.

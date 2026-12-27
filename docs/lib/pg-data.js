@@ -68,7 +68,7 @@ async function readScope(scope) {
 
 // Gives the engine `m` the data of the project `name` and the shared data. A database that cannot be read leaves the
 // program with none, and says so: it runs all the same. Nothing is given if `wanted` says, once the records are read, that
-// the program is not to start any more: the one that runs would write under this name.
+// the program is not to start any more: the one that runs would write under this name. Returns whether it was given.
 export async function loadInto(m, name, wanted = () => true) {
   const scope = 'p:' + name
   let kept = [[], []]
@@ -78,8 +78,9 @@ export async function loadInto(m, name, wanted = () => true) {
   } catch (e) {
     report(e)
   }
-  if (!wanted()) return
+  if (!wanted()) return false
   project = scope
   m.dataReset()
   kept.forEach((entries, i) => entries.forEach(([key, value]) => m.dataPut(i, key, value)))
+  return true
 }

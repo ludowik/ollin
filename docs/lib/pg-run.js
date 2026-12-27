@@ -120,6 +120,7 @@ export function releaseProgramHolds() {
 }
 
 let lastStart = 0        // counts the starts and the stops
+let running = null       // the engine whose program may have something to keep when the page goes away
 
 // Whether nothing was started nor stopped since the stopProgram that gave `start`. A launch asks after each wait: the
 // view may have been left meanwhile, or another program started.
@@ -136,6 +137,19 @@ export function stopProgram(m) {
   return start
 }
 
+// Leaves the program for good, with its view: it stops, and what it held and what was set for it on the page go away.
+export function leaveProgram(m) {
+  releaseProgramHolds()
+  stopProgram(m)
+  window.__ollinFrameError = undefined
+  window.__ollinRenderW = undefined
+  window.__ollinRenderH = undefined
+  window.__ollinSafe = undefined
+}
+
+// The key of the `data` module for a sample of the repository.
+export const sampleScope = (file) => 'sample:' + file
+
 // The page goes to the background or is closed: iOS may end it there without another word. Both events are needed, a
 // page that is closed or left while in sight only having the second in some browsers.
 const pageHidden = () => { try { running && running.programHidden(false) } catch (_) {} }
@@ -148,7 +162,6 @@ window.addEventListener('pagehide', pageHidden)
 //   hooks.onOutput(text)  the text output of a non-graphics program
 //   hooks.filename        optional: the source file name shown in the errors
 //   hooks.dataScope       optional: the key of the `data` module's project scope
-let running = null       // the engine whose program may have something to keep when the page goes away
 export async function runProgram(m, code, canvasEl, hooks) {
   // What the program before still wrote would be missing from the data read here: it stops first, and its last error
   // goes to its own hooks.
@@ -158,12 +171,11 @@ export async function runProgram(m, code, canvasEl, hooks) {
   window.__ollinFrameError = (msg) => hooks.onError('error: ' + (msg || 'runtime error'))
   running = m
   try {
-    await (await dataModule).loadInto(m, hooks.dataScope || '_', () => isLatest(start))
+    if (!(await (await dataModule).loadInto(m, hooks.dataScope || '_', () => isLatest(start)))) return
   } catch (e) {
     hooks.onError('error: ' + (e && e.message ? e.message : e))
     return
   }
-  if (!isLatest(start)) return
   let out
   try {
     out = m.execute(code, hooks.filename || '')

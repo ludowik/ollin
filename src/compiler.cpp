@@ -1559,25 +1559,15 @@ void Compiler::visit(const VarExpr& e) {
         last_reg_ = ref.index;
         return;
     }
-    if (ref.kind == NameRef::Upvalue) {
-        last_reg_ = alloc_reg();
-        load_name(ref, e.name, last_reg_);
-        return;
-    }
-    auto fit = func_table.find(e.name);
-    if (fit != func_table.end()) {
-        last_reg_ = alloc_reg();
-        if (fit->second.is_closure) {
-            chunk.emit(make_abx(Op::LOAD_GLOBAL, last_reg_, chunk.add_identifier(e.name)));
-        } else {
-            chunk.emit(make_abx(Op::LOAD_FUNC, last_reg_, fit->second.func_idx));
-        }
-        return;
-    }
-    if (!declared_globals_.count(e.name) && !global_funcs_.count(e.name))
+    auto fit = ref.kind == NameRef::Global ? func_table.find(e.name) : func_table.end();
+    if (ref.kind == NameRef::Global && fit == func_table.end() && !declared_globals_.count(e.name) &&
+        !global_funcs_.count(e.name))
         throw std::runtime_error(sloc().str(chunk.source_files) + ": undeclared variable '" + e.name + "'");
     last_reg_ = alloc_reg();
-    chunk.emit(make_abx(Op::LOAD_GLOBAL, last_reg_, chunk.add_identifier(e.name)));
+    if (fit != func_table.end() && !fit->second.is_closure)
+        chunk.emit(make_abx(Op::LOAD_FUNC, last_reg_, fit->second.func_idx));
+    else
+        load_name(ref, e.name, last_reg_);
 }
 
 void Compiler::visit(const BinaryExpr& e) {

@@ -17,8 +17,8 @@
 
 export async function init(ctx) {
   const { getOllin } = ctx
-  const { sampleFromAnchor, fetchSample, loadProjectIntoRuntime, launchProgram, preloadProgramAssets, resumeLoop, stopProgram,
-          isStandaloneApp, watchRenderArea, releaseProgramHolds } = await import('../lib/pg-run.js?v=' + ctx.v)
+  const { sampleFromAnchor, fetchSample, loadProjectIntoRuntime, launchProgram, preloadProgramAssets, resumeLoop, leaveProgram, sampleScope,
+          isStandaloneApp, watchRenderArea } = await import('../lib/pg-run.js?v=' + ctx.v)
   const Samples = await import('../lib/pg-samples.js?v=' + ctx.v)
   const { keepPageAtTop } = await import('../lib/pg-viewport.js?v=' + ctx.v)
 
@@ -240,7 +240,7 @@ export async function init(ctx) {
     await launchProgram(mod, {
       code,
       entryName: file,
-      dataScope: 'sample:' + file,
+      dataScope: sampleScope(file),
       assets,
       v: ctx.v,
       pane,
@@ -300,13 +300,8 @@ export async function init(ctx) {
     unscroll()
     listeners.forEach((off) => off())
     releaseScreen()
-    releaseProgramHolds()
     try { navigator.keyboard && navigator.keyboard.unlock && navigator.keyboard.unlock() } catch (_) {}
-    stopProgram(mod)
+    leaveProgram(mod)
     try { if (document.fullscreenElement) document.exitFullscreen() } catch (_) {}
-    window.__ollinFrameError = undefined
-    window.__ollinRenderW = undefined   // a size hint private to this view: it must not leak
-    window.__ollinRenderH = undefined
-    window.__ollinSafe = undefined
   }
 }

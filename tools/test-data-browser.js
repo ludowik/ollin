@@ -3,7 +3,7 @@
 // the shared one; a write that fails is said; a program that goes out of sight is told in time to keep something.
 // By hand, like test-file-browser.js (no browser in tests/run.sh):  NODE_PATH=$(npm root -g) node tools/test-data-browser.js
 const { chromium } = require('playwright')
-const { serveDocs } = require('./serve-docs')
+const { serveDocs, checker, CHROMIUM_ARGS } = require('./serve-docs')
 
 const TRICKY = `"a" + string.fromCode(34) + string.fromCode(92) + string.fromCode(10) + string.fromCode(1) + string.fromCode(8) + string.fromCode(12) + string.fromCode(0) + "é€😀z"`
 const programs = {
@@ -50,13 +50,8 @@ const server = serveDocs(files)
 
 server.listen(0, '127.0.0.1', async () => {
   const base = `http://127.0.0.1:${server.address().port}/index.html`
-  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--no-sandbox'] })
-  let failed = false
-  const check = (name, got, want) => {
-    const ok = got === want
-    console.log((ok ? 'OK   ' : 'FAIL ') + name + (ok ? '' : `\n     expected: ${want}\n     got:      ${got}`))
-    if (!ok) failed = true
-  }
+  const browser = await chromium.launch({ args: CHROMIUM_ARGS })
+  const { check, failed } = checker()
   const visitor = () => browser.newContext({ viewport: { width: 900, height: 600 } })
   // Runs a program in a new page of the visitor and gives what it printed.
   const run = async (who, name, code) => {
@@ -149,5 +144,5 @@ server.listen(0, '127.0.0.1', async () => {
   }
   await browser.close()
   server.close()
-  process.exit(failed ? 1 : 0)
+  process.exit(failed() ? 1 : 0)
 })

@@ -30,4 +30,18 @@ function serveDocs(inMemory = {}) {
   })
 }
 
-module.exports = { serveDocs }
+// What Chromium needs to draw without a graphics card, in a container.
+const CHROMIUM_ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--no-sandbox']
+
+// The checks of a browser test: `check(name, got, want)` prints one, and `failed()` says whether one failed.
+function checker() {
+  let bad = false
+  const check = (name, got, want) => {
+    const ok = got === want
+    console.log((ok ? 'OK   ' : 'FAIL ') + name + (ok ? '' : `\n     expected: ${want}\n     got:      ${got}`))
+    if (!ok) bad = true
+  }
+  return { check, failed: () => bad }
+}
+
+module.exports = { serveDocs, checker, CHROMIUM_ARGS }

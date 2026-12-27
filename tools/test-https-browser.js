@@ -19,7 +19,7 @@ const os = require('os')
 const path = require('path')
 const { execFileSync } = require('child_process')
 const { chromium } = require('playwright')
-const { serveDocs } = require('./serve-docs')
+const { serveDocs, CHROMIUM_ARGS } = require('./serve-docs')
 
 const ROOT = path.resolve(__dirname, '..', 'docs')
 function certificate() {
@@ -99,7 +99,7 @@ function check(results, API) {
   await new Promise((ok) => api.listen(0, '127.0.0.1', ok))
   const base = 'http://127.0.0.1:' + site.address().port
   const API = 'https://127.0.0.1:' + api.address().port
-  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--no-sandbox', '--ignore-certificate-errors'] })
+  const browser = await chromium.launch({ args: [...CHROMIUM_ARGS, '--ignore-certificate-errors'] })
   const ctx = await browser.newContext({ viewport: { width: 420, height: 600 } })
   const page = await ctx.newPage()
   // The program is served in place of a sample, so nothing is written into the repository.

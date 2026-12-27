@@ -19,7 +19,7 @@
 // By hand, like test-https-browser.js (no browser in tests/run.sh):  NODE_PATH=$(npm root -g) node tools/test-keyboard-browser.js
 // The program is served from memory, so nothing is added to docs/samples.
 const { chromium } = require('playwright')
-const { serveDocs } = require('./serve-docs')
+const { serveDocs, CHROMIUM_ARGS } = require('./serve-docs')
 
 const PROBE = '/samples/_keyboard_probe.ol'
 const PROBE_TOUCH = '/samples/_keyboard_probe_touch.ol'
@@ -117,7 +117,7 @@ const server = serveDocs({
 })
 
 server.listen(0, '127.0.0.1', async () => {
-  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--no-sandbox'] })
+  const browser = await chromium.launch({ args: CHROMIUM_ARGS })
   let failed = false
   try {
     const page = await (await browser.newContext({ viewport: { width: 900, height: 600 } })).newPage()

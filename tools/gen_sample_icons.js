@@ -14,7 +14,7 @@
 const fs = require('fs')
 const path = require('path')
 const { chromium } = require('playwright')
-const { serveDocs } = require('./serve-docs')
+const { serveDocs, CHROMIUM_ARGS } = require('./serve-docs')
 
 const ROOT = path.resolve(__dirname, '..', 'docs')
 const CATALOGUE = path.join(ROOT, 'samples', 'index.json')
@@ -38,8 +38,7 @@ const NO_ICON = {
   'data_demo.ol': 'only small text on a flat background',
 }
 // Examples whose icon is a photograph of the machine, made by tools/fetch_console_art.py: this tool leaves both the picture and the catalogue entry alone.
-const PHOTO_ICON = new Set(['vectrex/vectrex.ol', 'oric/oric.ol', 'zx81/zx81.ol', 'spectrum/spectrum.ol', 'colecovision/colecovision.ol', 'gameboy/gameboy.ol',
-  'cpc/cpc.ol'])
+const PHOTO_GROUP = 'Emulators'
 const FLAT = 3                         // a picture whose brightness varies less than this is blank
 
 // Examples whose icon is not the plain square picture of a fresh run. `viewport` is the area the example
@@ -189,7 +188,7 @@ async function main() {
   const server = serveDocs()
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok))
   const base = 'http://127.0.0.1:' + server.address().port
-  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--no-sandbox'] })
+  const browser = await chromium.launch({ args: CHROMIUM_ARGS })
   const toolCtx = await browser.newContext()
   const tool = await toolCtx.newPage()
   let text = fs.readFileSync(CATALOGUE, 'utf8')
@@ -198,7 +197,7 @@ async function main() {
   for (const e of entries) {
     const name = path.basename(e.file, '.ol')
     process.stdout.write(e.file.padEnd(36))
-    if (PHOTO_ICON.has(e.file)) {
+    if (e.group === PHOTO_GROUP) {
       console.log('a photograph (tools/fetch_console_art.py): kept')
       continue
     }

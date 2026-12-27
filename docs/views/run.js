@@ -13,7 +13,7 @@ export async function init(ctx) {
   // so the module registry does not grow.
   const Store = await (await import('../lib/pg-provider.js?v=' + ctx.v)).getProvider(ctx.v)
   const Thumb = await import('../lib/pg-thumb.js?v=' + ctx.v)   // the picture of a project's tile
-  const { loadProjectIntoRuntime, launchProgram, resumeLoop, stopProgram, sampleFromAnchor, fetchSample, watchRenderArea, releaseProgramHolds } = await import('../lib/pg-run.js?v=' + ctx.v)
+  const { loadProjectIntoRuntime, launchProgram, resumeLoop, leaveProgram, sampleScope, sampleFromAnchor, fetchSample, watchRenderArea } = await import('../lib/pg-run.js?v=' + ctx.v)
   const { pinToVisualViewport, keepPageAtTop } = await import('../lib/pg-viewport.js?v=' + ctx.v)
 
   // The full-screen bar sticks to the top of the visible area when the keyboard opens. PHONES
@@ -74,7 +74,7 @@ export async function init(ctx) {
     await launchProgram(mod, {
       code,
       entryName,
-      dataScope: exampleFile ? ('sample:' + exampleFile) : (project && project.id ? project.id : '_'),
+      dataScope: exampleFile ? sampleScope(exampleFile) : (project && project.id),
       v: ctx.v,
       pane,
       canvasEl,
@@ -210,12 +210,7 @@ export async function init(ctx) {
   const stop = () => {
     if (cancelThumb) cancelThumb()
     unwatchArea()
-    releaseProgramHolds()
-    stopProgram(mod)
-    window.__ollinFrameError = undefined
-    window.__ollinRenderW = undefined   // a size hint private to this view: it must not leak
-    window.__ollinRenderH = undefined
-    window.__ollinSafe = undefined
+    leaveProgram(mod)
     unpinViewport()
     unscroll()
   }

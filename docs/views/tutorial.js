@@ -273,8 +273,7 @@ export async function init(ctx) {
     for (const ed of editors) {
       try { ed.destroy() } catch (_) {}
     }
-    Run.stopProgram(ollin)
-    window.__ollinFrameError = undefined
+    Run.leaveProgram(ollin)
   })
 
   // Cleanup, called by the router before another view is mounted.

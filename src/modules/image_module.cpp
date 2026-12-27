@@ -760,14 +760,12 @@ template <class Pixel> class PixelRuns {
         run->clear();
         if (!v.is_array()) {
             run->resize(1);
-            return pixel_from(v, run->data()) || (run->clear(), false);
+            return pixel_from(v, run->data());
         }
         for (const Value& item : v.aptr->items) {
             Pixel p;
-            if (!pixel_from(item, &p)) {
-                run->clear();
+            if (!pixel_from(item, &p))
                 return false;
-            }
             run->push_back(p);
         }
         return !run->empty();

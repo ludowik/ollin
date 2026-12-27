@@ -43,9 +43,6 @@ const sync = createRemoteSync({
   onError: (err, p) => onRemoteSyncError(err, p),
 })
 disposers.push(() => sync.cancel())
-// A render-size hint private to this view, cleared on unmount so as not to leak into the #/run
-// view (which sets its own, but no residue is left all the same).
-disposers.push(() => { window.__ollinRenderW = undefined; window.__ollinRenderH = undefined; window.__ollinSafe = undefined })
 
 // PHONES only, not tablets or iPads, whose interface stays the desktop one: a coarse pointer AND
 // a small screen. The short side separates phones (at most ~430) from iPads (at least 744)
@@ -1968,7 +1965,7 @@ const outputHdr  = document.getElementById('output-header')
 // area, and app.js puts it back on unmount.
 canvasEl.style.display = 'none'
 outputPane.appendChild(canvasEl)
-disposers.push(Run.watchRenderArea(outputPane), Run.releaseProgramHolds)   // a rotation resizes the pane: the engine follows (gfx.fitArea)
+disposers.push(Run.watchRenderArea(outputPane))   // a rotation resizes the pane: the engine follows (gfx.fitArea)
 
 // The render area (output plus canvas) only appears while running or paused; at rest the editor
 // takes up ALL the space.
@@ -2175,7 +2172,7 @@ async function launch() {
   await Run.runProgram(ollin, code, canvasEl, {
     filename:  entryName,
     // The project's id, or 'sample:<file>' for a sample.
-    dataScope: isExample() ? ('sample:' + exampleFile) : (currentProject ? currentProject.id : '_'),
+    dataScope: isExample() ? Run.sampleScope(exampleFile) : (currentProject && currentProject.id),
     onError:   (msg) => { setRunning(false); showOutput(msg) },
     onRunning: () => {
       outputPane.style.overflow = 'hidden'
@@ -2466,7 +2463,7 @@ disposers.push(() => {
 // running on a detached canvas, DESTROY the CM6 editor (which removes its global observers and
 // listeners, so nothing leaks on every revisit) and release the debug reference.
 disposers.push(() => {
-  Run.stopProgram(ollin)
+  Run.leaveProgram(ollin)
   clearTimeout(autoexecTimer)   // no ghost restart after the view is unmounted
   try { view.destroy() } catch (_) {}
   if (window.__ollinView === view) window.__ollinView = undefined

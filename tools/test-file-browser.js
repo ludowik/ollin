@@ -12,7 +12,7 @@
 // By hand, like test-https-browser.js (no browser in tests/run.sh):  NODE_PATH=$(npm root -g) node tools/test-file-browser.js
 // The programs and the data are served from memory, so nothing is added to docs/samples.
 const { chromium } = require('playwright')
-const { serveDocs } = require('./serve-docs')
+const { serveDocs, checker, CHROMIUM_ARGS } = require('./serve-docs')
 
 // Every byte once, then a NUL and 0xFF again: a text decoding would change the high ones, and a C string would stop at the NUL.
 const DATA = Buffer.from([...Array(256).keys(), 0, 255])
@@ -96,13 +96,8 @@ const expected = `N=258 SUM=${SUM} FIRST=0 HIGH=255 LAST=255`
 
 server.listen(0, '127.0.0.1', async () => {
   const base = `http://127.0.0.1:${server.address().port}/index.html`
-  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--no-sandbox'] })
-  let failed = false
-  const check = (name, got, want) => {
-    const ok = got === want
-    console.log((ok ? 'OK   ' : 'FAIL ') + name + (ok ? '' : `\n     expected: ${want}\n     got:      ${got}`))
-    if (!ok) failed = true
-  }
+  const browser = await chromium.launch({ args: CHROMIUM_ARGS })
+  const { check, failed } = checker()
   const hook = (page) => page.evaluate(() => { window.__message = null; window.__ollinFrameError = (m) => { window.__message = m } })
   const message = async (page) => {
     await page.waitForSelector('#canvas', { state: 'visible', timeout: 30000 })
@@ -202,11 +197,10 @@ server.listen(0, '127.0.0.1', async () => {
     await hook(pg)
     check('a program does not see the file, the picture or the model the previous one was given', await message(pg), 'EXISTS=false IMG=false OBJ=false')
   } catch (e) {
-    console.log('FAIL ' + e.message)
-    failed = true
+    check('the run', e.message, 'no error')
   } finally {
     await browser.close()
     server.close()
-    process.exit(failed ? 1 : 0)
+    process.exit(failed() ? 1 : 0)
   }
 })

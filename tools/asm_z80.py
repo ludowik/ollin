@@ -28,7 +28,6 @@ class Z80Family(Assembler):
     shift = SHIFT
     at_pair = {}            # the pairs that point to the byte A is loaded from or stored to
     absolute = (0, 0)       # the opcodes of A stored at an address, and loaded from one
-    stores_hl = False       # whether HL can be stored at an address
 
     def __init__(self):
         super().__init__()
@@ -64,8 +63,6 @@ class Z80Family(Assembler):
             return bytes([self.absolute[1]]) + self.word(self.in_memory(source))
         if self.in_memory(to) and to != self.at_hl and source == "a":
             return bytes([self.absolute[0]]) + self.word(self.in_memory(to))
-        if self.in_memory(to) and to != self.at_hl and source == "hl" and self.stores_hl:
-            return bytes([0x22]) + self.word(self.in_memory(to))
         if to in PAIR and not self.in_memory(source):
             return bytes([0x01 | PAIR[to] << 4]) + self.word(source)
         if to in self.reg:
@@ -130,7 +127,6 @@ class Z80Family(Assembler):
 
 class AsmZ80(Z80Family):
     absolute = (0x32, 0x3A)
-    stores_hl = True
 
     def register(self, name):
         if name == self.at_hl:
@@ -138,6 +134,8 @@ class AsmZ80(Z80Family):
         return self.reg[name]
 
     def own(self, op, args):
+        if op == "ld" and args[1:] == ["hl"] and self.in_memory(args[0]) and args[0] != self.at_hl:
+            return bytes([0x22]) + self.word(self.in_memory(args[0]))
         if op == "djnz":
             return bytes([0x10]) + self.relative(args[0])
         if op == "out" and args[0] == "(c)" and args[1] in self.reg:
