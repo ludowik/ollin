@@ -9,16 +9,19 @@ const STICK_BUTTONS = ["MENU", "RESET", "F9", "F8", "KEYS"]
 const BUTTON_NAMES = {"": "FIRE", "return": "ENTER", "escape": "ESC"}
 
 global stickKeys = ARROW_STICK
+global stickAct = nil            ## function(id, name): a press on a button of the program's own
 global keysBackAt = nil         ## when KEYS was last touched
 
 func stickLabel(key)
     return BUTTON_NAMES[key] or key.upper()
 end
 
-## The keys of the program that starts. The size of the picture comes with each drawing (`stickPicture`).
-func stickSetup(keys)
+## The keys of the program that starts, and, for a machine whose keys of the screen are few enough to be with the joystick, all the buttons in place of STICK_BUTTONS: `strip` on the right,
+## `upper` on the left, `act(id, name)` what a press does. The size of the picture comes with each drawing (`stickPicture`).
+func stickSetup(keys, strip = nil, upper = nil, act = nil)
     stickKeys = keys
-    padSetup(4, 3, STICK_BUTTONS, nil, [], stickLabel(keys[5]), stickLabel(keys[6]))
+    stickAct = act
+    padSetup(4, 3, strip or STICK_BUTTONS, upper, [], stickLabel(keys[5]), stickLabel(keys[6]))
     padSpec.overKeys = true
     padReset()
 end
@@ -54,8 +57,12 @@ func stickPress(id, x, y)
         hideKeysToggle()
         padReset()
         keysBackAt = elapsedTime
-    else
-        shellButton(button)
+    elseif button <> nil then
+        if stickAct <> nil then
+            stickAct(id, button)
+        else
+            pressButton(id, button, nil)
+        end
     end
     return true
 end
@@ -65,10 +72,10 @@ func stickRelease(id)
     padRelease(id)
 end
 
-## The place of the picture: that of `fitClearOfHide`, or the one the controls leave, with a border of `border` of its own pixels. Gives x, y, width, height and the width of the border.
+## The place of the picture: that of `fitBetweenKeys`, or the one the controls leave, with a border of `border` of its own pixels. Gives x, y, width, height and the width of the border.
 func stickPicture(picW, picH, room, inset = 0, border = 0)
     if not padShown() then
-        var x, y, w, h = fitClearOfHide(picW, picH, room, inset)
+        var x, y, w, h = fitBetweenKeys(picW, picH, room, inset)
         return x, y, w, h, inset
     end
     padSpec.picW = picW + 2 * border

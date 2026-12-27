@@ -1,6 +1,6 @@
 ## The keys drawn on a touch screen: where the picture and the keys have room (above the home bar and the system keyboard), and a button that puts the
-## keys away when the phone is held sideways, so that the picture takes the whole height. Upright there is room for both, so the button and the hiding
-## exist in landscape only.
+## keys away when the phone is held sideways, for the controls that a game is played with (keystick.ol).
+## Upright the keys are under the picture. Held sideways they are half on its left and half on its right, so that it takes the whole height, in the middle.
 
 import "area.ol"
 import "gamekit.ol"
@@ -38,8 +38,8 @@ func keysOut()
     return touchSeen and not keyboardUp() and not keysCollapsed()
 end
 
-## The button that puts them away is there. What takes their place has one that brings them back (KEYS, keystick.ol).
-func hideKeysShown()
+## The keys are out in two halves, beside the picture. The button that puts them away is there with them; what takes their place has one that brings them back (KEYS, keystick.ol).
+func keysBeside()
     return keysOut() and isLandscape()
 end
 
@@ -48,24 +48,25 @@ func hideKeysRect()
 end
 
 func hideKeysAt(x, y)
-    return hideKeysShown() and inRect(x, y, hideKeysRect())
+    return keysBeside() and inRect(x, y, hideKeysRect())
 end
 
-const CLEAR = 4                 ## between that button and the picture
+const KEYS_ASIDE = 5                  ## the keys of a row that are on each side of the picture
+const CLEAR = 4                 ## between the keys and the picture beside them
 
-## The place of a picture of `picW` by `picH` in the room `room` high, `inset` pixels being left round it for a border: as large as it can be, in the middle, and clear of the button
-## that puts the keys away. Gives x, y, width and height.
-func fitClearOfHide(picW, picH, room, inset = 0)
-    if not hideKeysShown() then
+## The place of a picture of `picW` by `picH` in the room `room` high, `inset` pixels being left round it for a border: as large as it can be, in the middle, and
+## between the two halves of the keys when they are beside it. Gives x, y, width and height.
+func fitBetweenKeys(picW, picH, room, inset = 0)
+    if not keysBeside() then
         return fitClearOf(picW, picH, room, 0, 0, inset)
     end
-    var r = hideKeysRect()
-    return fitClearOf(picW, picH, room, r.x + r.w + CLEAR, r.y + r.h + CLEAR, inset)
+    var side = math.max(safeLeft(), safeRight()) + KEYS_ASIDE * sideKeyW() + CLEAR + inset
+    return fitLargest(picW, picH, [rectOf(side, inset, W - 2 * side, room - 2 * inset)])
 end
 
-## The height left for the picture: above the keys of the screen, which take `taken`, while they are out.
+## The height left for the picture: above the keys of the screen, which take `taken`, while they are out under it.
 func roomAbove(taken)
-    return keysOut() and visibleH() - taken or pictureRoom()
+    return keysOut() and not isLandscape() and visibleH() - taken or pictureRoom()
 end
 
 ## The start of a press on the screen of a machine that has a keyboard: what `find(x, y)` says is under it, nil when the press is already dealt with. The button that
@@ -90,7 +91,7 @@ func hideKeysToggle()
 end
 
 func drawHideKeys()
-    if not hideKeysShown() then
+    if not keysBeside() then
         return
     end
     var r = hideKeysRect()
@@ -106,9 +107,18 @@ end
 ## `keys` is row by row [what is written on the key, its name, what a shift makes of it, the keyword it gives]; `buttons` is [what is written on it, the key it
 ## holds, a small word over it]. The host owns both tables (a module cannot read a `const` of the program that imports it).
 
-## The keyboard's height, from the area: its rows and the row of buttons. A key is as large as the width allows, but the keyboard never takes more than
-## about three fifths of the height (a phone held sideways), so that the picture keeps its place above it.
+## The width of a key beside the picture: what a finger needs, and no more, the picture having the rest.
+func sideKeyW()
+    return math.clamp(W * 0.034, 32, 40)
+end
+
+## The keyboard's height, from the area: its rows and the row of buttons. A key is as large as the width allows, but the keyboard under the picture never takes more than
+## about three fifths of the height, so that the picture keeps its place above it. Beside the picture it has all that the button of the corner leaves.
 func keyH()
+    if keysBeside() then
+        var corner = hideKeysRect()
+        return math.min(sideKeyW() * 1.6, (visibleH() - corner.y - corner.h - CLEAR - 6) / 5)
+    end
     var byWidth = math.clamp(W * 0.115, 36, 64)
     var byHeight = (visibleH() * 0.58 - 6) / 5
     return math.min(byWidth, byHeight)
@@ -120,17 +130,27 @@ end
 
 ## What the place of every key follows from, worked out once for all of them: each measure asks the page what its keyboard covers.
 func keyGrid()
-    return {h: keyH(), top: visibleH() - keyboardHeight(), left: safeLeft(), width: W - safeLeft() - safeRight()}
+    var side = keysBeside() and KEYS_ASIDE * sideKeyW() or nil
+    return {h: keyH(), top: visibleH() - keyboardHeight(), left: safeLeft(), width: W - safeLeft() - safeRight(), side: side}
 end
 
 ## The rectangle of key `n` of row `row` (1 to 4, ten to a row), and of button `n` of row 5 (one of `buttons`), in the grid `g`.
+## With a `side`, the width of a half, the second half of each row is on the right.
 func keyRect(g, buttons, row, n)
-    if row == 5 then
-        var cell = g.width / #buttons
-        return g.left + (n - 1) * cell + 2, g.top + 4 * g.h + 4, cell - 4, g.h - 4
+    var count = row == 5 and #buttons or 2 * KEYS_ASIDE
+    var cell = g.width / count
+    var x = g.left + (n - 1) * cell
+    if g.side <> nil then
+        cell = 2 * g.side / count
+        x = g.left + (n - 1) * cell
+        if n > count / 2 then
+            x += g.width - 2 * g.side
+        end
     end
-    var cell = g.width / 10
-    return g.left + (n - 1) * cell + 2, g.top + (row - 1) * g.h + 2, cell - 4, g.h - 3
+    if row == 5 then
+        return x + 2, g.top + 4 * g.h + 4, cell - 4, g.h - 4
+    end
+    return x + 2, g.top + (row - 1) * g.h + 2, cell - 4, g.h - 3
 end
 
 ## The key or button that a point is on: ["key" or "button", its entry]; nil for none.
@@ -151,6 +171,15 @@ func keyAt(keys, buttons, x, y)
     return nil
 end
 
+## A press on the button `name`: KBD raises the system keyboard, those of the shell act, and another holds the key `key` of the machine, when it has one.
+func pressButton(id, name, key)
+    if name == "KBD" then
+        keyboard.show()
+    elseif not shellButton(name) and key <> nil then
+        fingerDown(id, key)
+    end
+end
+
 ## A press on the screen of a machine with this keyboard: a key is held while the finger is down, with the shifts touched before it, the keys of `shifts` latch and the
 ## buttons act (KBD raises the system keyboard, and so does a press that is on no key). The program imports emushell.ol and keymatrix.ol, and gives `fingerUp` for the release.
 func pressKeyboard(id, x, y, keys, buttons, shifts)
@@ -160,11 +189,7 @@ func pressKeyboard(id, x, y, keys, buttons, shifts)
     end
     var name = hit[2][2]
     if hit[1] == "button" then
-        if hit[2][1] == "KBD" then
-            keyboard.show()
-        elseif not shellButton(hit[2][1]) then
-            fingerDown(id, name)
-        end
+        pressButton(id, hit[2][1], name)
     elseif shifts.has(name) then
         if firstThisFrame(name) then
             latchShift(name)
@@ -180,14 +205,15 @@ func drawTouchKey(x, y, w, h, text, legend, keyword, lit, legendColour)
     gfx.stroke(Color(0.5))
     gfx.rect(x, y, w, h, 6)
     gfx.noStroke()
-    var big = text.len() > 1 and 11 or 17
+    var big = text.len() > 1 and (w < 34 and 9 or 11) or 17
     label(text, x + w / 2, y + h * 0.62, big, Color(0.9), "center")
     var small = keyword.len() + legend.len() > 8 and 6 or 7
     if keyword <> "" then
         label(keyword, x + 2, y + h * 0.17, small, Color(0.55, 0.8, 1), "left")
     end
     if legend <> "" then
-        label(legend, x + w - 2, y + h * 0.17, small, legendColour, "right")
+        ## A key beside the picture is too narrow for the two words on one line.
+        label(legend, x + w - 2, y + h * (w < 41 and h > w and 0.88 or 0.17), small, legendColour, "right")
     end
 end
 

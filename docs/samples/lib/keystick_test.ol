@@ -97,4 +97,11 @@ check("beside the joystick it keeps its shape", math.abs(w / h - 256 / 192) < 0.
 check("with a border of ten of its pixels", math.abs(m - w / 256 * 10) < 0.001, true)
 check("and is clear of the joystick with it", discClearOf(l.stick, rectOf(x - m, y - m, w + 2 * m, h + 2 * m)), true)
 
+## A machine with buttons of its own
+var acted = []
+stickSetup(ARROW_STICK, ["MENU", "KBD"], ["ESC", "RET"], func(id, name) acted.push(name) end)
+pressNamed(1, "ESC")
+check("its buttons are for it, those of the left too", acted.join(","), "ESC")
+check("and are on the left", padLayout().strip.filter(func(b) return b.name == "ESC" end)[1].rect.x < W / 2, true)
+
 print("keystick: ALL GREEN")

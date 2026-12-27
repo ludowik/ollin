@@ -17,11 +17,19 @@ const COLORS = [Color(0, 0, 0), Color(1, 0, 0), Color(0, 1, 0), Color(1, 1, 0), 
 
 global vidImage = nil
 
+## The controls for a touch screen. Upright, under the picture: two rows of keys the system keyboard has not, the one that raises it, F9 and F8, which go back to a snapshot and
+## keep one (the same keys of the keyboard), and RESET, which starts over (F10).
+const ROWS = [["KBD", "ESC", "CTRL", "DEL", "RET", "MENU", "F9", "F8"], ["<", "^", "v", ">", "SPACE", "CAPS", "RESET"]]
+const STRIP_KEYS = {"ESC": "escape", "CTRL": "ctrl", "DEL": "backspace", "RET": "return", "<": "left", "^": "up", "v": "down", ">": "right", "SPACE": "space"}
+## Sideways, the same beside the picture, with the joystick in place of the arrows.
+const LEFT_BUTTONS = ["ESC", "CTRL", "DEL", "RET", "SPACE", "CAPS"]
+const RIGHT_BUTTONS = ["MENU", "RESET", "F9", "F8", "KBD"]
+
 ## Starts the entry `i` of the menu from power-on.
 func startProgram(i)
     startGuarded(entryKey(entries[i]), func()
         powerOn(romBytes, entryBytes(entries[i]), entries[i][2])
-        stickSetup(stickOf(entries[i]))
+        stickSetup(stickOf(entries[i]), RIGHT_BUTTONS, LEFT_BUTTONS, pressStrip)
     end)
 end
 
@@ -51,12 +59,6 @@ func paintLine(x, y, w, h, colour)
     gfx.rect(x, y, w, h)
 end
 
-## The controls for a touch screen, under the picture: two rows of keys the system keyboard has not, the one that raises it, F9 and F8, which go back to a snapshot and
-## keep one (the same keys of the keyboard), and RESET, which starts over (F10).
-const ROW1 = [["KBD", ""], ["ESC", "escape"], ["CTRL", "ctrl"], ["DEL", "backspace"], ["RET", "return"], ["MENU", ""], ["F9", ""], ["F8", ""]]
-const ROW2 = [["<", "left"], ["^", "up"], ["v", "down"], [">", "right"], ["SPACE", "space"], ["CAPS", ""], ["RESET", ""]]
-const ROWS = [ROW1, ROW2]
-
 func stripHeight()
     return math.clamp(SIZE * 0.1, 40, 56)
 end
@@ -80,8 +82,8 @@ end
 func drawStrip()
     for row = 1, 2 do
         for n, r in stripRow(row) do
-            var key = ROWS[row][n]
-            drawTouchKey(r.x, r.y, r.w, r.h, key[1], "", "", fingerOn(key[2]), nil)
+            var name = ROWS[row][n]
+            drawTouchKey(r.x, r.y, r.w, r.h, name, "", "", fingerOn(STRIP_KEYS[name]), nil)
         end
     end
 end
@@ -108,23 +110,22 @@ end
 
 ## The inputs
 
+func pressStrip(id, name)
+    if name <> "CAPS" then
+        pressButton(id, name, STRIP_KEYS[name])
+    elseif firstThisFrame("caps") then
+        toggleCaps()
+    end
+end
+
 ## A press on the machine's screen: a button of the strip holds its key while it is down, the others act; anything else raises the system keyboard.
 func press(id, x, y)
     if stickPress(id, x, y) then
         return
     end
     var b = keyPressed(x, y, buttonAt)
-    if b == nil then
-        return
-    end
-    if b[1] == "KBD" then
-        keyboard.show()
-    elseif b[1] == "CAPS" then
-        if firstThisFrame("caps") then
-            toggleCaps()
-        end
-    elseif not shellButton(b[1]) then
-        fingerDown(id, b[2])
+    if b <> nil then
+        pressStrip(id, b)
     end
 end
 

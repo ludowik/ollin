@@ -2,6 +2,7 @@
 
 import "touchkeys.ol"
 import "keymatrix.ol"
+import "emu_testlib.ol"
 
 W = 800
 H = 400
@@ -114,22 +115,31 @@ W = 700
 H = 600
 keysHidden = false
 touchSeen = false
-var fx, fy, fw, fh = fitClearOfHide(200, 150, 600)
+var fx, fy, fw, fh = fitBetweenKeys(200, 150, 600)
 assert(fw == 700, "with no touch the picture takes all the room")
 touchSeen = true
 for shape in [[1366, 922], [700, 600], [700, 690], [844, 340]] do
     W = shape[1]
     H = shape[2]
     for inset in [0, 20] do
-        var x, y, w, h = fitClearOfHide(200, 150, H, inset)
-        var r = hideKeysRect()
-        assert(x - inset >= r.x + r.w or y - inset >= r.y + r.h, "{W} x {H}, border {inset}: the picture is clear of the button")
+        var x, y, w, h = fitBetweenKeys(200, 150, H, inset)
+        var pic = rectOf(x - inset, y - inset, w + 2 * inset, h + 2 * inset)
+        var g = keyGrid()
+        for row = 1, 5 do
+            for n = 1, row == 5 and #TEST_BUTTONS or 10 do
+                var r = rectOf(keyRect(g, TEST_BUTTONS, row, n))
+                assert(not overlap(r, pic) and inside(r) and not overlap(r, hideKeysRect()), "{W} x {H}, border {inset}: key {n} of row {row} is beside the picture, in the area")
+                assert((n > (row == 5 and 1 or 5)) == (r.x > W / 2), "{W} x {H}: half of the row is on each side")
+                assert(r.w >= 26 and r.h >= 34, "{W} x {H}: a key is large enough for a finger")
+            end
+        end
+        assert(math.abs(x + w / 2 - W / 2) < 0.001 and math.abs(y + h / 2 - H / 2) < 0.001, "{W} x {H}, border {inset}: the picture is in the middle")
         assert(x - inset >= 0 and y - inset >= 0 and x + w + inset <= W + 0.001 and y + h + inset <= H + 0.001, "{W} x {H}, border {inset}: and in the area")
     end
 end
 W = 390
 H = 740
-fx, fy, fw, fh = fitClearOfHide(200, 150, 740)
+fx, fy, fw, fh = fitBetweenKeys(200, 150, 740)
 assert(fw == 390, "upright there is no button, and the picture has the whole width")
 
 ## The system keyboard: it takes the place of the keys; the bar that a hardware keyboard leaves only pushes them up.
@@ -139,7 +149,7 @@ touchSeen = false
 keyboard = {covered: func() return 0.45 end, isUp: func() return true end}
 assert(keyboardUp() and visibleH() == 550, "the keyboard is up, and the picture has what it leaves")
 touchSeen = true
-assert(not keysOut() and not hideKeysShown(), "the keys of the screen and their button are put away for it")
+assert(not keysOut() and not keysBeside(), "the keys of the screen and their button are put away for it")
 keyboard = {covered: func() return 0.25 end, isUp: func() return false end}
 assert(not keyboardUp(), "a bar at the foot is not a keyboard")
 assert(math.abs(visibleH() - 750) < 0.001, "and what is on the screen ends above it")

@@ -70,12 +70,8 @@ end
 
 func press(id, x, y)
     var button = padPress(id, x, y)
-    if button == "KBD" then
-        keyboard.show()
-    elseif button <> nil and KEY_BUTTONS[button] <> nil then
-        fingerDown(id, KEY_BUTTONS[button])
-    else
-        shellButton(button)
+    if button <> nil then
+        pressButton(id, button, KEY_BUTTONS[button])
     end
 end
 
