@@ -78,6 +78,12 @@ import('./lib/pg-text-input.js?v=' + V)
   .then((m) => m.installTextInput(document.getElementById('canvas')))
   .catch((e) => console.error('text input:', e))
 
+// TEMPORARY, to remove once every device of the user has opened the site (CLAUDE.md, « À retirer »): the data of the
+// programs that localStorage still holds, which nothing reads since it moved to the database.
+try {
+  Object.keys(localStorage).filter((k) => k.startsWith('ollin-data:')).forEach((k) => localStorage.removeItem(k))
+} catch (_) {}
+
 // The shared WASM runtime: one instance for the whole app.
 let ollinPromise = null
 function getOllin() {

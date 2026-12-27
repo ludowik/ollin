@@ -23,7 +23,6 @@ const DB_NAME    = 'ollin-playground'
 const DB_VERSION = 1
 const STORE      = 'projects'
 const ACTIVE_KEY = 'ollin-pg-active'    // the active project's id (localStorage)
-const LEGACY_KEY = 'ollin-pg-code'      // the old single buffer (migration)
 
 export const MANIFEST = 'ollin.project.json'
 const DEFAULT_ENTRY   = 'main.ol'
@@ -66,9 +65,9 @@ function writeManifest(project) {
 
 // Public API.
 
-// Migrates on first launch.
+// There is always a project to open: an "Untitled" one on first launch.
 export async function init() {
-  await migrateIfNeeded()
+  await ensureProject()
   await healExampleFlags()
 }
 
@@ -221,30 +220,8 @@ export function setActiveId(id) {
   else localStorage.removeItem(ACTIVE_KEY)
 }
 
-// Migration. On first launch, with an empty database, it creates an "Untitled" project from the
-// old `ollin-pg-code` buffer if there is one, otherwise from a default piece of code. The old
-// localStorage key is kept, as a safety net, and never destroyed.
-async function migrateIfNeeded() {
+async function ensureProject() {
   const store = await tx('readonly')
-  const count = await reqAsync(store.count())
-  if (count > 0) return
-
-  const legacy = localStorage.getItem(LEGACY_KEY)
-  const code = (legacy && legacy.trim()) ? legacy : DEFAULT_CODE
-  const now = Date.now()
-  const project = {
-    id: 'untitled',
-    name: 'Untitled',
-    entry: DEFAULT_ENTRY,
-    files: { [DEFAULT_ENTRY]: code },
-    resources: {},
-    createdAt: now,
-    updatedAt: now,
-    remote: null,
-    dirty: true,   // to be pushed to the remote (the sync flag)
-  }
-  writeManifest(project)
-  const rw = await tx('readwrite')
-  await reqAsync(rw.add(project))
-  setActiveId(project.id)
+  if (await reqAsync(store.count()) > 0) return
+  setActiveId((await createProject('Untitled')).id)
 }

@@ -206,6 +206,11 @@ Chacun a coûté un bug réel. `/code-review` vérifie cette liste.
 - Un rappel d'entrée déclaré deux fois : le dernier l'emporte en silence. Les garder dans le fichier d'entrée. Même effet
   pour deux fonctions de même nom dans des fichiers importés.
 
+## À retirer
+
+- **Nettoyage de l'ancien stockage** (`docs/app.js`, bloc `TEMPORARY`, posé le 27/12/2026) : à supprimer, avec cette section,
+  dès que l'utilisateur a ouvert le site sur tous ses appareils. Le lui rappeler quand le travail touche au stockage.
+
 ## Entretien de ce fichier
 
 Une ligne n'entre ici que si, sans elle, une session future prendrait une mauvaise décision : une règle, un piège
