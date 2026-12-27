@@ -89,7 +89,7 @@ func runSession(budget)
         booting = false
         if diskBytes <> nil then
             diskBoot()
-            ulaRedrawAll()
+            ulaRedrawAll(MODE_TEXT)
         end
         if autoText <> nil then
             typeText(autoText)
@@ -115,19 +115,19 @@ end
 ## was started with.
 func sessionState()
     keepDisk()
-    return {machine: machineState(), booting: booting, runAfter: runAfter, frameClock: frameClock, runDelay: runDelay, frames: vidFrames,
+    return {machine: machineState(), booting: booting, runAfter: runAfter, frameClock: frameClock, runDelay: runDelay, frames: vidFrames, videoMode: ulaMode(),
             tapePos: tapePos, tapeLen: tapeBytes == nil and 0 or #tapeBytes, autoText: autoText, diskCount: diskCount, typing: typingState()}
 end
 
 func sessionStateValid(state)
     return isShaped(state, ["booting", "runAfter"], {frameClock: [0, FRAME_CYCLES], runDelay: [0, 1000], frames: [0, 1 << 40], tapePos: [1, 1 << 40], tapeLen: [0, 1 << 40],
-        diskCount: [0, 1 << 40]}, {}) and machineStateValid(state.machine) and typingStateValid(state.typing) and (state.autoText == nil or typeof(state.autoText) == "string")
+        diskCount: [0, 1 << 40]}, {}) and machineStateValid(state.machine) and (state.videoMode == nil or inRanges(state, {videoMode: [0, 7]}, {})) and typingStateValid(state.typing) and (state.autoText == nil or typeof(state.autoText) == "string")
 end
 
 func sessionRestore(state)
     keepDisk()
     machineRestore(state.machine)
-    ulaResume(state.frames)
+    ulaResume(state.frames, state.videoMode or MODE_TEXT)
     keysReset()
     typingRestore(state.typing)
     booting = state.booting

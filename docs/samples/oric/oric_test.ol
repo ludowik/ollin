@@ -166,6 +166,24 @@ check("the CLOAD and the RUN are typed all the same when a snapshot is put back 
     return nameDrawn()
 end, 5000), true)
 
+## A video mode set once holds from picture to picture, with nothing on the screen that says it.
+powerOn(TEST_ROM, nil)
+runFrames(10)
+var lastCell = TEXT_SCREEN + 28 * CELLS
+var under = mem[lastCell]
+mem[lastCell] = 0x1E
+markAll()
+ulaRender(func(x, y, w, h, colour) end)
+mem[lastCell] = under
+var kept = sessionState()
+powerOn(TEST_ROM, nil)
+sessionRestore(kept)
+check("a snapshot keeps the hires mode that the program is in", ulaMode(), 6)
+kept.videoMode = 8
+check("and one that is no mode is not trusted", sessionStateValid(kept), false)
+kept.videoMode = nil
+check("a snapshot made before it was kept is still good", sessionStateValid(kept), true)
+
 boot(DEMO)
 for i = 1, 200 do
     runSession(CPU_HZ // 144)

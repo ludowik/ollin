@@ -31,9 +31,11 @@ const HIRES_SCREEN = 0xA000
 const CHARSET_STD = 0xB400
 const CHARSET_HIRES = 0x9800
 
+const MODE_TEXT = 2             ## the video mode at power-on
+
 global vidFrames = 0
 global vidDirty = [true].repeat(SCREEN_H)       ## line y + 1 must be drawn again
-global vidModeOut = [2].repeat(SCREEN_H)        ## the mode in force after line y + 1
+global vidModeOut = [MODE_TEXT].repeat(SCREEN_H)        ## the mode in force after line y + 1
 global vidFlash = [false].repeat(SCREEN_H)      ## line y + 1 has flashing text
 global vidUses = [0].repeat(SCREEN_H)           ## what line y + 1 was made from when it was last drawn, bits of USES_
 global vidSetsWritten = 0                       ## the character sets written since the last picture, the same bits
@@ -52,23 +54,28 @@ func markAll()
     end
 end
 
-## Every line is drawn again from nothing: none is taken to be as it was, and what the lines before it left in force (the mode, the flashing) is forgotten.
-func ulaRedrawAll()
+## Every line is drawn again from nothing: none is taken to be as it was, and what the lines before it left in force (the flashing, the mode, which is now `mode`) is forgotten.
+func ulaRedrawAll(mode)
     markAll()
     for i = 1, SCREEN_H do
-        vidModeOut[i] = 2
+        vidModeOut[i] = mode
         vidFlash[i] = false
     end
 end
 
+## The video mode that the next picture starts in. It is a part of the machine: a game may set it once and never again (1337).
+func ulaMode()
+    return vidModeOut[SCREEN_H]
+end
+
 ## The picture from nothing, `frames` images after power-on.
-func ulaResume(frames)
+func ulaResume(frames, mode)
     vidFrames = frames
-    ulaRedrawAll()
+    ulaRedrawAll(mode)
 end
 
 func ulaReset()
-    ulaResume(0)
+    ulaResume(0, MODE_TEXT)
 end
 
 ## A write at `a`, in the RAM the video reads (bus.ol): the lines that show that byte are drawn again. The places overlap (the standard set and the text
