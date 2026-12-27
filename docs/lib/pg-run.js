@@ -5,28 +5,9 @@
 
 export const MANIFEST = 'ollin.project.json'
 
-// Persistence of the `data` module, in localStorage. Scopes: 0 is the project (its key being
-// window.__ollinDataProject, set by the view before the run), 1 is shared ("data.shared"). The
-// engine (C++) calls window.__ollinData.save(scope, blob) on EVERY write; we load both blobs
-// again before each execute, through mod.dataLoad(...).
-const DATA_PREFIX = 'ollin-data:'
-function dataKey(scope) {
-  if (scope === 1) return DATA_PREFIX + 'shared'
-  return DATA_PREFIX + 'p:' + (window.__ollinDataProject || '_')
-}
-if (typeof window !== 'undefined' && !window.__ollinData) {
-  window.__ollinData = {
-    save(scope, blob) { try { localStorage.setItem(dataKey(scope), blob) } catch (_) {} },
-  }
-}
-// Loads the persisted data into the runtime before a run (a no-op if dataLoad is missing).
-export function loadDataInto(m) {
-  if (!m || typeof m.dataLoad !== 'function') return
-  let p = '', g = ''
-  try { p = localStorage.getItem(dataKey(0)) || '' } catch (_) {}
-  try { g = localStorage.getItem(dataKey(1)) || '' } catch (_) {}
-  m.dataLoad(p, g)
-}
+// Fetched with this module, so that the first run does not wait for it. It carries this module's version token.
+const dataModule = import('./pg-data.js' + new URL(import.meta.url).search)
+dataModule.catch(() => {})     // a failure is met by runProgram
 
 // What the engine makes of a resource is decided by its extension, here and nowhere else: the router below, the recognition
 // of the names a program writes (findAssets) and the playground's preview all read these three lists.
@@ -143,11 +124,22 @@ export function releaseProgramHolds() {
 //   hooks.onRunning()     the program has opened a canvas (the graphics loop has started)
 //   hooks.onOutput(text)  the text output of a non-graphics program
 //   hooks.filename        optional: the source file name shown in the errors
-export function runProgram(m, code, canvasEl, hooks) {
+//   hooks.dataScope       optional: the key of the `data` module's project scope
+let lastRun = 0
+export async function runProgram(m, code, canvasEl, hooks) {
   // An error inside a frame (update/draw): the WASM runtime (emscripten_frame) has already
   // stopped the loop and passes the message up to here.
   window.__ollinFrameError = (msg) => hooks.onError('error: ' + (msg || 'runtime error'))
-  loadDataInto(m)   // restores the persisted data (the `data` module) before the run
+  const run = ++lastRun
+  // What the program before still wrote would be missing from the data read here: it stops first.
+  try { m.pauseMainLoop() } catch (_) {}
+  try {
+    await (await dataModule).loadInto(m, hooks.dataScope || '_')
+  } catch (e) {
+    hooks.onError('error: ' + (e && e.message ? e.message : e))
+    return
+  }
+  if (run !== lastRun) return     // another program was started meanwhile
   let out
   try {
     out = m.execute(code, hooks.filename || '')
@@ -216,12 +208,11 @@ export function isStandaloneApp() {
 //               its launch screen is up); otherwise it is started here
 export async function launchProgram(m, { code, entryName, dataScope, v, pane, canvasEl, hooks, assets }) {
   await (assets || preloadProgramAssets(m, code, v, entryName))
-  window.__ollinDataProject = dataScope
   // FRESH render dimensions are handed to the engine (the `window` module reads
   // __ollinRenderW/H first). Without this, the value set by the playground PERSISTS on window,
   // and W/H stay frozen at the old size in full screen.
   publishRenderArea(pane)
-  runProgram(m, code, canvasEl, { ...hooks, filename: entryName })
+  await runProgram(m, code, canvasEl, { ...hooks, filename: entryName, dataScope })
 }
 
 // Bytes to base64, in chunks so as not to overflow the argument stack.

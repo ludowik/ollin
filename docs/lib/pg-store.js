@@ -44,35 +44,17 @@ export function slugify(name) {
   return s || 'project'
 }
 
-// Opening the database.
-let _dbPromise = null
+const { database, reqAsync, committed } = await import('./pg-idb.js' + new URL(import.meta.url).search)
 
-function openDB() {
-  if (_dbPromise) return _dbPromise
-  _dbPromise = new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, DB_VERSION)
-    req.onupgradeneeded = () => {
-      const db = req.result
-      if (!db.objectStoreNames.contains(STORE)) {
-        const os = db.createObjectStore(STORE, { keyPath: 'id' })
-        os.createIndex('updatedAt', 'updatedAt')
-      }
-    }
-    req.onsuccess = () => resolve(req.result)
-    req.onerror   = () => reject(req.error)
-  })
-  return _dbPromise
-}
+const transaction = database(DB_NAME, DB_VERSION, (db) => {
+  if (!db.objectStoreNames.contains(STORE)) {
+    const os = db.createObjectStore(STORE, { keyPath: 'id' })
+    os.createIndex('updatedAt', 'updatedAt')
+  }
+})
 
-function tx(mode) {
-  return openDB().then(db => db.transaction(STORE, mode).objectStore(STORE))
-}
-
-function reqAsync(request) {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result)
-    request.onerror   = () => reject(request.error)
-  })
+async function tx(mode) {
+  return (await transaction(STORE, mode)).objectStore(STORE)
 }
 
 // The manifest, regenerated on every save from {id, name, entry}, so the file stays in step with
@@ -84,9 +66,8 @@ function writeManifest(project) {
 
 // Public API.
 
-// Opens the database, and migrates on first launch.
+// Migrates on first launch.
 export async function init() {
-  await openDB()
   await migrateIfNeeded()
   await healExampleFlags()
 }
@@ -112,11 +93,7 @@ async function healExampleFlags() {
     writeManifest(p)
   }
   const rw = await tx('readwrite')
-  const done = new Promise((resolve, reject) => {
-    rw.transaction.oncomplete = () => resolve()
-    rw.transaction.onerror    = () => reject(rw.transaction.error)
-    rw.transaction.onabort    = () => reject(rw.transaction.error)
-  })
+  const done = committed(rw.transaction)
   for (const p of bad) {
     const oldId = p._oldId
     delete p._oldId

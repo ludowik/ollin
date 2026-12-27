@@ -3,16 +3,17 @@
 #include <string>
 
 // The `data` module: key-value persistence, PROJECT-scoped (isolated) and GLOBAL (shared).
-// Scalar values only — number, string, boolean. Write-through persistence:
-//   WASM  → localStorage (through window.__ollinData, supplied by the SPA)
+// Write-through persistence:
+//   WASM  → the browser's database, one record per key (through window.__ollinData, docs/lib/pg-data.js)
 //   native: a JSON sidecar file
 Value make_data_module();
 
-// Loads the data at the start of a run, one JSON blob per scope. On WASM the JS host calls it
-// through embind ("dataLoad") before execute.
-void data_load(const std::string& project_blob, const std::string& global_blob);
-
-#ifndef __EMSCRIPTEN__
+#ifdef __EMSCRIPTEN__
+// The JS host fills the store before each execute (embind "dataReset" and "dataPut"): scope 0 is the project,
+// 1 the shared data, and `encoded` what window.__ollinData.save was given for that key.
+void data_reset();
+void data_put(int scope, const std::string& key, const std::string& encoded);
+#else
 // Native: sets the sidecar files — project next to the script, global in the home directory —
 // and loads their contents. Writes (set, delete, clear) rewrite those files.
 void data_set_native_paths(const std::string& project_file, const std::string& global_file);

@@ -7,12 +7,12 @@
 #include <stdexcept>
 #include <string>
 #ifdef __EMSCRIPTEN__
-#include <emscripten.h>
+#include <emscripten/val.h>
 #endif
 
 // Two scopes: PROJECT, isolated per project, and GLOBAL, shared across projects. Values live in
 // memory during the run, encoded and typed, and every write is persisted immediately
-// (write-through). Each scope's blob is loaded at the start of the run by the host (data_load).
+// (write-through): one key at a time on the web, the whole scope in its file natively.
 
 enum Scope { S_PROJECT = 0, S_GLOBAL = 1 };
 
@@ -65,6 +65,7 @@ static Value decode_value(const std::string& enc) {
     return Value(rest);   // 's': a raw string
 }
 
+#ifndef __EMSCRIPTEN__
 // Serializing a scope to and from a flat JSON object {key: value}.
 static void json_escape(const std::string& s, std::string& out) {
     out += '"';
@@ -170,12 +171,6 @@ static void deserialize(int scope, const std::string& blob) {
 }
 
 static void persist(int scope) {
-#ifdef __EMSCRIPTEN__
-    std::string blob = serialize(scope);
-    EM_ASM({
-        if (window.__ollinData) window.__ollinData.save($0, UTF8ToString($1));
-    }, scope, blob.c_str());
-#else
     if (s_file[scope].empty())
         return;
     std::string blob = serialize(scope);
@@ -184,8 +179,30 @@ static void persist(int scope) {
         fwrite(blob.data(), 1, blob.size(), f);
         fclose(f);
     }
-#endif
 }
+static void persist_key(int scope, const std::string&) {
+    persist(scope);
+}
+static void persist_clear(int scope) {
+    persist(scope);
+}
+#else
+static void persist_key(int scope, const std::string& key) {
+    auto host = emscripten::val::global("window")["__ollinData"];
+    if (host.isUndefined())
+        return;
+    auto it = s_store[scope].find(key);
+    if (it == s_store[scope].end())
+        host.call<void>("remove", scope, key);
+    else
+        host.call<void>("save", scope, key, it->second);
+}
+static void persist_clear(int scope) {
+    auto host = emscripten::val::global("window")["__ollinData"];
+    if (!host.isUndefined())
+        host.call<void>("clear", scope);
+}
+#endif
 
 // Shared implementations, parameterized by scope.
 static Value data_get(int scope, Value* args, int argc) {
@@ -208,13 +225,13 @@ static Value data_set(int scope, Value* args, int argc) {
     } else {
         std::string enc = encode_value(args[1]);
         if (it != s_store[scope].end() && it->second == enc)
-            return Value();   // nothing changed: the blob is not written again (a game saves twice a second)
+            return Value();   // nothing changed: it is not written again (a game saves twice a second)
         if (it != s_store[scope].end())
             it->second = enc;
         else
             s_store[scope].emplace(k, enc);
     }
-    persist(scope);
+    persist_key(scope, k);
     return Value();
 }
 static Value data_has(int scope, Value* args, int argc) {
@@ -225,8 +242,9 @@ static Value data_has(int scope, Value* args, int argc) {
 static Value data_delete(int scope, Value* args, int argc) {
     if (argc < 1 || !args[0].is_string())
         throw std::runtime_error("data.delete: expected a string key");
-    if (s_store[scope].erase(args[0].as_string()) != 0)
-        persist(scope);
+    const std::string& k = args[0].as_string();
+    if (s_store[scope].erase(k) != 0)
+        persist_key(scope, k);
     return Value();
 }
 static Value data_keys(int scope, Value* args, int argc) {
@@ -239,16 +257,19 @@ static Value data_keys(int scope, Value* args, int argc) {
 static Value data_clear(int scope, Value* args, int argc) {
     (void)args; (void)argc;
     s_store[scope].clear();
-    persist(scope);
+    persist_clear(scope);
     return Value();
 }
 
-void data_load(const std::string& project_blob, const std::string& global_blob) {
-    deserialize(S_PROJECT, project_blob);
-    deserialize(S_GLOBAL, global_blob);
+#ifdef __EMSCRIPTEN__
+void data_reset() {
+    s_store[S_PROJECT].clear();
+    s_store[S_GLOBAL].clear();
 }
-
-#ifndef __EMSCRIPTEN__
+void data_put(int scope, const std::string& key, const std::string& encoded) {
+    s_store[scope == S_GLOBAL ? S_GLOBAL : S_PROJECT][key] = encoded;
+}
+#else
 static std::string read_file(const std::string& path) {
     FILE* f = fopen(path.c_str(), "rb");
     if (!f)

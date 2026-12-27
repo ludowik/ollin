@@ -2170,10 +2170,10 @@ async function launch() {
   if (!currentProject) {
     await Run.preloadProgramAssets(ollin, code, ctx.v, entryName)
   }
-  // The `data` module's project scope: the project's id, or 'sample:<file>' for a sample.
-  window.__ollinDataProject = isExample() ? ('sample:' + exampleFile) : (currentProject ? currentProject.id : '_')
-  Run.runProgram(ollin, code, canvasEl, {
+  await Run.runProgram(ollin, code, canvasEl, {
     filename:  entryName,
+    // The project's id, or 'sample:<file>' for a sample.
+    dataScope: isExample() ? ('sample:' + exampleFile) : (currentProject ? currentProject.id : '_'),
     onError:   (msg) => { setRunning(false); showOutput(msg) },
     onRunning: () => {
       outputPane.style.overflow = 'hidden'

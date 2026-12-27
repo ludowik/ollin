@@ -122,8 +122,8 @@ async function capture(browser, base, tool, file) {
   const page = await ctx.newPage()
   try {
     if (spec && spec.seed) {
-      // The key and the encoding are the host's (dataKey in lib/pg-run.js, the 'sample:' scope in
-      // views/playground.js, the type prefixes of src/modules/data_module.cpp): redo this if they change.
+      // In the old place of the data, from which lib/pg-data.js moves it: a page has no database before it opens one.
+      // The scope is that of views/run.js, the type prefixes are those of src/modules/data_module.cpp.
       await page.addInitScript(([key, seed]) => {
         try { localStorage.setItem(key, JSON.stringify(seed)) } catch (_) {}
       }, ['ollin-data:p:sample:' + file, spec.seed])
