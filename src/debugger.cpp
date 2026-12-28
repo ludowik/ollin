@@ -35,6 +35,7 @@ void Debugger::load(DebugInfo info, const Chunk& chunk, int entry_file) {
     program_regs_ = nullptr;
     program_captured_.clear();
     last_texts_.clear();
+    last_places_.clear();
     refs_.clear();
     places_.clear();
     arm();
@@ -175,6 +176,7 @@ void Debugger::stop(VM& vm, Wide index, size_t depth) {
     }
     step_depth_ = depth;
     last_marker_ = index;
+    last_places_ = std::move(places_);
     places_.clear();
     refs_.clear();
     breathed();
@@ -372,10 +374,27 @@ Value Debugger::scopes(const VM& vm, size_t place) {
     return out;
 }
 
-// What differs from the last stop, in the variables and one level under them; `last_texts_` is brought up to date.
+// What the statement that has just ended assigned: the one its call was at when the program last stopped, there or in a
+// function it called.
+std::set<std::string> Debugger::just_written() const {
+    if (places_.empty() || places_[0].marker < 0)
+        return {};
+    const Place& here = places_[0];
+    for (const Place& p : last_places_)
+        if (p.marker >= 0 && p.regs == here.regs && info_.markers[p.marker].func == info_.markers[here.marker].func) {
+            const auto& writes = info_.markers[p.marker].writes;
+            return {writes.begin(), writes.end()};
+        }
+    return {};
+}
+
+// What differs from the last stop, in the variables and one level under them, and what was just assigned, were it the
+// value it had; `last_texts_` is brought up to date.
 Value Debugger::changes(const std::vector<std::pair<std::string, Variables>>& groups) {
     Value out = Value::make_array();
     std::map<std::string, std::map<std::string, std::string>> texts;
+    std::set<std::string> written = just_written();
+    std::set<const Value*> shown; // a captured variable is both the function's and the program's
     std::set<const void*> seen; // an object is reached by several names (self): its fields are told once
     for (const auto& [title, vars] : groups) {
         // The locals are compared with those of the same call only.
@@ -383,16 +402,19 @@ Value Debugger::changes(const std::vector<std::pair<std::string, Variables>>& gr
             title == "Function" ? std::to_string(places_[0].regs - program_regs_) + " " + places_[0].name : title;
         const auto last = last_texts_.find(scope);
         auto& now = texts[scope];
-        auto note = [&](const std::string& path, const Value& v, bool told) {
+        auto note = [&](const std::string& variable_name, const std::string& path, const Value& v, bool told) {
             const std::string& text = now[path] = text_of(v);
-            if (!told || last == last_texts_.end())
-                return;
-            const auto was = last->second.find(path);
-            if (was == last->second.end() ? !v.is_nil() : was->second != text)
+            bool changed = written.erase(path) > 0; // the innermost variable of that name is the one assigned
+            if (!changed && told && last != last_texts_.end()) {
+                const auto was = last->second.find(path);
+                changed = was == last->second.end() ? !v.is_nil() : was->second != text;
+            }
+            // An element is a copy, which has no address of its own; `seen` answers for it.
+            if (changed && (path != variable_name || shown.insert(&v).second))
                 out.array_push(variable(path, v));
         };
         for (const auto& [name, v] : vars) {
-            note(name, *v, true);
+            note(name, name, *v, true);
             const size_t size = v->is_array() ? (size_t)v->array_size() : v->is_map() ? v->mptr->size() : 0;
             // One that was too large to be noted has no last texts, which would make all of it new.
             const bool known = last != last_texts_.end() && last->second.count(name + ".");
@@ -402,7 +424,7 @@ Value Debugger::changes(const std::vector<std::pair<std::string, Variables>>& gr
             const void* id = v->is_array() ? (const void*)v->aptr : (const void*)v->mptr;
             const bool told = seen.insert(id).second && known;
             for_each_element(*v, [&, &name = name](const std::string& key, const Value& e) {
-                note(name + (key[0] == '[' ? "" : ".") + key, e, told);
+                note(name, name + (key[0] == '[' ? "" : ".") + key, e, told);
             });
         }
     }

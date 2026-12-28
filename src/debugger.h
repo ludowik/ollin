@@ -7,6 +7,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -58,6 +59,7 @@ class Debugger {
     const Value* program_regs_ = nullptr;
     std::map<int, std::unique_ptr<Upvalue, Release>> program_captured_;
     std::vector<Place> places_; // the innermost ones, a page of them at most
+    std::vector<Place> last_places_; // those of the last stop: only compared, their pointers may be dead
     // What was shown at the last stop, to tell what a step has changed: the text of each variable and, for a container of a
     // page at most, of each element, under the scope they are in.
     std::map<std::string, std::map<std::string, std::string>> last_texts_;
@@ -75,6 +77,7 @@ class Debugger {
     using Variables = std::vector<std::pair<std::string, const Value*>>;
     Value scopes(const VM& vm, size_t place);
     std::vector<std::pair<std::string, Variables>> visible(const VM& vm, size_t place) const;
+    std::set<std::string> just_written() const;
     Value changes(const std::vector<std::pair<std::string, Variables>>& groups);
     Value expand(size_t ref, size_t from);
     Value variable(const std::string& name, const Value& v);

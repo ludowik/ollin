@@ -586,6 +586,32 @@ static std::shared_ptr<const DebugInfo::Names> visible_names(const ScopeTables& 
     return std::make_shared<DebugInfo::Names>(names.begin(), names.end());
 }
 
+// `obj.field` or `list[2]`, as the debugger names them. A key computed as the program runs has no name here.
+static void element_written(const std::string* container, const Expr& key, std::vector<std::string>& out) {
+    if (!container)
+        return;
+    if (auto* field = dynamic_cast<const StringExpr*>(&key))
+        out.push_back(*container + "." + field->value);
+    else if (auto* index = dynamic_cast<const NumberExpr*>(&key); index && index->is_integer)
+        out.push_back(*container + "[" + std::to_string(index->ival) + "]");
+}
+
+static std::vector<std::string> writes_of(const Stmt& s) {
+    std::vector<std::string> out;
+    s.written_names(out);
+    if (auto* decl = dynamic_cast<const VarDeclStmt*>(&s)) {
+        if (!decl->values.empty())
+            out = decl->names;
+    } else if (auto* one = dynamic_cast<const IndexAssignStmt*>(&s)) {
+        element_written(one->obj_expr ? one->obj_expr->variable_name() : &one->obj, *one->key, out);
+    } else if (auto* several = dynamic_cast<const MultiAssignStmt*>(&s)) {
+        for (const auto& target : several->targets)
+            if (auto* element = dynamic_cast<const IndexExpr*>(target.get()))
+                element_written(element->obj->variable_name(), *element->key, out);
+    }
+    return out;
+}
+
 void Compiler::emit_marker(const Stmt& s) {
     if (s.line <= 0) // a node the parser made up
         return;
@@ -595,7 +621,7 @@ void Compiler::emit_marker(const Stmt& s) {
     int func = fn().proto_idx;
     if (!markers.empty() && markers.back().func == func && *markers.back().locals == *locals)
         locals = markers.back().locals;
-    markers.push_back({s.sloc(), func, (CodeAddr)chunk.current_pos(), std::move(locals)});
+    markers.push_back({s.sloc(), func, (CodeAddr)chunk.current_pos(), std::move(locals), writes_of(s)});
     chunk.emit(make_bx(Op::DEBUG, markers.size() - 1));
 }
 #else

@@ -13,6 +13,7 @@ struct DebugInfo {
         int func;     // index in Chunk::funcs, -1 for the top level
         CodeAddr pc;
         std::shared_ptr<const Names> locals; // those visible there, shared by the statements that see the same ones
+        std::vector<std::string> writes;     // what the statement assigns: `x`, `obj.field`, `list[2]`
     };
     std::vector<Marker> markers; // in the order of the code
     std::vector<Names> captured; // per function

@@ -76,6 +76,7 @@ check("and the variable of the top level it is", variables(m[3], "Program")["tot
 m = drive([38], ["over"] * 6 + ["continue"])
 check("what each step has changed", [variables(s, "Changed") for s in m],
       [{}, {"inner": "34"}, {"score": "38"}, {"total": "100"}, {"score": "100"}, {"ball.x": "8"}, {"list[2]": "5"}])
+check("a captured variable is told once", len([s for s in m[3]["scopes"] if s["title"] == "Changed"][0]["variables"]), 1)
 m = drive([12, 16], ["continue", "over", "into", "into"])
 check("nothing after a run, and the locals of a new call are not changes",
       [variables(s, "Changed") for s in m[:5]],
@@ -86,7 +87,11 @@ check("the fields of an object", [(v["name"], v["text"]) for v in m[1]["variable
 check("the variables of the caller", variables(m[3], "Program")["i"], "1")
 got = drive({"debugger_library.ol": [2]}, ["over", "continue"], name="debugger_import.ol")
 check("a line outside the functions of an imported file", [where(m) for m in got], ["program:2", "program:3"])
-got = drive([], ["over", "over", "continue"], ["entry"], "debugger_import.ol")
+got = drive([], ["over", "continue"], ["entry"], "debugger_import.ol")
 check("the entry: the first line of the program itself, and `func box.open` is no step",
       [(m["reason"], where(m)) for m in got], [("pause", "program:2"), ("step", "program:6")])
+got = drive([12], ["into", "out"] + ["over"] * 4 + ["continue"], name="debugger_import.ol")
+check("what was assigned the value it had, once the function called has returned",
+      [[(v["name"], v["text"]) for s in m["scopes"] if s["title"] == "Changed" for v in s["variables"]] for m in got],
+      [[], [], [("kept", "0")], [("sides[1]", "1")], [("opened", "8")], [("none", "nil")], [("box", "of 2"), ("box.size", "3"), ("kept", "0")]])
 sys.exit(1 if fails else 0)
