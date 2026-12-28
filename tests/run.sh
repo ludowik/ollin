@@ -40,6 +40,7 @@ checks=(
     "guard: grammar coverage|tests/check_grammar_coverage.sh"
     "guard: API coverage|tests/check_api_coverage.sh"
     "guard: markup nesting|tests/check_html.sh"
+    "guard: static imports|tests/check_imports.sh"
     "guard: manifest name|tests/check_manifest_name.sh"
     "guard: function ceiling|tests/check_func_limit.sh"
     "guard: disassembler|tests/check_dump.sh"

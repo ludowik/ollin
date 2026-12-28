@@ -109,7 +109,7 @@ static bool negated_literal(const UnaryExpr& e, Value& out) {
 
 // The value of an expression that IS a literal, hence known at compile time. The single place
 // where a literal becomes a Value: written out again elsewhere, the two copies drifted.
-static bool literal_value(const Expr& e, Value& out) {
+bool literal_value(const Expr& e, Value& out) {
     if (auto* n = dynamic_cast<const NumberExpr*>(&e)) {
         out = n->is_integer ? Value(n->ival) : num_value(n->value);
         return true;
@@ -590,10 +590,9 @@ static std::shared_ptr<const DebugInfo::Names> visible_names(const ScopeTables& 
 static void element_written(const std::string* container, const Expr& key, std::vector<std::string>& out) {
     if (!container)
         return;
-    if (auto* field = dynamic_cast<const StringExpr*>(&key))
-        out.push_back(*container + "." + field->value);
-    else if (auto* index = dynamic_cast<const NumberExpr*>(&key); index && index->is_integer)
-        out.push_back(*container + "[" + std::to_string(index->ival) + "]");
+    Value literal;
+    if (literal_value(key, literal))
+        out.push_back(*container + element_path(literal));
 }
 
 static std::vector<std::string> writes_of(const Stmt& s) {

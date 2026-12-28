@@ -5,6 +5,9 @@
 #include <utility>
 #include <vector>
 
+// An element as it is written after the name of its container: `.field`, or `[2]`.
+std::string element_path(const Value& key);
+
 // What the compiler knows and the VM does not need: kept out of the Chunk.
 struct DebugInfo {
     using Names = std::vector<std::pair<std::string, int>>; // a variable, and its register or its upvalue index

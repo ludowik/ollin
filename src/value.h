@@ -32,6 +32,14 @@ inline int64_t wrap_mul(int64_t a, int64_t b) {
     return (int64_t)((uint64_t)a * (uint64_t)b);
 }
 
+// `//` of two integers, rounded down; b is neither 0 nor -1, where the processor's division faults.
+inline int64_t floor_div(int64_t a, int64_t b) {
+    int64_t q = a / b;
+    if ((a ^ b) < 0 && q * b != a)
+        q--;
+    return q;
+}
+
 // Tagged union, 16 bytes: tag(1) + _pad(3) + str_hash(4) + union(8).
 //
 //   NIL     : tag == T_NIL

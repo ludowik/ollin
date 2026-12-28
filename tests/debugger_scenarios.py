@@ -8,14 +8,33 @@ import tempfile
 NAME = "debugger_program.ol"
 
 
+def launch(name, commands, cwd):
+    """The debug engine running a program: its messages, the other lines it prints, and the process."""
+    run = subprocess.run([os.path.abspath(sys.argv[1]), name], input="\n".join(commands) + "\n", capture_output=True, text=True,
+                         cwd=cwd, timeout=20)
+    lines = run.stdout.splitlines()
+    return [json.loads(line) for line in lines if line.startswith("{")], [line for line in lines if not line.startswith("{")], run
+
+
+def launch_text(program, commands):
+    """The same for a program given as a text, which is p.ol."""
+    with tempfile.TemporaryDirectory() as folder:
+        with open(os.path.join(folder, "p.ol"), "w") as f:
+            f.write(program)
+        return launch("p.ol", commands, folder)
+
+
+def points(*list_of):
+    """The command that sets breakpoints in p.ol: lines, or (line, condition)."""
+    return "breakpoints " + json.dumps({"p.ol": [{"line": b[0], "condition": b[1]} if isinstance(b, tuple) else b for b in list_of]})
+
+
 def drive(breakpoints, commands, before=(), name=NAME):
-    """The messages of the debugger, and the end of what the program did."""
+    """The messages of the debugger, in a program of tests/."""
     by_file = breakpoints if isinstance(breakpoints, dict) else {name: breakpoints}
-    lines = ["breakpoints " + json.dumps(by_file), *before, "run", *commands]
-    run = subprocess.run([os.path.abspath(sys.argv[1]), name], input="\n".join(lines) + "\n", capture_output=True, text=True,
-                         cwd="tests", timeout=20)
+    messages, _, run = launch(name, ["breakpoints " + json.dumps(by_file), *before, "run", *commands], "tests")
     assert run.returncode == 0, run.stderr
-    return [json.loads(line) for line in run.stdout.splitlines() if line.startswith("{")]
+    return messages
 
 
 def where(message):
@@ -32,6 +51,10 @@ def variables(message, title):
 
 def watched(message):
     return [v.get("error", v.get("text")) for v in message["watched"]]
+
+
+def changed(message):
+    return {v["name"]: v["text"] for v in message.get("changed", [])}
 
 
 fails = 0
@@ -79,12 +102,12 @@ check("the same once it is written", variables(m[3], "Function"), {"ball": "Ball
 check("and the variable of the top level it is", variables(m[3], "Program")["total"], "100")
 
 m = drive([38], ["over"] * 6 + ["continue"])
-check("what each step has changed", [variables(s, "Changed") for s in m],
+check("what each step has changed", [changed(s) for s in m],
       [{}, {"inner": "34"}, {"score": "38"}, {"total": "100"}, {"score": "100"}, {"ball.x": "8"}, {"list[2]": "5"}])
-check("a captured variable is told once", len([s for s in m[3]["scopes"] if s["title"] == "Changed"][0]["variables"]), 1)
+check("a captured variable is told once", len(m[3]["changed"]), 1)
 m = drive([12, 16], ["continue", "over", "into", "into"])
 check("nothing after a run, and the locals of a new call are not changes",
-      [variables(s, "Changed") for s in m[:5]],
+      [changed(s) for s in m[:5]],
       [{}, {}, {"sum": "11"}, {"i": "2", "total": "11"}, {}])
 m = drive([12], ["expand 0", "expand 1", "frame 1", "frame 9", "breakpoints {}", "continue"])
 check("the elements of a list", [(v["name"], v["text"]) for v in m[2]["variables"]], [("[1]", "3"), ("[2]", "1"), ("[3]", "2")])
@@ -97,18 +120,13 @@ check("the entry: the first line of the program itself, and `func box.open` is n
       [(m["reason"], where(m)) for m in got], [("pause", "program:2"), ("step", "program:6")])
 got = drive([12], ["into", "out"] + ["over"] * 4 + ["continue"], name="debugger_import.ol")
 check("what was assigned the value it had, once the function called has returned",
-      [[(v["name"], v["text"]) for s in m["scopes"] if s["title"] == "Changed" for v in s["variables"]] for m in got],
+      [[(v["name"], v["text"]) for v in m["changed"]] for m in got],
       [[], [], [("kept", "0")], [("sides[1]", "1")], [("opened", "8")], [("none", "nil")], [("box", "of 2"), ("box.size", "3"), ("kept", "0")]])
 
 
 def errors(program, commands=("continue",)):
     """Where an uncaught error stops `program`, its message, and how the program ends."""
-    with tempfile.TemporaryDirectory() as folder:
-        with open(os.path.join(folder, "p.ol"), "w") as f:
-            f.write(program)
-        run = subprocess.run([os.path.abspath(sys.argv[1]), "p.ol"], input="\n".join(["run", *commands]) + "\n",
-                             capture_output=True, text=True, cwd=folder, timeout=20)
-    messages = [json.loads(line) for line in run.stdout.splitlines() if line.startswith("{")]
+    messages, _, run = launch_text(program, ["run", *commands])
     return messages, [(m["reason"], where(m), m.get("message")) for m in messages], run.stderr.strip()
 
 
@@ -125,13 +143,7 @@ end
 
 def when(condition, program=LOOP, line=7, turn=("Program", "i")):
     """The stops of a breakpoint with that condition: the turn of each, or what is told."""
-    with tempfile.TemporaryDirectory() as folder:
-        with open(os.path.join(folder, "p.ol"), "w") as f:
-            f.write(program)
-        points = {"p.ol": [{"line": line, "condition": condition}]}
-        run = subprocess.run([os.path.abspath(sys.argv[1]), "p.ol"], capture_output=True, text=True, cwd=folder, timeout=20,
-                             input="breakpoints " + json.dumps(points) + "\nrun\n" + "continue\n" * 20)
-    stops = [json.loads(line) for line in run.stdout.splitlines() if line.startswith("{")]
+    stops, _, run = launch_text(program, [points((line, condition)), "run"] + ["continue"] * 20)
     assert run.returncode == 0, run.stderr
     said = {m["message"].split(": ", 1)[1] for m in stops if "message" in m}
     return said.pop() if said else "".join(variables(m, turn[0])[turn[1]] for m in stops)
@@ -152,24 +164,12 @@ for condition, wanted in [
         check("the condition " + condition, "unexpected" in got, True)
     else:
         check("the condition " + condition, got, wanted)
-def run_text(program, commands, name="p.ol"):
-    """What the debug engine prints for a program given as a text: its messages, and the rest."""
-    with tempfile.TemporaryDirectory() as folder:
-        with open(os.path.join(folder, name), "w") as f:
-            f.write(program)
-        run = subprocess.run([os.path.abspath(sys.argv[1]), name], input="\n".join(commands) + "\n", capture_output=True,
-                             text=True, cwd=folder, timeout=20)
-    lines = run.stdout.splitlines()
-    return [json.loads(line) for line in lines if line.startswith("{")], [line for line in lines if not line.startswith("{")]
-
-
-def points(*list_of):
-    return "breakpoints " + json.dumps({"p.ol": [{"line": l, "condition": c} if c else l for l, c in list_of]})
-
-
-m, _ = run_text("for i in [1;4] do\n    ## one\n    ## two\n    print(i)\nend\n",
+m, _, _ = launch_text("for i in [1;4] do\n    ## one\n    ## two\n    print(i)\nend\n",
                 [points((2, "i == 2"), (3, "i == 3")), "run"] + ["continue"] * 5)
 check("two conditions that come to one statement", [variables(s, "Program")["i"] for s in m], ["2", "3"])
+
+m, _, _ = launch_text("var m = {}\nm[2] = 5\nm[2] = 5\nprint(m[2])\n", ["pause", "run", "over", "over", "over", "continue"])
+check("the number of a map's key, assigned the value it had", changed(m[3]), {"m[2]": "5"})
 
 SHADOW = """var x = 100
 var y = 7
@@ -189,10 +189,10 @@ do
 end
 """
 hidden = "'%s' is of the function around this one, which does not use it"
-m, _ = run_text(SHADOW, [points((5, None), (13, None)), 'watch ["x", "y"]', "run", "continue", "continue"])
+m, _, _ = launch_text(SHADOW, [points(5, 13), 'watch ["x", "y"]', "run", "continue", "continue"])
 check("a name is never told as another variable that has it", [watched(s) for s in m], [[hidden % "x", "7"], ["100", hidden % "y"]])
 
-m, _ = run_text("""class Ball
+m, _, _ = launch_text("""class Ball
     func init()
         self.x = 1
     end
@@ -207,10 +207,10 @@ func go(b)
     return z
 end
 go(ball)
-""", [points((6, None)), "run", "over", "continue"])
-check("a field changed in a method, back in the caller", variables(m[1], "Changed"), {"ball.x": "2"})
+""", [points(6), "run", "over", "continue"])
+check("a field changed in a method, back in the caller", changed(m[1]), {"ball.x": "2"})
 
-_, said = run_text("""class Err
+_, said, _ = launch_text("""class Err
     func __str()
         print("asked")
         return "text"

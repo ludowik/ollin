@@ -10,6 +10,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 class VM;
@@ -19,14 +20,18 @@ class Debugger {
     // Gives the host a message (JSON) and waits for its next command. A stop sends the state of the program, and goes on
     // sending the answers to `frame` and `expand` until a command makes the program run again.
     std::function<std::string(const std::string&)> wait;
+    // The program stops; once, before the first `wait`.
+    std::function<void()> stopped;
     // Lets the host live during a long computation, and gives the commands that came meanwhile, one a line.
     std::function<std::string()> breathe;
 
     // `entry_file`: the index of the program's own file.
     void load(DebugInfo info, const Chunk& chunk, int entry_file);
-    // breakpoints {"file": [line or {"line": n, "condition": "…"}]} | pause: accepted at any time. | entry: a pause at the first statement of the program's
-    // own file, which the top level of its imports comes before.
-    // | watch ["expression"]: what `watched` tells at each stop; accepted at any time.
+    // Accepted at any time:
+    //   breakpoints {"file": [line or {"line": n, "condition": "…"}]}
+    //   watch ["expression"]   what `watched` tells at each stop
+    //   pause
+    //   entry                  a pause at the first statement of the program's own file, after the top level of its imports
     void command(const std::string& text);
     void at_marker(VM& vm, Wide index);
     // An error happens, with the program still as it was. If nothing is going to catch it the program stops there, and
@@ -43,6 +48,7 @@ class Debugger {
     struct Place { // a paused call, innermost first
         std::string name;
         int marker = -1;
+        SourceLoc loc;
         const Value* regs = nullptr;
         const Closure* closure = nullptr;
     };
@@ -72,6 +78,8 @@ class Debugger {
     Wide last_marker_ = 0;
     double last_breath_ = 0;
     unsigned since_check_ = 0;
+    std::unordered_map<std::string, int> program_names_; // of info_.program
+    std::unordered_map<std::string, size_t> global_names_;
     const Value* program_regs_ = nullptr;
     std::map<int, std::unique_ptr<Upvalue, Release>> program_captured_;
     std::vector<Place> places_; // the innermost ones, a page of them at most
@@ -93,11 +101,15 @@ class Debugger {
     void find_places(VM& vm);
     // The messages, as values that become JSON.
     Value state(const VM& vm, const char* reason);
-    using Variables = std::vector<std::pair<std::string, const Value*>>;
-    Value scopes(const VM& vm, size_t place);
-    std::vector<std::pair<std::string, Variables>> visible(const VM& vm, size_t place) const;
+    struct Scope {
+        std::string title;
+        bool own; // of the call shown, rather than of the whole program
+        std::vector<std::pair<std::string, const Value*>> variables;
+    };
+    Value scopes(const std::vector<Scope>& visible);
+    std::vector<Scope> visible(const VM& vm, size_t place) const;
     std::set<std::string> just_written() const;
-    Value changes(const std::vector<std::pair<std::string, Variables>>& groups);
+    Value changes(const std::vector<Scope>& visible);
     Value watched(const VM& vm, size_t place);
     Value expand(size_t ref, size_t from);
     Value variable(const std::string& name, const Value& v);

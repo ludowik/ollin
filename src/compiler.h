@@ -12,6 +12,9 @@
 #include <unordered_map>
 #include <vector>
 
+// The value of an expression that is a literal, known without running anything; false for any other.
+bool literal_value(const Expr& e, Value& out);
+
 class Compiler : public StmtVisitor, public ExprVisitor {
   public:
     Chunk compile(const Program& program);
@@ -293,9 +296,9 @@ class Compiler : public StmtVisitor, public ExprVisitor {
     // only case — so it keeps that register instead of being given a fresh one.
     void compile_block(const std::vector<std::unique_ptr<Stmt>>& body, const std::string& pre_bound = "",
                        int pre_bound_reg = 0);
+    void compile_stmt(const Stmt& s);
     // A sequence of statements, each one's temporaries freed after it — EXCEPT when it carries a
     // function, whose captured registers must stay reserved.
-    void compile_stmt(const Stmt& s);
     void compile_stmt_seq(const std::vector<std::unique_ptr<Stmt>>& body);
     // "does this body carry a function?", MEMOIZED by the address of the body. The walk is
     // recursive, and the same body is asked three to four times per enclosing construct

@@ -1,5 +1,6 @@
 #include "debug_expression.h"
 #include "ast.h"
+#include "compiler.h"
 #include "lexer.h"
 #include "parser.h"
 #include "vm.h"
@@ -66,10 +67,8 @@ static Value arithmetic(char op, const Value& a, const Value& b) {
     case '/':
         return Value(x / y);
     case 'q':
-        if (integers && b.as_int() != -1) {
-            const int64_t q = a.as_int() / b.as_int();
-            return Value((a.as_int() ^ b.as_int()) < 0 && q * b.as_int() != a.as_int() ? q - 1 : q);
-        }
+        if (integers && b.as_int() != -1)
+            return Value(floor_div(a.as_int(), b.as_int()));
         return integers ? Value(wrap_sub(0, a.as_int())) : Value(std::floor(x / y));
     case '%':
         if (integers)
@@ -83,16 +82,14 @@ static Value arithmetic(char op, const Value& a, const Value& b) {
 static bool compare(char op, const Value& a, const Value& b) {
     if (op == '=' || op == 'N')
         return debug_equal(a, b) == (op == '=');
-    if (a.is_string() && b.is_string()) {
-        const int order = a.as_string().compare(b.as_string());
-        return op == '<' ? order < 0 : op == '>' ? order > 0 : op == 'L' ? order <= 0 : order >= 0;
-    }
-    if (a.is_integer() && b.is_integer()) {
-        const int64_t x = a.as_int(), y = b.as_int();
+    auto holds = [op](const auto& x, const auto& y) {
         return op == '<' ? x < y : op == '>' ? x > y : op == 'L' ? x <= y : x >= y;
-    }
-    const double x = as_number(a), y = as_number(b);
-    return op == '<' ? x < y : op == '>' ? x > y : op == 'L' ? x <= y : x >= y;
+    };
+    if (a.is_string() && b.is_string())
+        return holds(a.as_string(), b.as_string());
+    if (a.is_integer() && b.is_integer())
+        return holds(a.as_int(), b.as_int());
+    return holds(as_number(a), as_number(b));
 }
 
 static bool is_comparison(char op) {
@@ -112,14 +109,9 @@ static Value element(const Value& container, const Value& key) {
 }
 
 static Value eval(const Expr& e, const Expression::Lookup& lookup) {
-    if (auto* n = dynamic_cast<const NumberExpr*>(&e))
-        return n->is_integer ? Value(n->ival) : num_value(n->value);
-    if (auto* s = dynamic_cast<const StringExpr*>(&e))
-        return Value(s->value);
-    if (auto* b = dynamic_cast<const BoolExpr*>(&e))
-        return Value::make_bool(b->value);
-    if (dynamic_cast<const NilExpr*>(&e))
-        return Value{};
+    Value literal;
+    if (literal_value(e, literal))
+        return literal;
     if (auto* v = dynamic_cast<const VarExpr*>(&e)) {
         const Value* found = lookup(v->name);
         if (!found)

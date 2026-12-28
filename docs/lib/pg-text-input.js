@@ -32,7 +32,7 @@
 
 // The characters an iPhone puts in place of the straight quote and apostrophe ("smart punctuation", which the page cannot
 // switch off): a name typed with "'" must reach the program with "'".
-function plain(text) {
+export function straightQuotes(text) {
   return text.replace(/[‘’]/g, "'").replace(/[“”]/g, '"')
 }
 
@@ -288,7 +288,7 @@ export function installTextInput(canvas) {
   sink.addEventListener('compositionstart', () => { composing = true })
   sink.addEventListener('compositionend', (e) => {
     composing = false
-    if (e.data) queue += plain(e.data)
+    if (e.data) queue += straightQuotes(e.data)
     sink.textContent = ''   // the last input event of a composition came while it was still on: the sink must not keep the word
   })
   sink.addEventListener('beforeinput', (e) => {
@@ -296,7 +296,7 @@ export function installTextInput(canvas) {
     // insertCompositionText is final only at compositionend (above); a line break or a deletion is a control key, which
     // the engine reads from keydown.
     if ((e.inputType === 'insertText' || e.inputType === 'insertFromPaste' || e.inputType === 'insertReplacementText') && e.data) {
-      queue += plain(e.data)
+      queue += straightQuotes(e.data)
     }
   })
   sink.addEventListener('input', () => {

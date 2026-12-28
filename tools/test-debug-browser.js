@@ -38,11 +38,29 @@ end
 const shots = process.argv[2]
 const { check, failed } = checker()
 
+const PHONE = { viewport: { width: 390, height: 760 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true }
+
+async function openPage(browser, url, options, name) {
+  const page = await (await browser.newContext(options)).newPage()
+  page.setDefaultTimeout(6000)
+  page.on('pageerror', (e) => check(name + ': no error in the page', e.message, ''))
+  await page.goto(url)
+  return page
+}
+const editorReady = (page) => page.waitForFunction(() =>
+  window.__ollinView && window.__ollinView.state.doc.length > 5 && !document.getElementById('debug-btn').disabled)
+async function startDebug(page) {
+  await editorReady(page)
+  await page.locator('#debug-btn').click()
+  await page.waitForSelector('#debug-pane.stopped')
+}
+const lineNumber = (page, n) => page.locator('.cm-lineNumbers .cm-gutterElement', { hasText: new RegExp('^' + n + '$') })
+const command = (page, action) => page.locator('[data-debug=' + action + ']').click()
+const statusIs = (page, text) => page.waitForFunction((t) => document.querySelector('.dbg-status').textContent === t, text)
+
 // The full-screen view's Debug button opens the editor and starts the program there, once: not again when it is reloaded.
 async function runFromFullScreen(browser, base) {
-  const page = await (await browser.newContext({ viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true })).newPage()
-  page.setDefaultTimeout(6000)
-  await page.goto(base + '/index.html#/run/sample/_debug.ol')
+  const page = await openPage(browser, base + '/index.html#/run/sample/_debug.ol', PHONE, 'full screen')
   await page.waitForFunction(() => document.getElementById('canvas').style.display === 'block')
   check('full screen: the bar fits', await page.evaluate(() => document.getElementById('bar').scrollWidth <= innerWidth), true)
   if (shots) await page.screenshot({ path: shots + '/debug-from.png' })
@@ -58,16 +76,14 @@ async function runFromFullScreen(browser, base) {
 
 // A program without a canvas, whose page goes out of sight while it is stopped: its end is still told.
 async function runPlain(browser, base) {
-  const page = await browser.newPage()
-  page.setDefaultTimeout(4000)
-  await page.goto(base + '/index.html#/playground/sample/_plain.ol')
-  await page.waitForFunction(() => window.__ollinView && window.__ollinView.state.doc.length > 5 && !document.getElementById('debug-btn').disabled)
-  await page.locator('.cm-lineNumbers .cm-gutterElement', { hasText: /^2$/ }).click()
+  const page = await openPage(browser, base + '/index.html#/playground/sample/_plain.ol', {}, 'plain')
+  await editorReady(page)
+  await lineNumber(page, 2).click()
   await page.locator('#debug-btn').click()
   await page.waitForSelector('#debug-pane.stopped')
   check('plain: it stops before its first line', await page.locator('.dbg-status').innerText(), 'Paused, line 1')
   await page.keyboard.press('F8')
-  await page.waitForFunction(() => document.querySelector('.dbg-status').textContent === 'Breakpoint, line 2')
+  await statusIs(page, 'Breakpoint, line 2')
   await page.frames()[1].evaluate(() => { window.dispatchEvent(new Event('pagehide')) })
   await page.keyboard.press('F8')
   await page.waitForTimeout(300)
@@ -93,14 +109,9 @@ end
 
 // An error nothing catches, in the middle of an image: the program stops on it, and ends once it goes on.
 async function runFailing(browser, base) {
-  const page = await (await browser.newContext({ viewport: { width: 390, height: 760 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true })).newPage()
-  page.setDefaultTimeout(6000)
-  page.on('pageerror', (e) => check('error: none in the page', e.message, ''))
-  await page.goto(base + '/index.html#/playground/sample/_failing.ol')
-  await page.waitForFunction(() => window.__ollinView && window.__ollinView.state.doc.length > 100 && !document.getElementById('debug-btn').disabled)
-  await page.locator('#debug-btn').click()
-  await page.waitForSelector('#debug-pane.stopped')
-  await page.locator('[data-debug=continue]').click()
+  const page = await openPage(browser, base + '/index.html#/playground/sample/_failing.ol', PHONE, 'error')
+  await startDebug(page)
+  await command(page, 'continue')
   await page.waitForSelector('#debug-pane.failed')
   check('error: the program stops on its line', await page.locator('.dbg-status').innerText(), 'Error, line 7')
   check('error: its message', await page.locator('.dbg-error').innerText(), "cannot index nil with field 'x'")
@@ -108,8 +119,8 @@ async function runFailing(browser, base) {
   check('error: the variables', (await page.locator('.dbg-near').innerText()).replace(/\s+/g, ' ').trim(), 'FUNCTION s (nil) nil speed (int) 3')
   check('error: it can only go on', await page.locator('[data-debug]:enabled').evaluateAll((all) => all.map((b) => b.dataset.debug).join()), 'continue')
   if (shots) await page.screenshot({ path: shots + '/debug-error.png' })
-  await page.locator('[data-debug=continue]').click()
-  await page.waitForFunction(() => document.querySelector('.dbg-status').textContent === 'The program failed')
+  await command(page, 'continue')
+  await statusIs(page, 'The program failed')
   check('error: told as in a normal run', (await page.locator('#output-pane').innerText()).includes("_failing.ol:7: cannot index nil with field 'x'"), true)
   await page.close()
 }
@@ -117,9 +128,7 @@ async function runFailing(browser, base) {
 // A breakpoint with a condition: asked for by a long press or a right click, changed while the program is stopped, kept.
 async function runConditions(browser, base, touch) {
   const name = touch ? 'condition, by touch' : 'condition, by mouse'
-  const page = await (await browser.newContext({ viewport: { width: 390, height: 760 }, deviceScaleFactor: touch ? 3 : 1, hasTouch: touch, isMobile: touch })).newPage()
-  page.setDefaultTimeout(6000)
-  page.on('pageerror', (e) => check(name + ': no error in the page', e.message, ''))
+  const page = await openPage(browser, base + '/index.html#/playground/sample/_failing.ol', touch ? PHONE : { viewport: PHONE.viewport }, name)
   const asked = []
   let answer = ''
   page.on('dialog', (d) => {
@@ -127,10 +136,8 @@ async function runConditions(browser, base, touch) {
     if (answer === null) d.dismiss()
     else d.accept(answer)
   })
-  const open = () => page.waitForFunction(() => window.__ollinView && window.__ollinView.state.doc.length > 100 && !document.getElementById('debug-btn').disabled)
-  await page.goto(base + '/index.html#/playground/sample/_failing.ol')
-  await open()
-  const line = page.locator('.cm-lineNumbers .cm-gutterElement', { hasText: /^11$/ })
+  await editorReady(page)
+  const line = lineNumber(page, 11)
   const cdp = await page.context().newCDPSession(page)
   const hold = async (text) => {
     answer = text
@@ -151,13 +158,13 @@ async function runConditions(browser, base, touch) {
   await hold('turns = 3')
   check(name + ': the condition is shown to be changed, its quotes straight', asked.join('|'), '||turns == "3"')
   await page.reload()
-  await open()
+  await editorReady(page)
   check(name + ': it is kept', await marks(), 'true11')
   await page.locator('#debug-btn').click()
   await page.waitForSelector('#debug-pane.stopped')
   const act = async (action, status) => {
-    await page.locator('[data-debug=' + action + ']').click()
-    await page.waitForFunction((s) => document.querySelector('.dbg-status').textContent === s, status)
+    await command(page, action)
+    await statusIs(page, status)
   }
   const turns = () => page.evaluate(() => [...document.querySelectorAll('.dbg-var-head')].find((r) => r.querySelector('.dbg-name').textContent === 'turns').querySelector('.dbg-value').textContent)
   await act('continue', 'Breakpoint, line 11')
@@ -175,33 +182,25 @@ async function runConditions(browser, base, touch) {
 
 // The expressions watched: added and removed while the program is stopped, kept, and told at each stop.
 async function runWatches(browser, base) {
-  const page = await (await browser.newContext({ viewport: { width: 390, height: 760 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true })).newPage()
-  page.setDefaultTimeout(6000)
-  page.on('pageerror', (e) => check('watch: no error in the page', e.message, ''))
+  const page = await openPage(browser, base + '/index.html#/playground/sample/_debug.ol', PHONE, 'watch')
   let answer = null
   page.on('dialog', (d) => { answer === null ? d.dismiss() : d.accept(answer) })
-  const start = async () => {
-    await page.waitForFunction(() => window.__ollinView && window.__ollinView.state.doc.length > 100 && !document.getElementById('debug-btn').disabled)
-    await page.locator('#debug-btn').tap()
-    await page.waitForSelector('#debug-pane.stopped')
-  }
   const watch = async (text) => {
     answer = text
     await page.locator('.dbg-add-watch').tap()
     await page.waitForTimeout(150)
   }
   const shown = async () => (await page.locator('.dbg-watched .dbg-var-head').allInnerTexts()).map((t) => t.replace(/[\s▸▾]+/g, ' ').trim()).join(' | ')
-  await page.goto(base + '/index.html#/playground/sample/_debug.ol')
-  await start()
+  await startDebug(page)
   await watch('ball.x')
   await watch(null)
   await watch('ball.x')
   await watch('before + 1')
   await watch('ball')
   check('watch: one of each, in order', await shown(), "ball.x no variable 'ball' here | before + 1 no variable 'before' here | ball no variable 'ball' here")
-  await page.locator('.cm-lineNumbers .cm-gutterElement', { hasText: /^6$/ }).tap()
-  await page.locator('[data-debug=continue]').tap()
-  await page.waitForFunction(() => document.querySelector('.dbg-status').textContent === 'Breakpoint, line 6')
+  await lineNumber(page, 6).tap()
+  await command(page, 'continue')
+  await statusIs(page, 'Breakpoint, line 6')
   check('watch: their values at a stop', await shown(), 'ball.x (int) 12 | before + 1 (int) 11 | ball (map) of 2')
   await page.locator('.dbg-watched .dbg-var-head', { hasText: 'map' }).tap()
   await page.waitForTimeout(200)
@@ -215,25 +214,23 @@ async function runWatches(browser, base) {
   await page.waitForTimeout(200)
   check('watch: one goes away', (await shown()).startsWith('ball.x (int) 12 | ball (map) of 2'), true)
   await page.reload()
-  await start()
+  await startDebug(page)
   check('watch: they are kept', await page.locator('.dbg-watched').count(), 2)
   await page.close()
 }
 
 // The buttons take the focus away from the program and give it back, which must not stop its time.
 async function runTime(browser, base) {
-  const page = await (await browser.newContext({ viewport: { width: 1100, height: 760 } })).newPage()
-  page.setDefaultTimeout(6000)
-  await page.goto(base + '/index.html#/playground/sample/_debug.ol')
-  await page.waitForFunction(() => window.__ollinView && window.__ollinView.state.doc.length > 100 && !document.getElementById('debug-btn').disabled)
-  await page.locator('.cm-lineNumbers .cm-gutterElement', { hasText: /^6$/ }).click()
+  const page = await openPage(browser, base + '/index.html#/playground/sample/_debug.ol', { viewport: { width: 1100, height: 760 } }, 'time')
+  await editorReady(page)
+  await lineNumber(page, 6).click()
   await page.locator('#debug-btn').click()
   await page.waitForSelector('#debug-pane.stopped')
   page.on('dialog', (d) => d.accept('dt'))
   await page.locator('.dbg-add-watch').click()
   const times = []
   for (let i = 0; i < 4; i++) {
-    await page.locator('[data-debug=continue]').click()
+    await command(page, 'continue')
     await page.waitForFunction((n) => document.querySelector('.dbg-status').textContent === 'Breakpoint, line 6' &&
       [...document.querySelectorAll('.dbg-var-head')].some((r) => r.querySelector('.dbg-name').textContent === 'before' && r.querySelector('.dbg-value').textContent === String(10 + 2 * n)), i)
     times.push(await page.evaluate(() => document.querySelector('.dbg-watched .dbg-value').textContent.slice(0, 6)))
@@ -243,12 +240,9 @@ async function runTime(browser, base) {
 }
 
 async function run(browser, base, name, options) {
-  const page = await (await browser.newContext(options)).newPage()
-  page.setDefaultTimeout(4000)
-  page.on('pageerror', (e) => check(name + ': no error in the page', e.message, ''))
-  await page.goto(base + '/index.html#/playground/sample/_debug.ol')
-  await page.waitForFunction(() => window.__ollinView && window.__ollinView.state.doc.length > 100 && !document.getElementById('debug-btn').disabled)
-  const line = (n) => page.locator('.cm-lineNumbers .cm-gutterElement', { hasText: new RegExp('^' + n + '$') })
+  const page = await openPage(browser, base + '/index.html#/playground/sample/_debug.ol', options, name)
+  await editorReady(page)
+  const line = (n) => lineNumber(page, n)
   const status = () => page.locator('.dbg-status').innerText()
   const stoppedAt = (n) => page.waitForFunction((n) => {
     const at = document.querySelector('.cm-stopped')
@@ -260,7 +254,7 @@ async function run(browser, base, name, options) {
     const row = rows.find((r) => r.querySelector('.dbg-name').textContent === n)
     return row ? row.querySelector('.dbg-value').textContent : null
   }, n)
-  const act = (action) => page.locator('[data-debug=' + action + ']').click()
+  const act = (action) => command(page, action)
 
   await line(23).click()
   check(name + ': a click sets a breakpoint', await page.locator('.cm-lineNumbers .cm-breakpoint').count(), 1)
@@ -361,7 +355,7 @@ async function run(browser, base, name, options) {
     await runConditions(browser, base, true)
     await runConditions(browser, base, false)
     await run(browser, base, 'computer', { viewport: { width: 1280, height: 800 } })
-    await run(browser, base, 'phone', { viewport: { width: 390, height: 760 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true })
+    await run(browser, base, 'phone', PHONE)
   } catch (e) {
     check('the scenario went to its end', e.message, '')
   }

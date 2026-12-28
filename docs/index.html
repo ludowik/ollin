@@ -63,7 +63,11 @@ body { background: #0f1117; color: #dde4ef; font-family: system-ui, -apple-syste
   const map = document.createElement('script')
   map.type = 'importmap'
   map.textContent = JSON.stringify({
-    imports: Object.fromEntries(['./vendor/codemirror.js', './lib/cm-shared.js', './lib/cm-lang.js'].map((f) => [f, f + version])),
+    imports: {
+      './vendor/codemirror.js': './vendor/codemirror.js?v=0f67ce2394',   // written by tools/stamp-codemirror.sh: it is large, and kept
+      './lib/cm-shared.js': './lib/cm-shared.js' + version,
+      './lib/cm-lang.js': './lib/cm-lang.js' + version,
+    },
   })
   document.head.appendChild(map)
   import('./app.js' + version)

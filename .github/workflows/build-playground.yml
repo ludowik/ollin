@@ -46,12 +46,15 @@ jobs:
           --bundle --format=esm --minify
           --outfile=docs/vendor/codemirror.js
 
+      - name: Write its version in the page
+        run: bash tools/stamp-codemirror.sh
+
       - name: Commit bundle if changed
         run: |
           if [ -n "$(git status --porcelain docs/vendor/codemirror.js)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "github-actions[bot]@users.noreply.github.com"
-            git add docs/vendor/codemirror.js
+            git add docs/vendor/codemirror.js docs/index.html
             git commit -m "build: bundle CodeMirror (docs/vendor/codemirror.js) [skip ci]"
             git push
           else

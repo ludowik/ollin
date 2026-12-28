@@ -117,12 +117,6 @@ static void civil_from_days(long long days, long long* year, int* month, int* da
     *year = year_of_era + era * 400 + (*month <= 2 ? 1 : 0);
 }
 
-// a / b rounded DOWN, for a positive b: the quotient of the division the C++ operator truncates toward zero.
-static long long floor_div(long long a, long long b) {
-    long long q = a / b;
-    return a % b < 0 ? q - 1 : q;
-}
-
 // The parts of an instant, in seconds since 1970-01-01 UTC: the one place the UTC calendar is worked out (cf. the
 // header), for date.utc and date.parse alike.
 static Value parts_of_instant(long long secs, int millis) {

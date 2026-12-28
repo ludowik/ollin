@@ -146,7 +146,7 @@ function createVariables(watch, near, far, link, unwatch) {
 
   // The rows of what is watched; returns what opens again those that were. `depth` is that of the call shown: a value is
   // compared with the one it had in the innermost call only.
-  function showWatched(list, depth) {
+  function drawWatched(list, depth) {
     watch.textContent = ''
     const later = []
     for (const variable of list) {
@@ -162,18 +162,22 @@ function createVariables(watch, near, far, link, unwatch) {
 
   let drawing = 0
   let shownDepth = 0
+  // One after the other, until something else is drawn.
+  async function reopenAll(later) {
+    const mine = drawing
+    for (const reopen of later) {
+      if (mine !== drawing) return
+      await reopen()
+    }
+  }
   return {
     async showWatched(list) {
-      const mine = drawing
-      for (const reopen of showWatched(list, shownDepth)) {
-        if (mine !== drawing) return
-        await reopen()
-      }
+      await reopenAll(drawWatched(list, shownDepth))
     },
     // `place` names the call the variables are those of, `depth` calls from the innermost: a value is compared with the one it
     // had in the same.
-    async show({ scopes, watched }, place, depth, isNewStop) {
-      const mine = ++drawing
+    async show({ changed = [], scopes, watched }, place, depth, isNewStop) {
+      ++drawing
       shownDepth = depth
       if (isNewStop) {
         before = now
@@ -181,27 +185,22 @@ function createVariables(watch, near, far, link, unwatch) {
       }
       near.textContent = ''
       far.textContent = ''
-      const groups = scopes.map((scope) => {
-        const group = el('div')
-        group.appendChild(el('div', 'dbg-title', scope.title))
-        const isNear = ['Changed', place === 'program' ? 'Program' : 'Function'].includes(scope.title)
-        const side = isNear ? near : far
-        side.appendChild(group)
-        return [scope, group]
-      })
       // The rows first, all of them; the branches that were open then come one after the other.
-      const later = showWatched(watched, depth)
-      for (const [scope, group] of groups) {
-        const where = scope.title === 'Function' ? place : scope.title
-        for (const variable of scope.variables) {
+      const later = drawWatched(watched, depth)
+      const drawGroup = (side, title, where, list) => {
+        const group = side.appendChild(el('div'))
+        group.appendChild(el('div', 'dbg-title', title))
+        for (const variable of list) {
           const reopen = add(group, variable, where + '\u0000' + variable.name)
           if (reopen) later.push(reopen)
         }
       }
-      for (const reopen of later) {
-        if (mine !== drawing) return
-        await reopen()
+      if (changed.length) drawGroup(near, 'Changed', 'Changed', changed)
+      for (const { title, own, variables } of scopes) {
+        // The program's variables are the same ones, whether it is the call shown or not.
+        drawGroup(own ? near : far, title, own && place !== 'program' ? place : title, variables)
       }
+      await reopenAll(later)
     },
     clear() {
       ++drawing
@@ -243,10 +242,9 @@ export function startDebug(root, program, { breakpoints, watches, onWatches, ask
     root.classList.toggle('failed', failed)
     statusEl.textContent = text
     errorEl.textContent = message
-    for (const button of buttons) {
-      const action = button.dataset.debug
-      button.disabled = action === 'pause' ? depth > 0 || !running : depth === 0 || (action !== 'continue' && failed) || (action === 'out' && depth < 2)
-    }
+    const canStep = depth > 0 && !failed
+    const enabled = { pause: running && depth === 0, continue: depth > 0, into: canStep, over: canStep, out: canStep && depth > 1 }
+    for (const button of buttons) button.disabled = !enabled[button.dataset.debug]
   }
 
   function showStop(state) {

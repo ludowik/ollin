@@ -45,11 +45,11 @@ static std::string taken(char* text) {
 static void debugger_attach(Compiler& compiler, const Chunk& chunk) {
     Debugger& d = debugger();
     d.wait = [](const std::string& message) {
-        gfx_show_unfinished_frame();
         std::string command = taken(debug_wait_js(message.c_str()));
         gfx_clock_break(1.0 / 60);
         return command;
     };
+    d.stopped = gfx_show_unfinished_frame;
     d.breathe = [] { return taken(debug_breathe_js()); };
     SetTraceLogLevel(LOG_WARNING); // the output is shown here, and raylib's start says forty lines
     d.load(compiler.take_debug_info(), chunk, 0);

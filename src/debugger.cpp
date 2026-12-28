@@ -32,6 +32,18 @@ void Debugger::load(DebugInfo info, const Chunk& chunk, int entry_file) {
     entry_file_ = entry_file;
     info_ = std::move(info);
     files_ = chunk.source_files; // step_ stays: a pause may have been asked while the program was loaded
+    program_names_ = {info_.program->begin(), info_.program->end()};
+    for (auto& names : info_.outer) // what is left hides a variable of the program, or is none
+        names.erase(std::remove_if(names.begin(), names.end(),
+                                   [&](const auto& local) {
+                                       const auto known = program_names_.find(local.first);
+                                       return local.second >= 0 && known != program_names_.end() &&
+                                              known->second == local.second;
+                                   }),
+                    names.end());
+    global_names_.clear();
+    for (size_t i = 0; i < chunk.identifiers.size(); ++i)
+        global_names_[chunk.identifiers[i]] = i;
     program_regs_ = nullptr;
     program_captured_.clear();
     last_texts_.clear();
@@ -89,35 +101,34 @@ void Debugger::command(const std::string& text) {
     std::istringstream in(text);
     std::string word;
     in >> word;
+    auto list = [&in] {
+        std::string json;
+        std::getline(in, json);
+        return json_decode(json, "debugger");
+    };
     if (word == "pause") {
         step_ = Step::PAUSE;
     } else if (word == "entry") {
         step_ = Step::ENTRY;
     } else if (word == "breakpoints") {
-        std::string json;
-        std::getline(in, json);
         breakpoints_.clear();
-        Value map = json_decode(json, "debugger");
-        if (map.is_map())
-            map.mptr->for_each([&](const Value& file, const Value& lines) {
+        const Value files = list();
+        if (files.is_map())
+            files.mptr->for_each([&](const Value& file, const Value& lines) {
                 for (int64_t i = 1; lines.is_array() && i <= lines.array_size(); ++i) {
                     const Value b = lines.array_get(i);
+                    Breakpoint one{(int)(b.is_map() ? b.map_get(Value("line")) : b).as_int(), nullptr};
                     if (b.is_map())
-                        breakpoints_[file.as_string()].push_back(
-                            {(int)b.map_get(Value("line")).as_int(),
-                             std::make_shared<Expression>(b.map_get(Value("condition")).as_string())});
-                    else
-                        breakpoints_[file.as_string()].push_back({(int)b.as_int(), nullptr});
+                        one.condition = std::make_shared<Expression>(b.map_get(Value("condition")).as_string());
+                    breakpoints_[file.as_string()].push_back(std::move(one));
                 }
             });
         arm();
     } else if (word == "watch") {
-        std::string json;
-        std::getline(in, json);
         watched_.clear();
-        const Value list = json_decode(json, "debugger");
-        for (int64_t i = 1; list.is_array() && i <= list.array_size(); ++i) {
-            const std::string text = list.array_get(i).as_string();
+        const Value texts = list();
+        for (int64_t i = 1; texts.is_array() && i <= texts.array_size(); ++i) {
+            const std::string text = texts.array_get(i).as_string();
             watched_.push_back({text, Expression(text)});
         }
     }
@@ -212,18 +223,20 @@ void Debugger::at_error(VM& vm, const std::string& message) {
         return;
     find_places(vm);
     last_places_.clear(); // the statement did not end: it assigned nothing
-    Value told = state(vm, "error");
-    told.map_set(Value("message"), Value(message));
-    // The line of the instruction, which is not the first one of a statement written on several.
+    // That of the instruction, which is not the first line of a statement written on several.
     const size_t at = vm.ip > 0 ? vm.ip - 1 : 0;
     if (at < vm.ch->lines.size())
-        told.map_get(Value("frames")).array_get(1).map_set(Value("line"), Value((int64_t)vm.ch->lines[at].line));
+        places_[0].loc.line = vm.ch->lines[at].line;
+    Value told = state(vm, "error");
+    told.map_set(Value("message"), Value(message));
     converse(vm, told);
     step_ = Step::NONE;
 }
 
 // Sends a stop, and answers the host until it makes the program run.
 void Debugger::converse(VM& vm, Value message) {
+    if (stopped)
+        stopped();
     size_t place = 0; // the call whose variables are shown
     for (;;) {
         std::string text = wait(json_encode(message, "debugger"));
@@ -234,7 +247,7 @@ void Debugger::converse(VM& vm, Value message) {
         if (word == "frame") {
             refs_.clear();
             place = number;
-            message = record({{"scopes", scopes(vm, place)}, {"watched", watched(vm, place)}});
+            message = record({{"scopes", scopes(visible(vm, place))}, {"watched", watched(vm, place)}});
         } else if (word == "watch") {
             command(text);
             message = record({{"watched", watched(vm, place)}});
@@ -295,6 +308,8 @@ void Debugger::find_places(VM& vm) {
         Place p;
         int func = function_at(pc);
         p.marker = marker_before(pc, func);
+        if (p.marker >= 0)
+            p.loc = info_.markers[p.marker].loc;
         p.name = func < 0 ? "program" : info_.funcs[func].name;
         p.regs = vm.regs.data() + frame.reg_base;
         p.closure = frame.closure.get();
@@ -314,35 +329,45 @@ static std::string clipped(std::string s) {
     return s.substr(0, n) + "…";
 }
 
-static bool has_content(const Value& v) {
-    return (v.is_array() && v.array_size() > 0) || ((v.is_map() || v.is_class()) && v.mptr->size() > 0);
+static size_t element_count(const Value& v) {
+    return v.is_array() ? (size_t)v.array_size() : v.is_map() || v.is_class() ? v.mptr->size() : 0;
 }
 
 // Never through __str: showing a value must not run the program. The type is told apart, beside the name.
 static std::string text_of(const Value& v) {
     if (v.is_string())
         return json_encode(Value(clipped(v.as_string())), "debugger");
-    if (v.is_array())
-        return "of " + std::to_string(v.array_size());
-    if (v.is_map())
-        return v.class_of().is_nil() ? "of " + std::to_string(v.mptr->size()) : v.class_of().class_name();
+    if (v.is_map() && !v.class_of().is_nil())
+        return v.class_of().class_name();
+    if (v.is_array() || v.is_map())
+        return "of " + std::to_string(element_count(v));
     return value_to_string_plain(v);
 }
 
-// f(name, value) for each element, an index being written between brackets.
+std::string element_path(const Value& key) {
+    return key.is_string() ? "." + key.as_string() : "[" + value_to_string_plain(key) + "]";
+}
+
+// f(key, value) for `count` elements at most, after the `from` first ones.
 template <typename F>
-static void for_each_element(const Value& v, F f) {
+static void for_each_element(const Value& v, size_t from, size_t count, F f) {
+    const size_t end = std::min(element_count(v), from + count);
     if (v.is_array()) {
-        for (int64_t i = 1; i <= v.array_size(); ++i)
-            f("[" + std::to_string(i) + "]", v.array_get(i));
-    } else {
-        v.mptr->for_each([&](const Value& k, const Value& e) { f(value_to_string_plain(k), e); });
+        for (size_t i = from; i < end; ++i)
+            f(Value((int64_t)i + 1), v.array_get((int64_t)i + 1));
+    } else if (end > from) {
+        size_t i = 0;
+        v.mptr->for_each([&](const Value& key, const Value& e) {
+            if (i >= from && i < end)
+                f(key, e);
+            ++i;
+        });
     }
 }
 
 Value Debugger::variable(const std::string& name, const Value& v) {
     Value out = record({{"name", Value(name)}, {"text", Value(text_of(v))}, {"type", Value(v.type_name())}});
-    if (has_content(v)) {
+    if (element_count(v) > 0) {
         out.map_set(Value("ref"), Value((int64_t)refs_.size()));
         refs_.push_back(v);
     }
@@ -354,19 +379,10 @@ Value Debugger::expand(size_t ref, size_t from) {
     size_t total = 0;
     if (ref < refs_.size()) {
         const Value held = refs_[ref]; // `variable` appends to refs_
-        if (held.is_array()) {
-            total = (size_t)held.array_size();
-            for (size_t i = from; i < total && i < from + k_page; ++i)
-                items.array_push(variable("[" + std::to_string(i + 1) + "]", held.array_get((int64_t)i + 1)));
-        } else {
-            total = held.mptr->size();
-            size_t i = 0;
-            held.mptr->for_each([&](const Value& k, const Value& v) {
-                if (i >= from && i < from + k_page)
-                    items.array_push(variable(value_to_string_plain(k), v));
-                ++i;
-            });
-        }
+        total = element_count(held);
+        for_each_element(held, from, k_page, [&](const Value& key, const Value& e) {
+            items.array_push(variable(key.is_string() ? key.as_string() : element_path(key), e));
+        });
     }
     return record({{"variables", items}, {"total", Value((int64_t)total)}});
 }
@@ -391,34 +407,31 @@ const Value* Debugger::find(const VM& vm, const Place& place, const std::string&
     for (const auto& [known, reg] : *marker.locals)
         if (known == name)
             return &place.regs[reg];
-    if (place.closure && marker.func >= 0)
-        for (const auto& [known, index] : info_.captured[marker.func])
-            if (known == name && index < (int)place.closure->upvals.size())
-                return &upvalue_value(*place.closure->upvals[index]);
-    if (marker.func >= 0)
-        for (const auto& [known, reg] : info_.outer[marker.func])
-            if (known == name) {
-                const auto& program = *info_.program;
-                if (reg >= 0 && std::find(program.begin(), program.end(), std::make_pair(known, reg)) != program.end())
-                    break;
+    if (marker.func >= 0) {
+        if (place.closure)
+            for (const auto& [known, index] : info_.captured[marker.func])
+                if (known == name && index < (int)place.closure->upvals.size())
+                    return &upvalue_value(*place.closure->upvals[index]);
+        for (const auto& local : info_.outer[marker.func])
+            if (local.first == name)
                 throw std::runtime_error("'" + name + "' is of the function around this one, which does not use it");
-            }
-    if (marker.func >= 0)
-        for (const auto& [known, reg] : *info_.program)
-            if (known == name)
-                return &program_variable(reg);
-    for (size_t i = 0; i < vm.globals.size() && i < vm.ch->identifiers.size(); ++i)
-        if (vm.globals_init[i] && vm.ch->identifiers[i] == name)
-            return &vm.globals[i];
+        const auto known = program_names_.find(name);
+        if (known != program_names_.end())
+            return &program_variable(known->second);
+    }
+    const auto global = global_names_.find(name);
+    if (global != global_names_.end() && vm.globals_init[global->second])
+        return &vm.globals[global->second];
     return nullptr;
 }
 
-std::vector<std::pair<std::string, Debugger::Variables>> Debugger::visible(const VM& vm, size_t place) const {
-    std::vector<std::pair<std::string, Variables>> groups;
-    auto group = [&](const char* title, Variables vars) {
+std::vector<Debugger::Scope> Debugger::visible(const VM& vm, size_t place) const {
+    using Variables = decltype(Scope::variables);
+    std::vector<Scope> groups;
+    auto group = [&](const char* title, bool own, Variables vars) {
         std::sort(vars.begin(), vars.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
         if (!vars.empty())
-            groups.push_back({title, std::move(vars)});
+            groups.push_back({title, own, std::move(vars)});
     };
 
     bool top_level = false;
@@ -437,7 +450,7 @@ std::vector<std::pair<std::string, Debugger::Variables>> Debugger::visible(const
             for (const auto& [name, index] : info_.captured[marker.func])
                 if (index < (int)p.closure->upvals.size() && !seen.count(name))
                     vars.push_back({name, &upvalue_value(*p.closure->upvals[index])});
-        group(top_level ? "Program" : "Function", std::move(vars));
+        group(top_level ? "Program" : "Function", true, std::move(vars));
     }
     Variables vars;
     if (!top_level)
@@ -446,7 +459,7 @@ std::vector<std::pair<std::string, Debugger::Variables>> Debugger::visible(const
             if (is_state(v))
                 vars.push_back({name, &v});
         }
-    group("Program", std::move(vars));
+    group("Program", false, std::move(vars));
 
     static const std::set<std::string> engine = [] {
         std::set<std::string> names(builtin_module_names().begin(), builtin_module_names().end());
@@ -459,21 +472,18 @@ std::vector<std::pair<std::string, Debugger::Variables>> Debugger::visible(const
         if (vm.globals_init[i] && !engine.count(name) && is_state(vm.globals[i]))
             vars.push_back({name, &vm.globals[i]});
     }
-    group("Globals", std::move(vars));
+    group("Globals", false, std::move(vars));
     return groups;
 }
 
-static Value titled(const std::string& title, const Value& variables) {
-    return record({{"title", Value(title)}, {"variables", variables}});
-}
-
-Value Debugger::scopes(const VM& vm, size_t place) {
+Value Debugger::scopes(const std::vector<Scope>& visible) {
     Value out = Value::make_array();
-    for (const auto& [title, vars] : visible(vm, place)) {
+    for (const Scope& scope : visible) {
         Value items = Value::make_array();
-        for (const auto& [name, v] : vars)
+        for (const auto& [name, v] : scope.variables)
             items.array_push(variable(name, *v));
-        out.array_push(titled(title, items));
+        out.array_push(
+            record({{"title", Value(scope.title)}, {"own", Value::make_bool(scope.own)}, {"variables", items}}));
     }
     return out;
 }
@@ -510,16 +520,18 @@ Value Debugger::watched(const VM& vm, size_t place) {
 
 // What differs from the last stop, in the variables and one level under them, and what was just assigned, were it the
 // value it had; `last_texts_` is brought up to date.
-Value Debugger::changes(const std::vector<std::pair<std::string, Variables>>& groups) {
+Value Debugger::changes(const std::vector<Scope>& visible) {
     Value out = Value::make_array();
     std::map<std::string, std::map<std::string, std::string>> texts;
     std::set<std::string> written = just_written();
     std::set<const Value*> shown; // a captured variable is both the function's and the program's
     std::set<const void*> seen; // an object is reached by several names (self): its fields are told once
-    for (const auto& [title, vars] : groups) {
-        // The locals are compared with those of the same call only.
+    for (const auto& [title, own, vars] : visible) {
+        // The variables of a call are compared with those of the same call only.
         const std::string scope =
-            title == "Function" ? std::to_string(places_[0].regs - program_regs_) + " " + places_[0].name : title;
+            own && info_.markers[places_[0].marker].func >= 0
+                ? std::to_string(places_[0].regs - program_regs_) + " " + places_[0].name
+                : title;
         const auto last = last_texts_.find(scope);
         auto& now = texts[scope];
         auto note = [&](const std::string& variable_name, const std::string& path, const Value& v, bool told) {
@@ -535,7 +547,7 @@ Value Debugger::changes(const std::vector<std::pair<std::string, Variables>>& gr
         };
         for (const auto& [name, v] : vars) {
             note(name, name, *v, true);
-            const size_t size = v->is_array() ? (size_t)v->array_size() : v->is_map() ? v->mptr->size() : 0;
+            const size_t size = element_count(*v);
             // One that was too large to be noted has no last texts, which would make all of it new.
             const bool known = last != last_texts_.end() && last->second.count(name + ".");
             if (size > k_page || !(v->is_array() || v->is_map()))
@@ -543,8 +555,8 @@ Value Debugger::changes(const std::vector<std::pair<std::string, Variables>>& gr
             now[name + "."] = "";
             const void* id = v->is_array() ? (const void*)v->aptr : (const void*)v->mptr;
             const bool told = known && seen.insert(id).second;
-            for_each_element(*v, [&, &name = name](const std::string& key, const Value& e) {
-                note(name, name + (key[0] == '[' ? "" : ".") + key, e, told);
+            for_each_element(*v, 0, size, [&, &name = name](const Value& key, const Value& e) {
+                note(name, name + element_path(key), e, told);
             });
         }
     }
@@ -555,20 +567,17 @@ Value Debugger::changes(const std::vector<std::pair<std::string, Variables>>& gr
 Value Debugger::state(const VM& vm, const char* reason) {
     Value frames = Value::make_array();
     for (const Place& p : places_) {
-        SourceLoc loc = p.marker >= 0 ? info_.markers[p.marker].loc : SourceLoc{};
-        std::string file = loc.file_idx < files_.size() ? files_[loc.file_idx] : "";
-        frames.array_push(record({{"name", Value(p.name)}, {"file", Value(file)}, {"line", Value((int64_t)loc.line)}}));
+        std::string file = p.loc.file_idx < files_.size() ? files_[p.loc.file_idx] : "";
+        frames.array_push(record({{"name", Value(p.name)}, {"file", Value(file)}, {"line", Value((int64_t)p.loc.line)}}));
     }
     refs_.clear();
-    const Value changed = changes(visible(vm, 0));
-    Value shown = scopes(vm, 0);
-    // After a run up to a breakpoint, all that moves would be there.
-    if (step_ != Step::NONE && !asked_to_pause() && changed.array_size() > 0) {
-        Value all = Value::make_array();
-        all.array_push(titled("Changed", changed));
-        for (int64_t i = 1; i <= shown.array_size(); ++i)
-            all.array_push(shown.array_get(i));
-        shown = all;
-    }
-    return record({{"reason", Value(reason)}, {"frames", frames}, {"scopes", shown}, {"watched", watched(vm, 0)}});
+    const auto shown = visible(vm, 0);
+    Value changed = changes(shown);
+    if (step_ == Step::NONE || asked_to_pause()) // after a run up to a breakpoint, all that moves would be there
+        changed = Value::make_array();
+    return record({{"reason", Value(reason)},
+                   {"frames", frames},
+                   {"changed", changed},
+                   {"scopes", scopes(shown)},
+                   {"watched", watched(vm, 0)}});
 }

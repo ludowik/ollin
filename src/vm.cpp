@@ -1267,11 +1267,7 @@ dispatch_loop:
                 R[A] = Value(wrap_sub(0, bv.as_int())); // where the processor's division faults
                 NEXT();
             }
-            int64_t q = bv.as_int() / cv.as_int();
-            // floor division: adjust if signs differ and there is a remainder
-            if ((bv.as_int() ^ cv.as_int()) < 0 && q * cv.as_int() != bv.as_int())
-                q--;
-            R[A] = Value(q);
+            R[A] = Value(floor_div(bv.as_int(), cv.as_int()));
         } else {
             double dv = as_double(cv);
             if (dv == 0.0)

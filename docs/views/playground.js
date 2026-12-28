@@ -22,7 +22,7 @@ const disposers = []   // the global listeners to remove on unmount
 // Storage through the abstraction layer (pg-provider): `Store` is the working store (local by
 // default), `GH` the remote provider (GitHub by default). Plugging in another backend happens in
 // pg-provider.js, with no change to the call sites.
-const [[Store, GH], Run, Fmt, Samples, Thumb, { pinToVisualViewport }, { createRemoteSync }, Marks, { startDebug }] = await Promise.all([
+const [[Store, GH], Run, Fmt, Samples, Thumb, { pinToVisualViewport }, { createRemoteSync }, Marks, { startDebug }, { straightQuotes }] = await Promise.all([
   import('../lib/pg-provider.js?v=' + ctx.v).then((m) => Promise.all([m.getProvider(ctx.v), m.getRemote(ctx.v)])),
   import('../lib/pg-run.js?v=' + ctx.v),       // execution shared with run.html
   import('../lib/pg-format.js?v=' + ctx.v),    // the on-demand formatter
@@ -32,6 +32,7 @@ const [[Store, GH], Run, Fmt, Samples, Thumb, { pinToVisualViewport }, { createR
   import('../lib/pg-sync.js?v=' + ctx.v),
   import('../lib/cm-breakpoints.js?v=' + ctx.v),
   import('../lib/pg-debug.js?v=' + ctx.v),
+  import('../lib/pg-text-input.js?v=' + ctx.v),
 ])
 
 // The remote-save coordinator: every local save of a linked project schedules a deferred GitHub
@@ -486,7 +487,7 @@ function tellConditions(list) {
 // The text of an expression, or null. The keyboard of a phone writes curly quotes, which the language does not know.
 function askExpression(question, text) {
   const answer = prompt(question, text)
-  return answer === null ? null : answer.trim().replace(/[“”«»]/g, '"').replace(/[‘’]/g, "'")
+  return answer === null ? null : straightQuotes(answer.trim()).replace(/[«»]/g, '"')
 }
 const askCondition = (line, condition) => askExpression('Stop at line ' + line + ' only if (empty: always):', condition)
 
