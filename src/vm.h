@@ -48,7 +48,7 @@ struct OllinThrow {
 };
 
 #ifdef OLLIN_DEBUGGER
-// What a breakpoint's condition (debug_condition.h) asks of the engine: ==, #, and `v.key` through the classes. None calls Ollin
+// What an expression of the debugger (debug_expression.h) asks of the engine: ==, #, and `v.key` through the classes. None calls Ollin
 // code, so an object that defines __eq is refused.
 bool debug_equal(const Value& a, const Value& b);
 Value debug_length(const Value& v);

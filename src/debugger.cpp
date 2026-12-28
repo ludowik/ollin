@@ -58,7 +58,7 @@ void Debugger::arm() {
         for (const auto& m : info_.markers)
             if (m.loc.file_idx == f)
                 lines.insert(m.loc.line);
-        std::map<int, std::shared_ptr<const Condition>> wanted;
+        std::map<int, std::shared_ptr<const Expression>> wanted;
         for (const Breakpoint& b : it->second) {
             auto at = lines.lower_bound(b.line);
             if (at == lines.end())
@@ -103,12 +103,21 @@ void Debugger::command(const std::string& text) {
                     if (b.is_map())
                         breakpoints_[file.as_string()].push_back(
                             {(int)b.map_get(Value("line")).as_int(),
-                             std::make_shared<Condition>(b.map_get(Value("condition")).as_string())});
+                             std::make_shared<Expression>(b.map_get(Value("condition")).as_string())});
                     else
                         breakpoints_[file.as_string()].push_back({(int)b.as_int(), nullptr});
                 }
             });
         arm();
+    } else if (word == "watch") {
+        std::string json;
+        std::getline(in, json);
+        watched_.clear();
+        const Value list = json_decode(json, "debugger");
+        for (int64_t i = 1; list.is_array() && i <= list.array_size(); ++i) {
+            const std::string text = list.array_get(i).as_string();
+            watched_.push_back({text, Expression(text)});
+        }
     }
 }
 
@@ -128,7 +137,7 @@ bool Debugger::reaches(const VM& vm, Wide index, std::string& trouble) const {
     here.regs = vm.regs.data() + vm.call_stack.back().reg_base;
     here.closure = vm.call_stack.back().closure.get();
     try {
-        return armed_[index].condition->holds([&](const std::string& name) { return find(vm, here, name); });
+        return !is_falsy(armed_[index].condition->value([&](const std::string& name) { return find(vm, here, name); }));
     } catch (const std::runtime_error& e) {
         trouble = std::string("The condition of this breakpoint: ") + e.what();
         return true;
@@ -205,6 +214,7 @@ void Debugger::at_error(VM& vm, const std::string& message) {
 
 // Sends a stop, and answers the host until it makes the program run.
 void Debugger::converse(VM& vm, Value message) {
+    size_t place = 0; // the call whose variables are shown
     for (;;) {
         std::string text = wait(json_encode(message, "debugger"));
         std::istringstream in(text);
@@ -213,7 +223,11 @@ void Debugger::converse(VM& vm, Value message) {
         in >> word >> number >> from;
         if (word == "frame") {
             refs_.clear();
-            message = record({{"scopes", scopes(vm, number)}});
+            place = number;
+            message = record({{"scopes", scopes(vm, place)}, {"watched", watched(vm, place)}});
+        } else if (word == "watch") {
+            command(text);
+            message = record({{"watched", watched(vm, place)}});
         } else if (word == "expand") {
             message = expand(number, from);
         } else if (word == "breakpoints") {
@@ -460,6 +474,22 @@ std::set<std::string> Debugger::just_written() const {
     return {};
 }
 
+// The expressions watched, as variables; one that has no value in the call shown has an `error` instead.
+Value Debugger::watched(const VM& vm, size_t place) {
+    Value out = Value::make_array();
+    for (const auto& [text, expression] : watched_) {
+        try {
+            out.array_push(variable(text, expression.value([&](const std::string& name) -> const Value* {
+                const bool known = place < places_.size() && places_[place].marker >= 0;
+                return known ? find(vm, places_[place], name) : nullptr;
+            })));
+        } catch (const std::runtime_error& e) {
+            out.array_push(record({{"name", Value(text)}, {"error", Value(e.what())}}));
+        }
+    }
+    return out;
+}
+
 // What differs from the last stop, in the variables and one level under them, and what was just assigned, were it the
 // value it had; `last_texts_` is brought up to date.
 Value Debugger::changes(const std::vector<std::pair<std::string, Variables>>& groups) {
@@ -522,5 +552,5 @@ Value Debugger::state(const VM& vm, const char* reason) {
             all.array_push(shown.array_get(i));
         shown = all;
     }
-    return record({{"reason", Value(reason)}, {"frames", frames}, {"scopes", shown}});
+    return record({{"reason", Value(reason)}, {"frames", frames}, {"scopes", shown}, {"watched", watched(vm, 0)}});
 }

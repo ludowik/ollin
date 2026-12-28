@@ -140,7 +140,7 @@ for condition, wanted in [
         ("ship.mode == Mode.ON", ""), ("ship.hits[2] == i", "5"), ("#ship.hits == i", "2"), ("ship.gone == nil and i == 1", "1"),
         ("(ship.gone or 4) == i", "4"), ("true", "123456"), ("nil", ""),
         ("i = 3", "a comparison is written =="), ("lost > 1", "no variable 'lost' here"), ("ship.gone.x == 1", "cannot index nil with field 'x'"),
-        ("ship.name > 1", "a number is needed, not string"), ("print(i)", "a condition cannot call a function"), ("i / 0 == 1", "division by zero"),
+        ("ship.name > 1", "a number is needed, not string"), ("print(i)", "a function cannot be called here"), ("i / 0 == 1", "division by zero"),
         ("i ==", None), ("i == 1 then print(1) end if i", "this is not one expression")]:
     got = when(condition)
     if wanted is None:
@@ -169,6 +169,18 @@ for condition, wanted in [
 m = drive({NAME: [{"line": 16, "condition": "i == 2"}, 18]}, ["over", "over", "continue"])
 check("a step stops where a condition does not hold", [(x["reason"], where(x)) for x in m],
       [("breakpoint", "program:16"), ("step", "program:16"), ("breakpoint", "program:18")])
+
+def watched(message):
+    return [v.get("error", v.get("text")) for v in message["watched"]]
+
+
+m = drive([12], ['watch ["sum", "b + total", "ball"]', "expand 0", "frame 1", 'watch ["i"]', "breakpoints {}", "over", "continue"],
+          ['watch ["a", "nowhere", "list", "a ="]'])
+check("what is watched, asked for before the start", watched(m[0]), ["1", "no variable 'nowhere' here", "of 3", "a comparison is written =="])
+check("what is watched, changed at a stop", watched(m[1]), ["no variable 'sum' here", "10", "Ball"])
+check("watched in the caller", watched(m[3]), ["no variable 'sum' here", "no variable 'b' here", "Ball"])
+check("changed there, it stays in the caller", watched(m[4]), ["1"])
+check("and it is told of the innermost call at the next stop", (where(m[6]), watched(m[6])), ("add:13 program:16", ["no variable 'i' here"]))
 
 
 TWICE = """func half(n)

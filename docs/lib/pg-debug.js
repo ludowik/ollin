@@ -81,8 +81,9 @@ const el = (tag, className, text) => {
 
 // The variables of a stopped program, as trees whose branches are asked for when they open. What was open stays open at
 // the next stop, and a value that changed since the last one is marked.
-// What the last step changed and the variables of the call shown go in `near`, the rest in `far`, below the call stack.
-function createVariables(near, far, link) {
+// What the last step changed and the variables of the call shown go in `near`, the rest in `far`, below the call stack; the
+// expressions the user watches are above all of them, in `watch`, and `unwatch(expression)` lets one go.
+function createVariables(watch, near, far, link, unwatch) {
   const open = new Set()
   let before = new Map()
   let now = new Map()
@@ -92,6 +93,11 @@ function createVariables(near, far, link) {
     const item = parent.appendChild(el('div'))
     const head = el(variable.ref === undefined ? 'div' : 'button', 'dbg-var-head')
     const arrow = el('span', 'dbg-arrow')
+    if (variable.error) {
+      head.append(arrow, el('span', 'dbg-name', variable.name), el('span', 'dbg-value dbg-none', variable.error))
+      item.appendChild(head)
+      return null
+    }
     const value = el('span', 'dbg-value' + (variable.type === 'string' ? ' dbg-string' : ''), variable.text)
     head.append(arrow, el('span', 'dbg-name', variable.name), el('span', 'dbg-type', '(' + variable.type + ')'), value)
     item.appendChild(head)
@@ -138,11 +144,33 @@ function createVariables(near, far, link) {
     return open.has(path) ? unfold : null
   }
 
+  // The rows of what is watched; returns what opens again those that were. `depth` is that of the call shown: a value is
+  // compared with the one it had in the innermost call only.
+  function showWatched(list, depth) {
+    watch.textContent = ''
+    const later = []
+    for (const variable of list) {
+      const row = watch.appendChild(el('div', 'dbg-watched'))
+      const reopen = add(row, variable, 'Watched ' + depth + '\u0000' + variable.name)
+      if (reopen) later.push(reopen)
+      const remove = row.appendChild(el('button', 'dbg-unwatch', '×'))
+      remove.setAttribute('aria-label', 'Stop watching ' + variable.name)
+      remove.addEventListener('click', () => unwatch(variable.name))
+    }
+    return later
+  }
+
   let drawing = 0
+  let shownDepth = 0
   return {
-    // `place` names the call the variables are those of: a value is compared with the one it had in the same.
-    async show(scopes, place, isNewStop) {
+    async showWatched(list) {
+      for (const reopen of showWatched(list, shownDepth)) await reopen()
+    },
+    // `place` names the call the variables are those of, `depth` calls from the innermost: a value is compared with the one it
+    // had in the same.
+    async show({ scopes, watched }, place, depth, isNewStop) {
       const mine = ++drawing
+      shownDepth = depth
       if (isNewStop) {
         before = now
         now = new Map()
@@ -158,7 +186,7 @@ function createVariables(near, far, link) {
         return [scope, group]
       })
       // The rows first, all of them; the branches that were open then come one after the other.
-      const later = []
+      const later = showWatched(watched, depth)
       for (const [scope, group] of groups) {
         const where = scope.title === 'Function' ? place : scope.title
         for (const variable of scope.variables) {
@@ -173,6 +201,7 @@ function createVariables(near, far, link) {
     },
     clear() {
       ++drawing
+      watch.textContent = ''
       near.textContent = ''
       far.textContent = ''
     },
@@ -181,18 +210,28 @@ function createVariables(near, far, link) {
 
 // Runs `program` ({ project, code, entryName, dataScope }) in `root`, the debugger's pane (playground.html).
 //   breakpoints()       the breakpoints, { file: list } (cm-breakpoints.js)
+//   watches()           the expressions to watch, a list; onWatches(list) keeps what it becomes
+//   askWatch()          the text of a new one, or null
 //   onPlace(file, line) shows a line of the program; onPlace(null) when it runs again
 //   onKey(event)        a key pressed in the program's page
 //   onFail(message)     the program ended on an error; the session stays open
-export function startDebug(root, program, { breakpoints, onPlace, onKey, onFail }) {
+export function startDebug(root, program, { breakpoints, watches, onWatches, askWatch, onPlace, onKey, onFail }) {
   const part = (name) => root.querySelector('.dbg-' + name)
   const statusEl = part('status'), errorEl = part('error'), stackEl = part('stack'), printEl = part('print')
   const buttons = [...root.querySelectorAll('[data-debug]')]
   const link = createLink(showStop)
-  const variables = createVariables(part('near'), part('variables'), link)
+  const variables = createVariables(part('watch'), part('near'), part('variables'), link,
+    (expression) => setWatches(watches().filter((other) => other !== expression)))
   let running = false   // the program, stopped or not: neither loading nor ended
 
   const sendBreakpoints = () => link.send('breakpoints ' + JSON.stringify(breakpoints()))
+
+  async function setWatches(list) {
+    if (!link.isStopped()) return
+    onWatches(list)
+    const answer = await link.ask('watch ' + JSON.stringify(list))
+    if (answer) variables.showWatched(answer.watched)
+  }
 
   // `message`: what is wrong. After an error of the program (`failed`), it can only go on to its end.
   function setState(text, depth, message = '', failed = false) {
@@ -220,12 +259,12 @@ export function startDebug(root, program, { breakpoints, onPlace, onKey, onFail 
         if (!answer) return
         for (const other of stackEl.children) other.classList.toggle('active', other === call)
         onPlace(frame.file, frame.line)
-        variables.show(answer.scopes, frame.name, false)
+        variables.show(answer, frame.name, i, false)
       })
       stackEl.appendChild(call)
     })
     onPlace(top.file, top.line)
-    variables.show(state.scopes, top.name, true)
+    variables.show(state, top.name, 0, true)
   }
 
   function act(action) {
@@ -255,6 +294,7 @@ export function startDebug(root, program, { breakpoints, onPlace, onKey, onFail 
     ready(m) {
       link.connect(m)
       sendBreakpoints()
+      link.send('watch ' + JSON.stringify(watches()))
       link.send('entry')   // it stops before its first line, and is run from there
       running = true
       setState('Running', 0)
@@ -284,6 +324,11 @@ export function startDebug(root, program, { breakpoints, onPlace, onKey, onFail 
   for (const button of buttons) {
     button.addEventListener('click', () => act(button.dataset.debug), { signal: listeners.signal })
   }
+
+  part('add-watch').addEventListener('click', () => {
+    const text = askWatch()
+    if (text && !watches().includes(text)) setWatches([...watches(), text])
+  }, { signal: listeners.signal })
 
   return {
     act,

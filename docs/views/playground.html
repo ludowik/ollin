@@ -507,7 +507,7 @@ canvas#canvas {
 .dbg-panel { flex: 1 1 50%; min-height: 0; overflow-y: auto; font: 12.5px/1.5 var(--mono); padding: 6px 0; }
 .dbg-panel button { font: inherit; color: inherit; background: none; border: none; text-align: left; cursor: pointer; width: 100%; }
 .dbg-panel button:hover { background: var(--surface2); }
-#debug-pane:not(.stopped) .dbg-near, #debug-pane:not(.stopped) .dbg-stack, #debug-pane:not(.stopped) .dbg-variables { opacity: 0.45; pointer-events: none; }
+#debug-pane:not(.stopped) .dbg-watches, #debug-pane:not(.stopped) .dbg-near, #debug-pane:not(.stopped) .dbg-stack, #debug-pane:not(.stopped) .dbg-variables { opacity: 0.45; pointer-events: none; }
 .dbg-call { display: flex; justify-content: space-between; gap: 12px; padding: 3px 12px; }
 .dbg-call.active { background: var(--surface2); box-shadow: inset 2px 0 0 var(--yellow); }
 .dbg-at { color: var(--dim); }
@@ -519,6 +519,11 @@ canvas#canvas {
 .dbg-value { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .dbg-string { color: var(--green); }
 .dbg-value.changed { color: var(--yellow); font-weight: 600; }
+.dbg-watches .dbg-title { display: flex; justify-content: space-between; align-items: center; padding: 0 0 0 12px; }
+.dbg-none { color: var(--dim); font-style: italic; }
+.dbg-watched { position: relative; padding-right: 36px; }
+.dbg-panel .dbg-unwatch { position: absolute; top: 0; right: 0; width: 36px; padding: 2px 0; text-align: center; color: var(--dim); }
+.dbg-panel .dbg-add-watch { width: 36px; padding: 2px 0; text-align: center; font: 600 16px/1.2 system-ui, sans-serif; color: var(--accent); }
 .dbg-children { padding-left: 16px; }
 .dbg-panel .dbg-more { padding: 2px 26px; color: var(--accent); }
 .dbg-print:not(:empty) { margin-top: 8px; padding: 6px 12px; border-top: 1px solid var(--border); color: var(--green); white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -657,6 +662,10 @@ canvas#canvas {
       </div>
       <div class="dbg-panel">
         <div class="dbg-error" role="alert"></div>
+        <div class="dbg-watches">
+          <div class="dbg-title">Watched <button class="dbg-add-watch" aria-label="Watch an expression" title="Watch an expression">+</button></div>
+          <div class="dbg-watch"></div>
+        </div>
         <div class="dbg-near"></div>
         <div class="dbg-stack"></div>
         <div class="dbg-variables"></div>

@@ -173,6 +173,53 @@ async function runConditions(browser, base, touch) {
   await page.close()
 }
 
+// The expressions watched: added and removed while the program is stopped, kept, and told at each stop.
+async function runWatches(browser, base) {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 760 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true })).newPage()
+  page.setDefaultTimeout(6000)
+  page.on('pageerror', (e) => check('watch: no error in the page', e.message, ''))
+  let answer = null
+  page.on('dialog', (d) => { answer === null ? d.dismiss() : d.accept(answer) })
+  const start = async () => {
+    await page.waitForFunction(() => window.__ollinView && window.__ollinView.state.doc.length > 100 && !document.getElementById('debug-btn').disabled)
+    await page.locator('#debug-btn').tap()
+    await page.waitForSelector('#debug-pane.stopped')
+  }
+  const watch = async (text) => {
+    answer = text
+    await page.locator('.dbg-add-watch').tap()
+    await page.waitForTimeout(150)
+  }
+  const shown = async () => (await page.locator('.dbg-watched .dbg-var-head').allInnerTexts()).map((t) => t.replace(/[\s▸▾]+/g, ' ').trim()).join(' | ')
+  await page.goto(base + '/index.html#/playground/sample/_debug.ol')
+  await start()
+  await watch('ball.x')
+  await watch(null)
+  await watch('ball.x')
+  await watch('before + 1')
+  await watch('ball')
+  check('watch: one of each, in order', await shown(), "ball.x no variable 'ball' here | before + 1 no variable 'before' here | ball no variable 'ball' here")
+  await page.locator('.cm-lineNumbers .cm-gutterElement', { hasText: /^6$/ }).tap()
+  await page.locator('[data-debug=continue]').tap()
+  await page.waitForFunction(() => document.querySelector('.dbg-status').textContent === 'Breakpoint, line 6')
+  check('watch: their values at a stop', await shown(), 'ball.x (int) 12 | before + 1 (int) 11 | ball (map) of 2')
+  await page.locator('.dbg-watched .dbg-var-head', { hasText: 'map' }).tap()
+  await page.waitForTimeout(200)
+  check('watch: a container opens', await page.locator('.dbg-watched .dbg-children .dbg-var-head').count(), 2)
+  await page.evaluate(() => document.getElementById('thumb-notice')?.remove())
+  if (shots) await page.screenshot({ path: shots + '/debug-watch.png' })
+  await page.locator('.dbg-call').nth(1).tap()
+  await page.waitForTimeout(200)
+  check('watch: in the caller', (await shown()).includes("before + 1 no variable 'before' here"), true)
+  await page.locator('.dbg-unwatch').nth(1).tap()
+  await page.waitForTimeout(200)
+  check('watch: one goes away', (await shown()).startsWith('ball.x (int) 12 | ball (map) of 2'), true)
+  await page.reload()
+  await start()
+  check('watch: they are kept', await page.locator('.dbg-watched').count(), 2)
+  await page.close()
+}
+
 async function run(browser, base, name, options) {
   const page = await (await browser.newContext(options)).newPage()
   page.setDefaultTimeout(4000)
@@ -239,7 +286,7 @@ async function run(browser, base, name, options) {
   await page.waitForTimeout(100)
   check(name + ': what was open stays open, and shows the change', await page.locator('.dbg-value.changed', { hasText: '12' }).count(), 1)
   check(name + ': the change first, then the locals, above the call stack', await page.evaluate(() =>
-    [...document.querySelectorAll('.dbg-panel .dbg-title, .dbg-panel .dbg-stack')].slice(0, 3).map((e) => e.textContent.slice(0, 8)).join()),
+    [...document.querySelectorAll('.dbg-near .dbg-title, .dbg-panel .dbg-stack')].slice(0, 3).map((e) => e.textContent.slice(0, 8)).join()),
     'Changed,Function,move_deb')
   check(name + ': what the step changed', await page.locator('.dbg-near .dbg-var-head').first().innerText().then((t) => t.replace(/\s+/g, ' ').trim()), 'b.x (int) 12')
   if (shots) await page.screenshot({ path: shots + '/debug-' + name + '.png' })
@@ -287,6 +334,7 @@ async function run(browser, base, name, options) {
     await runPlain(browser, base)
     await runFromFullScreen(browser, base)
     await runFailing(browser, base)
+    await runWatches(browser, base)
     await runConditions(browser, base, true)
     await runConditions(browser, base, false)
     await run(browser, base, 'computer', { viewport: { width: 1280, height: 800 } })

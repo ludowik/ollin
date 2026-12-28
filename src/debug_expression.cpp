@@ -1,4 +1,4 @@
-#include "debug_condition.h"
+#include "debug_expression.h"
 #include "ast.h"
 #include "lexer.h"
 #include "parser.h"
@@ -10,7 +10,7 @@
     throw std::runtime_error(why);
 }
 
-// `score = 3`, where a condition compares with ==.
+// `score = 3`, where a comparison is meant.
 static bool assigns(const std::string& text) {
     static const std::string before = "=<>!~+-*/%";
     for (size_t i = 0; i < text.size(); ++i)
@@ -20,7 +20,7 @@ static bool assigns(const std::string& text) {
     return false;
 }
 
-Condition::Condition(const std::string& text) {
+Expression::Expression(const std::string& text) {
     try {
         Program program = Parser(Lexer("if " + text + "\nthen end", "").tokenize()).parse();
         auto* test = program.stmts.size() == 1 ? dynamic_cast<IfStmt*>(program.stmts[0].get()) : nullptr;
@@ -67,7 +67,7 @@ static Value arithmetic(char op, const Value& a, const Value& b) {
             return Value(b.as_int() == -1 ? (int64_t)0 : a.as_int() % b.as_int());
         return Value(std::fmod(x, y));
     default:
-        refuse("this operator cannot be used in a condition");
+        refuse("this operator cannot be used here");
     }
 }
 
@@ -99,7 +99,7 @@ static Value element(const Value& container, const Value& key) {
            (key.is_string() ? " with field '" + key.as_string() + "'" : ""));
 }
 
-static Value eval(const Expr& e, const Condition::Lookup& lookup) {
+static Value eval(const Expr& e, const Expression::Lookup& lookup) {
     if (auto* n = dynamic_cast<const NumberExpr*>(&e))
         return n->is_integer ? Value(n->ival) : Value(n->value);
     if (auto* s = dynamic_cast<const StringExpr*>(&e))
@@ -147,12 +147,12 @@ static Value eval(const Expr& e, const Condition::Lookup& lookup) {
     }
     if (dynamic_cast<const CallExpr*>(&e) || dynamic_cast<const ExprCallExpr*>(&e) ||
         dynamic_cast<const MethodCallExpr*>(&e))
-        refuse("a condition cannot call a function");
-    refuse("a condition holds variables, numbers, texts and operators only");
+        refuse("a function cannot be called here");
+    refuse("only variables, numbers, texts and operators can be used here");
 }
 
-bool Condition::holds(const Lookup& lookup) const {
+Value Expression::value(const Lookup& lookup) const {
     if (!error_.empty())
         refuse(error_);
-    return !is_falsy(eval(*expr_, lookup));
+    return eval(*expr_, lookup);
 }

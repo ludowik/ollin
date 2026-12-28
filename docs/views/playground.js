@@ -434,19 +434,23 @@ const editKeymap = [{ key: 'Tab', run: acceptCompletion }, { key: 'Tab', run: so
 let breakpoints = {}
 let debug = null       // the debugger's session, while a program is debugged (lib/pg-debug.js)
 let stoppedAt = null   // where it is stopped: { file, line }
-const breakpointsKey = () => 'ollin-breakpoints:' + (isExample() ? exampleFile : currentProject.id)
+let watches = []       // the expressions it watches in the current project, kept in the same way
+const debugKey = (what) => 'ollin-' + what + ':' + (isExample() ? exampleFile : currentProject.id)
 
-function loadBreakpoints() {
-  breakpoints = {}
-  try {
-    breakpoints = JSON.parse(localStorage.getItem(breakpointsKey())) || {}
-  } catch (_) {}
+function loadDebugMarks() {
+  const read = (what) => {
+    try {
+      return JSON.parse(localStorage.getItem(debugKey(what)))
+    } catch (_) { return null }
+  }
+  breakpoints = read('breakpoints') || {}
+  watches = read('watches') || []
 }
 
-function saveBreakpoints() {
+function saveDebugMarks(what, value) {
   try {
-    if (Object.keys(breakpoints).length) localStorage.setItem(breakpointsKey(), JSON.stringify(breakpoints))
-    else localStorage.removeItem(breakpointsKey())
+    if (Object.keys(value).length) localStorage.setItem(debugKey(what), JSON.stringify(value))
+    else localStorage.removeItem(debugKey(what))
   } catch (_) {}
 }
 
@@ -459,7 +463,7 @@ function forgetFile(path) {
 function setBreakpointsOf(file, list) {
   if (list && list.length) breakpoints[file] = list
   else delete breakpoints[file]
-  saveBreakpoints()
+  saveDebugMarks('breakpoints', breakpoints)
 }
 
 function onBreakpoints(list) {
@@ -479,11 +483,12 @@ function tellConditions(list) {
   Thumb.showNotice((TOUCH ? 'Hold' : 'Right-click') + ' a line number to stop there only on a condition, such as lives == 0.')
 }
 
-// The keyboard of a phone writes curly quotes, which the language does not know.
-function askCondition(line, condition) {
-  const text = prompt('Stop at line ' + line + ' only if (empty: always):', condition)
-  return text === null ? null : text.trim().replace(/[“”«»]/g, '"').replace(/[‘’]/g, "'")
+// The text of an expression, or null. The keyboard of a phone writes curly quotes, which the language does not know.
+function askExpression(question, text) {
+  const answer = prompt(question, text)
+  return answer === null ? null : answer.trim().replace(/[“”«»]/g, '"').replace(/[‘’]/g, "'")
 }
+const askCondition = (line, condition) => askExpression('Stop at line ' + line + ' only if (empty: always):', condition)
 
 // The editor's extensions, reused to recreate a BLANK state on every file load (setEditorText),
 // which gives each file its own clean undo history (see setEditorText).
@@ -1241,7 +1246,7 @@ async function loadProject(id) {
   applyRail()
   const files = scripts(p)
   const last = localStorage.getItem(fileKey(id))
-  loadBreakpoints()
+  loadDebugMarks()
   currentFile = (last && p.files[last] !== undefined) ? last
               : (p.files[p.entry] !== undefined ? p.entry : files[0])
   setEditorText(p.files[currentFile] ?? '')
@@ -1934,7 +1939,7 @@ async function loadExample(file) {
     files: bundle.files, resources: bundle.resources,
   }
   currentFile = bundle.entry
-  loadBreakpoints()
+  loadDebugMarks()
   setEditorText(currentProject.files[bundle.entry] ?? '')
   setStructuralUI(false)         // no creating, renaming or deleting on a sample
   renderGhRail(); renderFiles()
@@ -2241,6 +2246,12 @@ function launchDebug() {
   stopBtn.style.display = 'none'      // the debugger has its own
   debug = startDebug(debugPane, programToRun(), {
     breakpoints: () => breakpoints,
+    watches: () => watches,
+    onWatches(list) {
+      watches = list
+      saveDebugMarks('watches', watches)
+    },
+    askWatch: () => askExpression('Watch a variable or an expression, such as ship.x:', ''),
     onPlace(file, line) {
       stoppedAt = file === null ? null : { file: projectFile(file), line }
       if (stoppedAt && stoppedAt.file && stoppedAt.file !== currentFile) openFile(stoppedAt.file)

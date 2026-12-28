@@ -3,7 +3,7 @@
 // normal engine holds none of it, neither the opcode nor a test, because one more handler in run_goto costs every program.
 // The compiler puts a DEBUG instruction before each statement; at one of them the program may stop, and it waits INSIDE the
 // handler, on the processor's own stack, so it can stop anywhere, under a native function (sort, map) included.
-#include "debug_condition.h"
+#include "debug_expression.h"
 #include "debug_info.h"
 #include <functional>
 #include <map>
@@ -26,6 +26,7 @@ class Debugger {
     void load(DebugInfo info, const Chunk& chunk, int entry_file);
     // breakpoints {"file": [line or {"line": n, "condition": "…"}]} | pause: accepted at any time. | entry: a pause at the first statement of the program's
     // own file, which the top level of its imports comes before.
+    // | watch ["expression"]: what `watched` tells at each stop; accepted at any time.
     void command(const std::string& text);
     void at_marker(VM& vm, Wide index);
     // An error happens, with the program still as it was. If nothing is going to catch it the program stops there, and
@@ -55,14 +56,15 @@ class Debugger {
     int entry_file_ = 0;
     struct Breakpoint {
         int line;
-        std::shared_ptr<const Condition> condition; // none: it always stops
+        std::shared_ptr<const Expression> condition; // none: it always stops
     };
     std::map<std::string, std::vector<Breakpoint>> breakpoints_;
     struct Armed {
         bool on = false;
-        std::shared_ptr<const Condition> condition;
+        std::shared_ptr<const Expression> condition;
     };
     std::vector<Armed> armed_; // per marker
+    std::vector<std::pair<std::string, Expression>> watched_;
     Step step_ = Step::NONE;
     size_t step_depth_ = 0;
     Wide last_marker_ = 0;
@@ -94,6 +96,7 @@ class Debugger {
     std::vector<std::pair<std::string, Variables>> visible(const VM& vm, size_t place) const;
     std::set<std::string> just_written() const;
     Value changes(const std::vector<std::pair<std::string, Variables>>& groups);
+    Value watched(const VM& vm, size_t place);
     Value expand(size_t ref, size_t from);
     Value variable(const std::string& name, const Value& v);
 };
