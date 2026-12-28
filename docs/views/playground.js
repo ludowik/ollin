@@ -1457,6 +1457,17 @@ function renderMenuRoot() {
     projectMenu.appendChild(info)
     projectMenu.appendChild(menuSep())
   }
+  projectMenu.appendChild(menuItem('📲 Install as an app', false, async () => {
+    closeMenu()
+    const App = await import('../lib/pg-app.js?v=' + ctx.v)
+    if (isExample()) {
+      App.openToInstall(ctx, 'sample/' + exampleFile)
+      return
+    }
+    flushEditorToFile()
+    await Store.saveProject(currentProject)
+    App.openToInstall(ctx, await App.projectAnchor(currentProject))
+  }))
   projectMenu.appendChild(menuItem('✨ New empty project', false, async () => {
     const name = await askFreeProjectName('Untitled'); if (!name) return
     const p = await Store.createProject(name)

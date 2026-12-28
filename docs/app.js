@@ -419,7 +419,7 @@ function showDeployBanner(msg, offerReload, state) {
 checkPagesDeploy()
 
 // Use without a network (sw.js). An installed app keeps what it needs, a few seconds after its start so as not to
-// hold it back: the kiosk its example, the others the site. A tab downloads nothing that was not asked for.
+// hold it back: the kiosk its program, the others the site. A tab downloads nothing that was not asked for.
 // 'ollin-offline-state' says that window.__ollinOffline changed.
 async function installOffline() {
   if (!('serviceWorker' in navigator) || window !== window.top) return
@@ -429,10 +429,15 @@ async function installOffline() {
     navigator.storage?.persist?.().catch(() => {})
     await new Promise((resolve) => setTimeout(resolve, 3000))
     const { view, anchor } = parseHash()
+    const kept = await caches.has('ollin-kept')      // the first time only is worth a word
     const { keepOffline } = await import('./lib/pg-offline.js?v=' + V)
-    await keepOffline(ROUTES[view]?.lock ? anchor.replace(/^[^/]*\//, '') : null, (state) => {
+    const { sampleFromAnchor } = await import('./lib/pg-run.js?v=' + V)
+    await keepOffline(ROUTES[view]?.lock ? sampleFromAnchor(anchor) || '' : null, (state) => {
       window.__ollinOffline = state
       window.dispatchEvent(new Event('ollin-offline-state'))
+      if (state === 'ready' && !kept && !ROUTES[parseHash().view]?.transient) {
+        import('./lib/pg-thumb.js?v=' + V).then((m) => m.showNotice('Ollin now works without a network.'))
+      }
     })
   } catch (e) {
     console.error('offline:', e)

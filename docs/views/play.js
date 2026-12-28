@@ -1,15 +1,17 @@
 // PLAY view (the kiosk) — init(ctx), called by app.js once views/play.html is mounted.
 //   ctx = { root, getOllin, hardReload, navigate, v, anchor }
-// It runs ONE example of the repository (#/play/sample/<file>) filling the window, with no toolbar and
+// It runs ONE program, an example of the repository (#/play/sample/<file>) or a project (#/play/project/<id>,
+// lib/pg-app.js), filling the window, with no toolbar and
 // nothing to go elsewhere with: app.js refuses every other route while this view is up, and the Back
 // button is neutralised here. A launch screen (the gate) comes first: the Fullscreen API, the audio and
 // the iOS sensors all answer to a gesture only, so the program starts on the tap that closes the gate.
 // Leaving the full screen brings the gate back, with the program paused.
 //
 // The address is also made INSTALLABLE as an app of its own: the page swaps the site's manifest for one
-// built for this example (name, icon, start address), so that the shortcut it leads to opens this
+// built for this program (name, icon, start address), so that the shortcut it leads to opens this
 // kiosk and not the site. Where the browser offers an installation prompt (Chrome, Edge, Android), the
-// gate shows an Install button; elsewhere the hint explains the manual way.
+// gate shows an Install button; elsewhere the hint explains the manual way. Opened by an Install command of the
+// site (window.__ollinInstallFrom), the gate also leads back to where it was given.
 //
 // What no page can do: stop Escape from leaving the full screen (Chrome on a desktop lets us keep it
 // held, which is asked for), switch the system's own app switcher off, or close the tab. And an iPhone
@@ -17,10 +19,12 @@
 
 export async function init(ctx) {
   const { getOllin } = ctx
-  const [Run, Samples, { keepPageAtTop }] = await Promise.all([
+  const [Run, Samples, { keepPageAtTop }, App, Store] = await Promise.all([
     import('../lib/pg-run.js?v=' + ctx.v),
     import('../lib/pg-samples.js?v=' + ctx.v),
     import('../lib/pg-viewport.js?v=' + ctx.v),
+    import('../lib/pg-app.js?v=' + ctx.v),
+    import('../lib/pg-provider.js?v=' + ctx.v).then((m) => m.getProvider(ctx.v)),
   ])
   const { sampleFromAnchor, fetchSample, loadProjectIntoRuntime, launchProgram, preloadProgramAssets, resumeLoop, leaveProgram, sampleScope,
           isStandaloneApp, watchRenderArea } = Run
@@ -40,6 +44,8 @@ export async function init(ctx) {
   const unscroll = keepPageAtTop()
 
   const file = sampleFromAnchor(ctx.anchor)
+  let project = null
+  try { project = file ? null : await App.projectOfAnchor(ctx.anchor, Store) } catch (_) {}      // a damaged address
   let mod = null
   let code = null
   let started = false      // the program has been launched
@@ -67,9 +73,35 @@ export async function init(ctx) {
   const root = document.documentElement
   const canFullscreen = !!(root.requestFullscreen || root.webkitRequestFullscreen)
 
-  $('gate-title').textContent = file ? file.replace(/^.*\//, '').replace(/\.ol$/, '') : ''
-  // Not installed and no Fullscreen API (an iPhone): the home screen is the only way to lose Safari's bars.
-  $('gate-hint').hidden = standalone || canFullscreen
+  $('gate-title').textContent = file ? file.replace(/^.*\//, '').replace(/\.ol$/, '') : project ? project.name : ''
+
+  // Come to install: back is a reload, the page's identity having been changed below.
+  const installFrom = window.__ollinInstallFrom
+  window.__ollinInstallFrom = null
+  $('back-btn').hidden = !installFrom
+  $('back-btn').addEventListener('click', (e) => {
+    e.stopPropagation()
+    history.replaceState(null, '', installFrom || '#/home')
+    location.reload()
+  })
+  $('copy-btn').addEventListener('click', async (e) => {
+    e.stopPropagation()
+    try {
+      await navigator.clipboard.writeText(location.href)
+      $('copy-btn').textContent = 'Address copied'
+    } catch (_) {
+      $('copy-btn').textContent = 'The address could not be copied'
+    }
+  })
+
+  // The app keeps itself for use without a network (app.js), which its first opening must have the time to do.
+  function syncOffline() {
+    const state = window.__ollinOffline
+    $('gate-offline').textContent = state === undefined ? '' : state === 'ready' ? 'Works without a network.'
+      : state === 'missing' ? 'Not ready for use without a network: open it again with one.' : `Getting ready for use without a network… ${state} %`
+  }
+  listen(window, 'ollin-offline-state', syncOffline)
+  syncOffline()
 
   // ── Installation as an app of its own ─────────────────────────────────────────────────────────
   // The site's manifest names the site and starts at its home screen. Swapped here for one that names THIS
@@ -87,12 +119,12 @@ export async function init(ctx) {
       : [{ src: base + 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
          { src: base + 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }]
     const manifest = {
-      // The id carries the example: the fragment of a start address is dropped from the identity, so
-      // without it two examples installed from the same site would be one and the same app.
-      id: base + '?app=' + encodeURIComponent(file),
+      // The id carries the program: the fragment of a start address is dropped from the identity, so
+      // without it two programs installed from the same site would be one and the same app.
+      id: base + '?app=' + encodeURIComponent(file || 'project/' + project.id),
       name,
       short_name: name,
-      start_url: location.href,
+      start_url: base + location.hash,
       scope: base,
       display: 'fullscreen',
       display_override: ['fullscreen', 'standalone'],
@@ -119,6 +151,10 @@ export async function init(ctx) {
   const installBtn = $('install-btn')
   function syncInstall() {
     installBtn.hidden = standalone || !window.__installPrompt
+    // The manual way: when the browser offers none to somebody come to install, and on an iPhone, which has no Fullscreen API
+    // and where the home screen is the only way to lose Safari's bars. An installed app cannot install another one.
+    $('gate-hint').hidden = standalone || !installBtn.hidden || (canFullscreen && !installFrom)
+    $('gate-browser').hidden = $('copy-btn').hidden = !(standalone && installFrom)
   }
   listen(window, 'ollin-install-state', syncInstall)
   installBtn.addEventListener('click', async (e) => {
@@ -133,13 +169,35 @@ export async function init(ctx) {
     } catch (_) {}
   })
 
-  function loadIcon(file) {
+  function loadIcon(address) {
     return new Promise((resolve) => {
       const img = new Image()
       img.onload = () => resolve({ src: img.src, size: img.naturalWidth })
       img.onerror = () => resolve(null)
-      img.src = new URL('samples/' + file, location.href).href
+      img.src = new URL(address, location.href).href
     })
+  }
+
+  // The picture of a project's tile, a JPEG, as the PNG that the manifest announces.
+  async function loadThumbnail(project) {
+    const picture = project.thumbnail ? await loadIcon(project.thumbnail) : null
+    if (!picture) return null
+    const img = new Image()
+    img.src = picture.src
+    await img.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = picture.size
+    canvas.getContext('2d').drawImage(img, 0, 0)
+    return { src: canvas.toDataURL('image/png'), size: picture.size }
+  }
+
+  function present(name, icon) {
+    if (icon) {
+      const img = $('gate-icon')
+      img.src = icon.src
+      img.hidden = false
+    }
+    applyIdentity(name, icon)
   }
 
   // The catalogue gives the example its name and icon; the manifest is built once both are known (the icon's
@@ -149,19 +207,16 @@ export async function init(ctx) {
     Samples.fetchCatalog().then(async (entries) => {
       const entry = entries.find((e) => e.file === file)
       const name = entry ? entry.name : fallbackName
-      const icon = entry && entry.icon ? await loadIcon(entry.icon) : null
+      const icon = entry && entry.icon ? await loadIcon('samples/' + entry.icon) : null
       $('gate-title').textContent = name
       for (const [id, text] of [['gate-about', entry && entry.description], ['gate-controls', entry && entry.controls]]) {
         $(id).textContent = text || ''
         $(id).hidden = !text
       }
-      if (icon) {
-        const img = $('gate-icon')
-        img.src = icon.src
-        img.hidden = false
-      }
-      applyIdentity(name, icon)
+      present(name, icon)
     })
+  } else if (project) {
+    loadThumbnail(project).then((icon) => present(project.name, icon))
   }
 
   function showGate(note, label) {
@@ -186,8 +241,10 @@ export async function init(ctx) {
 
   $('retry-btn').addEventListener('click', () => location.reload())
 
-  if (!file) {
-    fail('error: no example named in the address (#/play/sample/<file>)')
+  if (!file && !project) {
+    fail(ctx.anchor.startsWith('project/')
+      ? 'error: this project is not in this browser, and it is too large for the app to carry it'
+      : 'error: no program named in the address (#/play/sample/<file>)')
     return cleanup
   }
 
@@ -237,13 +294,15 @@ export async function init(ctx) {
     try { canvasEl.focus({ preventScroll: true }) } catch (_) {}
   }
 
+  const entryName = file || project.entry || ''
+
   async function start() {
     running = true
     holdScreen()
     await launchProgram(mod, {
       code,
-      entryName: file,
-      dataScope: sampleScope(file),
+      entryName,
+      dataScope: file ? sampleScope(file) : project.id,
       assets,
       v: ctx.v,
       pane,
@@ -276,12 +335,12 @@ export async function init(ctx) {
     }
   })
 
-  // The example and the engine load while the gate is up; the button wakes when both are there.
+  // The program and the engine load while the gate is up; the button wakes when both are there.
   let assets = null
   try {
     // Independent, so together: the sample is small, the engine is the long download.
     ;[code, mod] = await Promise.all([
-      fetchSample(file, ctx.v),     // it rejects on a 404, so an HTML page is never run
+      file ? fetchSample(file, ctx.v) : project.files[project.entry] ?? '',     // it rejects on a 404, so an HTML page is never run
       getOllin(),
     ])
   } catch (e) {
@@ -289,10 +348,10 @@ export async function init(ctx) {
     return cleanup
   }
   try { mod.setStatsVisible(false) } catch (_) {}     // a clean screen: no memory and frame-rate readout
-  loadProjectIntoRuntime(mod, null)
+  loadProjectIntoRuntime(mod, project)
   // The models and imports download behind the launch screen: they need no gesture, and a tap should find
   // them ready instead of a blank canvas. Best-effort, as everywhere else.
-  assets = preloadProgramAssets(mod, code, ctx.v, file)
+  assets = preloadProgramAssets(mod, code, ctx.v, entryName)
   showGate('', 'Touch to play')
   return cleanup
 

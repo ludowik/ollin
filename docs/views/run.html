@@ -74,7 +74,7 @@
 
   <div id="bar" class="app-bar folds open">
     <!-- "Ollin" on the left as in the other bars; the rest is set to the right:
-         Reload, Capture, Restart, Pause, Debug, Editor. -->
+         Reload, Capture, Restart, Pause, Install, Debug, Editor. -->
     <a href="#/home" class="bar-logo" title="Home — the projects and the examples">Ollin</a>
     <span class="spacer"></span>
     <span id="status">Loading…</span>
@@ -94,6 +94,10 @@
     <button id="pause-btn" class="bar-btn" title="Pause / Resume">
       <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><rect x="3.5" y="2.5" width="3.2" height="11" rx="1"/><rect x="9.3" y="2.5" width="3.2" height="11" rx="1"/></svg>
       <span class="bar-label">Pause</span>
+    </button>
+    <button id="install-link" class="bar-btn" title="Install this program as an app of its own">
+      <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 2v8M4.8 7L8 10.2 11.2 7M2.5 11v2.5h11V11"/></svg>
+      <span class="bar-label">Install</span>
     </button>
     <a id="debug-link" class="bar-btn" href="#/playground" title="Open the editor and run the program step by step">
       <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4.5" y="5" width="7" height="8.5" rx="3.5"/><path d="M8 5v8.5M5.5 4.5a2.5 2.5 0 015 0M4.5 9H1.5M14.5 9h-3M4.8 6.8L2.3 5M11.2 6.8L13.7 5M4.9 11.5l-2.4 2M11.1 11.5l2.4 2"/></svg>

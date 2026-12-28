@@ -13,10 +13,11 @@ const AT_ONCE = 4
 const wholeSite = (path) => !/\/(games|testroms)\/|_test\.ol$|\.md$/.test(path)
 
 // One example: the application, the shared libraries, the folder of the example, and every source: one example may import another's.
-const example = (file) => {
+// A project ('') brings its own files with it: the application is enough.
+const oneApp = (file) => {
   const folder = file.includes('/') ? file.slice(0, file.indexOf('/') + 1) : file
   return (path) => !/^wasm\/ollin-debug|^data\/|_test\.ol$|\.md$/.test(path) &&
-    (!path.startsWith('samples/') || path === 'samples/index.json' || path.startsWith('samples/lib/') || path.endsWith('.ol') || path.startsWith('samples/' + folder))
+    (!path.startsWith('samples/') || file && (path === 'samples/index.json' || path.startsWith('samples/lib/') || path.endsWith('.ol') || path.startsWith('samples/' + folder)))
 }
 
 async function digestOf(bytes) {
@@ -28,9 +29,9 @@ async function digestOf(bytes) {
   return [...sha].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 12)
 }
 
-// Keeps the site, or the example `file`. `tell(state)`: 'ready', 'missing' (it will go on at the next launch), or a percentage.
+// Keeps the site (null), or the app of an example or of a project. `tell(state)`: 'ready', 'missing' (it will go on at the next launch), or a percentage.
 export async function keepOffline(file, tell) {
-  const wanted = file ? example(file) : wholeSite
+  const wanted = file === null ? wholeSite : oneApp(file)
   const at = (path) => new URL(path, document.baseURI.replace(/[?#].*$/, '')).href
   const kept = await caches.open(KEPT)
   const stored = await kept.match(at(INDEX))

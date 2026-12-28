@@ -31,7 +31,7 @@ const ROM = 'tetris-attack-usa-europe-rev-1-sgb-enhanced.gb'
   const one = await keep('tetris/tetris.ol')
   check('one example is kept', one.last, 'ready')
   check('with the engine', one.paths.includes('wasm/ollin.wasm'), true)
-  check('without the other examples', one.paths.some((p) => p.startsWith('samples/earth')), false)
+  check('without the other examples', one.paths.some((p) => p.endsWith('earth_day.jpg')), false)
   const all = await keep(null)
   check('the site is kept', all.last, 'ready')
   check('without the games of the emulators', all.paths.some((p) => p.includes('/games/')), false)
@@ -46,6 +46,50 @@ const ROM = 'tetris-attack-usa-europe-rev-1-sgb-enhanced.gb'
   }, ROM)
   const size = await read()
   check('a game is read', size > 1000, true)
+
+  // An example and a project as apps of their own, from the run bar. The database of an app of iOS is empty: here, that of another context.
+  const manifest = (p) => p.evaluate(async () => (await fetch(document.querySelector('link[rel=manifest]').href)).json())
+  const install = async (hash) => {
+    await page.goto('about:blank')
+    await page.goto(base + hash)
+    await page.waitForFunction(() => document.getElementById('canvas').style.display === 'block', null, { timeout: 20000 })
+    if (!await page.locator('#install-link').isVisible()) await page.click('#unfold')
+    await page.click('#install-link')
+    await page.waitForFunction(() => document.getElementById('go-btn')?.textContent === 'Touch to play' && document.title !== 'Ollin')
+  }
+  await install('#/run/sample/tetris/tetris.ol')
+  check('the name of the example', (await manifest(page)).name, 'Tetris')
+  check('the way to install is told', await page.locator('#gate-hint').isVisible() || await page.locator('#install-btn').isVisible(), true)
+  if (process.argv[2]) await page.screenshot({ path: process.argv[2] + '/gate.png' })
+  await page.click('#back-btn')
+  await page.waitForSelector('#install-link', { state: 'attached' })
+  check('back leads to the program', new URL(page.url()).hash, '#/run/sample/tetris/tetris.ol')
+
+  await page.evaluate(async () => {
+    const Store = await (await import('./lib/pg-provider.js?v=test')).getProvider('test')
+    await Store.init()
+    const p = await Store.createProject('Été à deux')
+    p.files = { [p.entry]: 'import "part.ol"\nfunc setup()\n  gfx.canvas(200, 200, title())\nend\nfunc draw()\n  gfx.clear(Color(1, 0, 0))\nend\n',
+                'part.ol': 'func title()\n  return "é"\nend\n' }
+    p.resources = { 'capture-20260101-101010.png': { b64: 'AAAA', ext: 'png' } }
+    await Store.saveProject(p)
+    Store.setActiveId(p.id)
+  })
+  await install('#/run')
+  const app = await manifest(page)
+  check('the name of the project', app.name, 'Été à deux')
+  const other = await (await browser.newContext({ hasTouch: true, viewport: { width: 390, height: 844 } })).newPage()
+  await other.goto(app.start_url)
+  await other.waitForFunction(() => document.getElementById('go-btn')?.textContent === 'Touch to play')
+  check('the project is found where the database is empty', await other.textContent('#gate-title'), 'Été à deux')
+  await other.click('#go-btn')
+  await other.waitForFunction(() => document.getElementById('canvas').style.display === 'block', null, { timeout: 20000 })
+  check('and it runs', await other.locator('#fail').isVisible(), false)
+  await other.goto('about:blank')
+  await other.goto(base + '#/run/sample/tetris/tetris.ol')
+  await other.waitForSelector('#bar')
+  check('the bar holds on a phone', await other.evaluate(() => { const b = document.getElementById('bar'); return b.scrollWidth <= b.clientWidth }), true)
+  if (process.argv[2]) await other.screenshot({ path: process.argv[2] + '/bar.png' })
 
   server.closeAllConnections()
   await new Promise((r) => server.close(r))
