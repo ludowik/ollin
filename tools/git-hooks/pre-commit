@@ -24,6 +24,11 @@ if [ ! -f tests/run.sh ]; then
     exit 0   # a partial repository (a tooling worktree): nothing to check
 fi
 
+# What the site keeps for use without a network follows its files (docs/lib/pg-offline.js).
+if ! git diff --cached --quiet -- docs; then
+    bash tools/gen-offline-list.sh && git add docs/offline.json
+fi
+
 if command -v cmake >/dev/null 2>&1 && [ -d build ]; then
     if ! cmake --build build -j"$(nproc 2>/dev/null || echo 4)" --target ollin >/tmp/pre-commit-build.log 2>&1; then
         echo "pre-commit: the build failed — commit refused (details in /tmp/pre-commit-build.log)"

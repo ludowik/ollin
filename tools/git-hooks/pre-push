@@ -9,3 +9,9 @@ while read -r _ local_sha remote_ref _; do
         exit 1
     fi
 done
+
+# A merge or a rebase runs no pre-commit hook.
+if [ -f docs/offline.json ] && ! bash tools/gen-offline-list.sh --check; then
+    echo "pre-push: docs/offline.json is not that of the files committed — run tools/gen-offline-list.sh and commit it."
+    exit 1
+fi

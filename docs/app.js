@@ -417,3 +417,25 @@ function showDeployBanner(msg, offerReload, state) {
   document.body.appendChild(bar)
 }
 checkPagesDeploy()
+
+// Use without a network (sw.js). An installed app keeps what it needs, a few seconds after its start so as not to
+// hold it back: the kiosk its example, the others the site. A tab downloads nothing that was not asked for.
+// 'ollin-offline-state' says that window.__ollinOffline changed.
+async function installOffline() {
+  if (!('serviceWorker' in navigator) || window !== window.top) return
+  try {
+    await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+    if (!isStandaloneApp()) return
+    navigator.storage?.persist?.().catch(() => {})
+    await new Promise((resolve) => setTimeout(resolve, 3000))
+    const { view, anchor } = parseHash()
+    const { keepOffline } = await import('./lib/pg-offline.js?v=' + V)
+    await keepOffline(ROUTES[view]?.lock ? anchor.replace(/^[^/]*\//, '') : null, (state) => {
+      window.__ollinOffline = state
+      window.dispatchEvent(new Event('ollin-offline-state'))
+    })
+  } catch (e) {
+    console.error('offline:', e)
+  }
+}
+installOffline()

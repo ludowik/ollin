@@ -5,6 +5,8 @@
 
 export const MANIFEST = 'ollin.project.json'
 
+const offlineModule = () => import('./pg-offline.js' + new URL(import.meta.url).search)
+
 // Fetched with this module, so that the first run does not wait for it. It carries this module's version token.
 const dataModule = import('./pg-data.js' + new URL(import.meta.url).search)
 dataModule.catch(() => {})     // a failure is met by runProgram
@@ -205,7 +207,7 @@ export async function runProgram(m, code, canvasEl, hooks) {
 // among its resources), and so are the files the entry imports, and THEIR assets. Best-effort: a file that
 // does not come is reported by the engine when the program asks for it, so a caller never has to guard.
 export async function preloadProgramAssets(m, code, v, entryName) {
-  installFileFetcher(v, entryName)
+  await installFileFetcher(v, entryName)
   try {
     // The entry's own assets do not depend on its imports: their downloads start now, while the imports are
     // walked, and the pass below finds them in the cache of downloads instead of starting them.
@@ -291,24 +293,35 @@ function fetchAsset(name, v, entry) {
   return found
 }
 
+let withoutNetwork = false     // the last example read was a copy (sw.js)
+let offlineUrls = new Map()    // the copies of the files of the running example, without a network
+
 // What file.read asks for, by name, when the page did not hand it over (the engine calls it synchronously, through window.__ollinFetchFile): the same two places as
 // fetchAsset, one fetch each. It is how a program reads a file it does not write out whole: a menu of two hundred ROMs, whose names are built or listed in a data
 // file, could not have them all downloaded at its start. Answers the bytes, or null.
-function installFileFetcher(v, entry) {
+async function installFileFetcher(v, entry) {
   const dir = dirOf(entry || '')
+  for (const url of offlineUrls.values()) URL.revokeObjectURL(url)
+  offlineUrls = new Map()
+  if (dir && (withoutNetwork || navigator.onLine === false)) {
+    try { offlineUrls = await (await offlineModule()).offlineFiles('samples/' + dir) } catch (_) {}
+  }
   const missing = new Set()    // a file.exists polled every frame must not send a request every frame
   window.__ollinFetchFile = (name) => {
     if (missing.has(name)) return null
     for (const url of dir ? [dir + name, name] : [name]) {
       try {
         const xhr = new XMLHttpRequest()
-        xhr.open('GET', sampleUrl(url, v), false)
+        const address = new URL(sampleUrl(url, v), document.baseURI).href
+        const copy = offlineUrls.get(address.replace(/\?.*$/, ''))
+        xhr.open('GET', copy || address, false)
         xhr.overrideMimeType('text/plain; charset=x-user-defined')    // a synchronous request may not ask for an arraybuffer
         xhr.send(null)
         if (xhr.status === 200) {
           const text = xhr.responseText
           const bytes = new Uint8Array(text.length)
           for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i) & 0xff
+          if (!copy) offlineModule().then((m) => m.rememberFile(address, bytes)).catch(() => {})
           return bytes
         }
       } catch (_) { /* try the next place */ }
@@ -471,19 +484,12 @@ export async function collectSampleProject(entryFile, v) {
   return { files, resources, entry: entryFile }
 }
 
-// A "hard" reload, SHARED by every page: it empties the Cache API (the service worker) then
-// reloads through a cache-busted URL, which also bypasses the page's own HTTP cache — a plain
-// location.reload() may serve the old page again. It guarantees that the latest deployed code is
-// what comes back.
+// A "hard" reload, SHARED by every page: a cache-busted URL, which bypasses the page's own HTTP cache — a plain
+// location.reload() may serve the old page again. The copies kept for use without a network stay: they answer only then.
 export function hardReload() {
   // Keep the fragment (#/view/…): otherwise a hard reload loses the current route (a sample at
   // #/playground/sample/…, say) and falls back to the default view.
-  const go = () => location.replace(location.pathname + '?t=' + Date.now() + location.hash)
-  if ('caches' in window) {
-    caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))).then(go).catch(go)
-  } else {
-    go()
-  }
+  location.replace(location.pathname + '?t=' + Date.now() + location.hash)
 }
 
 // Adds a unique cache-buster to a URL, forcing a fresh version.
@@ -510,5 +516,6 @@ const sampleUrl = (file, v) => 'samples/' + file + '?v=' + v
 export async function fetchSample(file, v) {
   const r = await fetch(sampleUrl(file, v), { cache: 'no-cache' })
   if (!r.ok) throw new Error('example not found: ' + file)
+  withoutNetwork = r.headers.has('x-ollin-offline')
   return r.text()
 }

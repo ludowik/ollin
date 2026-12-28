@@ -3,7 +3,7 @@
 //   init(ctx) → cleanup()    (ctx = { root, getOllin, hardReload, navigate })
 // `root`       is the #view element the fragment is mounted in (the scope of querySelector).
 // `getOllin()` is a promise of the SHARED WASM module (a single instance for the whole app).
-// `hardReload` is a cache-cleared reload (the "Reload" button, or pull-to-refresh).
+// `hardReload` is a reload that bypasses the cache (the "Reload" button, or pull-to-refresh).
 import {
   EditorState,
   EditorView, lineNumbers,
@@ -119,7 +119,7 @@ export async function init(ctx) {
   }
 
   // Pull-to-refresh (mobile): dragging the page down while at the very top triggers a
-  // cache-cleared reload.
+  // reload that bypasses the cache.
   const content = root.querySelector('main')
   const ind = document.createElement('div')
   ind.id = 'ptr-indicator'
