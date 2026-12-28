@@ -144,7 +144,7 @@ async function run(browser, base, name, options) {
   check(name + ': the change first, then the locals, above the call stack', await page.evaluate(() =>
     [...document.querySelectorAll('.dbg-panel .dbg-title, .dbg-panel .dbg-stack')].slice(0, 3).map((e) => e.textContent.slice(0, 8)).join()),
     'Changed,Function,move_deb')
-  check(name + ': what the step changed', await page.locator('.dbg-near .dbg-var-head').first().innerText().then((t) => t.replace(/\s+/g, ' ').trim()), 'b.x 12')
+  check(name + ': what the step changed', await page.locator('.dbg-near .dbg-var-head').first().innerText().then((t) => t.replace(/\s+/g, ' ').trim()), 'b.x (int) 12')
   if (shots) await page.screenshot({ path: shots + '/debug-' + name + '.png' })
   await act('out')
   check(name + ': out of it', await stoppedAt(24), true)

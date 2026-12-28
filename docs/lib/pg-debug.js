@@ -93,8 +93,7 @@ function createVariables(near, far, link) {
     const head = el(variable.ref === undefined ? 'div' : 'button', 'dbg-var-head')
     const arrow = el('span', 'dbg-arrow')
     const value = el('span', 'dbg-value' + (variable.type === 'string' ? ' dbg-string' : ''), variable.text)
-    head.append(arrow, el('span', 'dbg-name', variable.name), value)
-    head.title = variable.name + ': ' + variable.type
+    head.append(arrow, el('span', 'dbg-name', variable.name), el('span', 'dbg-type', '(' + variable.type + ')'), value)
     item.appendChild(head)
     now.set(path, variable.text)
     if (before.has(path) && before.get(path) !== variable.text) value.classList.add('changed')

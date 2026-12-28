@@ -244,14 +244,14 @@ static bool has_content(const Value& v) {
     return (v.is_array() && v.array_size() > 0) || ((v.is_map() || v.is_class()) && v.mptr->size() > 0);
 }
 
-// Never through __str: showing a value must not run the program.
+// Never through __str: showing a value must not run the program. The type is told apart, beside the name.
 static std::string text_of(const Value& v) {
     if (v.is_string())
         return json_encode(Value(clipped(v.as_string())), "debugger");
     if (v.is_array())
-        return "array of " + std::to_string(v.array_size());
+        return "of " + std::to_string(v.array_size());
     if (v.is_map())
-        return v.class_of().is_nil() ? "map of " + std::to_string(v.mptr->size()) : v.class_of().class_name();
+        return v.class_of().is_nil() ? "of " + std::to_string(v.mptr->size()) : v.class_of().class_name();
     return value_to_string_plain(v);
 }
 

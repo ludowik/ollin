@@ -52,7 +52,7 @@ check("the reason of a stop", [s["reason"] for s in m if "frames" in s],
 check("the variables of a function, before its first line", variables(m[0], "Function"), {"a": "1", "b": "10"})
 check("a variable declared since", variables(m[4], "Function"), {"a": "3", "b": "10", "sum": "13"})
 check("the program's variables seen from a function", variables(m[1], "Program"),
-      {"list": "array of 3", "total": "11", "ball": "Ball", "co": "nil"})
+      {"list": "of 3", "total": "11", "ball": "Ball", "co": "nil"})
 check("the globals, without what the engine declares", variables(m[0], "Globals")["score"], "3")
 
 stops("a line without a statement stops at the next", [11], ["breakpoints {}", "continue"], ["add:12 program:16"])
@@ -69,8 +69,8 @@ stops("line after line, without entering a function nor a coroutine", [16], ["br
 stops("an error caught", [30], ["over", "over", "continue"], ["fails:30 program:33", "program:35", "setup:38"])
 m = stops("a function called after the top level", [38], ["over", "over", "over", "continue"],
           ["setup:38", "setup:39", "setup:40", "setup:41"])
-check("a captured variable the program ended with", variables(m[0], "Function"), {"ball": "Ball", "list": "array of 3", "total": "34"})
-check("the same once it is written", variables(m[3], "Function"), {"ball": "Ball", "inner": "34", "list": "array of 3", "total": "100"})
+check("a captured variable the program ended with", variables(m[0], "Function"), {"ball": "Ball", "list": "of 3", "total": "34"})
+check("the same once it is written", variables(m[3], "Function"), {"ball": "Ball", "inner": "34", "list": "of 3", "total": "100"})
 check("and the variable of the top level it is", variables(m[3], "Program")["total"], "100")
 
 m = drive([38], ["over"] * 6 + ["continue"])
