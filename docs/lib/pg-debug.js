@@ -164,7 +164,11 @@ function createVariables(watch, near, far, link, unwatch) {
   let shownDepth = 0
   return {
     async showWatched(list) {
-      for (const reopen of showWatched(list, shownDepth)) await reopen()
+      const mine = drawing
+      for (const reopen of showWatched(list, shownDepth)) {
+        if (mine !== drawing) return
+        await reopen()
+      }
     },
     // `place` names the call the variables are those of, `depth` calls from the innermost: a value is compared with the one it
     // had in the same.

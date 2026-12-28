@@ -42,7 +42,16 @@ static double as_number(const Value& v) {
     return v.as_num();
 }
 
+static bool is_object(const Value& v) {
+    return v.is_map() && !v.class_of().is_nil();
+}
+
 static Value arithmetic(char op, const Value& a, const Value& b) {
+    if (op == '+' && (a.is_string() || b.is_string())) {
+        if (is_object(a) || is_object(b)) // its text may come from __str
+            refuse("an object cannot be joined to a text here");
+        return Value(value_to_string_plain(a) + value_to_string_plain(b));
+    }
     const bool integers = a.is_integer() && b.is_integer();
     const double x = as_number(a), y = as_number(b);
     if ((op == '/' || op == 'q' || op == '%') && y == 0)
@@ -91,8 +100,11 @@ static bool is_comparison(char op) {
 }
 
 static Value element(const Value& container, const Value& key) {
-    if (container.is_array() && key.is_integer())
+    if (container.is_array() && !key.is_string()) {
+        if (!key.is_integer())
+            refuse("an array index must be an integer");
         return container.array_get(key.as_int());
+    }
     if (container.is_map() || container.is_class())
         return debug_field(container, key);
     refuse(std::string("cannot index ") + container.type_name() +
@@ -101,7 +113,7 @@ static Value element(const Value& container, const Value& key) {
 
 static Value eval(const Expr& e, const Expression::Lookup& lookup) {
     if (auto* n = dynamic_cast<const NumberExpr*>(&e))
-        return n->is_integer ? Value(n->ival) : Value(n->value);
+        return n->is_integer ? Value(n->ival) : num_value(n->value);
     if (auto* s = dynamic_cast<const StringExpr*>(&e))
         return Value(s->value);
     if (auto* b = dynamic_cast<const BoolExpr*>(&e))

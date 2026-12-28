@@ -30,6 +30,10 @@ def variables(message, title):
     return {}
 
 
+def watched(message):
+    return [v.get("error", v.get("text")) for v in message["watched"]]
+
+
 fails = 0
 
 
@@ -139,6 +143,7 @@ for condition, wanted in [
         ('ship.name == "a" and i == 2', "2"), ('ship.name >= "b"', ""), ("ship.mode == Mode.OFF and i == 6", "6"),
         ("ship.mode == Mode.ON", ""), ("ship.hits[2] == i", "5"), ("#ship.hits == i", "2"), ("ship.gone == nil and i == 1", "1"),
         ("(ship.gone or 4) == i", "4"), ("true", "123456"), ("nil", ""),
+        ('ship.name + i == "a3"', "3"), ("ship.hits[1.0] == i", "4"), ("ship.hits[i / 1] == 5", "an array index must be an integer"),
         ("i = 3", "a comparison is written =="), ("lost > 1", "no variable 'lost' here"), ("ship.gone.x == 1", "cannot index nil with field 'x'"),
         ("ship.name > 1", "a number is needed, not string"), ("print(i)", "a function cannot be called here"), ("i / 0 == 1", "division by zero"),
         ("i ==", None), ("i == 1 then print(1) end if i", "this is not one expression")]:
@@ -147,6 +152,82 @@ for condition, wanted in [
         check("the condition " + condition, "unexpected" in got, True)
     else:
         check("the condition " + condition, got, wanted)
+def run_text(program, commands, name="p.ol"):
+    """What the debug engine prints for a program given as a text: its messages, and the rest."""
+    with tempfile.TemporaryDirectory() as folder:
+        with open(os.path.join(folder, name), "w") as f:
+            f.write(program)
+        run = subprocess.run([os.path.abspath(sys.argv[1]), name], input="\n".join(commands) + "\n", capture_output=True,
+                             text=True, cwd=folder, timeout=20)
+    lines = run.stdout.splitlines()
+    return [json.loads(line) for line in lines if line.startswith("{")], [line for line in lines if not line.startswith("{")]
+
+
+def points(*list_of):
+    return "breakpoints " + json.dumps({"p.ol": [{"line": l, "condition": c} if c else l for l, c in list_of]})
+
+
+m, _ = run_text("for i in [1;4] do\n    ## one\n    ## two\n    print(i)\nend\n",
+                [points((2, "i == 2"), (3, "i == 3")), "run"] + ["continue"] * 5)
+check("two conditions that come to one statement", [variables(s, "Program")["i"] for s in m], ["2", "3"])
+
+SHADOW = """var x = 100
+var y = 7
+func outer(x)
+    var f = func()
+        print("in")
+    end
+    f()
+end
+outer(5)
+do
+    var y = 8
+    var g = func()
+        print(x)
+    end
+    g()
+end
+"""
+hidden = "'%s' is of the function around this one, which does not use it"
+m, _ = run_text(SHADOW, [points((5, None), (13, None)), 'watch ["x", "y"]', "run", "continue", "continue"])
+check("a name is never told as another variable that has it", [watched(s) for s in m], [[hidden % "x", "7"], ["100", hidden % "y"]])
+
+m, _ = run_text("""class Ball
+    func init()
+        self.x = 1
+    end
+    func move()
+        self.x = self.x + 1
+    end
+end
+var ball = Ball()
+func go(b)
+    b.move()
+    var z = 1
+    return z
+end
+go(ball)
+""", [points((6, None)), "run", "over", "continue"])
+check("a field changed in a method, back in the caller", variables(m[1], "Changed"), {"ball.x": "2"})
+
+_, said = run_text("""class Err
+    func __str()
+        print("asked")
+        return "text"
+    end
+end
+var co = coroutine.create(func()
+    throw Err()
+end)
+try
+    coroutine.resume(co)
+catch e
+    print("caught")
+end
+""", ["run", "continue"])
+check("the text of an error that is caught is not asked for", said, ["caught"])
+
+
 SCOPES = """var far = 10
 global wide = 20
 class Same
@@ -169,10 +250,6 @@ for condition, wanted in [
 m = drive({NAME: [{"line": 16, "condition": "i == 2"}, 18]}, ["over", "over", "continue"])
 check("a step stops where a condition does not hold", [(x["reason"], where(x)) for x in m],
       [("breakpoint", "program:16"), ("step", "program:16"), ("breakpoint", "program:18")])
-
-def watched(message):
-    return [v.get("error", v.get("text")) for v in message["watched"]]
-
 
 m = drive([12], ['watch ["sum", "b + total", "ball"]', "expand 0", "frame 1", 'watch ["i"]', "breakpoints {}", "over", "continue"],
           ['watch ["a", "nowhere", "list", "a ="]'])

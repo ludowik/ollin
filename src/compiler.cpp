@@ -1379,6 +1379,12 @@ FuncIdx Compiler::compile_func_body(const std::string& name, const std::vector<s
     debug_info_.captured.resize(func_debug_.size());
     for (const auto& up : fn().upvals)
         debug_info_.captured[func_idx].push_back({up.first, up.second});
+    debug_info_.outer.resize(func_debug_.size());
+    for (size_t i = fn_stack_.size() - 1; i-- > 0;) {
+        const auto around = visible_names(fn_stack_[i].scopes);
+        for (const auto& [local, reg] : *around)
+            debug_info_.outer[func_idx].push_back({local, i > 0 ? -1 : reg});
+    }
 #endif
     return func_idx;
 }

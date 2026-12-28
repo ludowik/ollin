@@ -1613,8 +1613,9 @@ static void call_hidden_if_any() {
 // Called by the host (the playground's pause and its capture, which resumes the loop for one frame)
 // and by the engine itself when the window comes back.
 void gfx_clock_break(double seconds) {
+    // The buttons of a debugger take the focus and give it back: that break must not undo the debugger's own.
+    s_break_seconds = s_clock_break ? std::max(s_break_seconds, seconds) : seconds;
     s_clock_break = true;
-    s_break_seconds = seconds;
 }
 
 #ifndef __EMSCRIPTEN__

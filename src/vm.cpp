@@ -1505,7 +1505,8 @@ dispatch_loop:
                 // callback; a coroutine's resumer is the one that may have a handler. The main program has nobody to give it to.
                 if (current_co_) {
 #ifdef OLLIN_DEBUGGER
-                    debugger().at_error(*this, "unhandled exception: " + value_to_string(thrown));
+                    if (debugger().nothing_catches(*this)) // asked first: the text may run the program's __str
+                        debugger().at_error(*this, "unhandled exception: " + value_to_string(thrown));
 #endif
                     throw OllinThrow{std::move(thrown)};
                 }

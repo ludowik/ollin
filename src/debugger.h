@@ -32,6 +32,7 @@ class Debugger {
     // An error happens, with the program still as it was. If nothing is going to catch it the program stops there, and
     // whatever runs it again lets the error end it.
     void at_error(VM& vm, const std::string& message);
+    bool nothing_catches(const VM& vm) const;
     // The program's top level ends: the variables its functions captured leave their registers.
     void top_level_ends(VM& vm);
     // The host has just had the hand: the next breathe is a whole period away.
@@ -61,7 +62,8 @@ class Debugger {
     std::map<std::string, std::vector<Breakpoint>> breakpoints_;
     struct Armed {
         bool on = false;
-        std::shared_ptr<const Expression> condition;
+        bool always = false;
+        std::vector<std::shared_ptr<const Expression>> conditions; // any of them stops
     };
     std::vector<Armed> armed_; // per marker
     std::vector<std::pair<std::string, Expression>> watched_;

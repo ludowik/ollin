@@ -17,6 +17,7 @@ struct DebugInfo {
     };
     std::vector<Marker> markers; // in the order of the code
     std::vector<Names> captured; // per function
+    std::vector<Names> outer;    // per function, the locals of those around it, innermost first; -1, or a register of the top level
     std::vector<FuncDebug> funcs;
     std::shared_ptr<const Names> program = std::make_shared<Names>(); // the variables of the top level once it has run
 };

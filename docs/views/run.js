@@ -247,7 +247,10 @@ export async function init(ctx) {
     }
   }
   // On the page rather than in the route: reloading the editor must not start the program again.
-  debugLink.addEventListener('click', () => { window.__ollinDebugOnOpen = true })
+  // Not for a click that opens another tab.
+  debugLink.addEventListener('click', (e) => {
+    if (!e.ctrlKey && !e.metaKey && !e.shiftKey) window.__ollinDebugOnOpen = true
+  })
   let project = null
   let code = null
   if (exampleFile) {

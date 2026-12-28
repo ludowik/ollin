@@ -130,6 +130,7 @@ function gestures(askCondition) {
     },
     touchcancel() {
       release()
+      start = null
       return false
     },
   }

@@ -220,6 +220,28 @@ async function runWatches(browser, base) {
   await page.close()
 }
 
+// The buttons take the focus away from the program and give it back, which must not stop its time.
+async function runTime(browser, base) {
+  const page = await (await browser.newContext({ viewport: { width: 1100, height: 760 } })).newPage()
+  page.setDefaultTimeout(6000)
+  await page.goto(base + '/index.html#/playground/sample/_debug.ol')
+  await page.waitForFunction(() => window.__ollinView && window.__ollinView.state.doc.length > 100 && !document.getElementById('debug-btn').disabled)
+  await page.locator('.cm-lineNumbers .cm-gutterElement', { hasText: /^6$/ }).click()
+  await page.locator('#debug-btn').click()
+  await page.waitForSelector('#debug-pane.stopped')
+  page.on('dialog', (d) => d.accept('dt'))
+  await page.locator('.dbg-add-watch').click()
+  const times = []
+  for (let i = 0; i < 4; i++) {
+    await page.locator('[data-debug=continue]').click()
+    await page.waitForFunction((n) => document.querySelector('.dbg-status').textContent === 'Breakpoint, line 6' &&
+      [...document.querySelectorAll('.dbg-var-head')].some((r) => r.querySelector('.dbg-name').textContent === 'before' && r.querySelector('.dbg-value').textContent === String(10 + 2 * n)), i)
+    times.push(await page.evaluate(() => document.querySelector('.dbg-watched .dbg-value').textContent.slice(0, 6)))
+  }
+  check('time: each frame lasts what a frame does, the buttons clicked', times.join(), '0.0166,0.0166,0.0166,0.0166')
+  await page.close()
+}
+
 async function run(browser, base, name, options) {
   const page = await (await browser.newContext(options)).newPage()
   page.setDefaultTimeout(4000)
@@ -334,6 +356,7 @@ async function run(browser, base, name, options) {
     await runPlain(browser, base)
     await runFromFullScreen(browser, base)
     await runFailing(browser, base)
+    await runTime(browser, base)
     await runWatches(browser, base)
     await runConditions(browser, base, true)
     await runConditions(browser, base, false)

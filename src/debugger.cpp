@@ -58,21 +58,23 @@ void Debugger::arm() {
         for (const auto& m : info_.markers)
             if (m.loc.file_idx == f)
                 lines.insert(m.loc.line);
-        std::map<int, std::shared_ptr<const Expression>> wanted;
+        std::map<int, Armed> wanted;
         for (const Breakpoint& b : it->second) {
             auto at = lines.lower_bound(b.line);
             if (at == lines.end())
                 continue;
-            auto [known, is_new] = wanted.insert({*at, b.condition});
-            if (!is_new && !b.condition) // two on one statement: the one that always stops wins
-                known->second = nullptr;
+            Armed& armed = wanted[*at]; // several may come to one statement
+            armed.on = true;
+            armed.always = armed.always || !b.condition;
+            if (b.condition)
+                armed.conditions.push_back(b.condition);
         }
         std::set<std::pair<int, int>> seen;
         for (size_t i = 0; i < info_.markers.size(); ++i) {
             const auto& m = info_.markers[i];
             const auto at = m.loc.file_idx == f ? wanted.find(m.loc.line) : wanted.end();
             if (at != wanted.end() && seen.insert({m.func, m.loc.line}).second)
-                armed_[i] = {true, at->second};
+                armed_[i] = at->second;
         }
     }
 }
@@ -130,18 +132,22 @@ bool Debugger::asked_to_pause() const {
 bool Debugger::reaches(const VM& vm, Wide index, std::string& trouble) const {
     if (!armed_[index].on)
         return false;
-    if (!armed_[index].condition)
+    if (armed_[index].always)
         return true;
     Place here;
     here.marker = (int)index;
     here.regs = vm.regs.data() + vm.call_stack.back().reg_base;
     here.closure = vm.call_stack.back().closure.get();
-    try {
-        return !is_falsy(armed_[index].condition->value([&](const std::string& name) { return find(vm, here, name); }));
-    } catch (const std::runtime_error& e) {
-        trouble = std::string("The condition of this breakpoint: ") + e.what();
-        return true;
+    for (const auto& condition : armed_[index].conditions) {
+        try {
+            if (!is_falsy(condition->value([&](const std::string& name) { return find(vm, here, name); })))
+                return true;
+        } catch (const std::runtime_error& e) {
+            trouble = std::string("The condition of this breakpoint: ") + e.what();
+            return true;
+        }
     }
+    return false;
 }
 
 bool Debugger::step_ends(Wide index, size_t depth) const {
@@ -197,8 +203,12 @@ void Debugger::at_marker(VM& vm, Wide index) {
     last_marker_ = index;
 }
 
+bool Debugger::nothing_catches(const VM& vm) const {
+    return vm.handler_stack.empty() && !vm.resumer_catches_ && !vm.call_stack.empty();
+}
+
 void Debugger::at_error(VM& vm, const std::string& message) {
-    if (!vm.handler_stack.empty() || vm.resumer_catches_ || vm.call_stack.empty())
+    if (!nothing_catches(vm))
         return;
     find_places(vm);
     last_places_.clear(); // the statement did not end: it assigned nothing
@@ -386,6 +396,14 @@ const Value* Debugger::find(const VM& vm, const Place& place, const std::string&
             if (known == name && index < (int)place.closure->upvals.size())
                 return &upvalue_value(*place.closure->upvals[index]);
     if (marker.func >= 0)
+        for (const auto& [known, reg] : info_.outer[marker.func])
+            if (known == name) {
+                const auto& program = *info_.program;
+                if (reg >= 0 && std::find(program.begin(), program.end(), std::make_pair(known, reg)) != program.end())
+                    break;
+                throw std::runtime_error("'" + name + "' is of the function around this one, which does not use it");
+            }
+    if (marker.func >= 0)
         for (const auto& [known, reg] : *info_.program)
             if (known == name)
                 return &program_variable(reg);
@@ -524,7 +542,7 @@ Value Debugger::changes(const std::vector<std::pair<std::string, Variables>>& gr
                 continue;
             now[name + "."] = "";
             const void* id = v->is_array() ? (const void*)v->aptr : (const void*)v->mptr;
-            const bool told = seen.insert(id).second && known;
+            const bool told = known && seen.insert(id).second;
             for_each_element(*v, [&, &name = name](const std::string& key, const Value& e) {
                 note(name, name + (key[0] == '[' ? "" : ".") + key, e, told);
             });
