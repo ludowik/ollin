@@ -568,6 +568,7 @@ struct IndexAssignStmt : Stmt {
         f(*key);
         f(*value);
     }
+    bool is_step() const override; // not `func obj.field()`, a declaration as `func name()` is
     void accept(StmtVisitor& v) const override {
         v.visit(*this);
     }
@@ -689,6 +690,11 @@ struct FuncExpr : Expr {
         v.visit(*this);
     }
 };
+
+inline bool IndexAssignStmt::is_step() const {
+    const auto* func = dynamic_cast<const FuncExpr*>(value.get());
+    return !func || func->name.empty();
+}
 
 // Call through an expression, the callee being anything: IndexExpr, CallExpr, VarExpr…
 struct ExprCallExpr : Expr {

@@ -28,7 +28,8 @@ static Value record(std::initializer_list<std::pair<const char*, Value>> fields)
     return m;
 }
 
-void Debugger::load(DebugInfo info, const Chunk& chunk) {
+void Debugger::load(DebugInfo info, const Chunk& chunk, int entry_file) {
+    entry_file_ = entry_file;
     info_ = std::move(info);
     files_ = chunk.source_files; // step_ stays: a pause may have been asked while the program was loaded
     program_regs_ = nullptr;
@@ -83,6 +84,8 @@ void Debugger::command(const std::string& text) {
     in >> word;
     if (word == "pause") {
         step_ = Step::PAUSE;
+    } else if (word == "entry") {
+        step_ = Step::ENTRY;
     } else if (word == "breakpoints") {
         std::string json;
         std::getline(in, json);
@@ -95,6 +98,10 @@ void Debugger::command(const std::string& text) {
             });
         arm();
     }
+}
+
+bool Debugger::asked_to_pause() const {
+    return step_ == Step::PAUSE || step_ == Step::ENTRY;
 }
 
 bool Debugger::stops_at(Wide index, size_t depth) const {
@@ -111,6 +118,8 @@ bool Debugger::stops_at(Wide index, size_t depth) const {
         return false;
     case Step::PAUSE:
         return true;
+    case Step::ENTRY:
+        return info_.markers[index].loc.file_idx == (size_t)entry_file_;
     case Step::INTO:
         return depth != step_depth_ || moved();
     case Step::OVER:
@@ -142,7 +151,7 @@ void Debugger::at_marker(VM& vm, Wide index) {
 }
 
 void Debugger::stop(VM& vm, Wide index, size_t depth) {
-    const char* reason = armed_[index] ? "breakpoint" : step_ == Step::PAUSE ? "pause" : "step";
+    const char* reason = armed_[index] ? "breakpoint" : asked_to_pause() ? "pause" : "step";
     find_places(vm);
     Value message = state(vm, reason);
     for (;;) {
@@ -412,7 +421,7 @@ Value Debugger::state(const VM& vm, const char* reason) {
     const Value changed = changes(visible(vm, 0));
     Value shown = scopes(vm, 0);
     // After a run up to a breakpoint, all that moves would be there.
-    if (step_ != Step::NONE && step_ != Step::PAUSE && changed.array_size() > 0) {
+    if (step_ != Step::NONE && !asked_to_pause() && changed.array_size() > 0) {
         Value all = Value::make_array();
         all.array_push(titled("Changed", changed));
         for (int64_t i = 1; i <= shown.array_size(); ++i)

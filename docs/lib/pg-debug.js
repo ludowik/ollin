@@ -253,6 +253,7 @@ export function startDebug(root, program, { breakpoints, onPlace, onKey, onFail 
     ready(m) {
       link.connect(m)
       sendBreakpoints()
+      link.send('entry')   // it stops before its first line, and is run from there
       running = true
       setState('Running', 0)
     },

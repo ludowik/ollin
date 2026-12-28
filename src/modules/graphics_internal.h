@@ -40,8 +40,9 @@ void gfx_show_unfinished_frame();
 
 // Declares that the render loop stopped, so the next frame's wall gap is an interruption and counts
 // as zero elapsed time. The host calls it around the playground's pause; the engine calls it itself
-// when the window comes back.
-void gfx_clock_break();
+// when the window comes back. `seconds` is what it counts instead of zero: for a debugger, which may stop in every frame,
+// and under which a program would otherwise not move.
+void gfx_clock_break(double seconds = 0.0);
 // The host says that the program goes out of sight (window.hidden); `last` when it is not coming back.
 void gfx_program_hidden(bool last);
 

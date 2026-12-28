@@ -632,7 +632,9 @@ canvas#canvas {
     <!-- The debugger (lib/pg-debug.js): the program's own page above, its state below. -->
     <div id="debug-pane" hidden>
       <div class="dbg-stage"></div>
+      <!-- The buttons to the right, under the thumb of the hand that holds a phone. -->
       <div class="dbg-bar app-bar">
+        <span class="dbg-status" role="status"></span>
         <button class="bar-btn" data-debug="continue" title="Continue (F8)">
           <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M2 2.5h2.5v11H2zM6.5 2.5l8 5.5-8 5.5z"/></svg><span class="btn-label">Continue</span>
         </button>
@@ -648,7 +650,6 @@ canvas#canvas {
         <button class="bar-btn" data-debug="out" title="Run to the end of this function (Shift+F11)">
           <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 9.5v-8M4.5 5L8 1.5 11.5 5"/><circle cx="8" cy="13" r="1.2" fill="currentColor"/></svg><span class="btn-label">Out</span>
         </button>
-        <span class="dbg-status" role="status"></span>
       </div>
       <div class="dbg-panel">
         <div class="dbg-near"></div>

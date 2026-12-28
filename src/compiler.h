@@ -295,6 +295,7 @@ class Compiler : public StmtVisitor, public ExprVisitor {
                        int pre_bound_reg = 0);
     // A sequence of statements, each one's temporaries freed after it — EXCEPT when it carries a
     // function, whose captured registers must stay reserved.
+    void compile_stmt(const Stmt& s);
     void compile_stmt_seq(const std::vector<std::unique_ptr<Stmt>>& body);
     // "does this body carry a function?", MEMOIZED by the address of the body. The walk is
     // recursive, and the same body is asked three to four times per enclosing construct

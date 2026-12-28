@@ -20,8 +20,10 @@ class Debugger {
     // Lets the host live during a long computation, and gives the commands that came meanwhile, one a line.
     std::function<std::string()> breathe;
 
-    void load(DebugInfo info, const Chunk& chunk);
-    // breakpoints {"file": [lines]} | pause: accepted at any time.
+    // `entry_file`: the index of the program's own file.
+    void load(DebugInfo info, const Chunk& chunk, int entry_file);
+    // breakpoints {"file": [lines]} | pause: accepted at any time. | entry: a pause at the first statement of the program's
+    // own file, which the top level of its imports comes before.
     void command(const std::string& text);
     void at_marker(VM& vm, Wide index);
     // The program's top level ends: the variables its functions captured leave their registers.
@@ -30,7 +32,7 @@ class Debugger {
     void breathed();
 
   private:
-    enum class Step { NONE, INTO, OVER, OUT, PAUSE };
+    enum class Step { NONE, INTO, OVER, OUT, PAUSE, ENTRY };
     struct Place { // a paused call, innermost first
         std::string name;
         int marker = -1;
@@ -45,6 +47,7 @@ class Debugger {
 
     DebugInfo info_;
     std::vector<std::string> files_;
+    int entry_file_ = 0;
     std::map<std::string, std::vector<int>> breakpoints_;
     std::vector<uint8_t> armed_; // per marker
     Step step_ = Step::NONE;
@@ -61,6 +64,7 @@ class Debugger {
     std::vector<Value> refs_; // the containers shown at this stop, which `expand` names by their index
 
     void arm();
+    bool asked_to_pause() const;
     bool stops_at(Wide index, size_t depth) const;
     void stop(VM& vm, Wide index, size_t depth);
     int marker_before(CodeAddr pc, int func) const;

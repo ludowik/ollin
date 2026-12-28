@@ -26,9 +26,9 @@ static void append_program(Program& dst, Program src) {
 #ifdef OLLIN_DEBUGGER
 // The debug engine out of a browser: the commands come from the standard input, one a line, those before `run` first, and
 // each message of the debugger is a line of the output. The end of the input lets the program go on by itself.
-static void debug_from_stdin(Compiler& compiler, const Chunk& chunk) {
+static void debug_from_stdin(Compiler& compiler, const Chunk& chunk, int entry_file) {
     Debugger& d = debugger();
-    d.load(compiler.take_debug_info(), chunk);
+    d.load(compiler.take_debug_info(), chunk, entry_file);
     d.wait = [&d](const std::string& message) {
         std::cout << message << std::endl;
         std::string line;
@@ -106,7 +106,7 @@ int main(int argc, char* argv[]) {
         }
         VM vm;
 #ifdef OLLIN_DEBUGGER
-        debug_from_stdin(compiler, chunk);
+        debug_from_stdin(compiler, chunk, fi);
 #endif
         vm.execute(std::move(chunk));
         vm.run_entry_hooks(); // setup(), then draw() through gfx.run: logic shared by the native and WASM builds

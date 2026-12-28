@@ -7,10 +7,11 @@ import sys
 NAME = "debugger_program.ol"
 
 
-def drive(breakpoints, commands, before=()):
+def drive(breakpoints, commands, before=(), name=NAME):
     """The messages of the debugger, and the end of what the program did."""
-    lines = ['breakpoints ' + json.dumps({NAME: breakpoints}), *before, "run", *commands]
-    run = subprocess.run([os.path.abspath(sys.argv[1]), NAME], input="\n".join(lines) + "\n", capture_output=True, text=True,
+    by_file = breakpoints if isinstance(breakpoints, dict) else {name: breakpoints}
+    lines = ["breakpoints " + json.dumps(by_file), *before, "run", *commands]
+    run = subprocess.run([os.path.abspath(sys.argv[1]), name], input="\n".join(lines) + "\n", capture_output=True, text=True,
                          cwd="tests", timeout=20)
     assert run.returncode == 0, run.stderr
     return [json.loads(line) for line in run.stdout.splitlines() if line.startswith("{")]
@@ -83,4 +84,9 @@ m = drive([12], ["expand 0", "expand 1", "frame 1", "frame 9", "breakpoints {}",
 check("the elements of a list", [(v["name"], v["text"]) for v in m[2]["variables"]], [("[1]", "3"), ("[2]", "1"), ("[3]", "2")])
 check("the fields of an object", [(v["name"], v["text"]) for v in m[1]["variables"]], [("x", "7")])
 check("the variables of the caller", variables(m[3], "Program")["i"], "1")
+got = drive({"debugger_library.ol": [2]}, ["over", "continue"], name="debugger_import.ol")
+check("a line outside the functions of an imported file", [where(m) for m in got], ["program:2", "program:3"])
+got = drive([], ["over", "over", "continue"], ["entry"], "debugger_import.ol")
+check("the entry: the first line of the program itself, and `func box.open` is no step",
+      [(m["reason"], where(m)) for m in got], [("pause", "program:2"), ("step", "program:6")])
 sys.exit(1 if fails else 0)

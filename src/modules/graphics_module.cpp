@@ -1593,7 +1593,8 @@ static bool s_quit = false; // the native loop only (WASM: emscripten_cancel_mai
 // slow. Measured before any of this: a 5 s pause produced a deltaTime of 5.126 s, with elapsedTime
 // jumping from 4.88 to 12.25, sending every tween straight to its end.
 static double s_frame_dt = 0.0;          // the last frame's duration, in seconds
-static bool s_clock_break = false;       // the next gap covers an interruption: it counts zero
+static bool s_clock_break = false;       // the next gap covers an interruption: it counts s_break_seconds
+static double s_break_seconds = 0.0;
 static double s_last_frame_time = -1.0;  // the previous frame's timestamp
 static double s_fps_ema = 0.0;           // the smoothed FPS, an exponential average
 static MemoryWatch s_memory_watch;      // has the memory grown a lot (frame_rate.h)
@@ -1611,8 +1612,9 @@ static void call_hidden_if_any() {
 // Declares that the loop stopped: the next frame's gap covers the interruption, not running time.
 // Called by the host (the playground's pause and its capture, which resumes the loop for one frame)
 // and by the engine itself when the window comes back.
-void gfx_clock_break() {
+void gfx_clock_break(double seconds) {
     s_clock_break = true;
+    s_break_seconds = seconds;
 }
 
 #ifndef __EMSCRIPTEN__
@@ -1864,9 +1866,11 @@ static void render_frame(const Value& draw_fn, bool* tex, bool* drawing) {
     double now = GetTime();
     follow_area();   // before the render target is bound: a new size replaces it
     check_window_activity();
-    bool interrupted = s_clock_break || s_last_frame_time < 0.0;
+    if (s_clock_break)
+        s_frame_dt = s_break_seconds;
+    else
+        s_frame_dt = s_last_frame_time < 0.0 ? 0.0 : now - s_last_frame_time;
     s_clock_break = false;
-    s_frame_dt = interrupted ? 0.0 : (now - s_last_frame_time);
     s_last_frame_time = now;
     if (s_target_ready) {
         bind_frame_target();

@@ -777,6 +777,12 @@ void Compiler::visit(const VarDeclStmt& s) {
         activate_local(n);
 }
 
+void Compiler::compile_stmt(const Stmt& s) {
+    if (s.is_step())
+        emit_marker(s);
+    s.accept(*this);
+}
+
 static bool body_has_func(const std::vector<std::unique_ptr<Stmt>>& body); // defined below
 
 static bool body_has_loop(const std::vector<std::unique_ptr<Stmt>>& body); // defined below
@@ -796,9 +802,7 @@ void Compiler::compile_stmt_seq(const std::vector<std::unique_ptr<Stmt>>& body) 
         // reg_count_ is lowered for the statement, so that it says how high THIS one went.
         int outer_count = reg_count_;
         reg_count_ = saved;
-        if (stmt->is_step())
-            emit_marker(*stmt);
-        stmt->accept(*this);
+        compile_stmt(*stmt);
         int hi = reg_count_;
         reg_count_ = std::max(outer_count, hi);
         reg_top_ = saved;
@@ -2622,7 +2626,7 @@ void Compiler::visit(const MultiAssignStmt& s) {
 
 void Compiler::visit(const BlockStmt& s) {
     for (auto& stmt : s.stmts)
-        stmt->accept(*this);
+        compile_stmt(*stmt);
 }
 
 void Compiler::visit(const DoStmt& s) {
