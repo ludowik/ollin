@@ -25,6 +25,9 @@ export function showNotice(text, ok = true) {
     'max-width:calc(100vw - 32px);padding:8px 14px;border-radius:8px;font:13px system-ui,sans-serif;' +
     'background:var(--surface2,#222);border:1px solid var(--border-strong,#888);pointer-events:none;' +
     'color:' + (ok ? 'var(--text,#eee)' : 'var(--red,#f66)')
+  // Above the keyboard of a phone, which covers the foot of the page.
+  const seen = window.visualViewport
+  if (seen) el.style.bottom = Math.max(0, window.innerHeight - seen.offsetTop - seen.height) + 16 + 'px'
   document.body.appendChild(el)
   setTimeout(() => { if (el.isConnected) el.remove() }, NOTICE_MS)
 }

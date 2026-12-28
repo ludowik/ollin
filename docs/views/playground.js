@@ -519,6 +519,10 @@ const editorExtensions = [
       autocompletion({ override: [ollinComplete], activateOnTyping: true }),
       EditorView.updateListener.of(update => {
         if (!update.docChanged || loadingFile) return
+        if (isExample() && !warnedNotSaved) {
+          warnedNotSaved = true
+          Thumb.showNotice('Example: your changes are not saved. To keep them: Project menu, “Create a project”.')
+        }
         clearTimeout(saveTimer)
         saveTimer = setTimeout(scheduleSave, 500)
         // Auto mode: every edit rearms a countdown, and two seconds of quiet restart the run.
@@ -886,6 +890,7 @@ let currentFile    = null    // path of the file open in the editor
 // the state: renderFiles and openFile read it much higher up in the file, and a `let` declared
 // after them would expose them to "Cannot access before initialization".
 let currentRes     = null
+let warnedNotSaved = false   // told once, at the first edit of an example
 let examples       = []      // [{name, file}] for "New from an example"
 
 // In sample mode the current project is TRANSIENT, loaded from the repository and never
@@ -1211,7 +1216,6 @@ async function loadProject(id) {
   const p = await Store.getProject(id)
   if (!p) return
   if (isRunning) clearAndStop()   // changing PROJECT means another script, so close the preview
-  removeExampleBanner()   // leaves example mode
   setStructuralUI(true)   // a real project, so changes are allowed
   flushEditorToFile()
   currentProject = p
@@ -1419,6 +1423,17 @@ function menuGroupLabel(text) {
 function renderMenuRoot() {
   projectMenu.innerHTML = ''
   projectMenu.appendChild(menuHeader('Project: ' + (currentProject ? currentProject.name : '—')))
+  if (isExample()) {
+    projectMenu.appendChild(menuItem('💾 Create a project', false, () => {
+      closeMenu()
+      forkExampleToProject(exampleFile)
+    }))
+    const info = document.createElement('div')
+    info.className = 'menu-info menu-note'
+    info.textContent = 'This is an example: it is not saved, and a refresh reloads it.'
+    projectMenu.appendChild(info)
+    projectMenu.appendChild(menuSep())
+  }
   projectMenu.appendChild(menuItem('✨ New empty project', false, async () => {
     const name = await askFreeProjectName('Untitled'); if (!name) return
     const p = await Store.createProject(name)
@@ -1630,7 +1645,7 @@ async function openRemoteProject(slug) {
 
 // Fills a panel with the samples of one group. Opening a sample reads it DIRECTLY from the
 // repository (the #/playground/sample/<file> route): no copy, and a refresh brings the
-// repository's version back. To keep or edit it, the banner offers "Create a project".
+// repository's version back. To keep or edit it, the Project menu offers "Create a project".
 function fillExampleGroup(panel, items) {
   for (const ex of items) {
     const item = menuItem('📄 ' + ex.name, false, () => {
@@ -1880,29 +1895,7 @@ railToggle.addEventListener('click', onRailToggle)
 disposers.push(() => railToggle.removeEventListener('click', onRailToggle))
 applyRail()
 
-// Sample mode: direct reading from the repository, with no copy. A banner above the editor says
-// that nothing is being saved, with a button to fork it into an editable project.
-function removeExampleBanner() {
-  const b = document.getElementById('example-banner')
-  if (b) b.remove()
-}
-function showExampleBanner(file) {
-  removeExampleBanner()
-  const bar = document.createElement('div')
-  bar.id = 'example-banner'
-  bar.style.cssText = 'display:flex;align-items:center;gap:10px;padding:6px 12px;background:#1e2133;border-bottom:1px solid #3a3f63;font-size:12px;color:#a9b2cf'
-  const txt = document.createElement('span')
-  txt.innerHTML = '📄 Example <b style="color:#dde4ef">' + file + '</b> — not saved (a refresh reloads the example)'
-  const btn = document.createElement('button')
-  btn.textContent = 'Create a project'
-  btn.style.cssText = 'margin-left:auto;background:var(--accent);color:#fff;border:none;border-radius:5px;padding:4px 10px;font-size:12px;cursor:pointer'
-  btn.addEventListener('click', () => forkExampleToProject(file))
-  bar.appendChild(txt)
-  bar.appendChild(btn)
-  const pane = document.getElementById('editor-pane')
-  pane.insertBefore(bar, pane.firstChild)
-}
-
+// Sample mode: direct reading from the repository, with no copy.
 async function loadExample(file) {
   currentProject = null
   currentFile = null
@@ -1912,7 +1905,6 @@ async function loadExample(file) {
   try {
     bundle = await Run.collectSampleProject(file, ctx.v)
   } catch (e) {
-    removeExampleBanner()
     setStructuralUI(true)
     setEditorText('## ' + (e && e.message ? e.message : 'example not found: ' + file))
     setStatus('Example not found: ' + file, true, true)
@@ -1930,7 +1922,6 @@ async function loadExample(file) {
   setStructuralUI(false)         // no creating, renaming or deleting on a sample
   renderGhRail(); renderFiles()
   renderResources()
-  showExampleBanner(file)
   projectLabel.textContent = file
   // The rail stays CLOSED by default, as for a project; the side button opens it.
 }
