@@ -114,6 +114,65 @@ async function runFailing(browser, base) {
   await page.close()
 }
 
+// A breakpoint with a condition: asked for by a long press or a right click, changed while the program is stopped, kept.
+async function runConditions(browser, base, touch) {
+  const name = touch ? 'condition, by touch' : 'condition, by mouse'
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 760 }, deviceScaleFactor: touch ? 3 : 1, hasTouch: touch, isMobile: touch })).newPage()
+  page.setDefaultTimeout(6000)
+  page.on('pageerror', (e) => check(name + ': no error in the page', e.message, ''))
+  const asked = []
+  let answer = ''
+  page.on('dialog', (d) => {
+    asked.push(d.defaultValue())
+    if (answer === null) d.dismiss()
+    else d.accept(answer)
+  })
+  const open = () => page.waitForFunction(() => window.__ollinView && window.__ollinView.state.doc.length > 100 && !document.getElementById('debug-btn').disabled)
+  await page.goto(base + '/index.html#/playground/sample/_failing.ol')
+  await open()
+  const line = page.locator('.cm-lineNumbers .cm-gutterElement', { hasText: /^11$/ })
+  const cdp = await page.context().newCDPSession(page)
+  const hold = async (text) => {
+    answer = text
+    if (!touch) return line.click({ button: 'right' })
+    const box = await line.boundingBox()
+    const at = [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }]
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at })
+    await page.waitForTimeout(700)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await page.waitForTimeout(500)
+  }
+  const marks = () => page.evaluate(() => [...document.querySelectorAll('.cm-lineNumbers .cm-breakpoint')].map((e) => e.className.includes('cm-conditional') + e.textContent).join())
+  await hold(null)
+  check(name + ': nothing when it is cancelled', await marks(), '')
+  await hold('turns == “3”')
+  check(name + ': it is marked apart', await marks(), 'true11')
+  check(name + ': how to is told at the first breakpoint', await page.locator('#thumb-notice').count(), 1)
+  await hold('turns = 3')
+  check(name + ': the condition is shown to be changed, its quotes straight', asked.join('|'), '||turns == "3"')
+  await page.reload()
+  await open()
+  check(name + ': it is kept', await marks(), 'true11')
+  await page.locator('#debug-btn').click()
+  await page.waitForSelector('#debug-pane.stopped')
+  const act = async (action, status) => {
+    await page.locator('[data-debug=' + action + ']').click()
+    await page.waitForFunction((s) => document.querySelector('.dbg-status').textContent === s, status)
+  }
+  const turns = () => page.evaluate(() => [...document.querySelectorAll('.dbg-var-head')].find((r) => r.querySelector('.dbg-name').textContent === 'turns').querySelector('.dbg-value').textContent)
+  await act('continue', 'Breakpoint, line 11')
+  check(name + ': a wrong one stops and says why', await page.locator('.dbg-error').innerText(), 'The condition of this breakpoint: a comparison is written ==')
+  if (shots && touch) await page.screenshot({ path: shots + '/debug-condition.png' })
+  await hold('turns == 3')
+  await act('continue', 'Breakpoint, line 11')
+  check(name + ': it stops when it holds', await turns() + await page.locator('.dbg-error').innerText(), '3')
+  await hold('')
+  check(name + ': without a condition again', await marks(), 'false11')
+  await line.click()
+  check(name + ': a touch removes it', await marks(), '')
+  await page.close()
+}
+
 async function run(browser, base, name, options) {
   const page = await (await browser.newContext(options)).newPage()
   page.setDefaultTimeout(4000)
@@ -228,6 +287,8 @@ async function run(browser, base, name, options) {
     await runPlain(browser, base)
     await runFromFullScreen(browser, base)
     await runFailing(browser, base)
+    await runConditions(browser, base, true)
+    await runConditions(browser, base, false)
     await run(browser, base, 'computer', { viewport: { width: 1280, height: 800 } })
     await run(browser, base, 'phone', { viewport: { width: 390, height: 760 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true })
   } catch (e) {

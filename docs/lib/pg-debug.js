@@ -180,7 +180,7 @@ function createVariables(near, far, link) {
 }
 
 // Runs `program` ({ project, code, entryName, dataScope }) in `root`, the debugger's pane (playground.html).
-//   breakpoints()       the breakpoints, { file: [lines] }
+//   breakpoints()       the breakpoints, { file: list } (cm-breakpoints.js)
 //   onPlace(file, line) shows a line of the program; onPlace(null) when it runs again
 //   onKey(event)        a key pressed in the program's page
 //   onFail(message)     the program ended on an error; the session stays open
@@ -194,22 +194,22 @@ export function startDebug(root, program, { breakpoints, onPlace, onKey, onFail 
 
   const sendBreakpoints = () => link.send('breakpoints ' + JSON.stringify(breakpoints()))
 
-  // `error`: the message of the error the program is stopped on. It can only go on to its end then.
-  function setState(text, depth, error = '') {
+  // `message`: what is wrong. After an error of the program (`failed`), it can only go on to its end.
+  function setState(text, depth, message = '', failed = false) {
     root.classList.toggle('stopped', depth > 0)
-    root.classList.toggle('failed', !!error)
+    root.classList.toggle('failed', failed)
     statusEl.textContent = text
-    errorEl.textContent = error
+    errorEl.textContent = message
     for (const button of buttons) {
       const action = button.dataset.debug
-      button.disabled = action === 'pause' ? depth > 0 || !running : depth === 0 || (action !== 'continue' && !!error) || (action === 'out' && depth < 2)
+      button.disabled = action === 'pause' ? depth > 0 || !running : depth === 0 || (action !== 'continue' && failed) || (action === 'out' && depth < 2)
     }
   }
 
   function showStop(state) {
     const top = state.frames[0]
     setState({ breakpoint: 'Breakpoint', pause: 'Paused', step: 'Stopped', error: 'Error' }[state.reason] + ', line ' + top.line,
-             state.frames.length, state.message)
+             state.frames.length, state.message, state.reason === 'error')
     stackEl.textContent = ''
     state.frames.forEach((frame, i) => {
       const call = el('button', 'dbg-call')

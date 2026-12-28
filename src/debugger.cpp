@@ -49,7 +49,7 @@ void Debugger::breathed() {
 // A line that holds no statement (blank, a comment, the header of a function) stops at the next one that does. A line
 // written `if x then return end` holds several: only the first of each function stops, or one breakpoint would stop twice.
 void Debugger::arm() {
-    armed_.assign(info_.markers.size(), 0);
+    armed_.assign(info_.markers.size(), Armed{});
     for (size_t f = 0; f < files_.size(); ++f) {
         auto it = breakpoints_.find(files_[f]);
         if (it == breakpoints_.end())
@@ -58,17 +58,21 @@ void Debugger::arm() {
         for (const auto& m : info_.markers)
             if (m.loc.file_idx == f)
                 lines.insert(m.loc.line);
-        std::set<int> wanted;
-        for (int line : it->second) {
-            auto at = lines.lower_bound(line);
-            if (at != lines.end())
-                wanted.insert(*at);
+        std::map<int, std::shared_ptr<const Condition>> wanted;
+        for (const Breakpoint& b : it->second) {
+            auto at = lines.lower_bound(b.line);
+            if (at == lines.end())
+                continue;
+            auto [known, is_new] = wanted.insert({*at, b.condition});
+            if (!is_new && !b.condition) // two on one statement: the one that always stops wins
+                known->second = nullptr;
         }
         std::set<std::pair<int, int>> seen;
         for (size_t i = 0; i < info_.markers.size(); ++i) {
             const auto& m = info_.markers[i];
-            if (m.loc.file_idx == f && wanted.count(m.loc.line) && seen.insert({m.func, m.loc.line}).second)
-                armed_[i] = 1;
+            const auto at = m.loc.file_idx == f ? wanted.find(m.loc.line) : wanted.end();
+            if (at != wanted.end() && seen.insert({m.func, m.loc.line}).second)
+                armed_[i] = {true, at->second};
         }
     }
 }
@@ -94,8 +98,15 @@ void Debugger::command(const std::string& text) {
         Value map = json_decode(json, "debugger");
         if (map.is_map())
             map.mptr->for_each([&](const Value& file, const Value& lines) {
-                for (int64_t i = 1; lines.is_array() && i <= lines.array_size(); ++i)
-                    breakpoints_[file.as_string()].push_back((int)lines.array_get(i).as_int());
+                for (int64_t i = 1; lines.is_array() && i <= lines.array_size(); ++i) {
+                    const Value b = lines.array_get(i);
+                    if (b.is_map())
+                        breakpoints_[file.as_string()].push_back(
+                            {(int)b.map_get(Value("line")).as_int(),
+                             std::make_shared<Condition>(b.map_get(Value("condition")).as_string())});
+                    else
+                        breakpoints_[file.as_string()].push_back({(int)b.as_int(), nullptr});
+                }
             });
         arm();
     }
@@ -105,9 +116,26 @@ bool Debugger::asked_to_pause() const {
     return step_ == Step::PAUSE || step_ == Step::ENTRY;
 }
 
-bool Debugger::stops_at(Wide index, size_t depth) const {
-    if (armed_[index])
+// Whether a breakpoint stops the program there. One whose condition cannot be told does, and says why in `trouble`:
+// passing by in silence would look like a condition that never holds.
+bool Debugger::reaches(const VM& vm, Wide index, std::string& trouble) const {
+    if (!armed_[index].on)
+        return false;
+    if (!armed_[index].condition)
         return true;
+    Place here;
+    here.marker = (int)index;
+    here.regs = vm.regs.data() + vm.call_stack.back().reg_base;
+    here.closure = vm.call_stack.back().closure.get();
+    try {
+        return armed_[index].condition->holds([&](const std::string& name) { return find(vm, here, name); });
+    } catch (const std::runtime_error& e) {
+        trouble = std::string("The condition of this breakpoint: ") + e.what();
+        return true;
+    }
+}
+
+bool Debugger::step_ends(Wide index, size_t depth) const {
     // Another line than the one left, or the same one reached again: a loop, or a new call.
     auto moved = [&] {
         const SourceLoc& a = info_.markers[index].loc;
@@ -143,14 +171,19 @@ void Debugger::at_marker(VM& vm, Wide index) {
                 command(text);
         }
     }
-    if (step_ == Step::NONE && !armed_[index])
+    if (step_ == Step::NONE && !armed_[index].on)
         return;
     // A coroutine has a call stack of its own, above everything its resumer has called.
     size_t depth = (size_t)vm.co_depth_ * 10000000 + vm.call_stack.size();
-    if (!stops_at(index, depth))
+    std::string trouble;
+    const bool reached = reaches(vm, index, trouble);
+    if (!reached && !step_ends(index, depth))
         return;
     find_places(vm);
-    converse(vm, state(vm, armed_[index] ? "breakpoint" : asked_to_pause() ? "pause" : "step"));
+    Value message = state(vm, reached ? "breakpoint" : asked_to_pause() ? "pause" : "step");
+    if (!trouble.empty())
+        message.map_set(Value("message"), Value(trouble));
+    converse(vm, message);
     step_depth_ = depth;
     last_marker_ = index;
 }
@@ -323,6 +356,31 @@ static bool is_state(const Value& v) {
     return !v.is_callable() && !(v.is_map() && v.mptr->kind != Map::PLAIN);
 }
 
+const Value& Debugger::program_variable(int reg) const {
+    auto it = program_captured_.find(reg);
+    return it != program_captured_.end() ? upvalue_value(*it->second) : program_regs_[reg];
+}
+
+// The variable a name means at `place`, whatever it holds: a class or an enum too, which `visible` leaves out.
+const Value* Debugger::find(const VM& vm, const Place& place, const std::string& name) const {
+    const auto& marker = info_.markers[place.marker];
+    for (const auto& [known, reg] : *marker.locals)
+        if (known == name)
+            return &place.regs[reg];
+    if (place.closure && marker.func >= 0)
+        for (const auto& [known, index] : info_.captured[marker.func])
+            if (known == name && index < (int)place.closure->upvals.size())
+                return &upvalue_value(*place.closure->upvals[index]);
+    if (marker.func >= 0)
+        for (const auto& [known, reg] : *info_.program)
+            if (known == name)
+                return &program_variable(reg);
+    for (size_t i = 0; i < vm.globals.size() && i < vm.ch->identifiers.size(); ++i)
+        if (vm.globals_init[i] && vm.ch->identifiers[i] == name)
+            return &vm.globals[i];
+    return nullptr;
+}
+
 std::vector<std::pair<std::string, Debugger::Variables>> Debugger::visible(const VM& vm, size_t place) const {
     std::vector<std::pair<std::string, Variables>> groups;
     auto group = [&](const char* title, Variables vars) {
@@ -352,8 +410,7 @@ std::vector<std::pair<std::string, Debugger::Variables>> Debugger::visible(const
     Variables vars;
     if (!top_level)
         for (const auto& [name, reg] : *info_.program) {
-            auto it = program_captured_.find(reg);
-            const Value& v = it != program_captured_.end() ? upvalue_value(*it->second) : program_regs_[reg];
+            const Value& v = program_variable(reg);
             if (is_state(v))
                 vars.push_back({name, &v});
         }

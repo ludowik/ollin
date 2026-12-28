@@ -3,6 +3,7 @@
 // normal engine holds none of it, neither the opcode nor a test, because one more handler in run_goto costs every program.
 // The compiler puts a DEBUG instruction before each statement; at one of them the program may stop, and it waits INSIDE the
 // handler, on the processor's own stack, so it can stop anywhere, under a native function (sort, map) included.
+#include "debug_condition.h"
 #include "debug_info.h"
 #include <functional>
 #include <map>
@@ -23,7 +24,7 @@ class Debugger {
 
     // `entry_file`: the index of the program's own file.
     void load(DebugInfo info, const Chunk& chunk, int entry_file);
-    // breakpoints {"file": [lines]} | pause: accepted at any time. | entry: a pause at the first statement of the program's
+    // breakpoints {"file": [line or {"line": n, "condition": "…"}]} | pause: accepted at any time. | entry: a pause at the first statement of the program's
     // own file, which the top level of its imports comes before.
     void command(const std::string& text);
     void at_marker(VM& vm, Wide index);
@@ -52,8 +53,16 @@ class Debugger {
     DebugInfo info_;
     std::vector<std::string> files_;
     int entry_file_ = 0;
-    std::map<std::string, std::vector<int>> breakpoints_;
-    std::vector<uint8_t> armed_; // per marker
+    struct Breakpoint {
+        int line;
+        std::shared_ptr<const Condition> condition; // none: it always stops
+    };
+    std::map<std::string, std::vector<Breakpoint>> breakpoints_;
+    struct Armed {
+        bool on = false;
+        std::shared_ptr<const Condition> condition;
+    };
+    std::vector<Armed> armed_; // per marker
     Step step_ = Step::NONE;
     size_t step_depth_ = 0;
     Wide last_marker_ = 0;
@@ -70,7 +79,10 @@ class Debugger {
 
     void arm();
     bool asked_to_pause() const;
-    bool stops_at(Wide index, size_t depth) const;
+    bool reaches(const VM& vm, Wide index, std::string& trouble) const;
+    bool step_ends(Wide index, size_t depth) const;
+    const Value& program_variable(int reg) const;
+    const Value* find(const VM& vm, const Place& place, const std::string& name) const;
     void converse(VM& vm, Value message);
     int marker_before(CodeAddr pc, int func) const;
     int function_at(CodeAddr pc) const;

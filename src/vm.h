@@ -47,7 +47,19 @@ struct OllinThrow {
     Value value;
 };
 
+#ifdef OLLIN_DEBUGGER
+// What a breakpoint's condition (debug_condition.h) asks of the engine: ==, #, and `v.key` through the classes. None calls Ollin
+// code, so an object that defines __eq is refused.
+bool debug_equal(const Value& a, const Value& b);
+Value debug_length(const Value& v);
+Value debug_field(const Value& v, const Value& key);
+#endif
+
 class VM {
+#ifdef OLLIN_DEBUGGER
+    friend bool debug_equal(const Value& a, const Value& b);
+    friend Value debug_field(const Value& v, const Value& key);
+#endif
     // The saved state of a coroutine is made of the VM's private types.
     friend struct CoState;
     // CallCtx writes its return values into regs through the index it carries, the pointer it was

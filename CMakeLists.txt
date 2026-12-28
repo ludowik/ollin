@@ -150,7 +150,7 @@ if(EMSCRIPTEN)
     # The debug engine (src/debugger.h), which a page loads in place of the other. Asyncify is what lets the program stop in
     # the middle of C++ while the browser goes on: it costs size and speed, hence a build of its own. Its stack holds every
     # C++ frame of the stopped program (4 KB by default, which one run_goto fills).
-    add_web_engine(ollin_wasm_debug ollin-debug src/debugger.cpp)
+    add_web_engine(ollin_wasm_debug ollin-debug src/debugger.cpp src/debug_condition.cpp)
     target_compile_definitions(ollin_wasm_debug PRIVATE OLLIN_DEBUGGER)
     target_link_options(ollin_wasm_debug PRIVATE -sASYNCIFY=1 -sASYNCIFY_STACK_SIZE=1048576)
     # The date stamp is optional: a missing script does not break the build.
@@ -204,7 +204,7 @@ else()
     target_compile_options(ollin PRIVATE -Wall -Wextra)
 
     # The debug engine without a browser (src/debugger.h), for its tests: tests/check_debugger.sh builds and drives it.
-    add_executable(ollin_debug EXCLUDE_FROM_ALL src/main.cpp src/disasm.cpp src/debugger.cpp ${OLLIN_SOURCES} ${OLLIN_GRAPHICS_SOURCE} src/modules/window_module.cpp)
+    add_executable(ollin_debug EXCLUDE_FROM_ALL src/main.cpp src/disasm.cpp src/debugger.cpp src/debug_condition.cpp ${OLLIN_SOURCES} ${OLLIN_GRAPHICS_SOURCE} src/modules/window_module.cpp)
     target_compile_definitions(ollin_debug PRIVATE OLLIN_DEBUGGER ${OLLIN_GRAPHICS_DEFINES})
     target_include_directories(ollin_debug PRIVATE src libs)
     target_link_libraries(ollin_debug PRIVATE ${OLLIN_GRAPHICS_LIB})
@@ -239,7 +239,7 @@ else()
 
     find_program(EMCC emcc)
     if(EMCC)
-        set(WASM_SOURCES ${OLLIN_SOURCES} src/wasm_main.cpp src/debugger.cpp src/modules/graphics_module.cpp src/modules/graphics3d.cpp src/modules/graphics_quat.cpp src/modules/keyboard_module.cpp src/modules/mouse_module.cpp src/modules/window_module.cpp src/modules/image_module.cpp src/modules/ui_module.cpp src/modules/engine_font.cpp src/modules/audio_module.cpp src/modules/sound_output.cpp src/modules/touch_module.cpp src/modules/motion_module.cpp src/modules/https_engine_web.cpp)
+        set(WASM_SOURCES ${OLLIN_SOURCES} src/wasm_main.cpp src/debugger.cpp src/debug_condition.cpp src/modules/graphics_module.cpp src/modules/graphics3d.cpp src/modules/graphics_quat.cpp src/modules/keyboard_module.cpp src/modules/mouse_module.cpp src/modules/window_module.cpp src/modules/image_module.cpp src/modules/ui_module.cpp src/modules/engine_font.cpp src/modules/audio_module.cpp src/modules/sound_output.cpp src/modules/touch_module.cpp src/modules/motion_module.cpp src/modules/https_engine_web.cpp)
         # The HEADERS too: the engine's types and its instruction format live there, so a change
         # confined to them left the SERVED artefact built from the previous sources — silently,
         # since the target reported itself up to date. Globbed, and at configure time only: the

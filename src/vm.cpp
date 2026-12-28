@@ -580,6 +580,22 @@ static bool values_equal(const Value& av, const Value& bv) {
     }
 }
 
+#ifdef OLLIN_DEBUGGER
+bool debug_equal(const Value& a, const Value& b) {
+    if (VM::is_instance(a) && !VM::proto_chain_get(a.class_of(), Value("__eq")).is_nil())
+        throw std::runtime_error("comparing with __eq would call a function");
+    return values_equal(a, b);
+}
+
+Value debug_length(const Value& v) {
+    return value_len(v);
+}
+
+Value debug_field(const Value& v, const Value& key) {
+    return VM::proto_chain_get(v, key);
+}
+#endif
+
 std::string VM::err_line() const {
     uint32_t idx = ip > 0 ? ip - 1 : 0;
     if (idx >= ch->lines.size())

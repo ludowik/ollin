@@ -430,7 +430,7 @@ const softTab = (view) => {
 // deletes an empty "()" pair in one go.
 const editKeymap = [{ key: 'Tab', run: acceptCompletion }, { key: 'Tab', run: softTab }, ...closeBracketsKeymap, ...completionKeymap, indentWithTab, ...defaultKeymap, ...historyKeymap, ...foldKeymap]
 
-// The breakpoints of the current project, { file: [lines] }: kept from one visit to the next, on this device.
+// The breakpoints of the current project, { file: list } (lib/cm-breakpoints.js): kept from one visit to the next, on this device.
 let breakpoints = {}
 let debug = null       // the debugger's session, while a program is debugged (lib/pg-debug.js)
 let stoppedAt = null   // where it is stopped: { file, line }
@@ -456,22 +456,39 @@ function forgetFile(path) {
   setBreakpointsOf(path, null)
 }
 
-function setBreakpointsOf(file, lines) {
-  if (lines && lines.length) breakpoints[file] = lines
+function setBreakpointsOf(file, list) {
+  if (list && list.length) breakpoints[file] = list
   else delete breakpoints[file]
   saveBreakpoints()
 }
 
-function onBreakpoints(lines) {
+function onBreakpoints(list) {
   if (!currentProject || !currentFile) return
-  setBreakpointsOf(currentFile, lines)
+  setBreakpointsOf(currentFile, list)
   if (debug) debug.sendBreakpoints()
+  tellConditions(list)
+}
+
+// Nothing on the screen shows that a line number can be held: it is told once, at the first breakpoint.
+function tellConditions(list) {
+  const key = 'ollin-hint-conditions'
+  try {
+    if (!list.length || localStorage.getItem(key)) return
+    localStorage.setItem(key, '1')
+  } catch (_) { return }
+  Thumb.showNotice((TOUCH ? 'Hold' : 'Right-click') + ' a line number to stop there only on a condition, such as lives == 0.')
+}
+
+// The keyboard of a phone writes curly quotes, which the language does not know.
+function askCondition(line, condition) {
+  const text = prompt('Stop at line ' + line + ' only if (empty: always):', condition)
+  return text === null ? null : text.trim().replace(/[“”«»]/g, '"').replace(/[‘’]/g, "'")
 }
 
 // The editor's extensions, reused to recreate a BLANK state on every file load (setEditorText),
 // which gives each file its own clean undo history (see setEditorText).
 const editorExtensions = [
-      ollinLang, syntaxHighlighting(ollinHighlight), Marks.debugMarks(onBreakpoints), ollinTheme,
+      ollinLang, syntaxHighlighting(ollinHighlight), Marks.debugMarks(onBreakpoints, askCondition), ollinTheme,
       EditorView.lineWrapping,
       // On iOS Safari the predictive "QuickType" bar intercepts the first Backspace, which then
       // seems to do nothing, and doubles characters. autocorrect, autocapitalize and spellcheck
@@ -546,7 +563,7 @@ const SHORTCUTS = [
     { keys: ['Esc'],        desc: 'Stop the run under way' },
     { keys: ['F4'],         desc: 'Go to the first error' },
   ]},
-  { cat: 'Debugging (touch a line number to set a breakpoint)', items: [
+  { cat: 'Debugging (touch a line number to set a breakpoint, hold it or right-click for a condition)', items: [
     { keys: ['F8'],           desc: 'Continue, or pause now' },
     { keys: ['F10'],          desc: 'Next line' },
     { keys: ['F11'],          desc: 'Step into the function called' },

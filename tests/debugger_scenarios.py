@@ -108,6 +108,69 @@ def errors(program, commands=("continue",)):
     return messages, [(m["reason"], where(m), m.get("message")) for m in messages], run.stderr.strip()
 
 
+LOOP = """enum Mode
+    ON,
+    OFF
+end
+var ship = {x: 1.5, name: "a", mode: Mode.OFF, hits: [4, 5]}
+for i in [1;6] do
+    ship.x += 1
+end
+"""
+
+
+def when(condition, program=LOOP, line=7, turn=("Program", "i")):
+    """The stops of a breakpoint with that condition: the turn of each, or what is told."""
+    with tempfile.TemporaryDirectory() as folder:
+        with open(os.path.join(folder, "p.ol"), "w") as f:
+            f.write(program)
+        points = {"p.ol": [{"line": line, "condition": condition}]}
+        run = subprocess.run([os.path.abspath(sys.argv[1]), "p.ol"], capture_output=True, text=True, cwd=folder, timeout=20,
+                             input="breakpoints " + json.dumps(points) + "\nrun\n" + "continue\n" * 20)
+    stops = [json.loads(line) for line in run.stdout.splitlines() if line.startswith("{")]
+    assert run.returncode == 0, run.stderr
+    said = {m["message"].split(": ", 1)[1] for m in stops if "message" in m}
+    return said.pop() if said else "".join(variables(m, turn[0])[turn[1]] for m in stops)
+
+
+for condition, wanted in [
+        ("i == 3", "3"), ("i <> 3 and i < 5", "124"), ("i % 2 == 0 or i == 1", "1246"), ("not (i > 1)", "1"),
+        ("2 <= i < 4", "23"), ("ship.x > 5", "56"), ("ship.x // 2 == 2", "45"), ("i - 1 == -(-2) * 1", "3"), ("i / 2 == 1.5", "3"),
+        ('ship.name == "a" and i == 2', "2"), ('ship.name >= "b"', ""), ("ship.mode == Mode.OFF and i == 6", "6"),
+        ("ship.mode == Mode.ON", ""), ("ship.hits[2] == i", "5"), ("#ship.hits == i", "2"), ("ship.gone == nil and i == 1", "1"),
+        ("(ship.gone or 4) == i", "4"), ("true", "123456"), ("nil", ""),
+        ("i = 3", "a comparison is written =="), ("lost > 1", "no variable 'lost' here"), ("ship.gone.x == 1", "cannot index nil with field 'x'"),
+        ("ship.name > 1", "a number is needed, not string"), ("print(i)", "a condition cannot call a function"), ("i / 0 == 1", "division by zero"),
+        ("i ==", None), ("i == 1 then print(1) end if i", "this is not one expression")]:
+    got = when(condition)
+    if wanted is None:
+        check("the condition " + condition, "unexpected" in got, True)
+    else:
+        check("the condition " + condition, got, wanted)
+SCOPES = """var far = 10
+global wide = 20
+class Same
+    func __eq(o)
+        return true
+    end
+end
+var same = Same()
+func inner(v)
+    var near = v
+    return near + far
+end
+inner(1)
+inner(2)
+"""
+for condition, wanted in [
+        ("near == 2", "2"), ("v == 1 and far == 10 and wide == 20", "1"), ("far > near + 9", ""),
+        ("same == 1", "comparing with __eq would call a function")]:
+    check("from a function, the condition " + condition, when(condition, SCOPES, 11, ("Function", "v")), wanted)
+m = drive({NAME: [{"line": 16, "condition": "i == 2"}, 18]}, ["over", "over", "continue"])
+check("a step stops where a condition does not hold", [(x["reason"], where(x)) for x in m],
+      [("breakpoint", "program:16"), ("step", "program:16"), ("breakpoint", "program:18")])
+
+
 TWICE = """func half(n)
     var kept = 1
     kept = n.x.y
