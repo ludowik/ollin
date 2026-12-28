@@ -147,14 +147,31 @@ void Debugger::at_marker(VM& vm, Wide index) {
         return;
     // A coroutine has a call stack of its own, above everything its resumer has called.
     size_t depth = (size_t)vm.co_depth_ * 10000000 + vm.call_stack.size();
-    if (stops_at(index, depth))
-        stop(vm, index, depth);
+    if (!stops_at(index, depth))
+        return;
+    find_places(vm);
+    converse(vm, state(vm, armed_[index] ? "breakpoint" : asked_to_pause() ? "pause" : "step"));
+    step_depth_ = depth;
+    last_marker_ = index;
 }
 
-void Debugger::stop(VM& vm, Wide index, size_t depth) {
-    const char* reason = armed_[index] ? "breakpoint" : asked_to_pause() ? "pause" : "step";
+void Debugger::at_error(VM& vm, const std::string& message) {
+    if (!vm.handler_stack.empty() || vm.resumer_catches_ || vm.call_stack.empty())
+        return;
     find_places(vm);
-    Value message = state(vm, reason);
+    last_places_.clear(); // the statement did not end: it assigned nothing
+    Value told = state(vm, "error");
+    told.map_set(Value("message"), Value(message));
+    // The line of the instruction, which is not the first one of a statement written on several.
+    const size_t at = vm.ip > 0 ? vm.ip - 1 : 0;
+    if (at < vm.ch->lines.size())
+        told.map_get(Value("frames")).array_get(1).map_set(Value("line"), Value((int64_t)vm.ch->lines[at].line));
+    converse(vm, told);
+    step_ = Step::NONE;
+}
+
+// Sends a stop, and answers the host until it makes the program run.
+void Debugger::converse(VM& vm, Value message) {
     for (;;) {
         std::string text = wait(json_encode(message, "debugger"));
         std::istringstream in(text);
@@ -174,8 +191,6 @@ void Debugger::stop(VM& vm, Wide index, size_t depth) {
             break;
         }
     }
-    step_depth_ = depth;
-    last_marker_ = index;
     last_places_ = std::move(places_);
     places_.clear();
     refs_.clear();

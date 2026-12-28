@@ -239,6 +239,7 @@ const PARSER_CPP_SOURCE = {
         "    // is an else branch containing a nested if block, like any other statement.",
         "    while (match(TokenType::ELSEIF)) \{",
         "        ElseIfClause ei;",
+        "        ei.line = tokens[pos - 1].line;",
         "        ei.cond = expr();",
         "        expect(TokenType::THEN);",
         "        parse_body_until(ei.body, \{TokenType::ELSE, TokenType::ELSEIF, TokenType::END});",
@@ -251,7 +252,7 @@ const PARSER_CPP_SOURCE = {
         "    return s;",
         "}"
     ]},
-    "break_stmt": {first: 398, lines: [
+    "break_stmt": {first: 399, lines: [
         "std::unique_ptr<Stmt> Parser::break_stmt() \{",
         "    int line = peek().line;",
         "    advance();",
@@ -261,7 +262,7 @@ const PARSER_CPP_SOURCE = {
         "    return s;",
         "}"
     ]},
-    "continue_stmt": {first: 407, lines: [
+    "continue_stmt": {first: 408, lines: [
         "std::unique_ptr<Stmt> Parser::continue_stmt() \{",
         "    int line = peek().line;",
         "    advance();",
@@ -271,7 +272,7 @@ const PARSER_CPP_SOURCE = {
         "    return s;",
         "}"
     ]},
-    "throw_stmt": {first: 416, lines: [
+    "throw_stmt": {first: 417, lines: [
         "std::unique_ptr<Stmt> Parser::throw_stmt() \{",
         "    int line = peek().line;",
         "    advance(); // throw",
@@ -281,7 +282,7 @@ const PARSER_CPP_SOURCE = {
         "    return s;",
         "}"
     ]},
-    "func_decl_stmt": {first: 442, lines: [
+    "func_decl_stmt": {first: 443, lines: [
         "std::unique_ptr<Stmt> Parser::func_decl_stmt() \{",
         "    int line = peek().line;",
         "    advance(); // FUNC",
@@ -307,7 +308,7 @@ const PARSER_CPP_SOURCE = {
         "    return finish_func_decl(line, std::move(name));",
         "}"
     ]},
-    "finish_func_decl": {first: 478, lines: [
+    "finish_func_decl": {first: 479, lines: [
         "std::unique_ptr<FuncDeclStmt> Parser::finish_func_decl(int line, std::string name) \{",
         "    auto s = std::make_unique<FuncDeclStmt>();",
         "    s->line = line;",
@@ -319,7 +320,7 @@ const PARSER_CPP_SOURCE = {
         "    return s;",
         "}"
     ]},
-    "return_stmt": {first: 489, lines: [
+    "return_stmt": {first: 490, lines: [
         "std::unique_ptr<Stmt> Parser::return_stmt() \{",
         "    int line = peek().line;",
         "    advance(); // RETURN",
@@ -352,7 +353,7 @@ const PARSER_CPP_SOURCE = {
         "    return s;",
         "}"
     ]},
-    "multi_assign_stmt": {first: 527, lines: [
+    "multi_assign_stmt": {first: 528, lines: [
         "std::unique_ptr<Stmt> Parser::multi_assign_stmt(std::unique_ptr<Expr> first, int line) \{",
         "    auto s = std::make_unique<MultiAssignStmt>();",
         "    s->line = line;",
@@ -370,7 +371,7 @@ const PARSER_CPP_SOURCE = {
         "    return s;",
         "}"
     ]},
-    "for_stmt": {first: 544, lines: [
+    "for_stmt": {first: 545, lines: [
         "std::unique_ptr<Stmt> Parser::for_stmt() \{",
         "    int line = peek().line;",
         "    advance(); // FOR",
@@ -410,7 +411,7 @@ const PARSER_CPP_SOURCE = {
         "    return s;",
         "}"
     ]},
-    "expr_stmt": {first: 583, lines: [
+    "expr_stmt": {first: 584, lines: [
         "std::unique_ptr<Stmt> Parser::expr_stmt() \{",
         "    int line = peek().line;",
         "    auto e = expr();",
@@ -420,7 +421,7 @@ const PARSER_CPP_SOURCE = {
         "    return s;",
         "}"
     ]},
-    "expr": {first: 592, lines: [
+    "expr": {first: 593, lines: [
         "std::unique_ptr<Expr> Parser::expr() \{",
         "    if (depth_ >= 256)",
         "        fail(¤nesting too deep¤);",
@@ -430,7 +431,7 @@ const PARSER_CPP_SOURCE = {
         "    return binary_level(0);",
         "}"
     ]},
-    "binary_level": {first: 633, lines: [
+    "binary_level": {first: 634, lines: [
         "std::unique_ptr<Expr> Parser::binary_level(int level) \{",
         "    if (level == CMP_LEVEL)",
         "        return comparison();",
@@ -450,7 +451,7 @@ const PARSER_CPP_SOURCE = {
         "    }",
         "}"
     ]},
-    "comparison": {first: 700, lines: [
+    "comparison": {first: 701, lines: [
         "std::unique_ptr<Expr> Parser::comparison() \{",
         "    auto first = binary_level(CMP_LEVEL + 1);",
         "    if (!is_cmp_token(peek().type))",
@@ -474,7 +475,7 @@ const PARSER_CPP_SOURCE = {
         "    return chain;",
         "}"
     ]},
-    "unary": {first: 877, lines: [
+    "unary": {first: 878, lines: [
         "std::unique_ptr<Expr> Parser::unary() \{",
         "    if (check(TokenType::MINUS)) \{",
         "        advance();",
@@ -499,7 +500,7 @@ const PARSER_CPP_SOURCE = {
         "    return power();",
         "}"
     ]},
-    "power": {first: 901, lines: [
+    "power": {first: 902, lines: [
         "std::unique_ptr<Expr> Parser::power() \{",
         "    auto left = primary();",
         "    if (!check(TokenType::CARET))",
@@ -509,7 +510,7 @@ const PARSER_CPP_SOURCE = {
         "    return std::make_unique<BinaryExpr>('p', std::move(left), unary());",
         "}"
     ]},
-    "parse_postfix": {first: 910, lines: [
+    "parse_postfix": {first: 911, lines: [
         "std::unique_ptr<Expr> Parser::parse_postfix(std::unique_ptr<Expr> base) \{",
         "    while (check(TokenType::LBRACKET) || check(TokenType::DOT) || check(TokenType::LPAREN) || at_optional_call()) \{",
         "        if (check(TokenType::LBRACKET)) \{",
@@ -558,7 +559,7 @@ const PARSER_CPP_SOURCE = {
         "    return base;",
         "}"
     ]},
-    "primary": {first: 1013, lines: [
+    "primary": {first: 1014, lines: [
         "std::unique_ptr<Expr> Parser::primary() \{",
         "    if (check(TokenType::NUMBER)) \{",
         "        Token tok = advance();",

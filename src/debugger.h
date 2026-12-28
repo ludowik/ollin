@@ -27,6 +27,9 @@ class Debugger {
     // own file, which the top level of its imports comes before.
     void command(const std::string& text);
     void at_marker(VM& vm, Wide index);
+    // An error happens, with the program still as it was. If nothing is going to catch it the program stops there, and
+    // whatever runs it again lets the error end it.
+    void at_error(VM& vm, const std::string& message);
     // The program's top level ends: the variables its functions captured leave their registers.
     void top_level_ends(VM& vm);
     // The host has just had the hand: the next breathe is a whole period away.
@@ -68,7 +71,7 @@ class Debugger {
     void arm();
     bool asked_to_pause() const;
     bool stops_at(Wide index, size_t depth) const;
-    void stop(VM& vm, Wide index, size_t depth);
+    void converse(VM& vm, Value message);
     int marker_before(CodeAddr pc, int func) const;
     int function_at(CodeAddr pc) const;
     void find_places(VM& vm);

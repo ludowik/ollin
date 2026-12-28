@@ -3,6 +3,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 
 NAME = "debugger_program.ol"
 
@@ -94,4 +95,42 @@ got = drive([12], ["into", "out"] + ["over"] * 4 + ["continue"], name="debugger_
 check("what was assigned the value it had, once the function called has returned",
       [[(v["name"], v["text"]) for s in m["scopes"] if s["title"] == "Changed" for v in s["variables"]] for m in got],
       [[], [], [("kept", "0")], [("sides[1]", "1")], [("opened", "8")], [("none", "nil")], [("box", "of 2"), ("box.size", "3"), ("kept", "0")]])
+
+
+def errors(program, commands=("continue",)):
+    """Where an uncaught error stops `program`, its message, and how the program ends."""
+    with tempfile.TemporaryDirectory() as folder:
+        with open(os.path.join(folder, "p.ol"), "w") as f:
+            f.write(program)
+        run = subprocess.run([os.path.abspath(sys.argv[1]), "p.ol"], input="\n".join(["run", *commands]) + "\n",
+                             capture_output=True, text=True, cwd=folder, timeout=20)
+    messages = [json.loads(line) for line in run.stdout.splitlines() if line.startswith("{")]
+    return messages, [(m["reason"], where(m), m.get("message")) for m in messages], run.stderr.strip()
+
+
+TWICE = """func half(n)
+    var kept = 1
+    kept = n.x.y
+    return kept
+end
+try
+    half(4)
+catch e
+    print(e)
+end
+"""
+m, got, end = errors(TWICE + "half(\n    5)\n")
+check("an error nothing catches, and it alone", [g[:2] for g in got], [("error", "half:3 program:11")])
+check("its message, and the variables as they were", (end, variables(m[0], "Function")), ("p.ol:3: " + got[0][2], {"kept": "1", "n": "5"}))
+m, got, end = errors('func setup()\n    var list = [1, 2].map(func(v)\n        throw "no {v}"\n    end)\nend\n')
+check("a value thrown under a native function", got, [("error", "<lambda>:3 setup:2", "unhandled exception: no 1")])
+CO = 'func body()\n    yield 1\n    throw "lost"\nend\nvar co = coroutine.create(body)\ncoroutine.resume(co)\n'
+m, got, end = errors(CO + "coroutine.resume(co)\n")
+check("in a coroutine, once", got, [("error", "body:3", "unhandled exception: lost")])
+m, got, end = errors(CO + "try\n    coroutine.resume(co)\ncatch e\n    print(e)\nend\n")
+check("in a coroutine whose resumer catches it", (got, end), ([], ""))
+m, got, end = errors("var t = nil\nif t then\n    print(1)\nelseif t.x then\n    print(2)\nend\n")
+check("the line the message tells, not the one of its `if`", (got[0][1], end[:7]), ("program:4", "p.ol:4:"))
+m, got, end = errors("func deep(n)\n    return 1 + deep(n + 1)\nend\ndeep(1)\n")
+check("a recursion without end", (got[0][1].split()[0], len(m[0]["frames"])), ("deep:2", 100))
 sys.exit(1 if fails else 0)

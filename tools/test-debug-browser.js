@@ -76,6 +76,44 @@ async function runPlain(browser, base) {
   await page.close()
 }
 
+const FAILING = `var turns = 0
+func setup()
+    gfx.canvas(W, H)
+end
+func ship(s)
+    var speed = 3
+    return s.x + speed
+end
+func draw()
+    gfx.clear(Color(0, 0, 1))
+    turns += 1
+    if turns == 5 then ship(nil) end
+end
+`
+
+// An error nothing catches, in the middle of an image: the program stops on it, and ends once it goes on.
+async function runFailing(browser, base) {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 760 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true })).newPage()
+  page.setDefaultTimeout(6000)
+  page.on('pageerror', (e) => check('error: none in the page', e.message, ''))
+  await page.goto(base + '/index.html#/playground/sample/_failing.ol')
+  await page.waitForFunction(() => window.__ollinView && window.__ollinView.state.doc.length > 100 && !document.getElementById('debug-btn').disabled)
+  await page.locator('#debug-btn').click()
+  await page.waitForSelector('#debug-pane.stopped')
+  await page.locator('[data-debug=continue]').click()
+  await page.waitForSelector('#debug-pane.failed')
+  check('error: the program stops on its line', await page.locator('.dbg-status').innerText(), 'Error, line 7')
+  check('error: its message', await page.locator('.dbg-error').innerText(), "cannot index nil with field 'x'")
+  check('error: the calls', (await page.locator('.dbg-call').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ')).join(), 'ship _failing.ol:7,draw _failing.ol:12')
+  check('error: the variables', (await page.locator('.dbg-near').innerText()).replace(/\s+/g, ' ').trim(), 'FUNCTION s (nil) nil speed (int) 3')
+  check('error: it can only go on', await page.locator('[data-debug]:enabled').evaluateAll((all) => all.map((b) => b.dataset.debug).join()), 'continue')
+  if (shots) await page.screenshot({ path: shots + '/debug-error.png' })
+  await page.locator('[data-debug=continue]').click()
+  await page.waitForFunction(() => document.querySelector('.dbg-status').textContent === 'The program failed')
+  check('error: told as in a normal run', (await page.locator('#output-pane').innerText()).includes("_failing.ol:7: cannot index nil with field 'x'"), true)
+  await page.close()
+}
+
 async function run(browser, base, name, options) {
   const page = await (await browser.newContext(options)).newPage()
   page.setDefaultTimeout(4000)
@@ -182,13 +220,14 @@ async function run(browser, base, name, options) {
 }
 
 ;(async () => {
-  const server = serveDocs({ '/samples/_debug.ol': ['text/plain', SOURCE], '/samples/_plain.ol': ['text/plain', 'var a = 1\nprint(a)\n'] })
+  const server = serveDocs({ '/samples/_debug.ol': ['text/plain', SOURCE], '/samples/_failing.ol': ['text/plain', FAILING], '/samples/_plain.ol': ['text/plain', 'var a = 1\nprint(a)\n'] })
   await new Promise((resolve) => server.listen(0, resolve))
   const base = 'http://localhost:' + server.address().port
   const browser = await chromium.launch({ args: CHROMIUM_ARGS })
   try {
     await runPlain(browser, base)
     await runFromFullScreen(browser, base)
+    await runFailing(browser, base)
     await run(browser, base, 'computer', { viewport: { width: 1280, height: 800 } })
     await run(browser, base, 'phone', { viewport: { width: 390, height: 760 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true })
   } catch (e) {

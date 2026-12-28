@@ -134,6 +134,15 @@ check_error "a message with a ratio keeps its line" \
     'assert(false, "ratio 3:4:5 refused")' \
     "/dev/stdin:1: ratio 3:4:5 refused"
 
+check_error "the condition of an elseif has its own line" \
+    'var t = nil
+if t then
+    print(1)
+elseif t.x then
+    print(2)
+end' \
+    "/dev/stdin:4: cannot index nil"
+
 # A return ENDS its block, as in Lua: code written after one is dead, and its author meant it to
 # run. Refused rather than silently dropped.
 check_error "a statement after a return" \

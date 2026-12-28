@@ -1025,6 +1025,7 @@ void Compiler::visit(const IfStmt& s) {
         auto& ei = s.else_ifs[k];
         chunk.patch_jumps(next_patches, chunk.current_pos());
         next_patches.clear();
+        note_line(ei.line, s.file_idx);
         compile_condition(*ei.cond, next_patches);
         compile_block(ei.body);
         if (k + 1 < s.else_ifs.size() || !s.else_body.empty())

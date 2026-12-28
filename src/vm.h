@@ -370,6 +370,9 @@ class VM {
     // How many run_goto invocations a native function has opened since the coroutine (or the program) started running: a yield is
     // refused unless it is zero, because the C++ stack of those invocations cannot be suspended. Each coroutine starts at zero.
     int native_nest_ = 0;
+#ifdef OLLIN_DEBUGGER
+    bool resumer_catches_ = false; // an error leaving the coroutine that runs meets a handler, in one of its resumers
+#endif
     Coroutine* current_co_ = nullptr; // the coroutine that runs, nil for the main program
     bool yield_pending_ = false;      // a yield has been made and run_goto has not left yet
     // How many coroutines are being resumed one inside another. Each level is a run_goto on the processor's stack, which no register

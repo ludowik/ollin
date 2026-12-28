@@ -502,6 +502,8 @@ canvas#canvas {
 .dbg-bar.app-bar { height: 44px; padding: 0 8px; gap: 6px; border-top: 1px solid var(--border); }
 .dbg-status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); }
 .stopped .dbg-status { color: var(--yellow); }
+.failed .dbg-status { color: var(--red); }
+.dbg-error:not(:empty) { padding: 4px 12px; color: var(--red); white-space: pre-wrap; overflow-wrap: anywhere; }
 .dbg-panel { flex: 1 1 50%; min-height: 0; overflow-y: auto; font: 12.5px/1.5 var(--mono); padding: 6px 0; }
 .dbg-panel button { font: inherit; color: inherit; background: none; border: none; text-align: left; cursor: pointer; width: 100%; }
 .dbg-panel button:hover { background: var(--surface2); }
@@ -654,6 +656,7 @@ canvas#canvas {
         </button>
       </div>
       <div class="dbg-panel">
+        <div class="dbg-error" role="alert"></div>
         <div class="dbg-near"></div>
         <div class="dbg-stack"></div>
         <div class="dbg-variables"></div>

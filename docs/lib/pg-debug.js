@@ -186,7 +186,7 @@ function createVariables(near, far, link) {
 //   onFail(message)     the program ended on an error; the session stays open
 export function startDebug(root, program, { breakpoints, onPlace, onKey, onFail }) {
   const part = (name) => root.querySelector('.dbg-' + name)
-  const statusEl = part('status'), stackEl = part('stack'), printEl = part('print')
+  const statusEl = part('status'), errorEl = part('error'), stackEl = part('stack'), printEl = part('print')
   const buttons = [...root.querySelectorAll('[data-debug]')]
   const link = createLink(showStop)
   const variables = createVariables(part('near'), part('variables'), link)
@@ -194,19 +194,22 @@ export function startDebug(root, program, { breakpoints, onPlace, onKey, onFail 
 
   const sendBreakpoints = () => link.send('breakpoints ' + JSON.stringify(breakpoints()))
 
-  function setState(text, depth) {
+  // `error`: the message of the error the program is stopped on. It can only go on to its end then.
+  function setState(text, depth, error = '') {
     root.classList.toggle('stopped', depth > 0)
+    root.classList.toggle('failed', !!error)
     statusEl.textContent = text
+    errorEl.textContent = error
     for (const button of buttons) {
       const action = button.dataset.debug
-      button.disabled = action === 'pause' ? depth > 0 || !running : depth === 0 || (action === 'out' && depth < 2)
+      button.disabled = action === 'pause' ? depth > 0 || !running : depth === 0 || (action !== 'continue' && !!error) || (action === 'out' && depth < 2)
     }
   }
 
   function showStop(state) {
     const top = state.frames[0]
-    setState({ breakpoint: 'Breakpoint', pause: 'Paused', step: 'Stopped' }[state.reason] + ', line ' + top.line,
-             state.frames.length)
+    setState({ breakpoint: 'Breakpoint', pause: 'Paused', step: 'Stopped', error: 'Error' }[state.reason] + ', line ' + top.line,
+             state.frames.length, state.message)
     stackEl.textContent = ''
     state.frames.forEach((frame, i) => {
       const call = el('button', 'dbg-call')

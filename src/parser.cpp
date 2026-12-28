@@ -383,6 +383,7 @@ std::unique_ptr<Stmt> Parser::if_stmt() {
     // is an else branch containing a nested if block, like any other statement.
     while (match(TokenType::ELSEIF)) {
         ElseIfClause ei;
+        ei.line = tokens[pos - 1].line;
         ei.cond = expr();
         expect(TokenType::THEN);
         parse_body_until(ei.body, {TokenType::ELSE, TokenType::ELSEIF, TokenType::END});

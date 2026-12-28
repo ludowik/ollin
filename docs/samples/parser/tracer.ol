@@ -954,26 +954,27 @@ class ParseTracer
             end
             var ei = self.make("ElseIfClause")
             self.run("if_stmt", 13, "ElseIfClause ei;")
-            self.run("if_stmt", 14, "ei.cond = expr();")
+            self.run("if_stmt", 14, "ei.line = tokens[pos - 1].line;")
+            self.run("if_stmt", 15, "ei.cond = expr();")
             var c = self.expr()
             self.put(ei, "cond", c)
-            self.run("if_stmt", 14, "ei.cond = expr();", {ret: c})
-            self.expectLine("if_stmt", 15, "expect(TokenType::THEN);", "THEN")
-            self.run("if_stmt", 16, "parse_body_until(ei.body,")
+            self.run("if_stmt", 15, "ei.cond = expr();", {ret: c})
+            self.expectLine("if_stmt", 16, "expect(TokenType::THEN);", "THEN")
+            self.run("if_stmt", 17, "parse_body_until(ei.body,")
             self.parseBodyUntil(ei, "body", ["ELSE", "ELSEIF", "END"])
-            self.run("if_stmt", 16, "parse_body_until(ei.body,")
+            self.run("if_stmt", 17, "parse_body_until(ei.body,")
             self.put(s, "else_ifs", ei)
-            self.run("if_stmt", 17, "s->else_ifs.push_back(std::move(ei));")
+            self.run("if_stmt", 18, "s->else_ifs.push_back(std::move(ei));")
         end
         var hasElse = self.match("ELSE")
-        self.run("if_stmt", 19, "if (match(TokenType::ELSE))")
+        self.run("if_stmt", 20, "if (match(TokenType::ELSE))")
         if hasElse then
-            self.run("if_stmt", 20, "parse_body_until(s->else_body,")
+            self.run("if_stmt", 21, "parse_body_until(s->else_body,")
             self.parseBodyUntil(s, "else_body", ["END"])
-            self.run("if_stmt", 20, "parse_body_until(s->else_body,")
+            self.run("if_stmt", 21, "parse_body_until(s->else_body,")
         end
-        self.expectLine("if_stmt", 22, "expect(TokenType::END);", "END")
-        self.run("if_stmt", 23, "return s;", {ret: s})
+        self.expectLine("if_stmt", 23, "expect(TokenType::END);", "END")
+        self.run("if_stmt", 24, "return s;", {ret: s})
         self.leave()
         return s
     end

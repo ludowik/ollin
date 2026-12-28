@@ -390,6 +390,7 @@ struct ContinueStmt : Stmt {
 };
 
 struct ElseIfClause {
+    int line = 0;
     std::unique_ptr<Expr> cond;
     std::vector<std::unique_ptr<Stmt>> body;
     ElseIfClause() = default;

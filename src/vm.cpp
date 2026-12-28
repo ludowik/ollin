@@ -838,6 +838,9 @@ __attribute__((noinline)) uint32_t VM::finish_return(Value* rvs, int total) {
 }
 
 void VM::run_goto(size_t stop_depth) {
+#ifdef OLLIN_DEBUGGER
+    std::string failure; // an error nothing catches
+#endif
 // Each handler ends with NEXT() → direct jump to the next handler.
 // Only the instruction WORD is carried across the jump; each handler extracts the fields it
 // actually uses. Decoding the four fields eagerly kept four values live at every dispatch point,
@@ -1484,8 +1487,12 @@ dispatch_loop:
             if (handler_stack.empty()) {
                 // No handler in this coroutine: the thrown VALUE goes to whoever resumed it, whole, like a value thrown under a
                 // callback; a coroutine's resumer is the one that may have a handler. The main program has nobody to give it to.
-                if (current_co_)
+                if (current_co_) {
+#ifdef OLLIN_DEBUGGER
+                    debugger().at_error(*this, "unhandled exception: " + value_to_string(thrown));
+#endif
                     throw OllinThrow{std::move(thrown)};
+                }
                 throw std::runtime_error("unhandled exception: " + value_to_string(thrown));
             }
             // A handler opened BELOW this invocation's floor belongs to an enclosing run_goto —
@@ -2200,8 +2207,17 @@ dispatch_loop:
         // instruction, and carried along so an enclosing loop does not replace it with its own.
         if (prior)
             throw;
+#ifdef OLLIN_DEBUGGER
+        failure = bare;
+#else
         throw OllinError(err_line() + ": " + bare, bare);
+#endif
     }
+#ifdef OLLIN_DEBUGGER
+    // Out of the catch block: the debugger suspends the program there, which the exception being handled would not survive.
+    debugger().at_error(*this, failure);
+    throw OllinError(err_line() + ": " + failure, failure);
+#endif
 
 #undef NEXT
 #undef SET_BASE
