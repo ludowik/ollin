@@ -26,10 +26,13 @@ async function copyOf(path) {
 }
 
 async function answer(event, path) {
+  const copy = () => copyOf(path).catch(() => null)
+  if (Date.now() < slowUntil) {
+    const kept = await copy()
+    if (kept) return kept
+  }
   const network = fetch(event.request)
   network.catch(() => {})      // handled below, unless the copy has answered first
-  const copy = () => copyOf(path).catch(() => null)
-  if (Date.now() < slowUntil) return (await copy()) || network
   let timer = 0
   const slow = new Promise((resolve) => { timer = setTimeout(resolve, SLOW_MS) })
   try {

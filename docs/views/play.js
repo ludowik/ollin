@@ -45,6 +45,7 @@ export async function init(ctx) {
 
   const file = sampleFromAnchor(ctx.anchor)
   let project = null
+  getOllin().catch(() => {})      // while the project is read; a failure shows at the start of the program
   try { project = file ? null : await App.projectOfAnchor(ctx.anchor, Store) } catch (_) {}      // a damaged address
   let mod = null
   let code = null

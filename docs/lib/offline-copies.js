@@ -25,8 +25,11 @@ self.ollinCopies = (() => {
   }
 
   async function remember(address, response) {
-    if (await (await caches.open(KEPT)).match(address)) return
-    await (await caches.open(SEEN)).put(address, response)
+    const seen = await caches.open(SEEN)
+    const tag = response.headers.get('etag')
+    const known = await (await caches.open(KEPT)).match(address) || (tag && (await seen.match(address))?.headers.get('etag') === tag)
+    if (known) return response.body?.cancel()      // else what it brings would be held in memory for nobody
+    await seen.put(address, response)
   }
 
   return { KEPT, SEEN, NEXT, INDEX, layers, find, remember }

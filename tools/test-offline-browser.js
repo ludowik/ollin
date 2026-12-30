@@ -20,6 +20,19 @@ const ROM = 'tetris-attack-usa-europe-rev-1-sgb-enhanced.gb'
   await page.goto(base)
   await page.waitForSelector('.tile')
   await page.evaluate(() => navigator.serviceWorker.ready)
+  const rewritten = (tag) => page.evaluate(async (tag) => {
+    const url = new URL('grammar.ebnf', location.href).href
+    const etag = tag || (await fetch(url)).headers.get('etag')
+    const seen = await caches.open('ollin-seen')
+    await new Promise((r) => setTimeout(r, 500))
+    await seen.put(url, new Response('mark', { headers: { etag } }))
+    await fetch(url)
+    await new Promise((r) => setTimeout(r, 500))
+    return await (await seen.match(url)).text() !== 'mark'
+  }, tag)
+  check('a file that has not changed is not written again', await rewritten(), false)
+  check('one that has changed is', await rewritten('"old"'), true)
+
   const keep = (file) => page.evaluate(async (file) => {
     const { keepOffline } = await import('./lib/pg-offline.js?v=test')
     let last

@@ -42,8 +42,12 @@ export const lacksCopy = (anchor) => /^project\/[^/]+$/.test(anchor)
 export async function projectOfAnchor(anchor, store) {
   const [kind, name, copy] = anchor.split('/')
   if (kind !== 'project' || !name) return null
-  const createdAt = Number(name.split('~')[1])
+  const [id, created] = name.split('~')
+  const createdAt = Number(created)
   try {
+    const same = createdAt && await store.getProject(decodeURIComponent(id))
+    if (same && same.createdAt === createdAt) return same
+    // It was renamed: only then is every project read.
     const found = createdAt && (await store.listProjects()).find((p) => p.createdAt === createdAt)
     if (found) return await store.getProject(found.id)
   } catch (_) {}

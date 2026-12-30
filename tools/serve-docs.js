@@ -3,6 +3,7 @@
 // a rule is not the one that finds out. `inMemory` maps a URL path to [content type, body] for the programs and the
 // data a test serves without adding a file to docs/. Returns the server, not yet listening.
 const http = require('http')
+const crypto = require('crypto')
 const fs = require('fs')
 const path = require('path')
 
@@ -24,7 +25,8 @@ function serveDocs(inMemory = {}) {
         res.writeHead(404)
         return res.end()
       }
-      res.writeHead(200, { 'content-type': MIME[path.extname(url)] || 'application/octet-stream', 'cache-control': 'no-store' })
+      const etag = `"${crypto.createHash('sha1').update(data).digest('hex')}"`      // as GitHub Pages does: the service worker reads it
+      res.writeHead(200, { 'content-type': MIME[path.extname(url)] || 'application/octet-stream', 'cache-control': 'no-store', etag })
       res.end(data)
     })
   })
