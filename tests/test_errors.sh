@@ -589,6 +589,10 @@ check_error "file.read of a missing file, with its line" \
 file.read("no_such_rom.bin")' \
     "no_such_rom.bin' not found"
 
+check_error "a number for an option" \
+'var o = {x: 0}
+tween.to(o, {x: 1}, 1).repeat(2, 1)' \
+"tween.repeat: argument 3 expected true or false, got int"
 check_error "tween.to with zero duration" \
     'global o = {x: 0}
 tween.to(o, {x: 1}, 0)' \

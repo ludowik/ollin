@@ -287,7 +287,7 @@ func draw()
     var hc = keyboardTop()
 
     ## The bow's band: its hue says whether it is sounding.
-    var warm = if (bowHolder <> nil) then 1 else 0
+    var warm = if bowHolder <> nil then 1 else 0
     gfx.fill(Color(0.13 + 0.2 * warm, 0.15, 0.24))
     gfx.rect(0, hb, W, bb - hb)
     if bowHolder <> nil then
@@ -311,7 +311,7 @@ func draw()
     for i, name in notes do
         var held = heldKeys[i]
         ## Held: full light for as long as the press lasts. Otherwise, the glow of a short note.
-        var bright = if held then 1 elseif (i == lastKey) then glow else 0
+        var bright = if held then 1 elseif i == lastKey then glow else 0
         ## noStroke BEFORE the rectangle, and stroke only for the text: in the other order, the
         ## text's outline rings the following keys as well.
         gfx.noStroke()

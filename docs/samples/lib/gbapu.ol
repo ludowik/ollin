@@ -440,7 +440,7 @@ end
 
 ## What a write to the length register of a voice loads, which the chip accepts even while it is off.
 func loadLength(ch, v)
-    chLen[ch] = lenMax(ch) - (if ch == 3 then v else (v & 0x3F))
+    chLen[ch] = lenMax(ch) - (if ch == 3 then v else v & 0x3F)
 end
 
 ## A write to a register of the voice `ch` (NRx0-NRx4 at `a`).

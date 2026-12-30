@@ -7,7 +7,7 @@ func asciiRows(bytes, at, rows, cols, mask)
         var row = ""
         for c = 0, cols - 1 do
             var code = bytes[at + r * cols + c] & mask
-            row += if (code >= 32 and code < 127) then string.fromCode(code) else " "
+            row += if code >= 32 and code < 127 then string.fromCode(code) else " "
         end
         list.push(row)
     end

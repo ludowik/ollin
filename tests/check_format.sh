@@ -8,7 +8,7 @@ command -v node >/dev/null || { echo "skipped: node is not installed"; exit 0; }
 node --input-type=module - <<'EOF'
 import { readFileSync } from 'fs'
 const source = readFileSync('docs/lib/pg-format.js', 'utf8')
-const { formatOllin, blockEnd } = await import('data:text/javascript,' + encodeURIComponent(source))
+const { formatOllin, blockEnds } = await import('data:text/javascript,' + encodeURIComponent(source))
 const text = `func f(a)
     yield
     if a then
@@ -16,7 +16,11 @@ const text = `func f(a)
     end
     var x = yield if a then "if" else 2
     var y = if a then [1, 2] elseif x then f(if x then 1 else 2) else nil
-    x = m.in
+    x = m.in   ## m.end ### is a comment of one line
+    ###
+  end
+    ###
+    m.end = {end: 1, if: "end"}
     if x then
         q(1,
             if a then x else y)
@@ -27,13 +31,16 @@ const text = `func f(a)
     while if a then x else y do
         q()
     end
+    if a then
+        return ...
+    end
     return if a then 1 else 2
 end
 `
 const result = formatOllin(text)
 const lines = text.trimEnd().split('\n')
-const folds = lines.map((_, i) => [i + 1, blockEnd(n => lines[n - 1], i + 1, lines.length)]).filter(f => f[1] !== null).join(' ')
-if (result.ok && result.code === text && folds === '1,20 3,5 9,15 12,14 16,18') {
+const folds = [...blockEnds(lines)].sort((a, b) => a[0] - b[0]).join(' ')
+if (result.ok && result.code === text && folds === '1,27 3,5 13,19 16,18 20,22 23,25') {
     console.log('formatter and folding OK')
 } else if (result.ok && result.code === text) {
     console.log('FAIL the blocks that fold: ' + folds)

@@ -60,18 +60,14 @@ end
 const FLAG_OF = [FZ, FC, FP, FS]
 
 func flagsFor(cc, holds)
-    var set = (cc & 1) == 1
-    if not holds then
-        set = not set
-    end
-    return if set then FLAG_OF[(cc >> 1) + 1] else 0
+    return if ((cc & 1) == 1) == holds then FLAG_OF[(cc >> 1) + 1] else 0
 end
 
 for op = 0, 255 do
     var isJr = (op & 0xE7) == 0x20
     var isCond = op >= 0xC0 and ((op & 7) == 0 or (op & 7) == 2 or (op & 7) == 4)
     var cc = (op >> 3) & (if isJr then 3 else 7)
-    var no = if (isJr or isCond) then flagsFor(cc, false) else 0
+    var no = if isJr or isCond then flagsFor(cc, false) else 0
     if op <> 0xCB and op <> 0xDD and op <> 0xED and op <> 0xFD and op <> 0x10 then
         checkTime("{op:02X}", [op, 0, 0x20], no, digit(MAIN, op))
     end

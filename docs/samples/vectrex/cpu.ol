@@ -389,7 +389,7 @@ func unary8(low, v, op)
     case 7                      ## ASR: the sign stays
         return shiftRight(v, v & 0x80)
     case 8, 9                   ## ASL, ROL: V is bit 7 xor bit 6 of the old value
-        var shifted = ((v << 1) | (if low == 9 then (regCC & 1) else 0)) & 0xFF
+        var shifted = ((v << 1) | (if low == 9 then regCC & 1 else 0)) & 0xFF
         regCC = (regCC & 0xFC) | (v >> 7) | ((((v >> 7) ~ (v >> 6)) & 1) << 1)
         setNZ8(shifted)
         return shifted

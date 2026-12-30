@@ -1014,7 +1014,7 @@ static int light_set_color(CallCtx& ctx) {
 static int light_enable(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     Value self = args[0];
-    bool on = (argc > 1) ? holds(args[1]) : true;
+    bool on = flag_arg(args, argc, 1, "Light.enable", true);
     self.map_set(Value(std::string("enabled")), Value::make_bool(on));
     apply_light_from_instance(self);
     return ctx.ret(self);

@@ -412,7 +412,7 @@ func adc(m)
         var s = (a & 0xF0) + (m & 0xF0) + lo
         fZ = if (sum & 0xFF) == 0 then 1 else 0
         fN = (s >> 7) & 1
-        fV = if ((~(a ~ m) & (a ~ s) & 0x80) <> 0) then 1 else 0
+        fV = if (~(a ~ m) & (a ~ s) & 0x80) <> 0 then 1 else 0
         if s >= 0xA0 then
             s += 0x60
         end
@@ -420,7 +420,7 @@ func adc(m)
         regA = s & 0xFF
         return
     end
-    fV = if ((~(a ~ m) & (a ~ sum) & 0x80) <> 0) then 1 else 0
+    fV = if (~(a ~ m) & (a ~ sum) & 0x80) <> 0 then 1 else 0
     fC = if sum > 0xFF then 1 else 0
     regA = sum & 0xFF
     setNZ(regA)
@@ -431,7 +431,7 @@ func sbc(m)
     var borrow = 1 - fC
     var diff = a - m - borrow
     var bin = diff & 0xFF
-    fV = if (((a ~ m) & (a ~ bin) & 0x80) <> 0) then 1 else 0
+    fV = if ((a ~ m) & (a ~ bin) & 0x80) <> 0 then 1 else 0
     fC = if diff >= 0 then 1 else 0
     setNZ(bin)
     if fD == 1 then
@@ -913,10 +913,7 @@ func cpuRun(bound)
     var watch = watchPc
     var stop = -1
     var reads = READS
-    var gate = 0
-    if fastCpu then
-        gate = if dF == 1 then FASTBIN else FAST
-    end
+    var gate = if not fastCpu then 0 elseif dF == 1 then FASTBIN else FAST
     while true do
         var op = ram[pc + 1]
         var word = dec[op + 1]

@@ -355,7 +355,7 @@ func vdpScanSprites()
         vdpStatus = vdpStatus | 0x20
     end
     if (vdpStatus & 0x40) == 0 then
-        vdpStatus = (vdpStatus & 0xE0) | (if fifth >= 0 then (0x40 | fifth) else last)
+        vdpStatus = (vdpStatus & 0xE0) | (if fifth >= 0 then 0x40 | fifth else last)
     end
 end
 

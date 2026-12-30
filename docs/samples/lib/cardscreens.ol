@@ -203,7 +203,7 @@ func padLayout()
 end
 
 func dealChosen()
-    return if dealTyped == nil then session.number else dealTyped
+    return dealTyped or session.number
 end
 
 func typeDeal(key)
@@ -225,7 +225,8 @@ func drawDeals()
     label("{dealChosen()}", CX, lay.numberY, lay.size, GOLD, "center")
     label(tr("dealHint")(session.game.deals), CX, lay.hintY, lay.size * 0.36, INK, "center")
     for i, r in lay.keys do
-        drawMenuButton(if PAD_KEYS[i] == "OK" then tr("play") else PAD_KEYS[i], r, if PAD_KEYS[i] == "OK" then MENU_PRIMARY else MENU_BUTTON, r.h * 0.45)
+        var isOk = PAD_KEYS[i] == "OK"
+        drawMenuButton(if isOk then tr("play") else PAD_KEYS[i], r, if isOk then MENU_PRIMARY else MENU_BUTTON, r.h * 0.45)
     end
     drawMenuButton(tr("back"), lay.back, MENU_BUTTON, lay.back.h * 0.45)
 end

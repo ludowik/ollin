@@ -380,11 +380,13 @@ function ollinComplete(context) {
 
 // Block folding. Ollin is a StreamLanguage, with no Lezer tree, so the block bounds are supplied
 // through the standard `foldService` facet: from the end of the opening line to that of the last line before `end`.
+let folded = null   // { doc, ends }: one reading of the program for all the lines the editor asks about
 function ollinFoldRange(state, lineStart) {
   const doc = state.doc
+  if (!folded || folded.doc !== doc) folded = { doc, ends: Fmt.blockEnds(doc.iterLines()) }
   const first = doc.lineAt(lineStart)
-  const end = Fmt.blockEnd(n => doc.line(n).text, first.number, doc.lines)
-  if (end === null) return null
+  const end = folded.ends.get(first.number)
+  if (!end) return null
   const to = doc.line(end - 1).to
   return to > first.to ? { from: first.to, to } : null
 }

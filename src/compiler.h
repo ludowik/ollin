@@ -277,7 +277,7 @@ class Compiler : public StmtVisitor, public ExprVisitor {
     }
     void emit_index(const IndexExpr& e, int dest);
     void emit_binary(const BinaryExpr& e, int dest);
-    void emit_if_value(const IfExpr& e, int dest);
+    void emit_if_value(const IfExpr& e, int dest, bool dest_at_top);
     void compile_condition(const Expr& cond, std::vector<size_t>& false_jumps, Op test = Op::JUMP_IF_NOT);
     void emit_unary(const UnaryExpr& e, int dest);
     void emit_get_member(int dest, int obj_r, const std::string& name);

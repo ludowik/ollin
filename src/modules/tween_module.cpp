@@ -776,7 +776,7 @@ int method_repeat(CallCtx& ctx) {
         if (n < 1.0 || n != std::floor(n))
             throw std::runtime_error(std::string(FN) + ": repeat count must be an integer >= 1");
     }
-    bool ping_pong = ctx.argc > 2 && holds(ctx.args[2]);
+    bool ping_pong = flag_arg(ctx.args, ctx.argc, 2, FN, false);
     int slot = handle_slot(ctx, FN);
     if (slot >= 0) {
         Tw& t = s_tweens[slot];

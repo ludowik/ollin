@@ -127,7 +127,7 @@ static void reset_fxaa_shader() {
 // unlike gfx.blendMode it needs no window and is never wrapped in with_area.
 static int gfx_antialias(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
-    s_fxaa_enabled = (argc > 0) ? holds(args[0]) : true;
+    s_fxaa_enabled = flag_arg(args, argc, 0, "gfx.antialias", true);
     if (argc > 1) {
         double span = num_arg(args, argc, 1, "gfx.antialias");
         if (span < 0.0)
@@ -389,7 +389,7 @@ static void follow_area() {
 
 // gfx.fitArea([enabled]): with no argument, turns it on.
 static int gfx_fit_area(CallCtx& ctx) {
-    s_fit_area = (ctx.argc > 0) ? holds(ctx.args[0]) : true;
+    s_fit_area = flag_arg(ctx.args, ctx.argc, 0, "gfx.fitArea", true);
     if (IsWindowReady())   // before the canvas exists, gfx.canvas decides
         lock_orientation(!s_fit_area);
     return ctx.ret(Value{});
@@ -1681,7 +1681,7 @@ void gfx_set_stats_visible(bool visible) {
 // gfx.stats([enabled]): shows or hides the memory and frame-rate readout. With no argument it
 // shows it, as gfx.antialias turns smoothing back on. Pure state, like antialias: no window needed.
 static int gfx_stats(CallCtx& ctx) {
-    s_stats_program = (ctx.argc > 0) ? holds(ctx.args[0]) : true;
+    s_stats_program = flag_arg(ctx.args, ctx.argc, 0, "gfx.stats", true);
     return ctx.ret(Value{});
 }
 

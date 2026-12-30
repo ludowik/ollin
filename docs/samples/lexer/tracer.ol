@@ -1024,10 +1024,7 @@ class Tracer
             self.run("interp_string", 65, "continue;")
             return literal, hasInterp
         end
-        var exprEnd = innerEnd
-        if specAt <> nil then
-            exprEnd = specAt
-        end
+        var exprEnd = if specAt <> nil then specAt else innerEnd
         self.run("interp_string", 68, "std::string expr_src =")
         self.run("interp_string", 69, "std::string spec =")
         var kind = "INTERP_START"

@@ -136,6 +136,16 @@ static inline double count_arg(const Value* args, int argc, int i, const char* f
     return v;
 }
 
+// An option turned on or off, `absent` when it is not given. A number is refused, as in any condition (see `holds`).
+static inline bool flag_arg(const Value* args, int argc, int i, const char* fn, bool absent) {
+    if (i >= argc)
+        return absent;
+    if (args[i].is_number())
+        throw std::runtime_error(std::string(fn) + ": argument " + std::to_string(i + 1) +
+                                 " expected true or false, got " + args[i].type_name());
+    return holds(args[i]);
+}
+
 static inline const std::string& str_arg(const Value* args, int argc, int i, const char* fn) {
     if (i >= argc)
         throw std::runtime_error(std::string(fn) + ": missing argument");

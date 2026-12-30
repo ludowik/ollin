@@ -23,45 +23,86 @@ const count = (s, re) => (s.match(re) || []).length
 const BEFORE_VALUE = new Set(['=', '(', ',', '[', '{', ':', ';', 'return', 'yield', 'in', 'throw', 'case', 'switch',
   'while', 'if', 'elseif'])
 
-// Reads lines of bare code in order and gives each back with the words of its value-ifs masked, so that the `if`, `else`…
-// left are those of statements.
-function valueIfMask() {
-  const open = []              // the blocks and the value-ifs not finished yet: true for a value-if
+// Reads the lines of a program in order, and says of each what the blocks are made of: `read(line)` gives its code without
+// the strings and the comments (a string leaves its quote, which tells that a value was there), the names of fields and the
+// words of the value-ifs being masked, so that the `if`, `else`, `end`… left are those of statements. `ends` maps the
+// number of a line, from 1, to that of the line whose `end` closes the block it opens; `inComment` says that the next line
+// begins inside a ### comment.
+function codeReader() {
+  const open = []              // the blocks not closed yet, by the number of their line, and the value-ifs, by VALUE
   const heads = []             // the `if`s and `elseif`s waiting for their `then`: true for a value-if
-  let prev = '', loopHead = false, inRange = false
-  return code => {
+  const VALUE = 0
+  let line = 0, prev = '', loopHead = false, inRange = false
+  const reader = { read, ends: new Map(), inComment: false }
+  const inValue = () => open[open.length - 1] === VALUE
+
+  function bare(s) {
+    let r = '', i = 0
+    while (true) {
+      if (reader.inComment) {
+        const close = s.indexOf('###', i)
+        if (close < 0) return r
+        reader.inComment = false
+        i = close + 3
+      }
+      if (i >= s.length) return r
+      if (s[i] === '"') {
+        r += '"'
+        i++
+        while (i < s.length && s[i] !== '"') i += s[i] === '\\' ? 2 : 1
+        i++
+      } else if (s.startsWith('###', i)) {
+        reader.inComment = true
+        i += 3
+      } else if (s.startsWith('##', i)) {
+        return r
+      } else {
+        r += s[i++]
+      }
+    }
+  }
+
+  function read(text) {
+    line++
     if (prev === 'yield') prev = ''   // its values are on its own line: the next one is another statement
-    return code.replace(/[A-Za-z_]\w*|\d[\w.]*|"|[^\s\w"]/g, (word, at) => {
+    const code = bare(text)
+    return code.replace(/[A-Za-z_]\w*|\d[\w.]*|\.{3}|"|[^\s\w"]/g, (word, at) => {
       const before = prev
+      const masked = '_'.repeat(word.length)
       prev = word
-      if (before === '.' || /^\s*:/.test(code.slice(at + word.length)) && /^\w/.test(word)) {
+      if (/^[A-Za-z_]/.test(word) && (before === '.' || /^\s*:/.test(code.slice(at + word.length)))) {
         prev = 'field'   // `m.in` is a name, which no value follows
-        return word
+        return masked
       }
       let value = false
       switch (word) {
         case 'if':
           value = BEFORE_VALUE.has(before)
-          open.push(value); heads.push(value)
+          open.push(value ? VALUE : line)
+          heads.push(value)
           break
         case 'elseif':
-          value = open[open.length - 1] === true
+          value = inValue()
           heads.push(value)
           break
         case 'then':
           value = heads.pop() === true
           break
         case 'else':
-          value = open[open.length - 1] === true
+          value = inValue()
           if (value) open.pop()
           break
-        case 'while': case 'for': loopHead = true; open.push(false); break
+        case 'while': case 'for': loopHead = true; open.push(line); break
         case 'do':
-          if (!loopHead) open.push(false)
+          if (!loopHead) open.push(line)
           loopHead = false
           break
-        case 'func': case 'class': case 'try': case 'enum': case 'switch': open.push(false); break
-        case 'end': open.pop(); break
+        case 'func': case 'class': case 'try': case 'enum': case 'switch': open.push(line); break
+        case 'end': {
+          const from = open.pop()
+          if (from && from < line) reader.ends.set(from, line)
+          break
+        }
         case ';': inRange = true; break
         case '[': case ']':
           if (inRange) prev = 'range'   // `[1;3[` ends here: what follows is not in it
@@ -70,52 +111,17 @@ function valueIfMask() {
       }
       if (!value) return word
       if (word !== 'if' && word !== 'elseif') prev = '='   // a value follows the `then` and the `else` of a value-if
-      return '_'.repeat(word.length)
+      return masked
     })
   }
+  return reader
 }
 
-// Removes strings and the end-of-line comment, leaving only the "bare" code, so that keywords
-// can be counted and spotted without false positives. A string leaves its quote, which tells that a value was there.
-function bareCode(s) {
-  let r = '', i = 0, inStr = false
-  while (i < s.length) {
-    const c = s[i]
-    if (inStr) {
-      if (c === '\\') { i += 2; continue }
-      if (c === '"') inStr = false
-      i++; continue
-    }
-    if (c === '"') { inStr = true; r += c; i++; continue }
-    if (c === '#' && s[i + 1] === '#') break   // ## or ###: the rest of the line is a comment
-    r += c; i++
-  }
-  return r
-}
-
-const FOLD_OPENERS = /\b(?:func|if|while|for|class|try|switch|enum)\b/g
-
-// The number of the line whose `end` closes the block that line `first` opens, or null when it opens none. `text(n)` is
-// line n, from 1 to `last`. The line before is read too: it says whether an `if` that begins the first one is a statement.
-export function blockEnd(text, first, last) {
-  const mask = valueIfMask()
-  const read = n => mask(bareCode(text(n)))
-  let above = first - 1
-  while (above > 0 && bareCode(text(above)).trim() === '') above--
-  if (above > 0) read(above)
-  let depth = 0
-  let heads = 0   // the `while`s and `for`s waiting for their `do`: another `do` opens a block of its own
-  for (let n = first; n <= last; n++) {
-    const code = read(n)
-    heads += count(code, /\b(?:while|for)\b/g) - count(code, /\bdo\b/g)
-    depth += count(code, FOLD_OPENERS) - count(code, /\bend\b/g)
-    if (heads < 0) {
-      depth -= heads
-      heads = 0
-    }
-    if (depth <= 0) return n > first ? n : null
-  }
-  return null
+// The blocks that fold: a map from the number of a line, from 1, to that of the line whose `end` closes what it opens.
+export function blockEnds(lines) {
+  const reader = codeReader()
+  for (const line of lines) reader.read(line)
+  return reader.ends
 }
 
 export function formatOllin(src) {
@@ -126,8 +132,7 @@ export function formatOllin(src) {
   const st = []
   let delim = 0                 // depth of the open delimiters { [ ( (maps, arrays, calls)
   let absorbed = 0              // the sum of the stack's `absorb` values
-  let inBlockComment = false
-  const mask = valueIfMask()
+  const reader = codeReader()
   const top = () => (st.length ? st[st.length - 1].kind : undefined)
   const pushBlock = (kind, absorb = 0) => { st.push({ kind, absorb }); absorbed += absorb }
   const popBlock = () => { const e = st.pop(); absorbed -= e.absorb; return e }
@@ -138,16 +143,12 @@ export function formatOllin(src) {
     const body = trimmed.trim()
 
     // Block comment ### … ###: the content is kept verbatim.
-    const hashes = (body.match(/###/g) || []).length
-    if (inBlockComment) {
-      out.push(trimmed)                        // do not reformat the inside
-      if (hashes % 2 === 1) inBlockComment = false
-      continue
-    }
+    const verbatim = reader.inComment
+    const code = reader.read(raw).trim()
+    if (verbatim) { out.push(trimmed); continue }
 
     if (body === '') { out.push(''); continue }
 
-    const code = mask(bareCode(body))
     const first = (code.match(/^([A-Za-z_]\w*)/) || [])[1] || ''
     const inSwitch = top() === 'case' || top() === 'caseblock' || top() === 'switch'
 
@@ -202,9 +203,6 @@ export function formatOllin(src) {
     out.push(UNIT.repeat(Math.max(0, show)) + body)
 
     delim = Math.max(0, delim + delimBalance(code))   // update the delimiters for what follows
-
-    // A ### left open on this line (an odd number of ### outside a string) starts a comment block.
-    if (bareCodeHashes(body) % 2 === 1) inBlockComment = true
   }
 
   if (st.length !== 0) return { ok: false, error: 'unclosed block (a missing "end")' }
@@ -224,19 +222,6 @@ function delimBalance(code) {
     else if (c === '}' || c === ')') n--
     else if (brackets && c === '[') n++
     else if (brackets && c === ']') n--
-  }
-  return n
-}
-
-// Counts the ### that really are outside a string, for the comment-block state.
-function bareCodeHashes(s) {
-  let n = 0, i = 0, inStr = false
-  while (i < s.length) {
-    const c = s[i]
-    if (inStr) { if (c === '\\') { i += 2; continue } if (c === '"') inStr = false; i++; continue }
-    if (c === '"') { inStr = true; i++; continue }
-    if (c === '#' && s[i + 1] === '#' && s[i + 2] === '#') { n++; i += 3; continue }
-    i++
   }
   return n
 }

@@ -88,10 +88,7 @@ end
 
 ## The result for the player whose scores the game counts in: the human's against the computer, White's otherwise.
 func resultFor(winner)
-    var mine = 1
-    if mode == "computer" then
-        mine = human
-    end
+    var mine = if mode == "computer" then human else 1
     return if winner == mine then "win" else "loss"
 end
 

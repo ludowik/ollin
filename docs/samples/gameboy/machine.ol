@@ -300,10 +300,7 @@ end
 func nextEvents()
     var timer = timerNext()
     var serial = if serialEnd <> 0 then serialEnd else NEVER
-    var n = NEVER
-    if dmaUntil <> 0 then
-        n = dmaUntil
-    end
+    var n = if dmaUntil <> 0 then dmaUntil else NEVER
     if (regIE & 4) <> 0 and timer < n then
         n = timer
     end

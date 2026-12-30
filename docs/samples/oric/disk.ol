@@ -237,7 +237,7 @@ func byteWaits()
 end
 
 func statusNow()
-    var s = if (fdOp <> "" or extraDue <> NEVER) then ST_BUSY else fdStatus
+    var s = if fdOp <> "" or extraDue <> NEVER then ST_BUSY else fdStatus
     if fdMoved then
         if fdHead == 0 then
             s = s | ST_TRACK0

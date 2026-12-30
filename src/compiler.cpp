@@ -566,7 +566,7 @@ void Compiler::compile_into(const Expr& e, int dest, bool dest_at_top) {
         emit_index(*ix, dest);
         reg_top_ = saved;
     } else if (auto* choice = dynamic_cast<const IfExpr*>(&e)) {
-        emit_if_value(*choice, dest);
+        emit_if_value(*choice, dest, dest_at_top);
     } else if (auto* call = dynamic_cast<const CallExpr*>(&e);
                const InlineFn* f = call != nullptr ? inline_target(*call) : nullptr) {
         emit_inline(*call, *f, dest);
@@ -1682,18 +1682,18 @@ void Compiler::visit(const BinaryExpr& e) {
 
 void Compiler::visit(const IfExpr& e) {
     int dst = alloc_reg();
-    emit_if_value(e, dst);
+    emit_if_value(e, dst, true);
     last_reg_ = dst;
 }
 
 // Each branch writes `dest` with its last operation: `dest` may be a variable the condition and the branches read.
-void Compiler::emit_if_value(const IfExpr& e, int dest) {
+void Compiler::emit_if_value(const IfExpr& e, int dest, bool dest_at_top) {
     std::vector<size_t> to_else;
     compile_condition(*e.cond, to_else);
-    compile_into(*e.then_value, dest);
+    compile_into(*e.then_value, dest, dest_at_top);
     size_t to_end = chunk.emit_jump(Op::JUMP);
     chunk.patch_jumps(to_else, chunk.current_pos());
-    compile_into(*e.else_value, dest);
+    compile_into(*e.else_value, dest, dest_at_top);
     chunk.patch_jump(to_end, chunk.current_pos());
 }
 

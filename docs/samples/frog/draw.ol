@@ -96,10 +96,7 @@ func drawLanes()
             var y = rowY(ROW_HOMES - 1 - lane)
             var dives = divesIn(lane)
             for it in laneItems(tier, lane, laneOff[lane + 1]) do
-                var frame = 0
-                if dives then
-                    frame = turtleFrame(clock, it.group)
-                end
+                var frame = if dives then turtleFrame(clock, it.group) else 0
                 var x = math.floor(it.x0 + 0.5)
                 if frame == 0 then
                     var imgs = laneImgs[lane + 1]
