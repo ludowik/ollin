@@ -755,6 +755,19 @@ flags = flags <span class="op">~</span> <span class="num">1</span>         <span
 <span class="bi">assert</span>(grade == <span class="str">"C"</span>)
 <span class="bi">print</span>(grade)  <span class="cmt">## C</span></code></pre>
 <div class="callout tip">To chain conditions, use <code>elseif</code>. There is <strong>no</strong> "<code>else if</code>" sugar: an <code>else</code> followed by an <code>if</code> is an <code>else</code> branch containing a <strong>nested <code>if</code> block</strong>, with an <code>end</code> of its own.</div>
+
+<h3>An <code>if</code> that gives a value</h3>
+<p>To choose between two values, write the <code>if</code> where the value goes. Each branch is one expression, the <code>else</code> is mandatory, and there is no <code>end</code>.</p>
+<pre><code><span class="kw">var</span> lives = <span class="num">0</span>
+<span class="kw">var</span> state = <span class="kw">if</span> lives == <span class="num">0</span> <span class="kw">then</span> <span class="str">"over"</span> <span class="kw">else</span> <span class="str">"play"</span>
+<span class="bi">print</span>(state)  <span class="cmt">## over</span>
+
+<span class="kw">var</span> score = <span class="num">75</span>
+<span class="kw">var</span> grade = <span class="kw">if</span> score >= <span class="num">90</span> <span class="kw">then</span> <span class="str">"A"</span> <span class="kw">elseif</span> score >= <span class="num">70</span> <span class="kw">then</span> <span class="str">"C"</span> <span class="kw">else</span> <span class="str">"F"</span>
+<span class="bi">print</span>(grade)  <span class="cmt">## C</span>
+
+<span class="cmt">## inside a larger expression, in parentheses</span>
+<span class="bi">print</span>(<span class="num">10</span> + (<span class="kw">if</span> score > <span class="num">50</span> <span class="kw">then</span> <span class="num">5</span> <span class="kw">else</span> <span class="num">0</span>))  <span class="cmt">## 15</span></code></pre>
 </section>
 
 <!-- ── While ─────────────────────────────────────────────────────────────── -->

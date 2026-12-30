@@ -149,6 +149,8 @@ static Value eval(const Expr& e, const Expression::Lookup& lookup) {
         }
         return Value::make_bool(true);
     }
+    if (auto* choice = dynamic_cast<const IfExpr*>(&e))
+        return eval(is_falsy(eval(*choice->cond, lookup)) ? *choice->else_value : *choice->then_value, lookup);
     if (dynamic_cast<const CallExpr*>(&e) || dynamic_cast<const ExprCallExpr*>(&e) ||
         dynamic_cast<const MethodCallExpr*>(&e))
         refuse("a function cannot be called here");

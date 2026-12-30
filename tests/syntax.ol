@@ -277,6 +277,14 @@ var ok = false
 if true then ok = true end
 assert(ok)
 
+## [grammar: ifValue]
+## an if that gives a value: one expression per branch, an else, and no end
+var mark = if score >= 90 then "A" elseif score >= 70 then "C" else "F"
+assert(mark == "C")
+assert((if score > 0 then 0 else 1) + 1 == 1)          ## in parentheses inside a larger expression
+assert("{if ok then "yes" else "no"}" == "yes")
+assert([if ok then 1 else 2, 3][1] == 1)
+
 ## ── 9. While ─────────────────────────────────────────────────────────────────
 ## [grammar: whileStmt]
 

@@ -387,13 +387,14 @@ const countMatches = (s, re) => (s.match(re) || []).length
 
 function ollinFoldRange(state, lineStart) {
   const first = state.doc.lineAt(lineStart)
-  const head = first.text.replace(/##.*$/, '')          // comments ignored
+  const mask = Fmt.valueIfMask()                        // an `if` that gives a value has no `end`
+  const head = mask(Fmt.bareCode(first.text))
   let depth = countMatches(head, FOLD_OPENERS) - countMatches(head, FOLD_ENDS)
   if (depth <= 0)
     return null                                          // not a net opener, or closed again on the line
   for (let n = first.number + 1; n <= state.doc.lines; n++) {
     const line = state.doc.line(n)
-    const body = line.text.replace(/##.*$/, '')
+    const body = mask(Fmt.bareCode(line.text))
     depth += countMatches(body, FOLD_OPENERS) - countMatches(body, FOLD_ENDS)
     if (depth <= 0) {
       const from = first.to                              // the end of the opening line

@@ -325,6 +325,12 @@ check("var s = 0" + NEWLINE + "for i = 1, 10 do" + NEWLINE + "    if i % 2 == 0 
       "(ElseIfClause (cond (BinaryExpr op:'=' (left (VarExpr name:'i')) (right (NumberExpr " +
       "value:int 7)))) (body (ContinueStmt)))) (else_body (BreakStmt)))))))")
 
+## an if that gives a value: an elseif is an if in the else branch
+check("x = if a then 1 elseif b then 2 else 3",
+      "(Program (stmts (AssignStmt name:'x' op:'' (value (IfExpr (cond (VarExpr name:'a')) (then_value " +
+      "(NumberExpr value:int 1)) (else_value (IfExpr (cond (VarExpr name:'b')) (then_value " +
+      "(NumberExpr value:int 2)) (else_value (NumberExpr value:int 3)))))))))")
+
 ## what the parser refuses, on which line, and with which message
 refuses("var x =" + NEWLINE, "2: unexpected token ''")
 refuses("if x print(x) end" + NEWLINE, "1: unexpected token 'print'")
@@ -351,6 +357,9 @@ refuses("var x = 99999999999999999999" + NEWLINE, "1: numeric literal out of ran
 refuses("var x = f(1," + NEWLINE, "2: unexpected token ''")
 refuses("var x = a." + NEWLINE, "2: expected a field name, got ''")
 refuses("var x = 1 +" + NEWLINE, "2: unexpected token ''")
+refuses("var x = if a then 1 end", "1: an 'if' that gives a value needs an 'else', not 'end'")
+refuses("var x = if a then 1" + NEWLINE, "2: an 'if' that gives a value needs an 'else', not end of file")
+refuses("var x = 1 + if a then 1 else 2", "1: an 'if' that gives a value must be in parentheses inside a larger expression")
 ## what this trace does not follow ends it on the step that reaches it, with no error and no tree, instead
 ## of showing something wrong: the steps up to there are kept
 func notCovered(text, what)
@@ -449,6 +458,8 @@ replays("var x = \{a: [1, 2], 'b': func() end}")
 replays("a, b = f()")
 checkTrace("if x print(x) end")
 checkTrace("var x = (1 + 2")
+
+replays("var x = if a then 1 elseif b then f(2) else (if c then 3 else 4) + 5")
 
 ## a refusal is recorded on the line that makes it, with the line of the program it names
 var refused = checkTrace("var ok = 1" + NEWLINE + "var 3 = 2")

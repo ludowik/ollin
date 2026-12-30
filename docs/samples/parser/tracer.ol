@@ -59,6 +59,7 @@ const SHAPES = {
     VarExpr: {attrs: [{key: "name", fmt: "str", value: ""}], slots: []},
     NilExpr: {attrs: [], slots: []},
     VarArgExpr: {attrs: [], slots: []},
+    IfExpr: {attrs: [], slots: ["cond", "then_value", "else_value"]},
     BinaryExpr: {attrs: [{key: "op", fmt: "str", value: ""}], slots: ["left", "right"]},
     UnaryExpr: {attrs: [{key: "op", fmt: "str", value: ""}], slots: ["operand"]},
     ChainedCompareExpr: {attrs: [{key: "ops", fmt: "list"}], slots: ["operands"]},
@@ -1275,10 +1276,62 @@ class ParseTracer
         self.run("expr", 2, "if (depth_ >= 256)")
         self.run("expr", 4, "DepthGuard guard(depth_);")
         self.run("expr", 5, "if (check(TokenType::YIELD))")
-        self.run("expr", 7, "return binary_level(0);",
+        self.run("expr", 7, "if (check(TokenType::IF))")
+        if self.check("IF") then
+            self.run("expr", 8, "return if_value();")
+            var v = self.ifValue()
+            self.run("expr", 8, "return if_value();", {ret: v})
+            self.leave()
+            return v
+        end
+        self.run("expr", 9, "return binary_level(0);",
                  {note: "An expression starts at level 0, the loosest, and goes down level by level to the tightest before it comes back up."})
         var e = self.binaryLevel(0)
-        self.run("expr", 7, "return binary_level(0);", {ret: e})
+        self.run("expr", 9, "return binary_level(0);", {ret: e})
+        self.leave()
+        return e
+    end
+
+    ## An `if` that gives a value: one expression per branch, and no `end`.
+    func ifValue()
+        self.enter("if_value")
+        self.run("if_value", 2, "if (depth_ >= 256)")
+        self.run("if_value", 4, "DepthGuard guard(depth_);")
+        var e = self.make("IfExpr")
+        self.run("if_value", 5, "auto e = std::make_unique<IfExpr>();")
+        self.advance()
+        self.run("if_value", 6, "e->line = advance().line;")
+        self.run("if_value", 7, "e->file_idx = current_file_idx_;")
+        self.run("if_value", 8, "e->cond = expr();")
+        var cond = self.expr()
+        self.put(e, "cond", cond)
+        self.run("if_value", 8, "e->cond = expr();", {ret: cond})
+        self.expectLine("if_value", 9, "expect(TokenType::THEN);", "THEN")
+        self.run("if_value", 10, "e->then_value = expr();")
+        var first = self.expr()
+        self.put(e, "then_value", first)
+        self.run("if_value", 10, "e->then_value = expr();", {ret: first})
+        self.run("if_value", 11, "if (check(TokenType::ELSEIF))")
+        if self.check("ELSEIF") then
+            self.run("if_value", 12, "e->else_value = if_value();")
+            var next = self.ifValue()
+            self.put(e, "else_value", next)
+            self.run("if_value", 12, "e->else_value = if_value();", {ret: next})
+            self.run("if_value", 13, "return e;", {ret: e})
+            self.leave()
+            return e
+        end
+        var hasElse = self.match("ELSE")
+        self.run("if_value", 15, "if (!match(TokenType::ELSE))")
+        if not hasElse then
+            var found = if self.check("EOF_T") then "end of file" else "'{self.peek().lexeme}'"
+            self.fail("if_value", 16, "fail(", "an 'if' that gives a value needs an 'else', not {found}")
+        end
+        self.run("if_value", 17, "e->else_value = expr();")
+        var last = self.expr()
+        self.put(e, "else_value", last)
+        self.run("if_value", 17, "e->else_value = expr();", {ret: last})
+        self.run("if_value", 18, "return e;", {ret: e})
         self.leave()
         return e
     end
@@ -1731,7 +1784,12 @@ class ParseTracer
             self.leave()
             return r
         end
-        self.fail("primary", 135, "fail(", "unexpected token '{self.peek().lexeme}'",
+        self.run("primary", 135, "if (check(TokenType::IF))")
+        if self.check("IF") then
+            self.fail("primary", 136, "fail(",
+                      "an 'if' that gives a value must be in parentheses inside a larger expression")
+        end
+        self.fail("primary", 137, "fail(", "unexpected token '{self.peek().lexeme}'",
                   {note: "No kind of primary starts with this token: the parser gives up."})
     end
 

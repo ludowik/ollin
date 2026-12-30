@@ -154,7 +154,7 @@ for condition, wanted in [
         ("2 <= i < 4", "23"), ("ship.x > 5", "56"), ("ship.x // 2 == 2", "45"), ("i - 1 == -(-2) * 1", "3"), ("i / 2 == 1.5", "3"),
         ('ship.name == "a" and i == 2', "2"), ('ship.name >= "b"', ""), ("ship.mode == Mode.OFF and i == 6", "6"),
         ("ship.mode == Mode.ON", ""), ("ship.hits[2] == i", "5"), ("#ship.hits == i", "2"), ("ship.gone == nil and i == 1", "1"),
-        ("(ship.gone or 4) == i", "4"), ("true", "123456"), ("nil", ""),
+        ("(ship.gone or 4) == i", "4"), ("if i < 3 then i == 2 else i == 5", "25"), ("true", "123456"), ("nil", ""),
         ('ship.name + i == "a3"', "3"), ("ship.hits[1.0] == i", "4"), ("ship.hits[i / 1] == 5", "an array index must be an integer"),
         ("i = 3", "a comparison is written =="), ("lost > 1", "no variable 'lost' here"), ("ship.gone.x == 1", "cannot index nil with field 'x'"),
         ("ship.name > 1", "a number is needed, not string"), ("print(i)", "a function cannot be called here"), ("i / 0 == 1", "division by zero"),

@@ -72,6 +72,7 @@ class Parser {
     std::unique_ptr<Stmt> while_stmt();
     std::unique_ptr<Stmt> do_stmt();
     std::unique_ptr<Stmt> if_stmt();
+    std::unique_ptr<Expr> if_value();
     std::unique_ptr<Stmt> break_stmt();
     std::unique_ptr<Stmt> continue_stmt();
     std::unique_ptr<Stmt> try_catch_stmt();

@@ -32,7 +32,7 @@ const NODE_GROUPS = {
     InterpExpr: "text", BoolExpr: "text", NilExpr: "text", BinaryExpr: "operator", UnaryExpr: "operator",
     ChainedCompareExpr: "operator", RangeExpr: "operator", ElseIfClause: "punct", MapEntry: "punct",
     CallExpr: "punct", ExprCallExpr: "punct", MethodCallExpr: "punct", IndexExpr: "punct", ArrayExpr: "punct",
-    MapExpr: "punct", FuncExpr: "punct"
+    MapExpr: "punct", FuncExpr: "punct", IfExpr: "operator"
 }
 
 const EMPTY_TREE = {items: [], by: {}, w: 1, h: 1}

@@ -596,7 +596,31 @@ std::unique_ptr<Expr> Parser::expr() {
     DepthGuard guard(depth_);
     if (check(TokenType::YIELD))
         return yield_expr();
+    if (check(TokenType::IF))
+        return if_value();
     return binary_level(0);
+}
+
+// `if cond then a else b`, with no 'end': each branch is one expression. The whole of an expression and never an
+// operand, as `yield` is, so that what follows the last branch has one reading only.
+std::unique_ptr<Expr> Parser::if_value() {
+    if (depth_ >= 256)
+        fail("nesting too deep");
+    DepthGuard guard(depth_);
+    auto e = std::make_unique<IfExpr>();
+    e->line = advance().line; // IF or ELSEIF
+    e->file_idx = current_file_idx_;
+    e->cond = expr();
+    expect(TokenType::THEN);
+    e->then_value = expr();
+    if (check(TokenType::ELSEIF)) {
+        e->else_value = if_value();
+        return e;
+    }
+    if (!match(TokenType::ELSE))
+        fail("an 'if' that gives a value needs an 'else', not " + peek_quoted());
+    e->else_value = expr();
+    return e;
 }
 
 namespace {
@@ -774,6 +798,7 @@ static bool starts_value(TokenType t) {
     case TokenType::HASH:
     case TokenType::REF:
     case TokenType::YIELD:
+    case TokenType::IF:
     case TokenType::DOT_DOT_DOT:
         return true;
     default:
@@ -1145,6 +1170,8 @@ std::unique_ptr<Expr> Parser::primary() {
         // Postfix on a parenthesized expression: (expr)(args), (expr)[i], (expr).field
         return parse_postfix(std::move(e));
     }
+    if (check(TokenType::IF))
+        fail("an 'if' that gives a value must be in parentheses inside a larger expression");
     fail(unexpected_msg());
 }
 

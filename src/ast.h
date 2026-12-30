@@ -45,6 +45,7 @@ struct RangeExpr;
 struct FuncExpr;
 struct ChainedCompareExpr;
 struct InterpExpr;
+struct IfExpr;
 
 struct StmtVisitor {
     virtual void visit(const VarDeclStmt&) = 0;
@@ -89,6 +90,7 @@ struct ExprVisitor {
     virtual void visit(const FuncExpr&) = 0;
     virtual void visit(const ChainedCompareExpr&) = 0;
     virtual void visit(const InterpExpr&) = 0;
+    virtual void visit(const IfExpr&) = 0;
     virtual ~ExprVisitor() = default;
 };
 
@@ -819,6 +821,19 @@ struct InterpExpr : Expr {
     void for_each_child(const ChildFn& f) const override {
         for (auto& x : exprs)
             f(*x);
+    }
+    void accept(ExprVisitor& v) const override {
+        v.visit(*this);
+    }
+};
+
+// `if cond then a else b` used as a value. An `elseif` is an IfExpr in the else branch.
+struct IfExpr : Expr {
+    std::unique_ptr<Expr> cond, then_value, else_value;
+    void for_each_child(const ChildFn& f) const override {
+        f(*cond);
+        f(*then_value);
+        f(*else_value);
     }
     void accept(ExprVisitor& v) const override {
         v.visit(*this);

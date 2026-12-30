@@ -52,6 +52,18 @@ check_error "local redeclaration inside function" \
 end' \
     "local variable 'y' already declared in this scope"
 
+check_error "an if that gives a value has an else" \
+    'var x = if true then 1' \
+    "an 'if' that gives a value needs an 'else', not end of file"
+
+check_error "an if that gives a value takes no end" \
+    'var x = if true then 1 end' \
+    "an 'if' that gives a value needs an 'else', not 'end'"
+
+check_error "an if that gives a value is no operand" \
+    'var x = 1 + if true then 1 else 2' \
+    "an 'if' that gives a value must be in parentheses inside a larger expression"
+
 check_error "param redeclaration via var" \
     'func f(a)
     var a = 1

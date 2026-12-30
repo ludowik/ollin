@@ -428,10 +428,33 @@ const PARSER_CPP_SOURCE = {
         "    DepthGuard guard(depth_);",
         "    if (check(TokenType::YIELD))",
         "        return yield_expr();",
+        "    if (check(TokenType::IF))",
+        "        return if_value();",
         "    return binary_level(0);",
         "}"
     ]},
-    "binary_level": {first: 634, lines: [
+    "if_value": {first: 606, lines: [
+        "std::unique_ptr<Expr> Parser::if_value() \{",
+        "    if (depth_ >= 256)",
+        "        fail(¤nesting too deep¤);",
+        "    DepthGuard guard(depth_);",
+        "    auto e = std::make_unique<IfExpr>();",
+        "    e->line = advance().line; // IF or ELSEIF",
+        "    e->file_idx = current_file_idx_;",
+        "    e->cond = expr();",
+        "    expect(TokenType::THEN);",
+        "    e->then_value = expr();",
+        "    if (check(TokenType::ELSEIF)) \{",
+        "        e->else_value = if_value();",
+        "        return e;",
+        "    }",
+        "    if (!match(TokenType::ELSE))",
+        "        fail(¤an 'if' that gives a value needs an 'else', not ¤ + peek_quoted());",
+        "    e->else_value = expr();",
+        "    return e;",
+        "}"
+    ]},
+    "binary_level": {first: 658, lines: [
         "std::unique_ptr<Expr> Parser::binary_level(int level) \{",
         "    if (level == CMP_LEVEL)",
         "        return comparison();",
@@ -451,7 +474,7 @@ const PARSER_CPP_SOURCE = {
         "    }",
         "}"
     ]},
-    "comparison": {first: 701, lines: [
+    "comparison": {first: 725, lines: [
         "std::unique_ptr<Expr> Parser::comparison() \{",
         "    auto first = binary_level(CMP_LEVEL + 1);",
         "    if (!is_cmp_token(peek().type))",
@@ -475,7 +498,7 @@ const PARSER_CPP_SOURCE = {
         "    return chain;",
         "}"
     ]},
-    "unary": {first: 878, lines: [
+    "unary": {first: 903, lines: [
         "std::unique_ptr<Expr> Parser::unary() \{",
         "    if (check(TokenType::MINUS)) \{",
         "        advance();",
@@ -500,7 +523,7 @@ const PARSER_CPP_SOURCE = {
         "    return power();",
         "}"
     ]},
-    "power": {first: 902, lines: [
+    "power": {first: 927, lines: [
         "std::unique_ptr<Expr> Parser::power() \{",
         "    auto left = primary();",
         "    if (!check(TokenType::CARET))",
@@ -510,7 +533,7 @@ const PARSER_CPP_SOURCE = {
         "    return std::make_unique<BinaryExpr>('p', std::move(left), unary());",
         "}"
     ]},
-    "parse_postfix": {first: 911, lines: [
+    "parse_postfix": {first: 936, lines: [
         "std::unique_ptr<Expr> Parser::parse_postfix(std::unique_ptr<Expr> base) \{",
         "    while (check(TokenType::LBRACKET) || check(TokenType::DOT) || check(TokenType::LPAREN) || at_optional_call()) \{",
         "        if (check(TokenType::LBRACKET)) \{",
@@ -559,7 +582,7 @@ const PARSER_CPP_SOURCE = {
         "    return base;",
         "}"
     ]},
-    "primary": {first: 1014, lines: [
+    "primary": {first: 1039, lines: [
         "std::unique_ptr<Expr> Parser::primary() \{",
         "    if (check(TokenType::NUMBER)) \{",
         "        Token tok = advance();",
@@ -694,6 +717,8 @@ const PARSER_CPP_SOURCE = {
         "        // Postfix on a parenthesized expression: (expr)(args), (expr)[i], (expr).field",
         "        return parse_postfix(std::move(e));",
         "    }",
+        "    if (check(TokenType::IF))",
+        "        fail(¤an 'if' that gives a value must be in parentheses inside a larger expression¤);",
         "    fail(unexpected_msg());",
         "}"
     ]}

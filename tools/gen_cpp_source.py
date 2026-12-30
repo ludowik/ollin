@@ -41,7 +41,7 @@ TARGETS = {
         "functions": ["parse_body_until", "parse_params", "parse_expr_list", "parse_call_args", "parse",
                       "parse_one_stmt", "finish_assign_from_expr", "decl_stmt", "while_stmt", "do_stmt",
                       "if_stmt", "break_stmt", "continue_stmt", "throw_stmt", "func_decl_stmt",
-                      "finish_func_decl", "return_stmt", "multi_assign_stmt", "for_stmt", "expr_stmt", "expr",
+                      "finish_func_decl", "return_stmt", "multi_assign_stmt", "for_stmt", "expr_stmt", "expr", "if_value",
                       "binary_level", "comparison", "unary", "power", "parse_postfix", "primary"],
     },
 }

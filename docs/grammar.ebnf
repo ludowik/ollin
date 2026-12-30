@@ -211,7 +211,14 @@ multiAssign    = lvalue { "," lvalue } "=" expr { "," expr } NL ;
                     return values over the targets, as in a declaration *)
 exprStmt       = expr NL ;
 
-expr           = yieldExpr | logical ;
+expr           = yieldExpr | ifValue | logical ;
+ifValue        = "if" expr "then" expr { "elseif" expr "then" expr } "else" expr ;
+                 (* an `if` that gives a VALUE: var state = if dead then "over" else "play". Each branch is ONE
+                    expression, so there is no "end", and the "else" is mandatory. Only the branch chosen is
+                    evaluated, and it gives ONE value, as an operand does: a call in it is not expanded. *)
+                 (* Like yield, it is the whole of an expression and not an operand: the last branch extends as far as
+                    an expression can, and `1 + if a then b else c` is refused, for `1 + (if a then b else c)`. *)
+                 (* At the start of a statement, "if" is always ifStmt. *)
 yieldExpr      = "yield" [ expr { "," expr } ] ;
                  (* SUSPENDS THE RUNNING COROUTINE and gives back to whoever resumed it the values that follow, if any. A bare
                     `yield` is the common case: it pauses, and the coroutine goes on from there at the next resume. *)

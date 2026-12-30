@@ -277,6 +277,7 @@ class Compiler : public StmtVisitor, public ExprVisitor {
     }
     void emit_index(const IndexExpr& e, int dest);
     void emit_binary(const BinaryExpr& e, int dest);
+    void emit_if_value(const IfExpr& e, int dest);
     void compile_condition(const Expr& cond, std::vector<size_t>& false_jumps);
     void emit_unary(const UnaryExpr& e, int dest);
     void emit_get_member(int dest, int obj_r, const std::string& name);
@@ -404,6 +405,7 @@ class Compiler : public StmtVisitor, public ExprVisitor {
     void visit(const FuncExpr&) override;
     void visit(const ChainedCompareExpr&) override;
     void visit(const InterpExpr&) override;
+    void visit(const IfExpr&) override;
 
     // StmtVisitor (map)
     void visit(const IndexAssignStmt&) override;
