@@ -72,6 +72,16 @@ const SPECS = {
       }
     },
   },
+  //   The marble: the first level just begun, with the world leaning; the crop leaves the clock out.
+  'marble/marble.ol': {
+    viewport: { width: 1240, height: 640 },
+    crop: { x: 345, y: 88, side: 540 },
+    async play(page) {
+      await tap(page, 'Space', 150)
+      await page.waitForTimeout(400)
+      await tap(page, 'ArrowRight', 500)
+    },
+  },
   //   Tic-tac-toe: a game under way against the last level, the crop keeping the grid.
   'tictactoe/tictactoe.ol': {
     viewport: { width: 700, height: 662 },

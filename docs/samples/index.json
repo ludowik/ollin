@@ -11,6 +11,9 @@
   { "group": "Arcade games", "name": "Rally", "file": "rally/rally.ol", "icon": "icons/rally.png",
     "description": "A Lancia Stratos on a circuit, with a chase camera and an engine note that follows the revs.",
     "controls": "Arrow keys or the touch joystick. On a phone, hold it like a steering wheel in landscape: its tilt steers, the pedals are the bottom corners." },
+  { "group": "Arcade games", "name": "The marble", "file": "marble/marble.ol", "icon": "icons/marble.png",
+    "description": "Roll a marble to the golden ring over ten 3D courses hung in the sky, with ramps, springs, ferries, pistons and tiles that crumble. The time gives one to three stars, and the best ones are kept.",
+    "controls": "Slide a finger anywhere to lean the world, use the arrow keys, or choose the tilt of the phone on the first screen. P pauses, R starts again, escape goes back. On the first screen, the arrows choose a level, space plays, T changes the control, L the language (French or English) and H shows the rules." },
 
   { "group": "Puzzle games", "name": "Tetris", "file": "tetris/tetris.ol", "icon": "icons/tetris.png",
     "description": "Tetris as the 1989 handheld plays it, in its original look or a modern one.",
