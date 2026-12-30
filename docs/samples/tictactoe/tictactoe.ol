@@ -1,4 +1,4 @@
-## Tic-tac-toe against the computer, or the computer against itself: the game is searched to its end, and a level is how often the computer plays at random instead. The rest is
+## Tic-tac-toe against the computer or between two people on the same screen, or the computer against itself: the game is searched to its end, and a level is how often the computer plays at random instead. The rest is
 ## lib/duelgame.ol, as for Connect Four.
 
 import "play.ol"

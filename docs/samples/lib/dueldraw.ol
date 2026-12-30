@@ -22,7 +22,7 @@ func statusText()
     if state == "over" then
         if outcome.winner == 0 then
             return tr("draw"), look.ink
-        elseif isWatched() then
+        elseif isWatched() or isShared() then
             return tr("sideWins")(sideName(outcome.winner)), pieceColour(outcome.winner)
         elseif outcome.winner == human then
             return tr("youWin"), pieceColour(human)
@@ -33,7 +33,7 @@ func statusText()
         return "", look.ink                    ## the piece that ended the game is still on its way
     end
     var who = toMove(game)
-    if isWatched() then
+    if isWatched() or isShared() then
         return tr("sideTurn")(sideName(who)), pieceColour(who)
     elseif who <> human then
         return tr("thinking") + dots(), look.dim
@@ -44,6 +44,8 @@ end
 func headline()
     if isWatched() then
         return tr("watched")(sideName(1), levelName(), sideName(2), levelLabel(rivalIdx))
+    elseif isShared() then
+        return tr("shared")
     end
     return tr("youPlay")(levelName(), sideName(human))
 end
@@ -69,11 +71,14 @@ func drawTitle()
     label(tr("title"), VIEW_W / 2, lay.titleY, 38, look.ink, "center")
     label(tr("subtitle"), VIEW_W / 2, lay.subtitleY, 16, look.dim, "center")
     if lay.modes <> nil then
-        drawButton(lay.modes[1], tr("modeHuman"), true, not watching)
-        drawButton(lay.modes[2], tr("modeWatch"), true, watching)
+        for i, r in lay.modes do
+            drawButton(r, tr("modes")[MODES[i]], true, MODES[i] == playMode)
+        end
     end
-    for i, r in lay.levels do
-        drawButton(r, levelLabel(i), true, i == levelIdx)
+    if lay.levels <> nil then
+        for i, r in lay.levels do
+            drawButton(r, levelLabel(i), true, i == levelIdx)
+        end
     end
     if lay.rivals <> nil then
         for i, r in lay.rivals do
@@ -82,14 +87,20 @@ func drawTitle()
         for player, at in lay.marks do
             drawPiece(at.x, at.y, player)
         end
-    else
+    elseif lay.first <> nil then
         drawButton(lay.first, humanFirst and tr("youFirst") or tr("computerFirst"), true, false)
     end
     for i, r in lay.languages do
         drawButton(r, i18n.languages[i].upper(), true, i18n.languages[i] == i18n.lang)
     end
     drawButton(lay.help, tr("howTo"), true, false)
-    drawScores(lay.scores)
+    if lay.note <> nil then
+        drawNote(lay.note, tr("sharedNote"))
+    elseif playMode == "watch" then
+        drawNote(lay.scores, tr("watchNote"))
+    else
+        drawScores(lay.scores)
+    end
     if lay.cont <> nil then
         drawButton(lay.cont, tr("continue")(#resumable.moves), true, true)
         drawButton(lay.start, tr("newGame"), true, false)
@@ -98,16 +109,21 @@ func drawTitle()
     end
 end
 
-## The scores of the level the title shows.
-func drawScores(r)
+func drawPanel(r)
     gfx.noStroke()
     gfx.fill(look.off)
     gfx.rect(r.x, r.y, r.w, r.h, 12)
+end
+
+func drawNote(r, text)
+    drawPanel(r)
+    label(text, r.x + r.w / 2, r.y + r.h / 2, 16, look.dim, "center")
+end
+
+## The scores of the level the title shows.
+func drawScores(r)
+    drawPanel(r)
     var mid = r.x + r.w / 2
-    if watching then
-        label(tr("watchNote"), mid, r.y + r.h / 2, 16, look.dim, "center")
-        return
-    end
     var s = book.entries[levelIdx]
     label(tr("levelOf")(levelName()), mid, r.y + 22, 16, look.dim, "center")
     label(tr("record")(s.wins, s.losses, s.draws), mid, r.y + 54, 20, look.ink, "center")

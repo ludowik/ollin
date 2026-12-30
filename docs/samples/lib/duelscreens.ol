@@ -8,14 +8,12 @@ import "duel.ol"
 import "duellayout.ol"
 import "pointer.ol"
 
+const MODES = ["solo", "duo", "watch"]      ## in the order of their buttons
+
 global viewH = TITLE_H      ## the height of the field: it follows the shape of the area
 
 func titleLay()
-    var watched = nil
-    if duel.canWatch then
-        watched = watching
-    end
-    return titleLayout(viewH, #duel.levels, #i18n.languages, resumable <> nil, watched)
+    return titleLayout(viewH, #duel.levels, #i18n.languages, resumable <> nil, duel.choosesMode and playMode or nil)
 end
 
 func playLay()
@@ -37,8 +35,8 @@ func chooseRival(i)
     playSound(sndClick)
 end
 
-func chooseWatching(on)
-    watching = on
+func chooseMode(mode)
+    playMode = mode
     playSound(sndClick)
 end
 
@@ -54,7 +52,7 @@ end
 
 ## The choices of the title that are rows of buttons: whether the point was on one.
 func pressChoices(lay, x, y)
-    for choice in [[lay.modes, func(i) chooseWatching(i == 2) end], [lay.levels, chooseLevel], [lay.rivals, chooseRival],
+    for choice in [[lay.modes, func(i) chooseMode(MODES[i]) end], [lay.levels, chooseLevel], [lay.rivals, chooseRival],
                    [lay.languages, func(i) pickLanguage(i18n.languages[i]) end]] do
         var i = choice[1] <> nil and rectIndexAt(choice[1], x, y) or nil
         if i <> nil then
@@ -151,17 +149,21 @@ func digitKeys(n)
     return keys
 end
 
+const TITLE_CHOICE_KEYS = {left: true, right: true, up: true, down: true, f: true}      ## the levels and who begins, which two people do not choose
+
 func keyTitle(key)
-    if key == "left" then
+    if key == "t" and duel.choosesMode then
+        chooseMode(MODES[MODES.indexOf(playMode) % #MODES + 1])
+    elseif playMode == "duo" and TITLE_CHOICE_KEYS.has(key) then
+        return
+    elseif key == "left" then
         chooseLevel(levelIdx - 1)
     elseif key == "right" then
         chooseLevel(levelIdx + 1)
-    elseif watching and (key == "up" or key == "down") then
+    elseif playMode == "watch" and (key == "up" or key == "down") then
         chooseRival(rivalIdx + (key == "up" and 1 or -1))
     elseif key == "up" or key == "down" or key == "f" then
         toggleFirst()
-    elseif key == "t" and duel.canWatch then
-        chooseWatching(not watching)
     elseif key == "l" then
         pickLanguage(nextLanguage())
     elseif key == "h" then

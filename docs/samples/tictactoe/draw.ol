@@ -70,7 +70,7 @@ func drawBoard(lay)
         gfx.noStroke()
         gfx.fill(Color(1, 1, 1, 0.06))
         gfx.rect(x - CELL / 2 + 8, y - CELL / 2 + 8, CELL - 16, CELL - 16, 12)
-        drawMark(x, y, human, CELL, 1.0, 0.25)
+        drawMark(x, y, toMove(game), CELL, 1.0, 0.25)
     end
     drawGrid(lay.board)
     gfx.segments(48)

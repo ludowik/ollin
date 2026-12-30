@@ -1,4 +1,4 @@
-## A board game played one piece at a time against the computer, or by the computer against itself, with no drawing: the piece on its way to its place, the computer's turn (a
+## A board game played one piece at a time against the computer, by two people on the same screen, or by the computer against itself, with no drawing: the piece on its way to its place, the computer's turn (a
 ## search that is given a few milliseconds a frame), the end of a game and what it is worth, taking a move back, and the game that is kept between two runs. Shared by Connect
 ## Four and tic-tac-toe, with duellayout.ol, duelscreens.ol, dueldraw.ol, dueltexts.ol and duelgame.ol, the whole of a game. Imported with "../lib/duel.ol".
 ##
@@ -15,15 +15,17 @@ const MIN_THINK = 0.45          ## seconds before the computer answers, however 
 const THINK_BUDGET = 0.006      ## seconds a frame the search may take; the rest of the frame is the game's
 const GAME_VERSION = 1
 const SCORES_VERSION = 1
+const NOBODY = 0               ## what `human` is when the computer plays both sides, and when two people do
+const BOTH = 3
 
 global duel = nil           ## what the game is: see useDuel
 global state = "title"      ## "title", "play" or "over"
 global game = nil           ## the board and the moves made
-global human = 1            ## the number of the human player: 1 plays first; 0 when the computer plays both sides
+global human = 1            ## the number of the human player: 1 plays first; or NOBODY, or BOTH
 global levelIdx = 2         ## the level the title shows, and the game in progress is played at: an index into duel.levels
 global rivalIdx = 2         ## the level of player 2 when the computer plays both sides, levelIdx being that of player 1
 global humanFirst = true    ## what the title says about who plays first
-global watching = false     ## what the title says about who plays: the computer against itself
+global playMode = "solo"    ## what the title says about who plays: "solo", against the computer, "duo", two people, or "watch", the computer against itself
 global thinker = nil        ## the computer's search, a coroutine, while it is its turn
 global thought = nil        ## the move the search has found, kept until the computer has been seen to think for a moment
 global thinkTime = 0.0
@@ -42,7 +44,7 @@ global sndClick = nil
 
 ## `description`: `key`, what the names of its stores start with; `levels`, a list of {name, blunder} and what its search needs, `blunder` being the chance that the computer
 ## plays at random instead of the move it found, which makes a level beatable without making it play stupidly in between; `aim`, the move the aim starts at;
-## `mostMoves`, the most one player makes in a game; and `canWatch`, whether the title offers the computer against itself.
+## `mostMoves`, the most one player makes in a game; and `choosesMode`, whether the title offers two people and the computer against itself.
 func useDuel(description)
     duel = description
     game = newBoard()
@@ -68,14 +70,23 @@ end
 
 ## Whether the game on the board has nobody but the computer.
 func isWatched()
-    return human == 0
+    return human == NOBODY
 end
 
-## The result for the human, "win", "loss" or "draw", of a game that ended with `winner`. Between two computers a win is a win.
+## Whether two people play on the same screen.
+func isShared()
+    return human == BOTH
+end
+
+func playedByHuman(player)
+    return human == player or isShared()
+end
+
+## The result for the human, "win", "loss" or "draw", of a game that ended with `winner`. Between two people or two computers a win is a win.
 func resultFor(winner)
     if winner == 0 then
         return "draw"
-    elseif winner == human or isWatched() then
+    elseif winner == human or isWatched() or isShared() then
         return "win"
     end
     return "loss"
@@ -87,12 +98,12 @@ func humanMoves()
 end
 
 func humansTurn()
-    return state == "play" and arrival == nil and toMove(game) == human
+    return state == "play" and arrival == nil and playedByHuman(toMove(game))
 end
 
 ## Whether a move can be taken back now. When the computer opens, its opening piece is not the human's to take back.
 func canUndo()
-    return state == "play" and not isWatched() and arrival == nil and game.count > human - 1
+    return state == "play" and not isWatched() and arrival == nil and game.count > (human == 2 and 1 or 0)
 end
 
 ## The board that a list of moves makes, or nil when the list is not a game that can have been played: a move that is refused, or one after the game was won. What a save is
@@ -144,17 +155,17 @@ func settle()
     stopThinking()
     hover = duel.aim
     state = "play"
-    if toMove(game) <> human then
+    if not playedByHuman(toMove(game)) then
         beginThinking()
     end
 end
 
 ## A new game as the title says. What was in progress is given up, and is not counted; the computer against itself leaves it alone.
 func newGame()
-    if watching then
-        human = 0
+    if playMode == "watch" then
+        human = NOBODY
     else
-        human = humanFirst and 1 or 2
+        human = playMode == "duo" and BOTH or humanFirst and 1 or 2
         forgetGame()
     end
     game = newBoard()
@@ -166,8 +177,10 @@ func continueGame()
     var t = resumable
     levelIdx = t.level
     human = t.human
-    humanFirst = human == 1
-    watching = false
+    playMode = isShared() and "duo" or "solo"
+    if not isShared() then
+        humanFirst = human == 1
+    end
     game = replay(t.moves)
     settle()
 end
@@ -185,7 +198,9 @@ end
 func endGame(winner)
     outcome = {winner: winner, result: resultFor(winner), cells: winningCells(game)}
     if not isWatched() then
-        recordResult(levelIdx, outcome.result, humanMoves())
+        if not isShared() then
+            recordResult(levelIdx, outcome.result, humanMoves())
+        end
         forgetGame()
     end
 end
@@ -217,7 +232,7 @@ func land()
     arrival = nil
     playSound(sndLand)
     if outcome == nil then
-        if toMove(game) <> human then
+        if not playedByHuman(toMove(game)) then
             beginThinking()
         end
         return
@@ -253,17 +268,17 @@ func updateFrame(dt)
     end
 end
 
-## Takes back the human's last piece, and the computer's reply to it, which brings the game back to the human's turn.
+## Takes back the human's last piece, and the computer's reply to it, which brings the game back to the human's turn; between two people, the last piece.
 func undoMove()
     if not canUndo() then
         return false
     end
     stopThinking()
     undo(game)
-    while toMove(game) <> human and game.count > 0 do
+    while not playedByHuman(toMove(game)) and game.count > 0 do
         undo(game)
     end
-    if toMove(game) <> human then
+    if not playedByHuman(toMove(game)) then
         beginThinking()
     end
     saveGame()
@@ -294,7 +309,7 @@ func gameSaveValid(t)
     if typeof(t) <> "map" or t.v <> GAME_VERSION then
         return false
     end
-    if not isWhole(t.level, 1, #duel.levels) or not isWhole(t.human, 1, 2) then
+    if not isWhole(t.level, 1, #duel.levels) or not isWhole(t.human, 1, duel.choosesMode and BOTH or 2) then
         return false
     end
     if typeof(t.moves) <> "array" then
