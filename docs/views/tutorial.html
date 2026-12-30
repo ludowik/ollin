@@ -399,7 +399,7 @@ pre:hover .code-actions,
   <div class="logo">
     <h1>Ollin</h1>
     <p>Documentation</p>
-    <p style="font-size:0.72em;color:var(--muted);margin-top:4px">Version: <span data-build-date>2026-12-30 19:23</span></p>
+    <p style="font-size:0.72em;color:var(--muted);margin-top:4px">Version: <span data-build-date>2026-12-30 22:26</span></p>
   </div>
   <div class="section-label">Getting started</div>
   <a href="#intro">Introduction</a>
@@ -460,7 +460,7 @@ pre:hover .code-actions,
 <main>
 
 <div class="hero">
-  <h1>Ollin <span data-build-date style="font-size:0.34em;font-weight:600;color:var(--text-dim);letter-spacing:0;vertical-align:middle;margin-left:8px">2026-12-30 19:23</span></h1>
+  <h1>Ollin <span data-build-date style="font-size:0.34em;font-weight:600;color:var(--text-dim);letter-spacing:0;vertical-align:middle;margin-left:8px">2026-12-30 22:26</span></h1>
   <p class="subtitle">Minimal · Expressive · Dynamically typed · Compiled · Embeddable</p>
 
   <div class="badges">
@@ -1499,6 +1499,14 @@ t.sort(<span class="kw">func</span>(a, b)  <span class="kw">return</span> a &gt;
 <span class="kw">catch</span> e
     <span class="bi">printf</span>(<span class="str">"error {}: {}"</span>, e[<span class="str">"code"</span>], e[<span class="str">"msg"</span>])
 <span class="kw">end</span></code></pre>
+
+<h3>An error nothing catches</h3>
+<p>It stops the program and shows where it happened, then the calls that led there, the last one first. In the playground, each line of the path is a link to the call.</p>
+<pre><code>game.ol:<span class="num">2</span>: cannot index nil with field 'x'
+    in distance, called at game.ol:<span class="num">8</span>
+    in Ship.update, called at game.ol:<span class="num">15</span>
+    in draw</code></pre>
+<p>The path is for whoever writes the program: a <code>catch</code> receives the message alone.</p>
 
 <h3>A try with no body</h3>
 <pre><code><span class="kw">try</span>

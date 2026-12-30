@@ -55,10 +55,10 @@ std::string constant_text(const Chunk& ch, uint64_t idx) {
     return v.is_string() ? json_encode(v, "--dump") : value_to_string_plain(v);
 }
 
-std::string function_text(const Chunk& ch, const std::vector<FuncDebug>& funcs, uint64_t idx) {
+std::string function_text(const Chunk& ch, uint64_t idx) {
     if (idx >= ch.funcs.size())
         return "<no function " + std::to_string(idx) + ">";
-    return "function " + std::to_string(idx) + " " + funcs[idx].name;
+    return "function " + std::to_string(idx) + " " + ch.func_debug[idx].name;
 }
 
 std::string identifier_text(const Chunk& ch, uint64_t idx) {
@@ -66,7 +66,7 @@ std::string identifier_text(const Chunk& ch, uint64_t idx) {
 }
 
 // The text after the opcode: the operands, then a comment saying what they stand for.
-std::string operands(const Chunk& ch, const std::vector<FuncDebug>& funcs, Instr in, int skipped) {
+std::string operands(const Chunk& ch, Instr in, int skipped) {
     uint64_t a = i_a(in), b = i_b(in), c = i_c(in), bx = i_bx(in);
     const OpInfo* info = op_info(i_op(in));
     OpForm form = info ? info->form : OpForm::NONE;
@@ -112,7 +112,7 @@ std::string operands(const Chunk& ch, const std::vector<FuncDebug>& funcs, Instr
         note = identifier_text(ch, bx);
         break;
     case OpForm::ABX_FUNC:
-        note = function_text(ch, funcs, bx);
+        note = function_text(ch, bx);
         break;
     case OpForm::ABX_CLASS:
         note = "class " + constant_text(ch, bx >> 1) + ((bx & 1) ? ", parent in " + std::to_string(a) : "");
@@ -131,7 +131,7 @@ std::string operands(const Chunk& ch, const std::vector<FuncDebug>& funcs, Instr
     case OpForm::BX_JUMP:
         // The JUMP in front of a function body is not control flow of this function: it skips the body.
         if (skipped >= 0)
-            note = "skips " + function_text(ch, funcs, (uint64_t)skipped);
+            note = "skips " + function_text(ch, (uint64_t)skipped);
         break;
     case OpForm::ABC_K:
         note = constant_text(ch, c);
@@ -140,7 +140,7 @@ std::string operands(const Chunk& ch, const std::vector<FuncDebug>& funcs, Instr
         note = constant_text(ch, b);
         break;
     case OpForm::ABC_FUNC:
-        note = function_text(ch, funcs, b);
+        note = function_text(ch, b);
         break;
     default:
         break;
@@ -153,7 +153,7 @@ std::string operands(const Chunk& ch, const std::vector<FuncDebug>& funcs, Instr
     return s;
 }
 
-void instruction_line(std::ostringstream& out, const Chunk& ch, const std::vector<FuncDebug>& funcs, size_t pc,
+void instruction_line(std::ostringstream& out, const Chunk& ch, size_t pc,
                       int skipped) {
     Instr in = ch.code[pc];
     const OpInfo* info = op_info(i_op(in));
@@ -161,17 +161,14 @@ void instruction_line(std::ostringstream& out, const Chunk& ch, const std::vecto
     std::string line = pc < ch.lines.size() ? "[" + std::to_string(ch.lines[pc].line) + "]" : "";
     char head[64];
     std::snprintf(head, sizeof head, "%6zu  %-7s %-18s ", pc, line.c_str(), name.c_str());
-    std::string text = head + operands(ch, funcs, in, skipped);
+    std::string text = head + operands(ch, in, skipped);
     text.erase(text.find_last_not_of(' ') + 1);
     out << text << '\n';
 }
 
 } // namespace
 
-std::string disassemble(const Chunk& ch, const std::vector<FuncDebug>& funcs) {
-    if (funcs.size() != ch.funcs.size())
-        return "; the function table does not match the program: " + count(funcs.size(), "name") + " for " +
-               count(ch.funcs.size(), "function") + "\n";
+std::string disassemble(const Chunk& ch) {
     size_t n = ch.code.size();
     // Who owns each address: -1 for the top level, otherwise a function. A body nested in another is compiled after
     // its parent opened, so it has a higher index: going by index, an inner body overwrites the range its parent gave.
@@ -179,7 +176,7 @@ std::string disassemble(const Chunk& ch, const std::vector<FuncDebug>& funcs) {
     // skipped_by[pc] = the function whose body the JUMP at pc leads over, or -1.
     std::vector<int> skipped_by(n, -1);
     for (size_t f = 0; f < ch.funcs.size(); ++f) {
-        CodeAddr begin = ch.funcs[f].addr, end = std::min<CodeAddr>(funcs[f].end, (CodeAddr)n);
+        CodeAddr begin = ch.funcs[f].addr, end = std::min<CodeAddr>(ch.func_debug[f].end, (CodeAddr)n);
         for (CodeAddr pc = begin; pc < end; ++pc)
             owner[pc] = (int)f;
         if (begin >= 1 && begin <= n)
@@ -198,12 +195,12 @@ std::string disassemble(const Chunk& ch, const std::vector<FuncDebug>& funcs) {
             out << "top level  (" << count(ch.top_reg_count, "register") << ")\n";
         } else {
             const FuncProto& fp = ch.funcs[f];
-            out << "\nfunction " << f << " " << funcs[f].name << "  (" << count(fp.n_fixed, "parameter")
+            out << "\nfunction " << f << " " << ch.func_debug[f].name << "  (" << count(fp.n_fixed, "parameter")
                 << (fp.variadic ? " + ..." : "") << ", " << count(fp.reg_count, "register") << ", "
                 << count(fp.upvals.size(), "upvalue") << (fp.is_static ? ", static" : "") << ")\n";
         }
         for (size_t pc : by_owner[f + 1])
-            instruction_line(out, ch, funcs, pc, skipped_by[pc]);
+            instruction_line(out, ch, pc, skipped_by[pc]);
     }
     return out.str();
 }

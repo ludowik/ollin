@@ -101,7 +101,7 @@ int main(int argc, char* argv[]) {
         Compiler compiler;
         Chunk chunk = compiler.compile(program);
         if (dump) {
-            std::cout << disassemble(chunk, compiler.func_debug());
+            std::cout << disassemble(chunk);
             return 0;
         }
         VM vm;

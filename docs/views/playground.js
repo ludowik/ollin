@@ -2162,21 +2162,41 @@ function errLoc(text) {
   return { file: m[1] || null, line: parseInt(m[2], 10), str: m[0], index: m.index }
 }
 
-// Shows the error in the output area, the "file:line" part becoming a clickable LINK that goes to
-// the offending line. There is no automatic jump.
-function renderErrorWithLink(text) {
-  const loc = errLoc(text)
-  lastErrorLoc = loc
-  if (!loc) { outputEl.textContent = text; return }
-  outputEl.textContent = ''
-  outputEl.appendChild(document.createTextNode(text.slice(0, loc.index)))
+function errLink(loc) {
   const link = document.createElement('span')
   link.className = 'err-link'
   link.textContent = loc.str
-  link.title = 'Go to the offending line (F4)'
-  link.addEventListener('click', () => gotoError(loc))
-  outputEl.appendChild(link)
-  outputEl.appendChild(document.createTextNode(text.slice(loc.index + loc.str.length)))
+  return link
+}
+
+// Shows the error in the output area: its "file:line" is a clickable LINK that goes to the offending line. The lines
+// under the message are the calls that led there (call_trace.cpp): each goes to where the call was made, the whole line
+// being the target, for a finger. There is no automatic jump.
+function renderErrorWithLink(text) {
+  const calls = /(?:\n {4}(?:in|\.\.\.) .*)*$/.exec(text)
+  const message = text.slice(0, calls.index)
+  const loc = errLoc(message)
+  lastErrorLoc = loc
+  outputEl.textContent = loc ? message.slice(0, loc.index) : message
+  if (loc) {
+    const link = errLink(loc)
+    link.title = 'Go to the offending line (F4)'
+    link.addEventListener('click', () => gotoError(loc))
+    outputEl.append(link, message.slice(loc.index + loc.str.length))
+  }
+  for (const line of calls[0].split('\n').slice(1)) {
+    const row = outputEl.appendChild(document.createElement('div'))
+    row.className = 'err-call'
+    const [, said, str, file, number] = /^(.*?, called at )((.+):(\d+))$/.exec(line.trim()) || []
+    if (!str) {
+      row.append(line.trim())
+      continue
+    }
+    const at = { file, line: parseInt(number, 10), str }
+    row.append(said, errLink(at))
+    row.title = 'Go to this call'
+    row.addEventListener('click', () => gotoError(at))
+  }
 }
 
 // The project key of a file the engine names (an import's path): an exact match, otherwise by base name, the project's keys

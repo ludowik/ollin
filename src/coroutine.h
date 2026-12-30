@@ -18,6 +18,7 @@ struct Coroutine {
     Status status = SUSPENDED;
     Value fn; // the body, until the coroutine is first resumed: nil from then on, which is how a resume tells a start from a continuation
     std::unique_ptr<CoState> st;
+    Coroutine* resumer = nullptr; // while it runs: the coroutine that resumed it, nullptr for the main program
 
     // What passes between a resume and a yield, on the side of the coroutine: `xfer` holds the values a resume hands back to its
     // caller, the ones the coroutine yielded or returned (it keeps its capacity from one resume to the next); the next resume writes

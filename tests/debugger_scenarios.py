@@ -275,7 +275,7 @@ end
 """
 m, got, end = errors(TWICE + "half(\n    5)\n")
 check("an error nothing catches, and it alone", [g[:2] for g in got], [("error", "half:3 program:11")])
-check("its message, and the variables as they were", (end, variables(m[0], "Function")), ("p.ol:3: " + got[0][2], {"kept": "1", "n": "5"}))
+check("its message, and the variables as they were", (end, variables(m[0], "Function")), ("p.ol:3: " + got[0][2] + "\n    in half, called at p.ol:11", {"kept": "1", "n": "5"}))
 m, got, end = errors('func setup()\n    var list = [1, 2].map(func(v)\n        throw "no {v}"\n    end)\nend\n')
 check("a value thrown under a native function", got, [("error", "<lambda>:3 setup:2", "unhandled exception: no 1")])
 CO = 'func body()\n    yield 1\n    throw "lost"\nend\nvar co = coroutine.create(body)\ncoroutine.resume(co)\n'

@@ -2,7 +2,7 @@
 # Runs the WHOLE Ollin test suite in one command:
 #   - the "pass" suites (.ol files that must run without error, with asserts)
 #   - the error suite (the compiler's rejection messages)
-#   - the guards: the API's naming and coverage, the persistence of `data`, the grammar's coverage by syntax.ol, the catalogue of samples, the generated programs, the disassembler
+#   - the guards: the API's naming and coverage, the persistence of `data`, the grammar's coverage by syntax.ol, the catalogue of samples, the generated programs, the disassembler, what an uncaught error prints
 # The tests of the SAMPLES sit next to their script and run apart, by tests/samples.sh.
 # Usage: bash tests/run.sh   (the ./build/ollin binary must be compiled)
 set -u
@@ -44,6 +44,7 @@ checks=(
     "guard: manifest name|tests/check_manifest_name.sh"
     "guard: function ceiling|tests/check_func_limit.sh"
     "guard: disassembler|tests/check_dump.sh"
+    "guard: call trace|tests/check_call_trace.sh"
     "guard: sample catalogue|tests/check_samples.sh"
     "guard: assembled cartridges|tests/check_cartridges.sh"
     "guard: trace animations|tests/check_trace_source.sh"

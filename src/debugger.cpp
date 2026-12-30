@@ -215,7 +215,7 @@ void Debugger::at_marker(VM& vm, Wide index) {
 }
 
 bool Debugger::nothing_catches(const VM& vm) const {
-    return vm.handler_stack.empty() && !vm.resumer_catches_ && !vm.call_stack.empty();
+    return vm.nothing_catches() && !vm.call_stack.empty();
 }
 
 void Debugger::at_error(VM& vm, const std::string& message) {
@@ -278,15 +278,6 @@ void Debugger::top_level_ends(VM& vm) {
     }
 }
 
-int Debugger::function_at(CodeAddr pc) const {
-    int found = -1;
-    for (size_t i = 0; i < info_.funcs.size(); ++i)
-        if (info_.funcs[i].start <= pc && pc < info_.funcs[i].end &&
-            (found < 0 || info_.funcs[i].start > info_.funcs[found].start))
-            found = (int)i;
-    return found;
-}
-
 // The statement that holds the instruction `pc`: the last marker before it in the same function, whose own code surrounds
 // the functions declared inside it.
 int Debugger::marker_before(CodeAddr pc, int func) const {
@@ -306,11 +297,11 @@ void Debugger::find_places(VM& vm) {
     for (size_t i = vm.call_stack.size(); i-- > 0;) {
         const auto& frame = vm.call_stack[i];
         Place p;
-        int func = function_at(pc);
+        int func = vm.ch->function_at(pc);
         p.marker = marker_before(pc, func);
         if (p.marker >= 0)
             p.loc = info_.markers[p.marker].loc;
-        p.name = func < 0 ? "program" : info_.funcs[func].name;
+        p.name = func < 0 ? "program" : vm.ch->func_debug[func].name;
         p.regs = vm.regs.data() + frame.reg_base;
         p.closure = frame.closure.get();
         places_.push_back(p);

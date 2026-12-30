@@ -1023,14 +1023,14 @@
 "views/perf.js": "99c6ee7eb171",
 "views/play.html": "61c0ce7e1de2",
 "views/play.js": "3c6ca1c88428",
-"views/playground.html": "96d0e67e38ec",
-"views/playground.js": "f18b1da24c1f",
+"views/playground.html": "c11c6d71385b",
+"views/playground.js": "5065d568dd04",
 "views/run.html": "5804348248f1",
 "views/run.js": "df6842a331c4",
-"views/tutorial.html": "296495df1663",
+"views/tutorial.html": "11f2584344de",
 "views/tutorial.js": "d3ecfb73f1e3",
-"wasm/ollin-debug.js": "e47ae033d2d3",
-"wasm/ollin-debug.wasm": "33b162b4ff2f",
-"wasm/ollin.js": "7547fbc564b8",
-"wasm/ollin.wasm": "13f0aaa0b1b0"
+"wasm/ollin-debug.js": "11d54ac9c86c",
+"wasm/ollin-debug.wasm": "2a7523c2a1f5",
+"wasm/ollin.js": "5de03fe1a75d",
+"wasm/ollin.wasm": "0b890d5a8f9c"
 }

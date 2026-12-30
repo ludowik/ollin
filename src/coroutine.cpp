@@ -65,23 +65,17 @@ std::vector<Value>& VM::resume_coroutine(const Value& co_value, const Value* arg
     if (prev)
         prev->status = Coroutine::NORMAL;
     co->status = Coroutine::RUNNING;
+    co->resumer = prev;
     current_co_ = co;
     const int saved_nest = native_nest_;
     native_nest_ = 0;
     CoState& st = *co->st;
-#ifdef OLLIN_DEBUGGER
-    const bool caught_before = resumer_catches_;
-    resumer_catches_ = caught_before || !handler_stack.empty();
-#endif
     swap_exec_state(st); // the coroutine's state is the VM's now, and st holds the resumer's
     auto leave = [&](Coroutine::Status status) {
         co->status = status;
         swap_exec_state(st); // st holds the coroutine's state again, the VM the resumer's
         native_nest_ = saved_nest;
         current_co_ = prev;
-#ifdef OLLIN_DEBUGGER
-        resumer_catches_ = caught_before;
-#endif
         if (prev)
             prev->status = Coroutine::RUNNING;
         if (status == Coroutine::DEAD)

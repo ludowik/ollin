@@ -2193,8 +2193,7 @@ dispatch_loop:
             // A value thrown out of a coroutine, and no handler in the program that resumed it: an ordinary uncaught error. Inside
             // a coroutine it goes on to the resumer instead.
             if (handler_stack.empty() && !current_co_) {
-                std::string bare = "unhandled exception: " + value_to_string(t.value);
-                throw OllinError(err_line() + ": " + bare, bare);
+                throw_located("unhandled exception: " + value_to_string(t.value));
             }
             throw;
         }
@@ -2230,13 +2229,13 @@ dispatch_loop:
 #ifdef OLLIN_DEBUGGER
         failure = bare;
 #else
-        throw OllinError(err_line() + ": " + bare, bare);
+        throw_located(bare);
 #endif
     }
 #ifdef OLLIN_DEBUGGER
     // Out of the catch block: the debugger suspends the program there, which the exception being handled would not survive.
     debugger().at_error(*this, failure);
-    throw OllinError(err_line() + ": " + failure, failure);
+    throw_located(failure);
 #endif
 
 #undef NEXT

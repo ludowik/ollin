@@ -18,21 +18,13 @@ bool literal_value(const Expr& e, Value& out);
 class Compiler : public StmtVisitor, public ExprVisitor {
   public:
     Chunk compile(const Program& program);
-    // The name and body end of each function of the last compiled program, indexed like Chunk::funcs, for the
-    // disassembler. Kept here and not in the Chunk, which the VM holds: nothing at run time reads them.
-    const std::vector<FuncDebug>& func_debug() const {
-        return func_debug_;
-    }
-
 #ifdef OLLIN_DEBUGGER
     DebugInfo take_debug_info() {
-        debug_info_.funcs = func_debug_;
         return std::move(debug_info_);
     }
 #endif
 
   private:
-    std::vector<FuncDebug> func_debug_;
 #ifdef OLLIN_DEBUGGER
     DebugInfo debug_info_;
 #endif

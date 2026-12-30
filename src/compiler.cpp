@@ -1365,7 +1365,7 @@ FuncIdx Compiler::compile_func_body(const std::string& name, const std::vector<s
 
     FuncProto fp{func_addr, (Field)n_fixed, variadic, is_static, defaults_idx, 0, {}};
     FuncIdx func_idx = chunk.add_func(fp);
-    func_debug_.push_back({name, func_addr, 0}); // add_func appends, so this entry has the same index
+    chunk.func_debug.push_back({name, func_addr, 0}); // add_func appends, so this entry has the same index
 
     fn_stack_.back().proto_idx = func_idx;
     if (on_registered)
@@ -1377,12 +1377,12 @@ FuncIdx Compiler::compile_func_body(const std::string& name, const std::vector<s
     check_reg_count("function");
     chunk.funcs[func_idx].reg_count = (Field)reg_count_;
     chunk.patch_jump(jump_patch, chunk.current_pos());
-    func_debug_[func_idx].end = chunk.current_pos();
+    chunk.func_debug[func_idx].end = chunk.current_pos();
 #ifdef OLLIN_DEBUGGER
-    debug_info_.captured.resize(func_debug_.size());
+    debug_info_.captured.resize(chunk.func_debug.size());
     for (const auto& up : fn().upvals)
         debug_info_.captured[func_idx].push_back({up.first, up.second});
-    debug_info_.outer.resize(func_debug_.size());
+    debug_info_.outer.resize(chunk.func_debug.size());
     for (size_t i = fn_stack_.size() - 1; i-- > 0;) {
         const auto around = visible_names(fn_stack_[i].scopes);
         for (const auto& [local, reg] : *around)
@@ -2418,7 +2418,10 @@ void Compiler::emit_inline(const CallExpr& e, const InlineFn& f, int dest) {
         for (size_t i = 0; i < f.decl->params.size(); ++i)
             scopes().regs.set(f.decl->params[i], param_regs[i]);
         note_line(f.ret->line, f.ret->file_idx);
+        CodeAddr start = chunk.current_pos();
         compile_into(*f.ret->values[0], dest);
+        chunk.inlined_calls.push_back(
+            {f.decl->name, start, (CodeAddr)chunk.current_pos(), {(uint16_t)saved_file, (uint16_t)saved_line}});
     }
     inlining_.pop_back();
     note_line(saved_line, saved_file);
@@ -2691,7 +2694,7 @@ void Compiler::visit(const DoStmt& s) {
 FuncIdx Compiler::compile_method_func(const std::string& class_name, const FuncDeclStmt& s) {
     FuncIdx idx =
         compile_func_body(s.name, s.params, s.defaults, s.body, s.variadic, s.is_static, !s.is_static, s.sloc());
-    func_debug_[idx].name = class_name + "." + s.name;
+    chunk.func_debug[idx].name = class_name + "." + s.name;
     return idx;
 }
 

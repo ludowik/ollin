@@ -13,12 +13,20 @@ struct UpvalDesc {
     Field idx;     // register index (is_local) or upvalue index of enclosing closure
 };
 
-// What the disassembler and the debugger know of a function and the VM does not need: its name and where its body is. The compiler
-// keeps a list of these beside the Chunk, never in it (cf. Compiler::func_debug).
+// The name of a function and where its body is: read to say where an error happened (call_trace.cpp), and by the disassembler and
+// the debugger. Apart from FuncProto, which every call reads.
 struct FuncDebug {
     std::string name;
     CodeAddr start = 0;
     CodeAddr end = 0;
+};
+
+// A call whose body the compiler wrote in its place (Compiler::emit_inline): the code from `start` to `end`, called at `loc`.
+struct InlinedCall {
+    std::string name;
+    CodeAddr start = 0;
+    CodeAddr end = 0;
+    SourceLoc loc;
 };
 
 struct FuncProto {
@@ -74,6 +82,8 @@ struct Chunk {
     int current_line_ = 0;
     int current_file_idx_ = 0;
     std::vector<SwitchTable> switch_tables;
+    std::vector<FuncDebug> func_debug;       // one per function, in the order of `funcs`
+    std::vector<InlinedCall> inlined_calls;  // one inside another: the inner one first
 
     void set_line(int l, int fi = -1) {
         current_line_ = l;
@@ -87,6 +97,9 @@ struct Chunk {
         auto it = identifier_map_.find(name);
         return it == identifier_map_.end() ? -1 : (int)it->second;
     }
+
+    // The innermost function whose body holds the instruction `pc`, or -1: the top level.
+    int function_at(CodeAddr pc) const;
 
     PoolIdx add_constant(Value v);
     PoolIdx add_identifier(const std::string& name);

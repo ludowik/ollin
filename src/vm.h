@@ -118,6 +118,9 @@ class VM {
   private:
     bool gfx_canvas_created_ = false;
     std::string err_line() const;     // "file:line" from current ip
+    std::string call_trace() const;   // the calls that led to the current ip, a line each, innermost first
+    bool nothing_catches() const;     // no `try` is open, here or in what resumed the coroutine that runs
+    [[noreturn]] void throw_located(const std::string& bare) const; // an error that this run_goto cannot hand to a handler
     void run_goto(size_t stop_depth); // unified computed-goto dispatch loop
     // Whether the innermost handler may be unwound to BY THIS invocation. A handler opened below
     // the floor belongs to an enclosing run_goto: only that loop may resume the program, so the
@@ -382,9 +385,6 @@ class VM {
     // How many run_goto invocations a native function has opened since the coroutine (or the program) started running: a yield is
     // refused unless it is zero, because the C++ stack of those invocations cannot be suspended. Each coroutine starts at zero.
     int native_nest_ = 0;
-#ifdef OLLIN_DEBUGGER
-    bool resumer_catches_ = false; // an error leaving the coroutine that runs meets a handler, in one of its resumers
-#endif
     Coroutine* current_co_ = nullptr; // the coroutine that runs, nil for the main program
     bool yield_pending_ = false;      // a yield has been made and run_goto has not left yet
     // How many coroutines are being resumed one inside another. Each level is a run_goto on the processor's stack, which no register

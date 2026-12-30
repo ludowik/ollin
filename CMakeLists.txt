@@ -64,6 +64,7 @@ set(OLLIN_SOURCES
     src/compiler.cpp
     src/vm.cpp
     src/coroutine.cpp
+    src/call_trace.cpp
     src/paths.cpp
     src/source_registry.cpp
     src/modules/modules.cpp

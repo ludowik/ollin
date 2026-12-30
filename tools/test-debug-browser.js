@@ -122,6 +122,12 @@ async function runFailing(browser, base) {
   await command(page, 'continue')
   await statusIs(page, 'The program failed')
   check('error: told as in a normal run', (await page.locator('#output-pane').innerText()).includes("_failing.ol:7: cannot index nil with field 'x'"), true)
+  check('error: the calls that led there', (await page.locator('#output .err-call').allInnerTexts()).join(' | '), 'in ship, called at _failing.ol:12 | in draw')
+  await page.locator('#output .err-call').first().tap()
+  check('error: a call goes to its line', await page.evaluate(() => {
+    const { doc, selection } = window.__ollinView.state
+    return doc.lineAt(selection.main.head).number
+  }), 12)
   await page.close()
 }
 

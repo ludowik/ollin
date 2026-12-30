@@ -97,7 +97,6 @@ class Debugger {
     const Value* find(const VM& vm, const Place& place, const std::string& name) const;
     void converse(VM& vm, Value message);
     int marker_before(CodeAddr pc, int func) const;
-    int function_at(CodeAddr pc) const;
     void find_places(VM& vm);
     // The messages, as values that become JSON.
     Value state(const VM& vm, const char* reason);
