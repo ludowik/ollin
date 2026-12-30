@@ -19,7 +19,7 @@ end
 
 ## The field for an area of w x h pixels.
 func fitField(w, h)
-    viewH = fieldHeight(w, h, TITLE_H)
+    viewH = fieldHeight(w, h)
     gfx.viewport(VIEW_W, viewH)
 end
 

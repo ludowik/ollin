@@ -78,6 +78,11 @@ func isShared()
     return human == BOTH
 end
 
+## Whether one person plays against the computer, which is what the scores count.
+func isSolo()
+    return human == 1 or human == 2
+end
+
 func playedByHuman(player)
     return human == player or isShared()
 end
@@ -86,7 +91,7 @@ end
 func resultFor(winner)
     if winner == 0 then
         return "draw"
-    elseif winner == human or isWatched() or isShared() then
+    elseif winner == human or not isSolo() then
         return "win"
     end
     return "loss"
@@ -178,7 +183,7 @@ func continueGame()
     levelIdx = t.level
     human = t.human
     playMode = isShared() and "duo" or "solo"
-    if not isShared() then
+    if isSolo() then
         humanFirst = human == 1
     end
     game = replay(t.moves)
@@ -197,10 +202,10 @@ end
 ## The game ended with `winner` (1, 2, or 0 for a draw): it is worth what it is worth at once, and the screen follows when the piece is in its place.
 func endGame(winner)
     outcome = {winner: winner, result: resultFor(winner), cells: winningCells(game)}
+    if isSolo() then
+        recordResult(levelIdx, outcome.result, humanMoves())
+    end
     if not isWatched() then
-        if not isShared() then
-            recordResult(levelIdx, outcome.result, humanMoves())
-        end
         forgetGame()
     end
 end
@@ -293,7 +298,7 @@ func goTitle()
     state = "title"
 end
 
-## The save of a game in progress: the list of the moves played, the level, and who plays first. The position is played again from the list when the game comes back, which
+## The save of a game in progress: the list of the moves played, the level, and who the human is (1, 2 or BOTH). The position is played again from the list when the game comes back, which
 ## keeps the save small and easy to check: a list that is not a game that can have been played makes the whole save refused, and the game starts as if there were none. Only a game
 ## that is going on is kept; a finished one is in the scores, and one of the computer against itself is nobody's.
 func gameKey()

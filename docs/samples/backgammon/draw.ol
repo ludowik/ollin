@@ -439,7 +439,7 @@ func drawPlay()
     drawFlight(lay)
     drawResult(lay)
     drawDice(lay)
-    if state == "over" or isWatched() then
+    if offersNewGame() then
         drawButton(lay.left, tr("playAgain"), true, state == "over")
     else
         drawButton(lay.left, tr("undo"), canUndo(), false)

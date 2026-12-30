@@ -94,28 +94,26 @@ for viewH in [VIEW_MIN, 760, 800, VIEW_MAX] do
 end
 
 ## ── The title ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+func checkApart(rects, viewH)
+    for i, r in rects do
+        assert(within(r, viewH) and r.w >= 44, "{viewH}: title element {i} on the field")
+        for j = i + 1, #rects do
+            assert(not overlap(r, rects[j]), "{viewH}: title elements {i} and {j} apart")
+        end
+    end
+end
+
 for viewH in [VIEW_MIN, 800, VIEW_MAX] do
     for resumable in [false, true] do
         var watch = titleLayout(viewH, 3, 2, resumable, true)
         assert(watch.first == nil and #watch.rivals == 3, "each side has its level")
-        var rows = watch.modes.concat(watch.levels).concat(watch.rivals).concat(watch.languages)
-        for i, r in rows do
-            assert(within(r, viewH) and r.w >= 44, "{viewH}: title element {i} on the field, the computer alone")
-            for j = i + 1, #rows do
-                assert(not overlap(r, rows[j]), "{viewH}: title elements {i} and {j} apart, the computer alone")
-            end
-        end
+        checkApart(watch.modes.concat(watch.levels).concat(watch.rivals).concat(watch.languages).concat([watch.help, watch.scores, watch.start]).concat(resumable and [watch.cont] or []), viewH)
         var lay = titleLayout(viewH, 3, 2, resumable, false)
         var all = [lay.modes[1], lay.modes[2], lay.modes[3], lay.levels[1], lay.levels[2], lay.levels[3], lay.languages[1], lay.languages[2], lay.help, lay.first, lay.scores, lay.start]
         if resumable then
             all.push(lay.cont)
         end
-        for i, r in all do
-            assert(within(r, viewH), "{viewH}: title element {i} on the field")
-            for j = i + 1, #all do
-                assert(not overlap(r, all[j]), "{viewH}: title elements {i} and {j} apart")
-            end
-        end
+        checkApart(all, viewH)
         assert(lay.titleY < lay.subtitleY and lay.subtitleY < lay.modes[1].y and lay.modes[1].y < lay.levels[1].y and lay.levels[1].y < lay.first.y and lay.first.y < lay.languages[1].y and lay.languages[1].y < lay.scores.y, "{viewH}: in the order they are read")
         assert((lay.cont <> nil) == resumable and lay.start.y > lay.scores.y and #lay.languages == 2)
     end

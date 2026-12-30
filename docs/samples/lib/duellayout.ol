@@ -4,6 +4,7 @@
 import "area.ol"
 import "helppage.ol"
 
+const MODES = ["solo", "duo", "watch"]      ## who plays (see `playMode` in duel.ol), in the order of their buttons
 const VIEW_W = 400
 const VIEW_MAX = 800
 const TITLE_H = 662             ## the title, the tallest of the screens
@@ -19,8 +20,8 @@ const MODE_ROW = BUTTON_H + GAP ## the row of the buttons that choose who plays
 const MARK_W = 48               ## the room of the piece that says whose level a row is, when each side has its own
 
 ## The height of the field for an area of w x h pixels: as tall as its shape asks, within bounds.
-func fieldHeight(w, h, least)
-    return fitHeight(VIEW_W, w, h, least, VIEW_MAX)
+func fieldHeight(w, h)
+    return fitHeight(VIEW_W, w, h, TITLE_H, VIEW_MAX)
 end
 
 ## The height that the screen of a game takes, the board being `boardH` high.
@@ -44,32 +45,29 @@ end
 ## The screen before a game: the title, a button for each of `levelCount` levels, who plays first, a button for each of `languageCount` languages with the button of the rules
 ## beside them, the scores of the level shown, and the buttons. `hasSave` says whether there is a game to go on with, which then has a button of its own above the one for a new
 ## game. Three buttons choose who plays, which `mode` tells. When the computer plays both sides ("watch"), a second row of levels
-## takes the place of who plays first, each row having the piece of its side before it (`marks`). Two people ("duo") have neither level nor scores: a note is there instead,
+## takes the place of who plays first, each row having the piece of its side before it (`marks`), and a note that of the scores. Two people ("duo") have neither level nor scores: a note is there instead,
 ## and the buttons that begin a game come up under it.
 func titleLayout(viewH, levelCount, languageCount, hasSave, mode)
     var top = (viewH - TITLE_H) // 2
     var x = SIDE
     var w = FULL_W
     var lay = {titleY: top + 78, subtitleY: top + 124}
-    lay.modes = rowOf(x, top + 168, w, BUTTON_H, 3, GAP)
+    lay.modes = rowOf(x, top + 168, w, BUTTON_H, #MODES, GAP)
     top += MODE_ROW
-    var before = mode == "watch" and MARK_W or 0
-    if mode == "duo" then
-        lay.note = rectOf(x, top + 168, w, 122)
-    else
-        lay.levels = rowOf(x + before, top + 168, w - before, 56, levelCount, GAP)
-        lay.scores = rectOf(x, top + 346, w, 112)
-    end
-    if mode == "watch" then
-        lay.rivals = rowOf(x + before, top + 238, w - before, BUTTON_H, levelCount, GAP)
-        lay.marks = [{x: x + before / 2, y: top + 196}, {x: x + before / 2, y: top + 238 + BUTTON_H / 2}]
-    elseif mode <> "duo" then
-        lay.first = rectOf(x, top + 238, w, BUTTON_H)
-    end
     lay.languages = rowOf(x, top + 298, LANGUAGE_W, 40, languageCount, GAP)
     lay.help = rectOf(x + LANGUAGE_W + GAP, top + 298, w - LANGUAGE_W - GAP, 40)
     if mode == "duo" then
+        lay.note = rectOf(x, top + 168, w, 122)
         top -= 126
+    elseif mode == "watch" then
+        lay.levels = rowOf(x + MARK_W, top + 168, w - MARK_W, 56, levelCount, GAP)
+        lay.rivals = rowOf(x + MARK_W, top + 238, w - MARK_W, BUTTON_H, levelCount, GAP)
+        lay.marks = [{x: x + MARK_W / 2, y: top + 196}, {x: x + MARK_W / 2, y: top + 238 + BUTTON_H / 2}]
+        lay.note = rectOf(x, top + 346, w, 112)
+    else
+        lay.levels = rowOf(x, top + 168, w, 56, levelCount, GAP)
+        lay.first = rectOf(x, top + 238, w, BUTTON_H)
+        lay.scores = rectOf(x, top + 346, w, 112)
     end
     if hasSave then
         lay.cont = rectOf(x, top + 472, w, 56)

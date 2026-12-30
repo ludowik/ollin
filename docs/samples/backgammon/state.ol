@@ -64,6 +64,11 @@ func isWatched()
     return mode == "watch"
 end
 
+## Whether the left button, or the space key, begins another game.
+func offersNewGame()
+    return state == "over" or isWatched()
+end
+
 func isHuman(p)
     return mode == "two" or (mode == "computer" and p == human)
 end

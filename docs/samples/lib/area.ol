@@ -185,6 +185,18 @@ func rectIndexAt(list, x, y)
     return nil
 end
 
+## Rows of buttons, each [rectangles, action], the rectangles being nil for a row that is not shown: the action of the one that was hit is given its place in the row. Whether one was.
+func pressRows(rows, x, y)
+    for row in rows do
+        var i = row[1] <> nil and rectIndexAt(row[1], x, y) or nil
+        if i <> nil then
+            row[2](i)
+            return true
+        end
+    end
+    return false
+end
+
 ## The first of a list of rectangles that holds the point, or nil.
 func rectAt(list, x, y)
     for r in list do

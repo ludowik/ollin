@@ -4,8 +4,8 @@
 import "play.ol"
 import "../lib/duel_testlib.ol"
 
-assert(fieldHeight(400, 800, TITLE_H) == VIEW_MAX and fieldHeight(390, 844, TITLE_H) == VIEW_MAX, "a tall screen gets a tall field")
-assert(fieldHeight(1000, 500, TITLE_H) == TITLE_H and fieldHeight(400, 5000, TITLE_H) == VIEW_MAX and fieldHeight(400, 700, TITLE_H) == 700, "within bounds, as tall as the shape asks")
+assert(fieldHeight(400, 800) == VIEW_MAX and fieldHeight(390, 844) == VIEW_MAX, "a tall screen gets a tall field")
+assert(fieldHeight(1000, 500) == TITLE_H and fieldHeight(400, 5000) == VIEW_MAX and fieldHeight(400, 700) == 700, "within bounds, as tall as the shape asks")
 assert(playHeight(BOARD_ROOM) <= TITLE_H, "the game's screen fits the smallest field: {playHeight(BOARD_ROOM)}")
 
 func apart(a, b)

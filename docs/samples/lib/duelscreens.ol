@@ -8,8 +8,6 @@ import "duel.ol"
 import "duellayout.ol"
 import "pointer.ol"
 
-const MODES = ["solo", "duo", "watch"]      ## in the order of their buttons
-
 global viewH = TITLE_H      ## the height of the field: it follows the shape of the area
 
 func titleLay()
@@ -25,7 +23,11 @@ func aimedMove(x, y)
     return state == "play" and aimAt(x, y) or nil
 end
 
+## Two people choose no level.
 func chooseLevel(i)
+    if playMode == "duo" then
+        return
+    end
     levelIdx = math.clamp(i, 1, #duel.levels)
     playSound(sndClick)
 end
@@ -53,22 +55,10 @@ func toggleFirst()
     end
 end
 
-## The choices of the title that are rows of buttons: whether the point was on one.
-func pressChoices(lay, x, y)
-    for choice in [[lay.modes, func(i) chooseMode(MODES[i]) end], [lay.levels, chooseLevel], [lay.rivals, chooseRival],
-                   [lay.languages, func(i) pickLanguage(i18n.languages[i]) end]] do
-        var i = choice[1] <> nil and rectIndexAt(choice[1], x, y) or nil
-        if i <> nil then
-            choice[2](i)
-            return true
-        end
-    end
-    return false
-end
-
 func pressTitle(x, y)
     var lay = titleLay()
-    if pressChoices(lay, x, y) then
+    if pressRows([[lay.modes, func(i) chooseMode(MODES[i]) end], [lay.levels, chooseLevel], [lay.rivals, chooseRival],
+                  [lay.languages, func(i) pickLanguage(i18n.languages[i]) end]], x, y) then
         return
     end
     if inRect(x, y, lay.help) then
@@ -152,13 +142,9 @@ func digitKeys(n)
     return keys
 end
 
-const TITLE_CHOICE_KEYS = {left: true, right: true, up: true, down: true, f: true}      ## the levels and who begins, which two people do not choose
-
 func keyTitle(key)
     if key == "t" then
-        chooseMode(MODES[MODES.indexOf(playMode) % #MODES + 1])
-    elseif playMode == "duo" and TITLE_CHOICE_KEYS.has(key) then
-        return
+        chooseMode(nextOf(MODES, playMode))
     elseif key == "left" then
         chooseLevel(levelIdx - 1)
     elseif key == "right" then

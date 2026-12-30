@@ -42,24 +42,8 @@ end
 ## A press on the title.
 func pressTitle(x, y)
     var lay = titleLay()
-    var way = rectIndexAt(lay.modes, x, y)
-    if way <> nil then
-        chooseMode(MODES[way])
-        return
-    end
-    var level = rectIndexAt(lay.levels, x, y)
-    if level <> nil then
-        chooseLevel(level)
-        return
-    end
-    var rival = lay.rivals <> nil and rectIndexAt(lay.rivals, x, y) or nil
-    if rival <> nil then
-        chooseRival(rival)
-        return
-    end
-    var language = rectIndexAt(lay.languages, x, y)
-    if language <> nil then
-        pickLanguage(i18n.languages[language])
+    if pressRows([[lay.modes, func(i) chooseMode(MODES[i]) end], [lay.levels, chooseLevel], [lay.rivals, chooseRival],
+                  [lay.languages, func(i) pickLanguage(i18n.languages[i]) end]], x, y) then
         return
     end
     if inRect(x, y, lay.help) then
@@ -105,16 +89,16 @@ func touchBoard(lay, x, y)
     end
 end
 
-## The left button takes a move back, or begins another game when nobody is playing.
+## The left button takes a move back, or begins another game.
 func pressLeft()
-    if isWatched() then
+    if offersNewGame() then
         newGame()
     else
         takeBackMove()
     end
 end
 
-## A press in a game.
+## A press in a game or after it.
 func pressPlay(x, y)
     var lay = playLay()
     if inRect(x, y, lay.left) then
@@ -130,15 +114,6 @@ func pressPlay(x, y)
     end
 end
 
-func pressOver(x, y)
-    var lay = playLay()
-    if inRect(x, y, lay.left) then
-        newGame()
-    elseif inRect(x, y, lay.right) then
-        goTitle()
-    end
-end
-
 ## A finger, or the mouse, goes down at x, y. Only one at a time is followed; `id` can be 0, which is why it is compared and never tested.
 func pointerDown(id, x, y)
     if pointerId <> nil then
@@ -149,10 +124,8 @@ func pointerDown(id, x, y)
         closeHelp(sndClick)
     elseif state == "title" then
         pressTitle(x, y)
-    elseif state == "play" then
-        pressPlay(x, y)
     else
-        pressOver(x, y)
+        pressPlay(x, y)
     end
 end
 
@@ -175,7 +148,7 @@ func keyTitle(key)
     elseif key == "h" then
         openHelp(sndClick)
     elseif key == "t" then
-        chooseMode(MODES[MODES.indexOf(mode) % #MODES + 1])
+        chooseMode(nextOf(MODES, mode))
     elseif isWatched() and (key == "up" or key == "down") then
         chooseRival(rivalIdx + (key == "up" and 1 or -1))
     elseif key == "up" or key == "down" or key == "f" then
@@ -188,7 +161,7 @@ func keyTitle(key)
 end
 
 func keyPlay(key)
-    if isWatched() and (key == "space" or key == "return") then
+    if offersNewGame() and (key == "space" or key == "return") then
         newGame()
     elseif key == "space" or key == "return" then
         advance()
@@ -199,22 +172,12 @@ func keyPlay(key)
     end
 end
 
-func keyOver(key)
-    if key == "space" or key == "return" then
-        newGame()
-    elseif key == "escape" or key == "m" then
-        goTitle()
-    end
-end
-
 func keyPressed(key)
     if helpOpen then
         closeHelp(sndClick)
     elseif state == "title" then
         keyTitle(key)
-    elseif state == "play" then
-        keyPlay(key)
     else
-        keyOver(key)
+        keyPlay(key)
     end
 end

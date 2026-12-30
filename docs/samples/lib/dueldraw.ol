@@ -22,7 +22,7 @@ func statusText()
     if state == "over" then
         if outcome.winner == 0 then
             return tr("draw"), look.ink
-        elseif isWatched() or isShared() then
+        elseif not isSolo() then
             return tr("sideWins")(sideName(outcome.winner)), pieceColour(outcome.winner)
         elseif outcome.winner == human then
             return tr("youWin"), pieceColour(human)
@@ -33,7 +33,7 @@ func statusText()
         return "", look.ink                    ## the piece that ended the game is still on its way
     end
     var who = toMove(game)
-    if isWatched() or isShared() then
+    if not isSolo() then
         return tr("sideTurn")(sideName(who)), pieceColour(who)
     elseif who <> human then
         return tr("thinking") + dots(), look.dim
@@ -93,9 +93,7 @@ func drawTitle()
     end
     drawButton(lay.help, tr("howTo"), true, false)
     if lay.note <> nil then
-        drawNote(lay.note, tr("sharedNote"))
-    elseif playMode == "watch" then
-        drawNote(lay.scores, tr("watchNote"))
+        drawNote(lay.note, tr("notes")[playMode])
     else
         drawScores(lay.scores)
     end
