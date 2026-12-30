@@ -48,7 +48,7 @@ Black's under it on the right, and a tray under each for the checkers that are b
 ## What is kept
 
 - **The game in progress**, at the start of each turn and when the dice are thrown: the position as the turn began, whose turn it is
-  and what they threw, the mode and the level. Leaving a turn half played gives its moves up, not its dice. A save that is not a game
+  and what they threw, the mode and the level. It goes on by itself when the program is run again. Leaving a turn half played gives its moves up, not its dice. A save that is not a game
   that could have been played — a checker that appeared, a die that is not a die — is refused whole.
 - **The scores**, when a game ends: wins, losses, the run of wins that is going on and the best one, and how many wins were gammons and
   backgammons, for each level, and a row for two people (a "win" there is White's).

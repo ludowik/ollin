@@ -45,9 +45,12 @@ func pickLanguage(code)
     playSound(sndClick)
 end
 
+## Who plays first is only asked in a game against the computer.
 func toggleFirst()
-    humanFirst = not humanFirst
-    playSound(sndClick)
+    if playMode == "solo" then
+        humanFirst = not humanFirst
+        playSound(sndClick)
+    end
 end
 
 ## The choices of the title that are rows of buttons: whether the point was on one.

@@ -26,13 +26,15 @@ up four, across, up or on a diagonal.
 
 ## What is kept
 
-- **The game in progress**, after every disc: the list of columns played, the level and who plays first. The game is played again from
+- **The game in progress**, after every disc: the list of columns played, the level and who plays: it goes on by itself when the program is run again. The game is played again from
   the list when it comes back, so a save is small and easy to check; one that is not a game that could have been played — a column that
   does not exist, a seventh disc in a column, a move after the game was won — is refused whole.
 - **The scores**, when a game ends: wins, losses and draws at each level, the run of wins that is going on, the best run and the fewest
   moves a game was won in.
 - A game that is **given up** — by starting another over it — is not counted. **Undo** takes back the human's last disc and the
   computer's reply to it; the computer's opening disc is not the human's to take back, and a game that is over stays over.
+- **Two people** on the same screen take back one disc at a time, and count in no score. **The computer against itself** counts in none either, is not kept, and
+  leaves the game that was.
 
 ## Languages
 
