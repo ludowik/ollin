@@ -50,15 +50,14 @@ size that fits, so a longer translation shrinks the text rather than running off
 
 | file | what it is |
 |---|---|
-| `connect4.ol` | the entry: setup, the fit to the screen, the callback of the keys; the mouse and the fingers are `lib/pointer.ol`'s |
+| `connect4.ol` | the entry |
 | `board.ol` | the rules, with nothing else: the grid, the legal moves, the lines of four (tested by `board_test.ol`) |
-| `ai.ol` | the search, the levels and the coroutine that thinks (`ai_test.ol`) |
-| `scores.ol` | the scores: the book of `lib/scorebook.ol`, and the fewest moves a win took (`scores_test.ol`) |
-| `state.ol` | what changes as a game runs |
-| `save.ol` | the game in progress and its store (`save_test.ol`) |
-| `play.ol` | what a frame does: a disc falling, the computer's turn, the end of a game, undo (`play_test.ol`) |
-| `layout.ol` | where everything is, for a field as tall as the area's shape asks (`layout_test.ol`) |
-| `screens.ol` | what a touch, a click and a key do on each screen (`screens_test.ol`) |
+| `ai.ol` | the search and the levels (`ai_test.ol`) |
+| `play.ol` | a disc and its fall, the column that is aimed at, the sounds (`play_test.ol`, `screens_test.ol`, `save_test.ol`, `scores_test.ol`) |
+| `layout.ol` | where the grid is (`layout_test.ol`) |
 | `texts.ol` | the words of each language (`texts_test.ol`) |
-| `draw.ol`, `sounds.ol` | the drawing and the sounds |
+| `draw.ol` | the grid and the discs |
 | `connect4_testlib.ol` | what the tests share |
+
+The rest is shared with tic-tac-toe, in `docs/samples/lib/`: `duel.ol` (the turns, the coroutine that thinks, the end of a game, undo, the game in
+progress and the scores), `duellayout.ol`, `duelscreens.ol` and `dueldraw.ol` (the title, the buttons, the touches and the keys), `dueltexts.ol` and `duelgame.ol`.

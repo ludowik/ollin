@@ -1,10 +1,10 @@
 ## The scores of Connect Four (docs/samples/connect4/scores.ol): the fewest moves a game was won in, on top of what the book of
 ## docs/samples/lib/scorebook.ol keeps (its own test), and that what is written is read back.
 
-import "scores.ol"
+import "play.ol"
 
 func reset()
-    data.delete(SCORES_KEY)
+    data.delete(book.key)
     resetBook(book)
 end
 
@@ -27,7 +27,7 @@ resetBook(book)
 loadBook(book)
 assert(json.stringify(book.entries) == kept and book.entries[2].fastest == 9, "what was written is what comes back")
 
-data.set(SCORES_KEY, {v: SCORES_VERSION, levels: [freshEntry(book), {wins: 1, losses: 0, draws: 0, streak: 1, bestStreak: 1, fastest: MOVES_MAX + 1}, freshEntry(book)]})
+data.set(book.key, {v: SCORES_VERSION, levels: [freshEntry(book), {wins: 1, losses: 0, draws: 0, streak: 1, bestStreak: 1, fastest: duel.mostMoves + 1}, freshEntry(book)]})
 loadBook(book)
 assert(gamesPlayed(book, 2) == 0, "a win in more moves than a game holds is not trusted")
 reset()

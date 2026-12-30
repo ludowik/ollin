@@ -1,4 +1,4 @@
-## The scores of a game played at several levels (connect4, backgammon): wins, losses and draws at each level, the run of wins
+## The scores of a game played at several levels (connect4, tictactoe, backgammon): wins, losses and draws at each level, the run of wins
 ## that is going on and the best one, and the fields the game adds (the fewest moves a win took, the gammons…). They are written
 ## when a game ends and read back at the start; what cannot be trusted is put aside whole and the scores start again from nothing,
 ## as the games' saves do. Imported with a path relative to the importing file, "../lib/scorebook.ol".

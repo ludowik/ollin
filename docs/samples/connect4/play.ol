@@ -1,153 +1,51 @@
-## What a frame of Connect Four does, with no drawing: a disc dropped and falling, the computer's turn (a search that is given a few
-## milliseconds a frame), the end of a game and what it is worth, taking a move back, and going on with a game that was kept.
+## How Connect Four is played, on top of lib/duel.ol: a disc and its fall, the column that a point or a key aims at, the sounds.
 
-import "state.ol"
-import "save.ol"
-import "sounds.ol"
+import "board.ol"
+import "ai.ol"
+import "layout.ol"
+import "texts.ol"
+import "../lib/duelscreens.ol"
 
-const MIN_THINK = 0.45          ## seconds before the computer answers, however quick the search: a reply that is seen to come
-const THINK_BUDGET = 0.006      ## seconds a frame the search may take; the rest of the frame is the game's
 const FALL_BASE = 0.14          ## how long a disc takes to fall: this, and a little more for each row it falls through
 const FALL_PER_ROW = 0.035
+const DIGIT_COLUMN = digitKeys(COLS)
 
-func beginThinking()
-    thinker = startThinking(game, LEVELS[levelIdx], rng)
-    thought = nil
-    thinkTime = 0.0
-end
+useDuel({key: "connect4", levels: LEVELS, aim: 4, mostMoves: (CELLS + 1) // 2})
 
-func stopThinking()
-    thinker = nil
-    thought = nil
-end
-
-## Puts the game in the state a game is in when it begins or goes on: nothing in the air, nothing being thought, nobody has won.
-func settle()
-    computer = 3 - human
-    outcome = nil
-    fall = nil
-    stopThinking()
-    hover = 4
-    state = "play"
-    if toMove(game) == computer then
-        beginThinking()
-    end
-end
-
-## A new game at the level and with the first move that the title shows. What was in progress is given up, and is not counted.
-func newGame()
-    forgetGame()
-    game = newBoard()
-    human = humanFirst and 1 or 2
-    settle()
-end
-
-## Goes on with the game that was kept.
-func continueGame()
-    var t = resumable
-    levelIdx = t.level
-    human = t.human
-    humanFirst = human == 1
-    game = replay(t.moves)
-    settle()
-end
-
-## The game ended with `winner` (1, 2, or 0 for a draw): it is worth what it is worth at once, and the screen follows when the disc lands.
-func endGame(winner)
-    outcome = {winner: winner, result: resultFor(winner), cells: winningCells(game)}
-    recordResult(levelIdx, outcome.result, humanDiscs())
-    forgetGame()
-end
-
-## Drops a disc for whoever's turn it is, in a column that is open.
-func dropDisc(col)
+func arrivalOf(col)
     var row = heightOf(game, col)
-    fall = {col: col, row: row, who: toMove(game), t: 0.0, dur: FALL_BASE + FALL_PER_ROW * (ROWS - 1 - row)}
-    drop(game, col)
-    playSound(sndDrop)
-    if justWon(game) then
-        endGame(winner(game))
-    elseif isFull(game) then
-        endGame(0)
-    else
-        saveGame()
-    end
+    return {col: col, row: row, who: toMove(game), t: 0.0, dur: FALL_BASE + FALL_PER_ROW * (ROWS - 1 - row)}
 end
 
-## The human drops a disc in `col`. Whether the disc went in: it is refused outside the human's turn, while another is falling, and in a full column.
-func humanDrop(col)
-    if humansTurn() and canDrop(game, col) then
-        dropDisc(col)
-        return true
-    end
-    return false
+func playLay()
+    return playLayout(viewH)
+end
+
+func aimAt(x, y)
+    return inBoardZone(playLay(), x, y) and columnAt(x) or nil
 end
 
 func moveHover(dx)
     hover = math.clamp(hover + dx, 1, COLS)
 end
 
-func land()
-    fall = nil
-    playSound(sndLand)
-    if outcome == nil then
-        if toMove(game) == computer then
-            beginThinking()
-        end
-        return
-    end
-    state = "over"
-    playSound({win: sndWin, loss: sndLose, draw: sndDraw}[outcome.result])
-end
-
-func think(dt)
-    thinkTime += dt
-    if thought == nil then
-        thought = thinkFor(thinker, THINK_BUDGET)
-    end
-    if thought <> nil and thinkTime >= MIN_THINK then
-        var col = thought
-        stopThinking()
-        dropDisc(col)
-    end
-end
-
-## One frame of `dt` seconds.
-func updateFrame(dt)
-    if state == "title" then
-        return
-    end
-    if fall <> nil then
-        fall.t += dt
-        if fall.t >= fall.dur then
-            land()
-        end
-    elseif state == "play" and thinker <> nil then
-        think(dt)
-    end
-end
-
-## Takes back the human's last disc, and the computer's reply to it, which brings the game back to the human's turn.
-func undoMove()
-    if not canUndo() then
+func keyOnBoard(key)
+    if key == "left" then
+        moveHover(-1)
+    elseif key == "right" then
+        moveHover(1)
+    elseif key == "down" then
+        humanPlay(hover)
+    elseif DIGIT_COLUMN.has(key) then
+        hover = DIGIT_COLUMN[key]
+        humanPlay(hover)
+    else
         return false
     end
-    stopThinking()
-    undo(game)
-    while toMove(game) <> human and game.count > 0 do
-        undo(game)
-    end
-    if toMove(game) == computer then
-        beginThinking()
-    end
-    saveGame()
-    playSound(sndClick)
     return true
 end
 
-## Back to the title: a game in progress is kept, and can be gone on with.
-func goTitle()
-    stopThinking()
-    fall = nil
-    state = "title"
+func buildSounds()
+    sndPlace = sound.tone(300, 0.05, "triangle").envelope(0.002, 0.02, 0.4, 0.02).volume(0.12)
+    sndLand = thudSound(0.14, 220, 80, 1.0, 0.35, 28).volume(0.22)
 end

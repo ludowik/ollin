@@ -1,7 +1,7 @@
 ## What touches, clicks and keys do on Connect Four's screens (docs/samples/connect4/screens.ol): the title's choices, aiming a disc and
 ## dropping it where the finger lifts, the buttons of a game and of its end, and the keys. The rectangles are the drawing's own.
 
-import "screens.ol"
+import "play.ol"
 import "connect4_testlib.ol"
 
 func centre(r)
@@ -17,8 +17,8 @@ end
 ## The title, with nothing kept, at a known height of field.
 func title(saved)
     viewH = 700
-    data.delete(GAME_KEY)
-    data.delete(SCORES_KEY)
+    data.delete(gameKey())
+    data.delete(book.key)
     resetBook(book)
     rng = Random(3)
     resumable = nil
@@ -154,7 +154,7 @@ pointerUp("mouse", cellX(4), lay.aimY)
 assert(game.count == 6, "a full column takes nothing")
 pointerDown("mouse", cellX(1), lay.aimY)
 pointerUp("mouse", cellX(1), lay.aimY)
-assert(game.count == 7 and fall <> nil)
+assert(game.count == 7 and arrival <> nil)
 pointerDown("mouse", cellX(2), lay.aimY)
 pointerUp("mouse", cellX(2), lay.aimY)
 assert(game.count == 7, "nothing while a disc is falling")
@@ -183,19 +183,19 @@ begun()
 lay = playLay()
 tapRect(lay.left)
 assert(game.count == 0 and state == "play", "Undo with nothing to take back does nothing")
-humanDrop(4)
+humanPlay(4)
 run(1.5)
 assert(game.count == 2)
 tapRect(playLay().left)
 assert(game.count == 0 and humansTurn(), "Undo takes the move and the reply back")
-humanDrop(4)
+humanPlay(4)
 tapRect(playLay().right)
 assert(state == "title" and resumable <> nil, "Menu leaves the game, which is kept")
 
 ## the human is one disc from winning and drops it: the game is over once the disc has landed
 func wonGame()
     game = replay([1, 7, 2, 7, 3, 7])
-    humanDrop(4)
+    humanPlay(4)
     run(1.0)
 end
 

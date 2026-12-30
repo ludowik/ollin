@@ -1,4 +1,4 @@
-## The page of rules that a game shows in place of its title (connect4, backgammon): a heading, paragraphs cut into lines at the largest
+## The page of rules that a game shows in place of its title (connect4, tictactoe, backgammon): a heading, paragraphs cut into lines at the largest
 ## size that fits, and a line that says how to leave. The game opens it from a button of the title (openHelp), draws it with drawHelpPage
 ## instead of the title while `helpOpen` is true, and closes it on any press or key (closeHelp). The words are the game's texts, under the
 ## keys "howTo" (the heading), "help" (an array of paragraphs) and "tapBack" (the line at the foot), in every language. Needs the engine to

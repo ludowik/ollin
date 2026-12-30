@@ -3,6 +3,7 @@
 ## answers the same as a direct search, and that a deeper level beats a shallower one.
 
 import "ai.ol"
+import "play.ol"
 import "connect4_testlib.ol"
 
 ## The value of a position for the player to move by looking `depth` moves ahead, with nothing but wins and losses counted: no
@@ -13,8 +14,8 @@ func pure(b, depth, ply)
     end
     var best = -INFINITY
     for col = 1, COLS do
-        if canDrop(b, col) then
-            drop(b, col)
+        if canPlay(b, col) then
+            playMove(b, col)
             var v = WIN - ply
             if not justWon(b) then
                 v = -pure(b, depth - 1, ply + 1)
@@ -67,22 +68,22 @@ assert([2, 5].has(bestColumn(b, 4, rng)), "and the search plays the move that ma
 b = replay([7, 2, 6, 3, 7, 4])
 assert(toMove(b) == 1 and (threatCells(b.mine[2]) & playableCells(b)) == (1 << 0 | 1 << 4 * STRIDE), "two cells to block")
 assert(negamax(b, 2, -INFINITY, INFINITY, 0, 0) == -(WIN - 1), "and only one disc to block with: the other side wins next move")
-assert(openColumns(b).has(bestColumn(b, 3, rng)), "a lost position still gets a move")
+assert(openMoves(b).has(bestColumn(b, 3, rng)), "a lost position still gets a move")
 
 ## ── Never a full column ──────────────────────────────────────────────────────────────────────────────────────────────────
 b = newBoard()
 for i = 1, ROWS do
-    drop(b, 4)
+    playMove(b, 4)
 end
 for level in LEVELS do
     for i = 1, 6 do
-        assert(canDrop(b, chooseMove(b, level, rng)), "{level.name}: a full column is not played")
+        assert(canPlay(b, chooseMove(b, level, rng)), "{level.name}: a full column is not played")
     end
 end
 b = replay(ALMOST_DRAW)
-assert(openColumns(b).len() == 1, "one cell of the grid is left")
+assert(openMoves(b).len() == 1, "one cell of the grid is left")
 for level in LEVELS do
-    assert(chooseMove(b, level, rng) == openColumns(b)[1], "{level.name}: the only open column is the move")
+    assert(chooseMove(b, level, rng) == openMoves(b)[1], "{level.name}: the only open column is the move")
 end
 
 ## ── Pruning changes no value ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -100,7 +101,7 @@ for n = 1, 80 do
     assert(got == expected, "position {n}, depth {depth}: pruned search says {got}, the plain one {expected}")
     ## and the move found is one of the best
     var col = bestColumn(p, depth, rng)
-    drop(p, col)
+    playMove(p, col)
     var v = WIN
     if not justWon(p) then
         v = -pure(p, depth - 1, 1)
@@ -150,7 +151,7 @@ func game(first, second, seed)
     var r = Random(seed)
     var levels = [first, second]
     while not isFull(g) and not justWon(g) do
-        drop(g, chooseMove(g, levels[toMove(g)], r))
+        playMove(g, chooseMove(g, levels[toMove(g)], r))
     end
     if justWon(g) then
         return winner(g)

@@ -1,30 +1,16 @@
 ## Connect Four against the computer: drop discs in a grid of seven columns by six rows, and be the first to line up four. The computer
-## looks ahead with a search that picks the best of what it sees, to a depth that sets the level; the game in progress and the scores are
-## kept between two runs.
+## looks ahead with a search that picks the best of what it sees, to a depth that sets the level; the rest is lib/duelgame.ol, as for tic-tac-toe.
 
 import "play.ol"
-import "screens.ol"
 import "draw.ol"
+import "../lib/duelgame.ol"
 
 func setup()
-    gfx.canvas(W, H, "Connect Four")
-    gfx.fitArea()
-    fitView(window.width, window.height)
-    followPointers()
-    restoreLanguage()
-    loadBook(book)
-    loadGame()
-    buildSounds()
-end
-
-## The field for an area of w x h pixels.
-func fitView(w, h)
-    viewH = viewHeight(w, h)
-    gfx.viewport(VIEW_W, viewH)
+    startDuel("Connect Four", VIEW_MIN)
 end
 
 func window.resized(w, h)
-    fitView(w, h)
+    fitField(w, h)
 end
 
 func keyboard.pressed(key)
@@ -32,10 +18,9 @@ func keyboard.pressed(key)
 end
 
 func update(dt)
-    releaseLostPointer(touch.count(), mouse.isDown())
-    updateFrame(dt)
+    updateDuel(dt)
 end
 
 func draw()
-    drawScreen()
+    drawDuel()
 end

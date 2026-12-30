@@ -70,6 +70,19 @@ const SPECS = {
       }
     },
   },
+  //   Tic-tac-toe: a game under way against the last level, the crop keeping the grid.
+  'tictactoe/tictactoe.ol': {
+    viewport: { width: 700, height: 662 },
+    crop: { x: 170, y: 112, side: 360 },
+    async play(page) {
+      for (const key of ['ArrowRight', 'Space', '1', '9']) {
+        await page.keyboard.down(key)
+        await page.waitForTimeout(150)
+        await page.keyboard.up(key)
+        await page.waitForTimeout(2500)
+      }
+    },
+  },
   'blockudoku/blockudoku.ol': {
     viewport: { width: 600, height: 640 },
     seed: {

@@ -20,7 +20,7 @@ const ALMOST_DRAW = makeAlmostDraw()
 func play(list)
     var b = newBoard()
     for col in list do
-        drop(b, col)
+        playMove(b, col)
     end
     return b
 end
@@ -29,11 +29,11 @@ end
 func randomPosition(rng, moves)
     var b = newBoard()
     for i = 1, moves do
-        var open = openColumns(b)
+        var open = openMoves(b)
         if #open == 0 then
             return nil
         end
-        drop(b, open[rng.randInt(1, #open)])
+        playMove(b, open[rng.randInt(1, #open)])
         if justWon(b) then
             return nil
         end

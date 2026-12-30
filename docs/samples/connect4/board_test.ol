@@ -53,13 +53,13 @@ end
 ## ── An empty grid ────────────────────────────────────────────────────────────────────────────────────────────────────────
 var b = newBoard()
 assert(b.count == 0 and toMove(b) == 1 and winner(b) == 0 and not justWon(b) and not isFull(b))
-assert(openColumns(b).join(",") == "1,2,3,4,5,6,7", "every column is open")
+assert(openMoves(b).join(",") == "1,2,3,4,5,6,7", "every column is open")
 assert(undo(b) == nil, "there is nothing to take back")
 
 ## ── Gravity, and who is who ──────────────────────────────────────────────────────────────────────────────────────────────
-drop(b, 4)
-drop(b, 4)
-drop(b, 5)
+playMove(b, 4)
+playMove(b, 4)
+playMove(b, 5)
 assert(cellAt(b, 4, 0) == 1 and cellAt(b, 4, 1) == 2 and cellAt(b, 4, 2) == 0, "a disc falls on the one below")
 assert(cellAt(b, 5, 0) == 1 and cellAt(b, 5, 1) == 0 and cellAt(b, 3, 0) == 0)
 assert(toMove(b) == 2 and b.count == 3 and b.moves.join(",") == "4,4,5")
@@ -67,20 +67,20 @@ assert(toMove(b) == 2 and b.count == 3 and b.moves.join(",") == "4,4,5")
 ## ── The columns ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 b = newBoard()
 for i = 1, ROWS do
-    assert(canDrop(b, 1), "row {i} of a column can be played")
-    drop(b, 1)
+    assert(canPlay(b, 1), "row {i} of a column can be played")
+    playMove(b, 1)
 end
-assert(not canDrop(b, 1) and canDrop(b, 2), "a column holds six discs")
-assert(openColumns(b).len() == COLS - 1 and not openColumns(b).has(1))
-assert(not canDrop(b, 0) and not canDrop(b, COLS + 1) and not canDrop(b, -1), "and there is no column outside the grid")
-assert(not canDrop(b, 2.5) and not canDrop(b, "3") and not canDrop(b, nil) and not canDrop(b, true), "that is not a whole number")
+assert(not canPlay(b, 1) and canPlay(b, 2), "a column holds six discs")
+assert(openMoves(b).len() == COLS - 1 and not openMoves(b).has(1))
+assert(not canPlay(b, 0) and not canPlay(b, COLS + 1) and not canPlay(b, -1), "and there is no column outside the grid")
+assert(not canPlay(b, 2.5) and not canPlay(b, "3") and not canPlay(b, nil) and not canPlay(b, true), "that is not a whole number")
 
 ## ── The four kinds of line ───────────────────────────────────────────────────────────────────────────────────────────────
 ## player 1 plays columns 1, 2, 3, 4 along the bottom row; player 2 piles up in column 7
 assert(winner(play([1, 7, 2, 7, 3, 7, 4])) == 1, "four across")
 b = play([1, 7, 2, 7, 3, 7])
 assert(winner(b) == 0 and not justWon(b), "three across is not four")
-drop(b, 4)
+playMove(b, 4)
 assert(justWon(b), "the disc that completes the line wins")
 assert(winner(play([1, 2, 1, 2, 1, 2, 1])) == 1, "four up")
 assert(winner(play([1, 2, 1, 2, 1, 2])) == 0, "three up is not four")
@@ -109,7 +109,7 @@ assert(hasFour(b.mine[1]), "four at the top of the last column")
 ## ── Taking a disc back ───────────────────────────────────────────────────────────────────────────────────────────────────
 b = play([4, 3, 4, 3, 4, 3])
 var before = [b.mine[1], b.mine[2], b.count, b.next.join(",")]
-drop(b, 4)
+playMove(b, 4)
 assert(justWon(b) and winner(b) == 1)
 assert(undo(b) == 4, "undo gives the column it took the disc from")
 assert(not justWon(b) and winner(b) == 0 and toMove(b) == 1)
@@ -123,13 +123,13 @@ for game = 1, 400 do
     var g = naiveNew()
     b = newBoard()
     while not isFull(b) do
-        var open = openColumns(b)
+        var open = openMoves(b)
         var col = open[rng.randInt(1, #open)]
         var who = toMove(b)
         naiveDrop(g, col, who)
-        drop(b, col)
+        playMove(b, col)
         var scan = 0
-        for c in openColumns(b) do
+        for c in openMoves(b) do
             scan = scan | (1 << b.next[c])
         end
         assert(playableCells(b) == scan, "game {game}, move {b.count}: the squares to play, by addition and by a scan of the columns")
@@ -154,8 +154,8 @@ assert(wins[2] > 50 and wins[3] > 50, "both players win random games: {tally}")
 ## undoing a whole random game, move by move, comes back to the empty grid
 b = newBoard()
 for i = 1, 30 do
-    var open = openColumns(b)
-    drop(b, open[rng.randInt(1, #open)])
+    var open = openMoves(b)
+    playMove(b, open[rng.randInt(1, #open)])
     if justWon(b) then
         break
     end
@@ -196,9 +196,9 @@ for col in DRAW do
     who = 3 - who
 end
 assert(isFull(b) and winner(b) == 0 and naiveWinner(gd) == 0, "a drawn game: full, and nobody has four")
-assert(openColumns(b).len() == 0 and winningCells(b).len() == 0)
+assert(openMoves(b).len() == 0 and winningCells(b).len() == 0)
 for col = 1, COLS do
-    assert(not canDrop(b, col), "no column is open in a full grid")
+    assert(not canPlay(b, col), "no column is open in a full grid")
 end
 
 ## ── Replaying a list of columns ──────────────────────────────────────────────────────────────────────────────────────────
@@ -212,11 +212,11 @@ assert(replay([1, 7, 2, 7, 3, 7, 4]).count == 7, "the winning move itself is par
 assert(LINE_SHIFTS.join(",") == "7,1,8,6", "the four ways a line runs, in bits: across, up, the two diagonals")
 b = newBoard()
 assert(isOpen(b, 1) and isOpen(b, COLS) and heightOf(b, 3) == 0)
-drop(b, 3)
-drop(b, 3)
+playMove(b, 3)
+playMove(b, 3)
 assert(heightOf(b, 3) == 2 and heightOf(b, 4) == 0 and isOpen(b, 3), "a column's height is the discs in it")
 for i = 3, ROWS do
-    drop(b, 3)
+    playMove(b, 3)
 end
 assert(heightOf(b, 3) == ROWS and not isOpen(b, 3) and isOpen(b, 2), "a column with six discs is not open")
 

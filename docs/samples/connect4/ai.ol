@@ -9,7 +9,7 @@ import "../lib/gamekit.ol"
 
 const WIN = 100000              ## a won game; a quicker win is worth more, a slower loss less
 const INFINITY = 1000000
-const SLICE = 500               ## nodes between two yields: a few milliseconds, even where the machine is slow (play.ol gives the search
+const SLICE = 500               ## nodes between two yields: a few milliseconds, even where the machine is slow (lib/duel.ol gives the search
                                 ## THINK_BUDGET a frame, and a turn goes on to the next yield, so it runs about one slice past it)
 const THREAT = 12               ## what a threat — an empty cell that would complete four — counts for in the evaluation
 
@@ -19,8 +19,7 @@ const COLUMN_WEIGHT = [1, 2, 3, 4, 3, 2, 1]
 ## The order the columns are tried in, the best weight first: a search that meets the good moves first cuts off more.
 const CENTRE_FIRST = [4, 3, 5, 2, 6, 1, 7]
 
-## The levels. The depth is how many moves ahead the search looks; `blunder` the chance that the computer plays a column at random
-## instead of the one it found, which is what makes a level beatable without making it play stupidly in between.
+## The levels: the depth is how many moves ahead the search looks (`blunder`: lib/duel.ol).
 const LEVELS = [
     {name: "Easy",   depth: 2, blunder: 0.3},
     {name: "Medium", depth: 5, blunder: 0.0},
@@ -119,7 +118,7 @@ func bestColumn(b, depth, rng)
         if not isOpen(b, col) then
             continue
         end
-        drop(b, col)
+        playMove(b, col)
         var v = WIN
         if not justWon(b) then
             v = -negamax(b, depth - 1, -INFINITY, -(best - 1), -(bal + COLUMN_WEIGHT[col]), 1)
@@ -135,20 +134,6 @@ func bestColumn(b, depth, rng)
     return ties[rng.randInt(1, #ties)]
 end
 
-## The column the computer plays at a level: the search's, or one at random when it blunders. `b` is changed while it thinks and
-## put back before it answers.
-func chooseMove(b, level, rng)
-    if level.blunder > 0 and rng.rand() < level.blunder then
-        var open = openColumns(b)
-        return open[rng.randInt(1, #open)]
-    end
+func bestMove(b, level, rng)
     return bestColumn(b, level.depth, rng)
-end
-
-## A coroutine that works the move out on a COPY of the game, so that the game goes on being drawn, and read, meanwhile.
-func startThinking(b, level, rng)
-    var copy = replay(b.moves)
-    return coroutine.create(func()
-        return chooseMove(copy, level, rng)
-    end)
 end

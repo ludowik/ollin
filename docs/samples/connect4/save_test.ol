@@ -2,7 +2,7 @@
 ## is not kept, and that a save that cannot be trusted — a column that does not exist, a seventh disc in a column, a move after the game
 ## was won — is refused whole.
 
-import "save.ol"
+import "play.ol"
 import "connect4_testlib.ol"
 
 func clear()
@@ -16,7 +16,7 @@ end
 ## `t` is written as the store holds it; whether the game comes back.
 func comesBack(t)
     forgetGame()
-    data.set(GAME_KEY, t)
+    data.set(gameKey(), t)
     loadGame()
     return resumable <> nil
 end
@@ -28,12 +28,12 @@ end
 ## ── What is kept ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 clear()
 saveGame()
-assert(data.get(GAME_KEY) == nil and resumable == nil, "a game with no disc is nothing to go on with")
+assert(data.get(gameKey()) == nil and resumable == nil, "a game with no disc is nothing to go on with")
 game = play([4, 3, 4])
 levelIdx = 3
 human = 2
 saveGame()
-var t = data.get(GAME_KEY)
+var t = data.get(gameKey())
 assert(t.v == GAME_VERSION and t.level == 3 and t.human == 2 and t.moves.join(",") == "4,3,4", "the list of columns, the level, and who plays first")
 assert(resumable.moves.join(",") == "4,3,4" and resumable.level == 3)
 assert(gameSaveValid(t), "what is kept can be gone on with")
@@ -49,12 +49,12 @@ assert(again.mine[1] == game.mine[1] and again.mine[2] == game.mine[2] and again
 clear()
 game = play([1, 7, 2, 7, 3, 7, 4])
 saveGame()
-assert(data.get(GAME_KEY) == nil or not gameSaveValid(data.get(GAME_KEY)), "a won game is no game in progress")
+assert(data.get(gameKey()) == nil or not gameSaveValid(data.get(gameKey())), "a won game is no game in progress")
 state = "over"
 forgetGame()
 game = play([4, 4])
 saveGame()
-assert(data.get(GAME_KEY) == nil, "and nothing is kept outside a game that goes on")
+assert(data.get(gameKey()) == nil, "and nothing is kept outside a game that goes on")
 state = "play"
 
 ## ── What is trusted ──────────────────────────────────────────────────────────────────────────────────────────────────────

@@ -54,7 +54,7 @@ func isOpen(b, col)
     return b.next[col] < COLUMN_TOP[col]
 end
 
-func canDrop(b, col)
+func canPlay(b, col)
     return typeof(col) == "int" and col >= 1 and col <= COLS and isOpen(b, col)
 end
 
@@ -91,7 +91,7 @@ func lift(b, col)
 end
 
 ## Drops a disc of the player to move in column `col`, which must be open.
-func drop(b, col)
+func playMove(b, col)
     place(b, col)
     b.moves.push(col)
 end
@@ -137,7 +137,7 @@ func isFull(b)
 end
 
 ## The columns that are still open, from the left.
-func openColumns(b)
+func openMoves(b)
     var list = []
     for col = 1, COLS do
         if isOpen(b, col) then
@@ -215,10 +215,10 @@ end
 func replay(list)
     var b = newBoard()
     for col in list do
-        if not canDrop(b, col) or justWon(b) then
+        if not canPlay(b, col) or justWon(b) then
             return nil
         end
-        drop(b, col)
+        playMove(b, col)
     end
     return b
 end

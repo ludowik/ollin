@@ -1,4 +1,4 @@
-## What the board games against the computer share (connect4, backgammon): playing a sound that may not have been built, three sounds the
+## What the board games against the computer share (connect4, tictactoe, backgammon): playing a sound that may not have been built, three sounds the
 ## games make alike, the search the computer runs in a coroutine and is given a few milliseconds of a frame, the dots of "Thinking...", a
 ## text placed by its middle, and a button. The sounds and the drawing need the engine (`sound`, `gfx`, `elapsedTime`); `checkpoint` and
 ## `thinkFor` need none, which is what a test runs. Imported with a path relative to the importing file, "../lib/gamekit.ol".
