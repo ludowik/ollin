@@ -29,44 +29,47 @@ export function valueIfMask() {
   const open = []              // the blocks and the value-ifs not finished yet: true for a value-if
   const heads = []             // the `if`s and `elseif`s waiting for their `then`: true for a value-if
   let prev = '', loopHead = false, inRange = false
-  return code => code.replace(/[A-Za-z_]\w*|\d[\w.]*|"|[^\s\w"]/g, (word, at) => {
-    const before = prev
-    prev = word
-    if (before === '.' || /^\s*:/.test(code.slice(at + word.length)) && /^\w/.test(word)) return word   // a field's name
-    let value = false
-    switch (word) {
-      case 'if':
-        value = BEFORE_VALUE.has(before)
-        open.push(value); heads.push(value)
-        break
-      case 'elseif':
-        value = open[open.length - 1] === true
-        heads.push(value)
-        break
-      case 'then':
-        value = heads.pop() === true
-        break
-      case 'else':
-        value = open[open.length - 1] === true
-        if (value) open.pop()
-        break
-      case 'while': case 'for': loopHead = true; open.push(false); break
-      case 'do':
-        if (!loopHead) open.push(false)
-        loopHead = false
-        break
-      case 'func': case 'class': case 'try': case 'enum': case 'switch': open.push(false); break
-      case 'end': open.pop(); break
-      case ';': inRange = true; break
-      case '[': case ']':
-        if (inRange) prev = 'range'   // `[1;3[` ends here: what follows is not in it
-        inRange = false
-        break
-    }
-    if (!value) return word
-    if (word !== 'if' && word !== 'elseif') prev = '='   // a value follows the `then` and the `else` of a value-if
-    return '_'.repeat(word.length)
-  })
+  return code => {
+    if (prev === 'yield') prev = ''   // its values are on its own line: the next one is another statement
+    return code.replace(/[A-Za-z_]\w*|\d[\w.]*|"|[^\s\w"]/g, (word, at) => {
+      const before = prev
+      prev = word
+      if (before === '.' || /^\s*:/.test(code.slice(at + word.length)) && /^\w/.test(word)) return word   // a field's name
+      let value = false
+      switch (word) {
+        case 'if':
+          value = BEFORE_VALUE.has(before)
+          open.push(value); heads.push(value)
+          break
+        case 'elseif':
+          value = open[open.length - 1] === true
+          heads.push(value)
+          break
+        case 'then':
+          value = heads.pop() === true
+          break
+        case 'else':
+          value = open[open.length - 1] === true
+          if (value) open.pop()
+          break
+        case 'while': case 'for': loopHead = true; open.push(false); break
+        case 'do':
+          if (!loopHead) open.push(false)
+          loopHead = false
+          break
+        case 'func': case 'class': case 'try': case 'enum': case 'switch': open.push(false); break
+        case 'end': open.pop(); break
+        case ';': inRange = true; break
+        case '[': case ']':
+          if (inRange) prev = 'range'   // `[1;3[` ends here: what follows is not in it
+          inRange = false
+          break
+      }
+      if (!value) return word
+      if (word !== 'if' && word !== 'elseif') prev = '='   // a value follows the `then` and the `else` of a value-if
+      return '_'.repeat(word.length)
+    })
+  }
 }
 
 // Removes strings and the end-of-line comment, leaving only the "bare" code, so that keywords

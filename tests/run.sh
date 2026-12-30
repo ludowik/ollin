@@ -51,6 +51,7 @@ checks=(
     "guard: upvalue ceiling|tests/check_upval_limit.sh"
     "guard: class-name ceiling|tests/check_class_name_limit.sh"
     "guard: debugger|tests/check_debugger.sh"
+    "guard: formatter|tests/check_format.sh"
     "guard: unit tests|tests/check_unit.sh"
     "guard: data persistence|tests/check_data_persistence.sh"
 )

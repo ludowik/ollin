@@ -23,7 +23,7 @@
 "lib/pg-crashlog.js": "b52ebe8e06dc",
 "lib/pg-data.js": "12b46e57f6a7",
 "lib/pg-debug.js": "58ea3b17ecf9",
-"lib/pg-format.js": "692c8cb8ba62",
+"lib/pg-format.js": "59abab94ce73",
 "lib/pg-github.js": "b9551f67e80f",
 "lib/pg-idb.js": "aadf0fba1cae",
 "lib/pg-offline.js": "cda84d400855",

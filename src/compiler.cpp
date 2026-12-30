@@ -957,7 +957,8 @@ static bool is_comparison(Op op) {
 // The jump that follows a comparison just emitted into a temporary is a COND_JUMP: the comparison takes it itself
 // and does not write its boolean, which nothing reads. A condition that merely NAMES a variable keeps `test`
 // even when the instruction before it is a comparison into that variable (`x = a < b` then `if x`): x is read later.
-// The left side of an `and` is not the value of the condition, only what `and` looks at: a number passes there.
+// The left side of an `and` is not the value of the condition, only what `and` looks at: a number passes there,
+// unless it comes from the __lt or the __eq of a comparison, whose COND_JUMP is a condition everywhere.
 void Compiler::compile_condition(const Expr& cond, std::vector<size_t>& false_jumps, Op test) {
     auto* bin = dynamic_cast<const BinaryExpr*>(&cond);
     if (bin && bin->op == '&') {
