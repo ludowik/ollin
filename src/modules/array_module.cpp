@@ -264,7 +264,7 @@ static int arr_filter(CallCtx& ctx) {
         Value val = arr.array_get(i + 1);
         Value idx((int64_t)(i + 1));
         Value args[2] = {val, idx};
-        if (!is_falsy(ctx.vm->call_value(fn, args, 2)))
+        if (holds(ctx.vm->call_value(fn, args, 2)))
             result.array_push(val);
     }
     return ctx.ret(result);
@@ -301,7 +301,7 @@ static int arr_sort(CallCtx& ctx) {
                 return false;
             try {
                 Value args[2] = {a, b};
-                return !is_falsy(vm->call_value(fn, args, 2));
+                return holds(vm->call_value(fn, args, 2));
             } catch (...) {
                 ex = std::current_exception();
                 return false;

@@ -3,7 +3,7 @@
 ## mode and its class (read, store, read-modify-write) are in one place. `execute` does one instruction of any kind from the globals; `cpuRun`, which the machine
 ## uses, keeps the registers in local variables and does the common instructions itself, handing the others to `execute`.
 ##
-## Conventions. A byte is an integer 0..255 and a word 0..65535, kept so by masking. `0` is FALSE in Ollin, so every flag is a 0 or a 1 that is
+## Conventions. A byte is an integer 0..255 and a word 0..65535, kept so by masking. A number is not a condition in Ollin: every flag is a 0 or a 1 that is
 ## compared, never tested. The flags are separate globals (fN fV fD fI fZ fC) and are packed into a byte only when the processor pushes them.
 ##
 ## What is not modelled: the dummy bus accesses (the read of the wrong page of an indexed address, the extra write of a read-modify-write), which

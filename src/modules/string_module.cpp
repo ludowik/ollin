@@ -177,8 +177,7 @@ static int str_substr(CallCtx& ctx) {
 //     var a, b = s.find(m)
 //     var replaced = s.substr(1, a - 1) + other + s.substr(b)
 //
-// Absent: nil, a single value, so `var a, b = ...` leaves both nil and `if s.find(m) then` reads
-// as it should — indices being 1-based, a match never yields 0, which is falsy in this language.
+// Absent: nil, a single value, so `var a, b = ...` leaves both nil.
 //
 // Bytes are compared, not codepoints, which is exact here: a candidate is only ever tried at a
 // codepoint boundary, and UTF-8 is self-synchronising, so no match can start inside a character.

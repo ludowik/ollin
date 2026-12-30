@@ -1025,7 +1025,7 @@ class Tracer
             return literal, hasInterp
         end
         var exprEnd = innerEnd
-        if specAt then
+        if specAt <> nil then
             exprEnd = specAt
         end
         self.run("interp_string", 68, "std::string expr_src =")
@@ -1042,7 +1042,7 @@ class Tracer
         self.run("interp_string", 73, "literal.clear();")
         self.run("interp_string", 75, "auto emit_sub =", {span: 6})
         self.run("interp_string", 83, "if (spec.empty())")
-        if specAt then
+        if specAt <> nil then
             self.emit("interp_string", 87, "emit(out, \{TokenType::IDENTIFIER", "IDENTIFIER", "__fmt",
                       {note: "A format turns \{expr:spec} into __fmt(expr, spec), written out as tokens."})
             self.emit("interp_string", 88, "emit(out, \{TokenType::LPAREN", "LPAREN", "(")

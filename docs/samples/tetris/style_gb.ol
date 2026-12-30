@@ -238,9 +238,9 @@ end
 func drawItems(items)
     drawScreenFrame()
     for it in items do
-        if it.piece then
+        if it.piece <> nil then
             drawPiece(it.piece, 1, it.x, it.y)
-        elseif it.w then
+        elseif it.w <> nil then
             choice(it)
         else
             label(it.text, it.x, it.y, it.size, it.dim and 3 or 4)
@@ -261,7 +261,7 @@ func gbPads()
     gfx.rect(c.x - c.u, c.y - c.u, 2 * c.u, 2 * c.u)
     for b in view.layout.buttons do
         fillC(padFill(b.name))
-        if b.r then
+        if b.r <> nil then
             gfx.circle(b.x, b.y, b.r)
             drawText(b.text, b.x, b.y, b.r * 0.84, "center", "center", look.padInk)
         else

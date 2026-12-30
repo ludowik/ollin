@@ -329,8 +329,8 @@ strIterCheck()
 
 ## ---------------------------------------------------------------------------
 ## string.code gives the Unicode number of a CHARACTER, and nil — never 0 —
-## when there is no character there: 0 is a legitimate codepoint and it is
-## falsy, so returning it would confuse "a NUL" with "nothing".
+## when there is no character there: 0 is a legitimate codepoint, so
+## returning it would confuse "a NUL" with "nothing".
 func strCodeCheck()
     assert("A".code() == 65)
     assert("é".code() == 233)          ## two bytes, one character

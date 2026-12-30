@@ -179,9 +179,9 @@ func modernLogo(it, m)
 end
 
 func modernItem(it, m)
-    if it.piece then
+    if it.piece <> nil then
         modernPiece(it.piece, 1, m.ox + it.x * m.s, m.oy + it.y * m.s, 8 * m.s)
-    elseif it.w then
+    elseif it.w <> nil then
         if it.lit then
             fillC(modernLook.accent)
             gfx.rect(m.ox + it.x * m.s, m.oy + it.y * m.s, it.w * m.s, it.h * m.s, it.h * m.s * 0.22)
@@ -213,7 +213,7 @@ func modernPads()
         var lit = view.pads[b.name] == true
         var fill = lit and modernLook.accent or modernLook.card
         var ink = lit and modernLook.accentInk or modernLook.ink
-        if b.r then
+        if b.r <> nil then
             fillC(modernLook.edge)
             gfx.circle(b.x, b.y, b.r + 1)
             fillC(fill)

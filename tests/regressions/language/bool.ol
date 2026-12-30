@@ -1,7 +1,6 @@
 ## Regression tests — Booleans.
 ## Each block locks down one precise bug. Run: ./build/ollin tests/regressions/language/bool.ol — it must finish without error.
 
-## ── Booleans: a sealed type, but "empty is false" is kept ──────────────────
 ## Equality must test BOTH sides of the pair: testing only one would have let `true == 1` answer
 ## true through the numeric branch, and `false == false` answer FALSE by falling into the default
 ## case — which really did happen during the implementation.
@@ -65,3 +64,28 @@ assert(bcount == 2)
 while false do
     assert(nil)   ## never reached
 end
+
+## Only nil and false are false: `and`, `or` and `f?()` ask whether there is something.
+for v in [0, 0.0, "", [], {}] do
+    assert((v or "other") == v and (v and "seen") == "seen")
+end
+assert((nil or "other") == "other" and (false or "other") == "other")
+assert((nil and 1) == nil and (false and 1) == false)
+
+## A condition takes everything but a number, and on the left of `and` a number is only looked at.
+var said = []
+for v in ["", [], {}, nil, false, func() end] do
+    if v then said.push("yes") else said.push("no") end
+    assert((not v) == (said.last() == "no"))
+end
+assert(said.join(" ") == "yes yes yes no no yes")
+var zero = 0
+if zero and true then said = nil end
+assert(said == nil)
+if not (zero and false) then said = "again" end
+assert(said == "again")
+while zero and zero < 3 do
+    zero += 1
+end
+assert(zero == 3)
+assert([3, 0, nil, 2].filter(func(x) return x and x > 1 end).join(" ") == "3 2")

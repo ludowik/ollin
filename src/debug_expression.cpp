@@ -125,7 +125,7 @@ static Value eval(const Expr& e, const Expression::Lookup& lookup) {
     if (auto* u = dynamic_cast<const UnaryExpr*>(&e)) {
         const Value v = eval(*u->operand, lookup);
         if (u->op == '!')
-            return Value::make_bool(is_falsy(v));
+            return Value::make_bool(!holds(v));
         if (u->op == '#')
             return debug_length(v);
         return arithmetic(u->op, Value((int64_t)0), v);
@@ -150,7 +150,7 @@ static Value eval(const Expr& e, const Expression::Lookup& lookup) {
         return Value::make_bool(true);
     }
     if (auto* choice = dynamic_cast<const IfExpr*>(&e))
-        return eval(is_falsy(eval(*choice->cond, lookup)) ? *choice->else_value : *choice->then_value, lookup);
+        return eval(holds(eval(*choice->cond, lookup)) ? *choice->then_value : *choice->else_value, lookup);
     if (dynamic_cast<const CallExpr*>(&e) || dynamic_cast<const ExprCallExpr*>(&e) ||
         dynamic_cast<const MethodCallExpr*>(&e))
         refuse("a function cannot be called here");

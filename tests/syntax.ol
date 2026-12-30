@@ -138,7 +138,7 @@ do
     -us_bump()
 end
 do
-    not us_bump()
+    not (us_bump() > 0)
 end
 do
     ~us_bump()
@@ -230,21 +230,19 @@ assert(true  == true)
 assert(not (true == false))
 
 ## `not` and the comparisons PRODUCE a boolean
-assert((not 0)   == true)
 assert((1 == 1)  == true)
 assert((1 <> 1)  == false)
 assert((2 > 3)   == false)
 
-## truthiness of each type — the "empty is false" rule, unchanged
-assert(not 0)          ## zero is falsy, without being equal to false
-assert(not not 1)
-assert(not not "x")    ## a non-empty string is truthy
-assert(not "")         ## string empty : falsy
+## only nil and false are false: what is empty is a value like any other
 assert(not nil)
-assert(not {})         ## map empty : falsy
-assert(not [])         ## array empty : falsy
-assert(not not {a:1})  ## a non-empty map is truthy
-assert(not not [1])    ## a non-empty array is truthy
+assert(not false)
+assert(not not "")
+assert(not not {})
+assert(not not [])
+assert((0 or 5) == 0)      ## `or` keeps a zero: it asks whether there is something
+assert(("" or "x") == "")
+assert((0 and 7) == 7)
 
 ## ── 7. Bitwise operators ─────────────────────────────────────────────────────
 ## [grammar: bitwiseOr, bitwiseXor, bitwiseAnd, shift]

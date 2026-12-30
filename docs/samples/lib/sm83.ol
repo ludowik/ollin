@@ -3,7 +3,7 @@
 ## the bus, so that the machine behind `read8` and `write8` knows the exact moment of a read or a write. An instruction that reads and writes in the same machine
 ## cycles as the chip does is what lets the video chip be stopped at the right dot when a game changes a register in the middle of a line.
 ##
-## Conventions. A byte is an integer 0..255 and a word 0..65535, kept so by masking. `0` is FALSE in Ollin, so a flag test is a comparison with 0, never the bare
+## Conventions. A byte is an integer 0..255 and a word 0..65535, kept so by masking. A number is not a condition in Ollin: a flag test is a comparison with 0, never the bare
 ## value. The registers B C D E H L F A are one array, in the order of their 3-bit codes (F stands where the code 6 of the opcodes, "(HL)", would be: that code never
 ## indexes the array), so an opcode is decoded to a register by `rg[code + 1]`. The flags are the high nibble of F: Z 0x80, N 0x40, H 0x20, C 0x10.
 ##

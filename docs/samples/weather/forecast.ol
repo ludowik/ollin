@@ -98,7 +98,7 @@ end
 ## The words the service gives when it refuses a request ("reason"), or nil when the text says nothing of the kind.
 func reasonOf(body)
     var data = parseJson(body)
-    if typeof(data) <> "map" or typeof(data.reason) <> "string" then
+    if typeof(data) <> "map" or typeof(data.reason) <> "string" or data.reason == "" then
         return nil
     end
     return data.reason
@@ -136,10 +136,7 @@ func readForecast(body)
         days.push({date: daily.time[i], weekday: day, code: daily.weather_code[i],
             high: daily.temperature_2m_max[i], low: daily.temperature_2m_min[i]})
     end
-    var feels = nil
-    if numbersOf([now.apparent_temperature], 1) then
-        feels = now.apparent_temperature          ## not `and … or`: a feels-like of 0 is falsy
-    end
+    var feels = if numbersOf([now.apparent_temperature], 1) then now.apparent_temperature else nil
     return {temp: now.temperature_2m, feels: feels, wind: now.wind_speed_10m, code: now.weather_code, days: days}
 end
 

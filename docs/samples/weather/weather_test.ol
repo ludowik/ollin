@@ -69,6 +69,7 @@ assert(weekday(5) == nil and weekday(nil) == nil and weekday([2026]) == nil, "no
 ## ── The reason a request is refused ──
 assert(reasonOf(q("\{'error':true,'reason':'Latitude must be in range of -90 to 90°.'}")) == "Latitude must be in range of -90 to 90°.")
 assert(reasonOf("not json") == nil and reasonOf("{}") == nil and reasonOf("5") == nil)
+assert(reasonOf(q("\{'reason':''}")) == nil, "an empty reason says nothing")
 
 ## ── A place ──
 var place, problem = readPlace(q("\{'results':[\{'id':2988507,'name':'Paris','latitude':48.85341,'longitude':2.3488,'country':'France'}]," +

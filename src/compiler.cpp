@@ -955,13 +955,14 @@ static bool is_comparison(Op op) {
 // `false_jumps` for the caller to patch, and truth falls through. An `and` is two tests in a row, so each operand
 // gets its own jump instead of going through the value of the `and`.
 // The jump that follows a comparison just emitted into a temporary is a COND_JUMP: the comparison takes it itself
-// and does not write its boolean, which nothing reads. A condition that merely NAMES a variable keeps JUMP_IF_FALSE
+// and does not write its boolean, which nothing reads. A condition that merely NAMES a variable keeps `test`
 // even when the instruction before it is a comparison into that variable (`x = a < b` then `if x`): x is read later.
-void Compiler::compile_condition(const Expr& cond, std::vector<size_t>& false_jumps) {
+// The left side of an `and` is not the value of the condition, only what `and` looks at: a number passes there.
+void Compiler::compile_condition(const Expr& cond, std::vector<size_t>& false_jumps, Op test) {
     auto* bin = dynamic_cast<const BinaryExpr*>(&cond);
     if (bin && bin->op == '&') {
-        compile_condition(*bin->left, false_jumps);
-        compile_condition(*bin->right, false_jumps);
+        compile_condition(*bin->left, false_jumps, Op::JUMP_IF_FALSE);
+        compile_condition(*bin->right, false_jumps, test);
         return;
     }
     int saved = reg_top_;
@@ -970,7 +971,7 @@ void Compiler::compile_condition(const Expr& cond, std::vector<size_t>& false_ju
     reg_top_ = saved;
     bool fused = bin && !chunk.code.empty() && is_comparison(static_cast<Op>(i_op(chunk.code.back()))) &&
                  i_a(chunk.code.back()) == (Field)cond_r;
-    false_jumps.push_back(chunk.emit_jump(fused ? Op::COND_JUMP : Op::JUMP_IF_FALSE, cond_r));
+    false_jumps.push_back(chunk.emit_jump(fused ? Op::COND_JUMP : test, cond_r));
 }
 
 void Compiler::visit(const WhileStmt& s) {

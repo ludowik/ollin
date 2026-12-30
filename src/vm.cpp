@@ -295,7 +295,7 @@ static int builtin_assert(CallCtx& ctx) {
     // diagnosis away at the very moment it was needed.
     if (argc >= 2 && !args[1].is_string())
         throw std::runtime_error("assert: the message must be a string");
-    if (argc == 0 || is_falsy(args[0])) {
+    if (argc == 0 || !holds(args[0])) {
         throw std::runtime_error(argc >= 2 ? args[1].as_string() : std::string("assertion failed"));
     }
     return ctx.ret(Value{});
@@ -1310,7 +1310,7 @@ dispatch_loop:
     }
 
     op_NOT:
-        R[A] = Value::make_bool(is_falsy(R[B]));
+        R[A] = Value::make_bool(!holds(R[B]));
         NEXT();
 
     op_AND:
@@ -1384,8 +1384,13 @@ dispatch_loop:
         NEXT();
 
     op_JUMP_IF_FALSE:
-    op_COND_JUMP:
         if (is_falsy(R[A]))
+            ip = Bx;
+        NEXT();
+
+    op_JUMP_IF_NOT:
+    op_COND_JUMP:
+        if (!holds(R[A]))
             ip = Bx;
         NEXT();
 

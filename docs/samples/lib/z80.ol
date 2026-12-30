@@ -2,7 +2,7 @@
 ## and the undocumented ones (the halves of IX and IY, SLL, the copies a DDCB instruction leaves in a register, the duplicate ED opcodes, IN F,(C)). The
 ## flags X and Y (bits 3 and 5) are modelled, with the MEMPTR register that BIT n,(HL) needs, and with the Q register that SCF and CCF read.
 ##
-## Conventions. A byte is an integer 0..255 and a word 0..65535, kept so by masking. `0` is FALSE in Ollin, so a flag test is a comparison with
+## Conventions. A byte is an integer 0..255 and a word 0..65535, kept so by masking. A number is not a condition in Ollin: a flag test is a comparison with
 ## 0, never the bare value. The registers B C D E H L F A are one array, in the order of their 3-bit codes (F stands where the code 6 of the
 ## opcodes, "(HL)", would be: that code never indexes the array), so an opcode is decoded to a register by `rg[code + 1]`. IX and IY are `xy[1]`
 ## and `xy[2]`, which a DD or an FD prefix selects by `cpuPfx`. The flags are the byte F, built from the tables SZ53 and SZ53P.

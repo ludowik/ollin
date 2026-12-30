@@ -8,7 +8,7 @@ gameInit()
 func texts(items)
     var out = []
     for it in items do
-        if it.text then
+        if it.text <> nil and it.text <> "" then
             out.push(it.text)
         end
     end
@@ -28,7 +28,7 @@ end
 func fits(items)
     for it in items do
         assert(it.x >= 4 and it.x <= 156 and it.y >= 4 and it.y <= 140, "{it.text} is out of the screen")
-        if it.w then
+        if it.w <> nil then
             assert(it.x + it.w <= 156 and it.y + it.h <= 140 and it.w > 0 and it.h > 0, "{it.text} is out of the screen")
         end
     end
@@ -44,7 +44,7 @@ end
 var seen = {}
 var pieces = 0
 for it in title do
-    if it.piece then
+    if it.piece <> nil then
         pieces += 1
         seen[it.piece] = true
         assert(it.piece >= 1 and it.piece <= KINDS)
@@ -62,7 +62,7 @@ func blocks(it)
 end
 for i = 1, len(title) do
     for j = i + 1, len(title) do
-        if title[i].piece and title[j].piece then
+        if title[i].piece <> nil and title[j].piece <> nil then
             for a in blocks(title[i]) do
                 for b in blocks(title[j]) do
                     var apart = math.max(math.abs(a[1] - b[1]), math.abs(a[2] - b[2]))
@@ -122,7 +122,7 @@ var level = levelItems()
 assert(level[1].text == "A-TYPE" and find(level, "LEVEL") <> nil and find(level, "HEIGHT") == nil)
 var choices = 0
 for it in level do
-    if it.w then
+    if it.w <> nil then
         choices += 1
     end
 end
@@ -137,7 +137,7 @@ level = levelItems()
 assert(level[1].text == "B-TYPE" and find(level, "HEIGHT") <> nil)
 choices = 0
 for it in level do
-    if it.w then
+    if it.w <> nil then
         choices += 1
     end
 end

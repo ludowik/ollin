@@ -143,7 +143,7 @@ if true then
     -usBump()
 end
 if true then
-    not usBump()
+    not (usBump() > 0)
 end
 if true then
     ~usBump()

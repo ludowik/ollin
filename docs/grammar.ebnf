@@ -235,10 +235,15 @@ yieldExpr      = "yield" [ expr { "," expr } ] ;
 logical        = logicalAnd { "or" logicalAnd } ;
 logicalAnd     = bitwiseOr { "and" bitwiseOr } ;
              (* "and" and "or" SHORT-CIRCUIT and return a VALUE:
-                "a and b" gives a when a is falsy, otherwise b, which is not evaluated when a is falsy;
-                "a or b" gives a when a is truthy, otherwise b, which is not evaluated when a is truthy.
-                So `f and f()` and `obj and obj.x` are safe.
-                Falsy: false, nil, 0, "", [], {} — "empty is false". *)
+                "a and b" gives a when a is nil or false, otherwise b, which is not evaluated in the first case;
+                "a or b" gives b when a is nil or false, otherwise a, and b is not evaluated then.
+                So `f and f()` and `obj and obj.x` are safe, and `x or 5` keeps a zero.
+                Only nil and false are false: 0, "", [] and {} are values like any other. *)
+             (* A CONDITION asks for a yes or a no: `if`, `elseif`, `while`, `not`, assert, the function given to
+                array.filter or array.sort, an option turned on or off. Nil and false say no and everything else
+                says yes, except a NUMBER, which is a runtime error whatever its value: `if n` could mean
+                `n <> nil` or `n <> 0`, and the program has to say which. "and", "or" and the optional call look at
+                a number as at any value, so in `if n and ready` only `ready` is the condition. *)
 bitwiseOr      = bitwiseXor { "|" bitwiseXor } ;
 bitwiseXor     = bitwiseAnd { "~" bitwiseAnd } ;
              (* a binary "~" is a bitwise XOR; a unary "~" is NOT, see unary *)
@@ -320,14 +325,14 @@ mapEntry       = ( STRING | IDENT | "[" expr "]" ) ":" expr ;
                  (* access: m["k"] and m.k are equivalent, for reading, writing and compound assignment *)
                  (* writing a nil VALUE removes the key — m.k = nil is a delete, not a "present but
                     nil" entry; a nil KEY is unaffected by this, and indexes like any other value *)
-                 (* copy semantics: reference counting, with no clone; an empty map is falsy, "empty is false" *)
+                 (* copy semantics: reference counting, with no clone *)
                  (* the `map` module: len, keys, values, has, delete, copy, clear. Usable either as a free
                     function (map.keys(m)) or as a pseudo-method on the map (m.keys()) — the two
                     forms share one implementation. typeof tells a built-in module (math, string,
                     map itself, …) apart from a plain map: "module" vs "map" *)
 arrayLit       = "[" [ expr { "," expr } [ "," ] ] "]" ;
              (* the comma is REQUIRED between two elements, and allowed before the "]" *)
-             (* shared by reference, through reference counting; an empty array is falsy, "empty is false" *)
+             (* shared by reference, through reference counting *)
              (* the `array` module: every array method — len, push, enqueue, pop, dequeue, insert, delete, remove,
                 indexOf, has, copy, repeat, concat, overwrite, first, last, reverse, shuffle, clear, map, filter, reduce, sort, join — is also a function of the global
                 module `array`, the array being the first argument: a.concat(b) is array.concat(a, b). Like `string`,
@@ -338,9 +343,8 @@ rangeLit       = ( "[" | "]" ) expr ";" expr [ ";" expr ] ( "]" | "[" ) ;
              (* the step is optional, [a;b;step]; ranges are first-class and iterable *)
 call           = IDENT [ "?" ] "(" [ expr { "," expr } ] ")" ;
              (* the optional call f?(args) is `if f then f(args) else nil`.
-                A falsy f (false, nil, 0, "", [], {}) means no call, a nil result, and ARGUMENTS
-                LEFT UNEVALUATED; a callable f is called; a truthy, non-callable f is an error, as
-                in a standard call.
+                An f that is nil or false means no call, a nil result, and ARGUMENTS LEFT UNEVALUATED;
+                a callable f is called; anything else is an error, as in a standard call.
                 It is implemented with JUMP_IF_FALSE plus a standard call, with no opcode of its own.
                 It applies to every form: f?(), expr?() such as m["cb"]?(), obj.m?() — where self
                 is injected and a missing method gives nil — and super.m?(). *)
@@ -396,8 +400,7 @@ BOOL           = "true" | "false" ;
                 error, as they are on nil.
                 It is produced by `not`, by the comparisons (== <> < > <= >=) and by the literals;
                 it displays as "true" and "false".
-                "Empty is false" still holds: 0, "", [] and {} are falsy without being false.
-                There is no `bool(v)` conversion — `not not v` stands in for it. *)
+                There is no `bool(v)` conversion: `v <> nil` says whether there is a value. *)
 NIL            = "nil" ;
 IDENT          = ( letter | "_" ) { letter | digit | "_" } ;
 

@@ -278,7 +278,7 @@ class Compiler : public StmtVisitor, public ExprVisitor {
     void emit_index(const IndexExpr& e, int dest);
     void emit_binary(const BinaryExpr& e, int dest);
     void emit_if_value(const IfExpr& e, int dest);
-    void compile_condition(const Expr& cond, std::vector<size_t>& false_jumps);
+    void compile_condition(const Expr& cond, std::vector<size_t>& false_jumps, Op test = Op::JUMP_IF_NOT);
     void emit_unary(const UnaryExpr& e, int dest);
     void emit_get_member(int dest, int obj_r, const std::string& name);
     // `count` < 0 means the whole list: a call with a spread last argument compiles only the

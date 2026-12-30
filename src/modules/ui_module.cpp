@@ -406,7 +406,7 @@ float stack_width(const Metrics& m, const std::vector<int>& rows) {
 // The target is taken by COPY and never from s_nodes: reading a reference calls a script getter,
 // which can declare a widget and reallocate the table.
 bool checkbox_state(const Value& target) {
-    return !is_falsy(ref_get(target));
+    return holds(ref_get(target));
 }
 
 // Toggling a checkbox: writes the bound variable then notifies. The same copy requirement applies.

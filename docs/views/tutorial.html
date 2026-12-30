@@ -495,24 +495,29 @@ pre:hover .code-actions,
 </table>
 
 <h3>Truth rules (true/false)</h3>
-<p>One principle: <strong>the empty is false</strong>. A value is <em>false</em> when it stands for absence or emptiness (<code>nil</code>, <code>false</code>, zero, an empty string, map or array); everything else is <em>true</em>.</p>
+<p>One principle: <strong>only <code>nil</code> and <code>false</code> are false</strong>. An empty string, map or array is a value like any other, and so is zero.</p>
+<p>A <strong>condition</strong> — after <code>if</code>, <code>while</code> or <code>not</code>, or in <code>assert</code> — asks for a yes or a no. A <strong>number</strong> answers neither, so it is refused there, whatever its value: say what you mean.</p>
 <table>
-<tr><th>Value</th><th>False when</th></tr>
-<tr><td>nil</td><td>always</td></tr>
-<tr><td>bool</td><td><code class="bool">false</code></td></tr>
-<tr><td>integer</td><td>== 0</td></tr>
-<tr><td>float</td><td>== 0.0</td></tr>
-<tr><td>string</td><td>the empty string <code>""</code></td></tr>
-<tr><td>map</td><td>empty <code>{}</code></td></tr>
-<tr><td>array</td><td>empty <code>[]</code></td></tr>
+<tr><th>The question</th><th>How to write it</th></tr>
+<tr><td>Is there a player?</td><td><code>if player then</code></td></tr>
+<tr><td>Is there a number?</td><td><code>if n &lt;&gt; nil then</code></td></tr>
+<tr><td>Is the number other than zero?</td><td><code>if n &lt;&gt; 0 then</code></td></tr>
+<tr><td>Is there something in the list, the map or the string?</td><td><code>if #list &gt; 0 then</code></td></tr>
+<tr><td>The value, or another one when there is none</td><td><code>x or 5</code> — a zero is kept</td></tr>
+<tr><td>One value or the other</td><td><code>if ready then "go" else "wait"</code></td></tr>
 </table>
 
-<pre><code><span class="bi">assert</span>(<span class="num">1</span> &lt;&gt; <span class="bool">true</span>)   <span class="cmt">## distinct types: the boolean is sealed</span>
-<span class="bi">assert</span>(<span class="kw">not</span> <span class="num">0</span>)        <span class="cmt">## zero => false, without being equal to false</span>
-<span class="bi">assert</span>(<span class="str">"not empty"</span>)  <span class="cmt">## a non-empty string => true</span>
-<span class="bi">assert</span>(<span class="kw">not</span> <span class="str">""</span>)      <span class="cmt">## an empty string => false</span></code></pre>
+<pre><code><span class="kw">var</span> score = <span class="num">0</span>
+<span class="bi">assert</span>((score <span class="kw">or</span> <span class="num">5</span>) == <span class="num">0</span>)       <span class="cmt">## there is a score, and it is zero</span>
+<span class="bi">assert</span>((<span class="kw">nil</span> <span class="kw">or</span> <span class="num">5</span>) == <span class="num">5</span>)         <span class="cmt">## there is nothing: the other value</span>
+<span class="bi">assert</span>(<span class="kw">not</span> <span class="kw">nil</span>)
+<span class="bi">assert</span>(<span class="num">1</span> &lt;&gt; <span class="bool">true</span>)            <span class="cmt">## distinct types: a number is never a boolean</span>
 
-<p>The two rules are independent, and both hold at once: <strong>zero is false</strong> (the empty is false), and yet <strong>zero is not <code>false</code></strong> (the types do not mix). In other words, <code>if x</code> and <code>if not x</code> tell the truth of a value whatever its type — that is how a test is written — whereas <code>x == false</code> only holds for a genuine boolean. There is no <code>bool(v)</code> conversion: <code>not not v</code> does the job.</p>
+<span class="kw">try</span>
+    <span class="kw">if</span> score <span class="kw">then</span> <span class="bi">print</span>(<span class="str">"never"</span>) <span class="kw">end</span>
+<span class="kw">catch</span> e
+    <span class="bi">print</span>(e)   <span class="cmt">## a number is not a condition: compare it…</span>
+<span class="kw">end</span></code></pre>
 
 <h3>Arithmetic on the numeric types</h3>
 <div class="callout">Two integers combined give an integer — except for division <code>/</code>, which always gives a float. As soon as a float takes part in the computation, the result is a float.</div>
@@ -685,8 +690,8 @@ flags = flags <span class="op">~</span> <span class="num">1</span>         <span
 <h2>Strings</h2>
 <pre><code><span class="kw">var</span> s = <span class="str">"hello"</span>
 <span class="bi">assert</span>(s == <span class="str">"hello"</span>)
-<span class="bi">assert</span>(<span class="kw">not</span> <span class="str">""</span>)   <span class="cmt">## an empty string is false</span>
-<span class="bi">assert</span>(<span class="str">"text"</span>)  <span class="cmt">## a non-empty one is true</span></code></pre>
+<span class="bi">assert</span>(<span class="bi">len</span>(<span class="str">""</span>) == <span class="num">0</span>)
+<span class="bi">assert</span>(#s == <span class="num">5</span>)</code></pre>
 
 <p>Concatenation uses <code>+</code>:</p>
 <pre><code><span class="kw">var</span> greeting = <span class="str">"Hello, "</span> + <span class="str">"world"</span> + <span class="str">"!"</span>
@@ -962,9 +967,9 @@ the same value, <code>"1"</code> and <code>1</code> are not.</p>
 <h3>Optional call — <code>f?()</code></h3>
 <p>The syntax <code>f?(args)</code> is exactly sugar for <code>if f then f(args) else nil</code>:</p>
 <ul>
-  <li><code>f</code> <strong>false</strong> (<code>nil</code>, <code>0</code>, <code>""</code>, <code>[]</code>, <code>{}</code>) → <strong>no call</strong>, the result is <code>nil</code>, and the <strong>arguments are not evaluated</strong>, so there is no side effect;</li>
+  <li><code>f</code> is <code>nil</code> or <code>false</code> → <strong>no call</strong>, the result is <code>nil</code>, and the <strong>arguments are not evaluated</strong>, so there is no side effect;</li>
   <li><code>f</code> <strong>callable</strong> → <strong>an ordinary call</strong>;</li>
-  <li><code>f</code> true but not callable (an integer, a string…) → <strong>a run-time error</strong>, as for an ordinary call.</li>
+  <li>anything else (an integer, a string…) → <strong>a run-time error</strong>, as for an ordinary call.</li>
 </ul>
 <p>The typical use is an optional callback (<code>nil</code> → skipped, with nothing run). It applies to every form of call, methods included (<code>obj.m?()</code> injects <code>self</code>; a missing method gives <code>nil</code>) and <code>super.m?()</code>. In the implementation it is a plain <code>JUMP_IF_FALSE</code> followed by the standard call — there is no dedicated opcode.</p>
 <pre><code><span class="kw">func</span> greet() <span class="kw">return</span> <span class="str">"hello"</span> <span class="kw">end</span>
@@ -1796,13 +1801,13 @@ math.noiseSeed(<span class="num">42</span>)             <span class="cmt">## rep
 
 <div class="callout tip"><code>string.split</code> always gives an <strong>array</strong>, never <code>nil</code>: a text without the separator is an array of one element, so the calling code loops with no special case. Empty pieces are kept — <code>"a,,b"</code> is three pieces and <code>"a,"</code> is two — which is what lets you split a text and put it back together unchanged; filter them out if you would rather not have them. An <strong>empty separator is refused</strong> rather than answered with a guess.</div>
 
-<div class="callout tip"><code>string.find</code> returns <strong>two</strong> indices, and the second is what lets it compose with <code>substr</code> to replace: <code>s.substr(1, a - 1) + other + s.substr(b)</code>. Adding the needle's length yourself would be right in bytes and wrong in characters, so the end is returned rather than left to you. It is the pair, or <code>nil</code> — since indices count from 1, a match never gives <code>0</code>, and <code>if s.find(m) then</code> is safe. An empty needle matches where it is looked for and reports no width, which makes the same expression an <em>insertion</em>.</div>
+<div class="callout tip"><code>string.find</code> returns <strong>two</strong> indices, and the second is what lets it compose with <code>substr</code> to replace: <code>s.substr(1, a - 1) + other + s.substr(b)</code>. Adding the needle's length yourself would be right in bytes and wrong in characters, so the end is returned rather than left to you. It is the pair, or <code>nil</code> — so the test is <code>if s.find(m) &lt;&gt; nil then</code>. An empty needle matches where it is looked for and reports no width, which makes the same expression an <em>insertion</em>.</div>
 
 <div class="callout tip"><code>string.repeat</code> is native for one reason: written in Ollin, <code>out += s</code> in a loop rebuilds the whole text at every turn, whereas this makes <strong>one</strong> allocation. A count of zero or below gives <code>""</code> rather than an error, since a computed padding such as <code>width - s.len()</code> reaches zero without anything being wrong. The result is capped at <strong>1 MiB</strong>, separators included, and the size is checked <em>before</em> the memory is asked for — an allocation that fails gives no usable message, and in the browser it takes the whole program down.</div>
 
 <div class="callout tip"><code>string.fromCode</code> is the inverse of <code>string.code</code>: <code>string.fromCode(s.code(i))</code> gives back <code>s.char(i)</code>. It takes <strong>several</strong> numbers, which builds a whole word in one call instead of a loop of concatenations. It <strong>refuses</strong> anything that is not a codepoint — a fractional number, a negative one, one past <code>0x10FFFF</code>, or one in <code>0xD800</code>–<code>0xDFFF</code>, the range UTF-16 reserves for surrogates and which has no valid UTF-8 form. Nothing is built when one argument is wrong, and the message names which one.</div>
 
-<div class="callout tip"><code>string.code</code> gives <code>nil</code>, never <code>0</code>, when the character is not there — <code>0</code> is the codepoint of NUL and it is falsy, so returning it would make <code>if c.code() then</code> say the same for a real NUL and for nothing at all. It is the rule <code>string.number</code> already follows. Without an index it reads the first character, which is the form that pairs with <code>for c in s</code>.</div>
+<div class="callout tip"><code>string.code</code> gives <code>nil</code>, never <code>0</code>, when the character is not there — <code>0</code> is the codepoint of NUL, a real character. It is the rule <code>string.number</code> already follows. Without an index it reads the first character, which is the form that pairs with <code>for c in s</code>.</div>
 
 <pre><code><span class="bi">print</span>(string.len(<span class="str">"café"</span>))           <span class="cmt">## 4 (codepoints, not bytes)</span>
 <span class="bi">print</span>(string.upper(<span class="str">"ollin"</span>))         <span class="cmt">## OLLIN</span>

@@ -34,8 +34,7 @@ assert(math.abs(tw.update(10, 1)) < 1e-9)
 var twSlow = Tilt(30, 3)
 var twFirst = twSlow.update(0.01, 100)
 assert(twFirst > 0.1 and twFirst < 0.13)             ## one short frame only moves part of the way
-## A dead zone of zero is a real value, not a missing one: 0 is falsy, and a default applied with
-## `or` would have turned it back into 3.
+## A dead zone of zero is a real value, not a missing one: it must not turn back into 3.
 assert(math.abs(Tilt(30, 0).update(10, 15) - 0.5) < 1e-6)
 try
     Tilt(3, 5)

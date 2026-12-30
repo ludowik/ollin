@@ -151,7 +151,7 @@ bool Debugger::reaches(const VM& vm, Wide index, std::string& trouble) const {
     here.closure = vm.call_stack.back().closure.get();
     for (const auto& condition : armed_[index].conditions) {
         try {
-            if (!is_falsy(condition->value([&](const std::string& name) { return find(vm, here, name); })))
+            if (holds(condition->value([&](const std::string& name) { return find(vm, here, name); })))
                 return true;
         } catch (const std::runtime_error& e) {
             trouble = std::string("The condition of this breakpoint: ") + e.what();

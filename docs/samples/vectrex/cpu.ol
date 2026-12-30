@@ -4,8 +4,8 @@
 ## The cycle counts, the interrupt entries and the flags of the arithmetic and shift instructions were compared with MAME's 6809 core and
 ## the Motorola manual's text (README.md says what, and where this file differs). The rest was written from the author's knowledge.
 ##
-## Conventions. A byte is an integer 0..255 and a word 0..65535, kept so by masking: nothing here relies on a negative number. `0` is
-## FALSE in Ollin, so every flag is compared, never tested. The condition-code byte is E F H I N Z V C, bit 7 down to bit 0.
+## Conventions. A byte is an integer 0..255 and a word 0..65535, kept so by masking: nothing here relies on a negative number.
+## A number is not a condition in Ollin: every flag is compared, never tested. The condition-code byte is E F H I N Z V C, bit 7 down to bit 0.
 
 import "bus.ol"
 

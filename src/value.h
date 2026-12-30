@@ -581,39 +581,29 @@ inline Value::~Value() {
     release();
 }
 
-// Truthiness for the types whose answer needs a MEMORY ACCESS (length of a string, size of an
-// array or a map). `noinline` keeps it from bloating its callers: is_falsy is inlined at some
-// fifteen sites, JUMP_IF_FALSE among them — the hottest in the VM — so every test moved out of
-// it lightens all that code.
-//
-// NO `gnu::cold` here, and this was measured: the attribute also marks the CALLERS as unlikely,
-// and run_goto contains them all — the numeric loop lost 33 % (bench_loop) for an unchanged
-// instruction count. An attribute declaring a cold path therefore degrades the giant function
-// that hosts every hot path.
-[[gnu::noinline]] inline bool is_falsy_cold(const Value& v) {
-    if (v.is_float())
-        return v.as_float() == 0.0;
-    if (v.is_string())
-        return v.as_string().empty();
-    if (v.is_array())
-        return v.array_size() == 0;
-    if (v.is_map())
-        return v.map_size() == 0 && v.class_of().is_nil(); // an instance is truthy even with no field
-    return false;                // T_CLASS, range, closure, function → truthy
+// What `and`, `or` and `f?()` ask of a value: whether there is something. Only nil and false say no, so 0, "", [] and
+// {} are values like any other.
+inline bool is_falsy(const Value& v) {
+    if (v.is_bool()) // first: every comparison produces one
+        return !v.as_bool();
+    return v.is_nil();
 }
 
-inline bool is_falsy(const Value& v) {
-    // The rule is "empty is false": a boolean answers for itself, everything else keeps its
-    // own (0, the empty string, the empty array and the empty map are false).
-    // Only the three tags that answer WITHOUT touching memory stay inlined, ordered by how
-    // often they occur here — the boolean first, since every comparison produces one.
+[[noreturn, gnu::noinline]] inline void refuse_number_condition() {
+    throw std::runtime_error("a number is not a condition: compare it, as in n <> 0 or n <> nil");
+}
+
+// What a condition asks of a value, wherever a yes or a no is needed: `if`, `while`, `not`, assert, the function given to
+// filter or sort, an option turned on or off. A number is refused whatever its value, so that the mistake shows the first
+// time and not on the day a count reaches 0.
+inline bool holds(const Value& v) {
     if (v.is_bool())
-        return !v.as_bool();
-    if (v.is_integer())
-        return v.as_int() == 0;
+        return v.as_bool();
     if (v.is_nil())
-        return true;
-    return is_falsy_cold(v);
+        return false;
+    if (v.is_number())
+        refuse_number_condition();
+    return true;
 }
 
 inline Value num_value(double d) {

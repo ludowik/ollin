@@ -968,7 +968,7 @@ static void apply_light_from_instance(const Value& self) {
     s_light_col[1] = (float)map_number_or(self, "g", 1.0);
     s_light_col[2] = (float)map_number_or(self, "b", 1.0);
     s_light_col[3] = (float)map_number_or(self, "a", 1.0);
-    s_light_on = !is_falsy(self.map_get(Value(std::string("enabled"))));
+    s_light_on = holds(self.map_get(Value(std::string("enabled"))));
     s_lighting_used = true;
 }
 
@@ -1014,7 +1014,7 @@ static int light_set_color(CallCtx& ctx) {
 static int light_enable(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     Value self = args[0];
-    bool on = (argc > 1) ? !is_falsy(args[1]) : true;
+    bool on = (argc > 1) ? holds(args[1]) : true;
     self.map_set(Value(std::string("enabled")), Value::make_bool(on));
     apply_light_from_instance(self);
     return ctx.ret(self);

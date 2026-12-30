@@ -64,6 +64,23 @@ check_error "an if that gives a value is no operand" \
     'var x = 1 + if true then 1 else 2' \
     "an 'if' that gives a value must be in parentheses inside a larger expression"
 
+# A number is refused wherever a yes or a no is asked, whatever its value.
+while IFS='|' read -r where code; do
+    check_error "a number is not a condition: $where" "$code" \
+        "a number is not a condition: compare it, as in n <> 0 or n <> nil"
+done <<'EOF'
+if|var n = 1 if n then print(1) end
+elseif|var n = 0.5 if false then print(1) elseif n then print(1) end
+while|var n = 0 while n do break end
+an if that gives a value|var n = 0 var x = if n then 1 else 2
+not|var n = 3 print(not n)
+the right side of and|var n = 1 if true and n then print(1) end
+or|var n = 1 if n or true then print(1) end
+assert|assert(#[1])
+filter|print([1, 2].filter(func(x) return x end))
+sort|print([1, 2].sort(func(a, b) return a - b end))
+EOF
+
 check_error "param redeclaration via var" \
     'func f(a)
     var a = 1

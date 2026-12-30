@@ -10,8 +10,7 @@
 ##   lastOp, lastArg   what "=" repeats when it is pressed again
 ##   history    the line above the display: "12 +" while an operation is pending, "12 + 3 =" once done
 ##   error      the display says "Error" and the next key starts again
-## A number is held as a float, so a long product does not wrap around like an integer; 0 is false in Ollin, so every
-## test on acc compares it to nil.
+## A number is held as a float, so a long product does not wrap around like an integer.
 ##
 ## Imported by calculator.ol.
 

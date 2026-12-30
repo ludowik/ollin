@@ -239,7 +239,7 @@ watchPc = -1
 boot(0x0200, [0x02])
 check("a halting opcode is refused with its address", failure(step), "illegal opcode 02 at 0200")
 
-## The accumulator forms of the shifts work on A, a zero included (zero is false in Ollin: an `A or memory` would read the memory instead).
+## The accumulator forms of the shifts work on A, a zero included.
 for op in [0x0A, 0x4A, 0x2A, 0x6A] do
     boot(0x0200, [op])
     mem[0x0000 + 1] = 0x4C

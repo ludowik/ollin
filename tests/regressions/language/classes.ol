@@ -300,7 +300,7 @@ end
 assert(cxOpSum == nil, "a class is no operand of its parent's meta-methods")
 assert(CxOp() + 1 == 42 and CxOpChild() + 1 == 42, "the instances of both are")
 
-## The class slot is not a field: an instance has no key of its own for it, and an empty one is still true.
+## The class slot is not a field: an instance has no key of its own for it.
 class CxEmpty
 end
 var cxEmpty = CxEmpty()
@@ -309,8 +309,7 @@ for k in cxEmpty do
     cxSeen += 1
 end
 assert(len(cxEmpty) == 0 and cxSeen == 0, "an instance with no field has none, and iterating it finds none")
-assert(cxEmpty and true, "and it is truthy all the same")
-assert(not ({} and true), "while an empty map is still false")
+assert(not not cxEmpty, "and it is true all the same")
 
 ## Instances share SHAPES (Shape, map.h), and one read site serves every object of a shape, from its own slot or from
 ## its class. Each case below reads through ONE site (a function) so the cache entry of the first object meets the next.

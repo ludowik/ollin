@@ -122,7 +122,7 @@ func drawSource(r, t, s)
     elseif s.made then
         tint = fade(tokenColor(s.made), 0.12 + 0.28 * math.smoothStep(0.4, 0.8, t))
     end
-    if s.from then
+    if s.from <> nil then
         for idx = s.from, math.min(math.ceil(upto) - 1, n) do
             var x = ox + (run.colOf[idx] - 1) * cw
             var y = oy + (run.lineOf[idx] - 1) * lh

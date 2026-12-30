@@ -1,6 +1,6 @@
 ## An `if` that gives a value: what it gives, what it evaluates, and where it writes.
 
-## a falsy branch is given as it is, unlike with `and … or …`
+## a falsy branch is given as it is, unlike with `and … or …`, which gives the other side of nil and false
 assert((if true then nil else 1) == nil)
 assert((if true then false else 1) == false)
 assert((if true then 0 else 1) == 0)
@@ -13,8 +13,8 @@ func note(x)
 end
 var got = if note(true) then note("a") else note("b")
 assert(got == "a" and calls.join(" ") == "true a")
-got = if note(nil) then note("a") elseif note(1) then note("c") else note("d")
-assert(got == "c" and calls.join(" ") == "true a nil 1 c")
+got = if note(nil) then note("a") elseif note("yes") then note("c") else note("d")
+assert(got == "c" and calls.join(" ") == "true a nil yes c")
 
 ## the variable written may be read by the condition and by each branch
 func turn(x, y)

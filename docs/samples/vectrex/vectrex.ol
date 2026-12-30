@@ -45,7 +45,7 @@ func readControls()
     if hostKeyHeld("up") then
         y += 127
     end
-    joystick(1, x or stickX(), y or stickY())
+    joystick(1, if x <> 0 then x else stickX(), if y <> 0 then y else stickY())
     for i = 1, #BUTTON_KEYS do
         button(1, i, hostKeyHeld(BUTTON_KEYS[i]) or buttonHeld(i))
     end

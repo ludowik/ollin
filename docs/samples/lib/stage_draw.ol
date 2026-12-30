@@ -265,7 +265,7 @@ func drawCode(r, i, t, s)
         box(r.x + pad * 0.5, barY - lh * 0.08, r.w - pad, lh * (1 + barSpan), fs * 0.2, CARET_FILL)
         box(r.x + pad * 0.5, barY - lh * 0.08, fs * 0.22, lh * (1 + barSpan), 1, CARET)
     end
-    if s.also then
+    if s.also <> nil then
         var y = top + (s.also - first) * lh
         if y >= top - 1 and y + lh <= bottom + 1 then
             box(r.x + pad * 0.5, y - lh * 0.08, r.w - pad, lh, fs * 0.2, ALSO_FILL)

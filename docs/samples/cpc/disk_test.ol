@@ -185,6 +185,15 @@ frames(150)
 check("a program saved on the blank disk is in its catalogue", onScreen("HELLO   .BAS   1K") and onScreen("177K free"), true)
 check("the disk is kept", hasGameSave(), true)
 check("the catalogue is read the same here", catalogue().join(","), "HELLO.BAS")
+var shownAt = diskTracks[1].filter(func(s) return s.r == DATA_SECTORS end)[1].at
+diskBytes[shownAt + 10] += 0x80
+check("a disk with nothing but a hidden program shows it", catalogue().join(","), "HELLO.BAS")
+diskBytes.overwrite(shownAt + 32, diskBytes.copy().filter(func(b, i) return i >= shownAt and i < shownAt + 32 end))
+diskBytes[shownAt + 32 + 10] -= 0x80
+diskBytes[shownAt + 32 + 1] += 1
+check("a hidden program is left out when another is shown, even first", catalogue().join(","), "IELLO.BAS")
+diskBytes.overwrite(shownAt + 32, [0xE5].repeat(32))
+diskBytes[shownAt + 10] -= 0x80
 check("and what would start it", startCommand(), "run" + QUOTE + "HELLO.BAS")
 start()
 enter("run " + QUOTE + "hello")

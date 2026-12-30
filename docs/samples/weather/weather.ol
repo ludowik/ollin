@@ -483,10 +483,7 @@ func drawDays(weather, view, card)
         drawText(text.label, x + w * 0.05, cy, size, "left", "center", WHITE)
         drawIcon(skyOf(day.code).kind, x + w * 0.31, cy, math.min(rowH * 0.3, w * 0.05))
         drawText(text.low, x + w * 0.5, cy, size, "right", "center", WHITE, 0.6)
-        var now = nil
-        if i == 1 then
-            now = weather.temp          ## not `i == 1 and weather.temp or nil`: a temperature of 0 is falsy
-        end
+        var now = if i == 1 then weather.temp else nil
         drawRange(day, lo, hi, now, x + w * 0.54, cy, w * 0.26, math.max(rowH * 0.17, 4))
         drawText(text.high, x + w * 0.95, cy, size, "right", "center", WHITE)
     end

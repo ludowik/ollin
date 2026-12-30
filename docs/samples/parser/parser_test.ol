@@ -415,7 +415,7 @@ func checkTrace(text)
         before = s.p1
         assert(PCPP.has(s.fn), "step {k} runs a function that is not shown: {s.fn}")
         assert(s.at >= 1 and s.at + s.span <= #PCPP[s.fn].lines, "step {k} runs a line that does not exist")
-        assert(s.stack.startsWith("parse") and s.stack.find(s.fn), "step {k} is not on top of its own call stack")
+        assert(s.stack.startsWith("parse") and s.stack.find(s.fn) <> nil, "step {k} is not on top of its own call stack")
         assert(s.event == (s.p1 > s.p0 or #s.fx > 0 or s.err <> nil), "step {k} is wrongly flagged as an event")
     end
     if r.error then
