@@ -843,7 +843,8 @@ __attribute__((noinline)) uint32_t VM::finish_return(Value* rvs, int total) {
     if (total == 0)
         nil_result_slot(rbase);
     if (ret_dest >= 0) {
-        regs[ret_dest] = neg_ ? Value::make_bool(is_falsy(regs[rbase + 0])) : regs[rbase + 0];
+        ip = rip; // a number refused by holds() is told at the line of the operator
+        regs[ret_dest] = neg_ ? Value::make_bool(!holds(regs[rbase + 0])) : regs[rbase + 0];
         // Same shrink as op_RETURN, and for the same reason: a meta-method frame born via
         // push_frame_copied returns through here too, whenever its own `return` expands a
         // trailing call (RETURN_V / RETURN_SPREAD) rather than compiling to plain RETURN.
@@ -1314,7 +1315,7 @@ dispatch_loop:
         NEXT();
 
     op_AND:
-        R[A] = Value::make_bool(!is_falsy(R[B]) && !is_falsy(R[C]));
+        R[A] = Value::make_bool(holds(R[B]) && holds(R[C]));
         NEXT();
 
     op_EQ:
@@ -1430,7 +1431,8 @@ dispatch_loop:
                 nil_result_slot(base); // a valueless return still leaves nil where the caller reads
             call_stack.pop_back();     // fr is dangling from here on
             if (ret_dest >= 0) {
-                regs[ret_dest] = neg_ ? Value::make_bool(is_falsy(regs[base])) : regs[base];
+                ip = rip; // as in finish_return
+                regs[ret_dest] = neg_ ? Value::make_bool(!holds(regs[base])) : regs[base];
                 // A meta-method frame (try_meta_binary/try_meta_unary) is the only one born via
                 // push_frame_copied's `base = regs.size()` that returns through THIS op_RETURN
                 // instead of through invoke_str/call_value_multi's nested run_goto, which shrink

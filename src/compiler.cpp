@@ -1648,8 +1648,8 @@ void Compiler::visit(const VarExpr& e) {
 
 void Compiler::visit(const BinaryExpr& e) {
     // and (&) / or (|) short-circuit: the right side is evaluated only when needed, and the
-    // result is a VALUE as in Lua — `a and b` is a when a is falsy, b otherwise; `a or b` is a
-    // when a is truthy, b otherwise. The AND opcode remains in use for chained comparisons,
+    // result is a VALUE as in Lua — `a and b` is a when a is nil or false, b otherwise; `a or b` is
+    // b then, a otherwise. The AND opcode remains in use for chained comparisons,
     // where both sides are already computed.
     if (e.op == '&' || e.op == '|') {
         // The left operand is compiled INTO dst: the value of the whole expression is the left
@@ -1658,13 +1658,13 @@ void Compiler::visit(const BinaryExpr& e) {
         int dst = alloc_reg();
         compile_into(*e.left, dst);
         if (e.op == '&') {
-            // a falsy: keep a, already in dst, and skip evaluating b
+            // a nil or false: keep a, already in dst, and skip evaluating b
             size_t skip = chunk.emit_jump(Op::JUMP_IF_FALSE, dst);
             e.right->accept(*this);
             chunk.emit(make_abc(Op::MOVE, dst, last_reg_, 0));
             chunk.patch_jump(skip, chunk.current_pos());
         } else {
-            // a truthy: keep a; a falsy: evaluate b
+            // a nil or false: evaluate b, otherwise keep a
             size_t eval_right = chunk.emit_jump(Op::JUMP_IF_FALSE, dst);
             size_t done = chunk.emit_jump(Op::JUMP);
             chunk.patch_jump(eval_right, chunk.current_pos());
@@ -1806,8 +1806,8 @@ void Compiler::emit_optional_call(const std::vector<std::unique_ptr<Expr>>& args
     reg_top_ = call_base + 1;
     emit_callee(call_base); // call_base holds the callee: both the test and the result slot
     reserve_regs_to(func_reg + 1);
-    // f?(args) is `if f then f(args) else nil`: JUMP_IF_FALSE (nil being falsy) jumps over the
-    // arguments, which are therefore NOT evaluated when f is falsy.
+    // f?(args) is `if f then f(args) else nil`: JUMP_IF_FALSE jumps over the
+    // arguments, which are therefore NOT evaluated when f is nil or false.
     size_t to_nil = chunk.emit_jump(Op::JUMP_IF_FALSE, call_base);
     chunk.emit(make_abc(Op::MOVE, func_reg, call_base, 0));
     for (int i = 0; i < argc; ++i) { // temporaries above func_reg
@@ -2836,7 +2836,7 @@ void Compiler::visit(const MethodCallExpr& e) {
     }
 
     // obj.m?() is `if m then m(args) else nil`: JUMP_IF_FALSE jumps BEFORE the arguments,
-    // when the method (R[call_base]) is falsy, the arguments are not evaluated.
+    // when the method (R[call_base]) is nil or false, the arguments are not evaluated.
     size_t skip = 0;
     if (e.optional)
         skip = chunk.emit_jump(Op::JUMP_IF_FALSE, call_base);

@@ -218,8 +218,8 @@ assert(not false)
 assert(true or false and false)     ## true or (false and false)
 
 ## `and` and `or` return the OPERAND, not a normalised boolean (value semantics)
-assert((false and true) == false)   ## the first operand, which is falsy
-assert((3 and 7) == 7)              ## the second, the first being truthy
+assert((false and true) == false)   ## the first operand, which is false
+assert((3 and 7) == 7)              ## the second, there being a first
 assert((nil or "x") == "x")
 
 ## the boolean is a TYPE OF ITS OWN, sealed: `true` is not the integer 1
@@ -859,7 +859,7 @@ assert("pad=[{ix:5d}]" == "pad=[   42]")           ## the width
 assert(len("ac\{olade") == 8)    ## \{ is a literal brace, one character
 assert("{1} litteral" == "{1} litteral")           ## {N} is a positional placeholder (1-based), and a literal in an interpolation
 
-## assert — throws when the value is falsy
+## assert — throws when the value is nil or false
 assert(1 + 1 == 2)
 assert(true, "must be true")
 

@@ -77,6 +77,10 @@ not|var n = 3 print(not n)
 the right side of and|var n = 1 if true and n then print(1) end
 or|var n = 1 if n or true then print(1) end
 assert|assert(#[1])
+__lt|class A func __lt(o) return 1 end end if A() < A() then print(1) end
+__eq behind <>|class A func __eq(o) return 1 end end print(A() <> A())
+__eq behind <>, the value of a call|class A func n() return 1 end func __eq(o) return self.n() end end print(A() <> A())
+a chain of comparisons|class A func __lt(o) return 1 end end print(A() < A() < A())
 filter|print([1, 2].filter(func(x) return x end))
 sort|print([1, 2].sort(func(a, b) return a - b end))
 EOF

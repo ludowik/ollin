@@ -1,6 +1,6 @@
 ## An `if` that gives a value: what it gives, what it evaluates, and where it writes.
 
-## a falsy branch is given as it is, unlike with `and … or …`, which gives the other side of nil and false
+## a branch that is nil or false is given as it is, unlike with `and … or …`, which gives the other side of nil and false
 assert((if true then nil else 1) == nil)
 assert((if true then false else 1) == false)
 assert((if true then 0 else 1) == 0)

@@ -1027,10 +1027,10 @@
 "views/playground.js": "7e914049b7d0",
 "views/run.html": "5804348248f1",
 "views/run.js": "df6842a331c4",
-"views/tutorial.html": "5eff32105231",
+"views/tutorial.html": "795a83d69e95",
 "views/tutorial.js": "d3ecfb73f1e3",
-"wasm/ollin-debug.js": "2ca258327c25",
-"wasm/ollin-debug.wasm": "3a3391f8555b",
-"wasm/ollin.js": "2d65fb9d2550",
-"wasm/ollin.wasm": "5463b07268d7"
+"wasm/ollin-debug.js": "a2432f5d816f",
+"wasm/ollin-debug.wasm": "a03dfb166798",
+"wasm/ollin.js": "fe49d193cb40",
+"wasm/ollin.wasm": "3c83180cd6e7"
 }

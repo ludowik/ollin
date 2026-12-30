@@ -350,7 +350,7 @@ class Compiler : public StmtVisitor, public ExprVisitor {
     // back through last_reg_ = call_base.
     void emit_spread_call(const std::vector<std::unique_ptr<Expr>>& args, const std::function<void(int)>& emit_callee);
     // `f?(args)`: the callee is placed FIRST so it can be tested, then the arguments — which a
-    // falsy callee therefore never evaluates. Shared by the named and the expression forms,
+    // missing callee therefore never evaluates. Shared by the named and the expression forms,
     // which differed only in how emit_callee(reg) puts the callable there.
     void emit_optional_call(const std::vector<std::unique_ptr<Expr>>& args,
                             const std::function<void(int)>& emit_callee);
