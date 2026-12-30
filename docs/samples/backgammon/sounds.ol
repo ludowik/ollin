@@ -12,7 +12,7 @@ global sndClick   = nil
 
 func buildSounds()
     sndDice = sound.generate(0.3, func(t)
-        var clacks = math.floor(t * 40) % 3 == 0 and 1 or 0.35
+        var clacks = if math.floor(t * 40) % 3 == 0 then 1 else 0.35
         return (math.rand() * 2 - 1) * math.exp(-(t * 40 % 1) * 6) * clacks * (1 - t / 0.3) * 0.7
     end).volume(0.2)
     sndChecker = thudSound(0.09, 170, 0, 0.8, 0.3, 55).volume(0.25)

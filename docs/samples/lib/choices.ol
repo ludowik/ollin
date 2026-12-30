@@ -22,7 +22,7 @@ const LIST_AT = 0.2
 
 ## The title is lower on an upright area so low that the bar of the page would cover it.
 func choiceTitleY()
-    return isLandscape() and H * TITLE_AT or math.max(H * TITLE_AT, uprightTop() + 24)
+    return if isLandscape() then H * TITLE_AT else math.max(H * TITLE_AT, uprightTop() + 24)
 end
 
 ## Every button has the same height, in every list. A grouped list that is too long for the area scrolls (`choiceScroll`): it runs off the bottom edge, which cuts a
@@ -56,7 +56,7 @@ end
 ## The room the whole list takes.
 func choiceNeed(groups)
     choiceMeasure(groups)
-    return #groups * BUTTON_PITCH + (#groups > 0 and choiceRooms[#groups] or 0)
+    return #groups * BUTTON_PITCH + (if #groups > 0 then choiceRooms[#groups] else 0)
 end
 
 ## Where the last button ends at the lowest, above the hint.
@@ -153,19 +153,19 @@ end
 
 ## What is kept in the store for an entry goes under this name: its file, or its label when it has none. Two lines can share a label, never a file.
 func entryKey(entry)
-    return entry[2] <> "" and entry[2] or entry[1]
+    return if entry[2] <> "" then entry[2] else entry[1]
 end
 
 ## The bytes of the file of an entry, nil for one that needs none.
 func entryFile(entry)
-    return entry[2] <> "" and file.read(entry[2]) or nil
+    return if entry[2] <> "" then file.read(entry[2]) else nil
 end
 
 ## The group of every entry: its third element, or "" for an entry that has only a label and a file.
 func choiceGroups(entries)
     var groups = []
     for entry in entries do
-        groups.push(#entry >= 3 and entry[3] or "")
+        groups.push(if #entry >= 3 then entry[3] else "")
     end
     return groups
 end
@@ -212,13 +212,13 @@ func drawChoices(title, labels, chosen, hint, groups, pressed = nil)
         end
         var down = i == pressed
         var bright = i == chosen or down
-        var inset = down and PRESS_IN or 0
+        var inset = if down then PRESS_IN else 0
         gfx.strokeSize(2)
-        gfx.fill(Color(down and 0.42 or (bright and 0.22 or 0.08), BUTTON_ALPHA))
-        gfx.stroke(bright and palette.WHITE or Color(0.5))
+        gfx.fill(Color(if down then 0.42 elseif bright then 0.22 else 0.08, BUTTON_ALPHA))
+        gfx.stroke(if bright then palette.WHITE else Color(0.5))
         gfx.rect(x + inset, y + inset, w - 2 * inset, h - 2 * inset, 12)
         gfx.noStroke()
-        label(cutText(labels[i], 22, w - 24), x + w / 2, y + h / 2, 22, bright and palette.WHITE or Color(0.85), "center")
+        label(cutText(labels[i], 22, w - 24), x + w / 2, y + h / 2, 22, if bright then palette.WHITE else Color(0.85), "center")
     end
     var most = choiceMaxScroll(groups)
     if most > 0 then

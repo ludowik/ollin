@@ -286,7 +286,7 @@ for entry in menuEntries() do
                 var commas = 0
                 for row = 0, 31 do
                     for col = 0, PIC_W - 1 do
-                        commas += glyphAt(row, col) == comma and 1 or 0
+                        commas += if glyphAt(row, col) == comma then 1 else 0
                     end
                 end
                 check("its display routine is its own, and the characters are whole too: the commas of its first question", commas, 3)

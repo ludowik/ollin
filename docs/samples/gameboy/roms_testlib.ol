@@ -64,7 +64,7 @@ func ramText()
         if b == 0 then
             break
         end
-        text += b == 10 and " / " or string.fromCode(b)
+        text += if b == 10 then " / " else string.fromCode(b)
     end
     return text
 end

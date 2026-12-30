@@ -53,7 +53,7 @@ func memoryLabel()
 end
 
 func memoryHint(entry)
-    return isSetting(entry) and "return or a touch: the next size; left and right: either way" or nil
+    return if isSetting(entry) then "return or a touch: the next size; left and right: either way" else nil
 end
 
 ## The lines to type once the program `bytes` of the entry is loaded: its own, or RUN when it does not start by itself.

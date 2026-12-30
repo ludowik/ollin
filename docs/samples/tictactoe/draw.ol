@@ -13,7 +13,7 @@ useLook({background: Color(0.07, 0.09, 0.14), ink: Color(0.95, 0.96, 1.0), dim: 
     edge: Color(0.5, 0.6, 0.78), off: Color(0.09, 0.12, 0.19), textOff: Color(0.4, 0.46, 0.58), edgeOff: Color(0.2, 0.25, 0.35)})
 
 func pieceColour(player)
-    return player == 1 and CROSS or NOUGHT
+    return if player == 1 then CROSS else NOUGHT
 end
 
 ## A stroke with round ends, of which the share `part` is drawn.

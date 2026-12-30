@@ -105,7 +105,7 @@ checkNear("channels add", wave[5], SN_VOLUME[6] + 1.0)
 ## One tick at a time, as the data sheet has it: a counter that goes down, a flip when it reaches zero, a shift on each rise.
 func modelNoise(register, ticks, tone2)
     var rate = register & 3
-    var period = rate == 3 and tone2 or (16 << rate)
+    var period = if rate == 3 then tone2 else (16 << rate)
     var white = (register & 4) <> 0
     var lfsr = 0x4000
     var count = 16                  ## the counter of a chip just reset goes on from there with the new period, from its next zero

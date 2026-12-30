@@ -72,7 +72,7 @@ func lineTimes()
 end
 
 func nextDue()
-    rasterDue = lineT + (not lineEndSeen and pulseEnd > 0 and pulseEnd or lineLength)
+    rasterDue = lineT + (if not lineEndSeen and pulseEnd > 0 then pulseEnd else lineLength)
 end
 
 func crtcWrite(v)
@@ -182,7 +182,7 @@ func rasterSync(now)
         else
             lineT += lineLength
             lineEndSeen = false
-            rasterDue = lineT + (pulseEnd > 0 and pulseEnd or lineLength)
+            rasterDue = lineT + (if pulseEnd > 0 then pulseEnd else lineLength)
             startLine()
         end
     end
@@ -193,7 +193,7 @@ func linesToPulse()
     if adjustLine > 0 or lastLine then
         return 1
     end
-    var rows = charRow < crtc[8] and crtc[8] <= crtc[5] and crtc[8] - charRow or crtc[5] - charRow + 1
+    var rows = if charRow < crtc[8] and crtc[8] <= crtc[5] then crtc[8] - charRow else crtc[5] - charRow + 1
     var toPulse = math.max(1, rows * (crtc[10] + 1) - rowLine)
     if rowLine > crtc[10] then
         toPulse = math.min(toPulse, 32 - rowLine)       ## R9 has been set under the line that goes by: the count goes round, and the same row begins again

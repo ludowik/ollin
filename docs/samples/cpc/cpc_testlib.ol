@@ -41,7 +41,7 @@ func screenRows()
                     var bytes, from = bankAt((address >> 12) & 3)
                     var run = runs[bytes[from + (line << 11) + 2 * (address & 0x3FF) + ((c + i) & 1)] + 1]
                     for k = 1, 8, wide do
-                        bits = bits * 2 + (run[k] <> 0 and 1 or 0)
+                        bits = bits * 2 + (if run[k] <> 0 then 1 else 0)
                     end
                 end
                 cell.push(bits)

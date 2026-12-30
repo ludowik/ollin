@@ -211,7 +211,7 @@ func decode(op)
             if aaa >= 4 then
                 return o, Mode.IMM, Cls.READ
             end
-            return o, aaa == 1 and Mode.ABS or Mode.IMP, Cls.OTHER
+            return o, if aaa == 1 then Mode.ABS else Mode.IMP, Cls.OTHER
         case 2
             return [Op.PHP, Op.PLP, Op.PHA, Op.PLA, Op.DEY, Op.TAY, Op.INY, Op.INX][aaa + 1], Mode.IMP, Cls.OTHER
         case 4
@@ -220,16 +220,16 @@ func decode(op)
             return [Op.CLC, Op.SEC, Op.CLI, Op.SEI, Op.TYA, Op.CLV, Op.CLD, Op.SED][aaa + 1], Mode.IMP, Cls.OTHER
         end
         if bbb == 1 then
-            return [Op.NOP, Op.BIT, Op.NOP, Op.NOP, Op.STY, Op.LDY, Op.CPY, Op.CPX][aaa + 1], Mode.ZP, aaa == 4 and Cls.STORE or Cls.READ
+            return [Op.NOP, Op.BIT, Op.NOP, Op.NOP, Op.STY, Op.LDY, Op.CPY, Op.CPX][aaa + 1], Mode.ZP, if aaa == 4 then Cls.STORE else Cls.READ
         end
         if bbb == 3 then
             if aaa == 2 or aaa == 3 then
-                return Op.JMP, aaa == 2 and Mode.ABS or Mode.IND, Cls.OTHER
+                return Op.JMP, if aaa == 2 then Mode.ABS else Mode.IND, Cls.OTHER
             end
-            return [Op.NOP, Op.BIT, Op.NOP, Op.NOP, Op.STY, Op.LDY, Op.CPY, Op.CPX][aaa + 1], Mode.ABS, aaa == 4 and Cls.STORE or Cls.READ
+            return [Op.NOP, Op.BIT, Op.NOP, Op.NOP, Op.STY, Op.LDY, Op.CPY, Op.CPX][aaa + 1], Mode.ABS, if aaa == 4 then Cls.STORE else Cls.READ
         end
         if bbb == 5 then
-            return [Op.NOP, Op.NOP, Op.NOP, Op.NOP, Op.STY, Op.LDY, Op.NOP, Op.NOP][aaa + 1], Mode.ZPX, aaa == 4 and Cls.STORE or Cls.READ
+            return [Op.NOP, Op.NOP, Op.NOP, Op.NOP, Op.STY, Op.LDY, Op.NOP, Op.NOP][aaa + 1], Mode.ZPX, if aaa == 4 then Cls.STORE else Cls.READ
         end
         if aaa == 4 then
             return Op.SHY, Mode.ABX, Cls.STORE
@@ -396,7 +396,7 @@ end
 
 func setNZ(v)
     fN = v >> 7
-    fZ = v == 0 and 1 or 0
+    fZ = if v == 0 then 1 else 0
 end
 
 ## Arithmetic
@@ -410,18 +410,18 @@ func adc(m)
             lo = ((lo + 6) & 0x0F) + 0x10
         end
         var s = (a & 0xF0) + (m & 0xF0) + lo
-        fZ = (sum & 0xFF) == 0 and 1 or 0
+        fZ = if (sum & 0xFF) == 0 then 1 else 0
         fN = (s >> 7) & 1
-        fV = ((~(a ~ m) & (a ~ s) & 0x80) <> 0) and 1 or 0
+        fV = if ((~(a ~ m) & (a ~ s) & 0x80) <> 0) then 1 else 0
         if s >= 0xA0 then
             s += 0x60
         end
-        fC = s >= 0x100 and 1 or 0
+        fC = if s >= 0x100 then 1 else 0
         regA = s & 0xFF
         return
     end
-    fV = ((~(a ~ m) & (a ~ sum) & 0x80) <> 0) and 1 or 0
-    fC = sum > 0xFF and 1 or 0
+    fV = if ((~(a ~ m) & (a ~ sum) & 0x80) <> 0) then 1 else 0
+    fC = if sum > 0xFF then 1 else 0
     regA = sum & 0xFF
     setNZ(regA)
 end
@@ -431,8 +431,8 @@ func sbc(m)
     var borrow = 1 - fC
     var diff = a - m - borrow
     var bin = diff & 0xFF
-    fV = (((a ~ m) & (a ~ bin) & 0x80) <> 0) and 1 or 0
-    fC = diff >= 0 and 1 or 0
+    fV = if (((a ~ m) & (a ~ bin) & 0x80) <> 0) then 1 else 0
+    fC = if diff >= 0 then 1 else 0
     setNZ(bin)
     if fD == 1 then
         var lo = (a & 0x0F) - (m & 0x0F) - borrow
@@ -451,7 +451,7 @@ end
 
 func compare(r, m)
     var d = r - m
-    fC = d >= 0 and 1 or 0
+    fC = if d >= 0 then 1 else 0
     setNZ(d & 0xFF)
 end
 
@@ -610,7 +610,7 @@ func execute()
         var m = read8(ea)
         fN = m >> 7
         fV = (m >> 6) & 1
-        fZ = (m & regA) == 0 and 1 or 0
+        fZ = if (m & regA) == 0 then 1 else 0
     case Op.ASL, Op.ROL, Op.LSR, Op.ROR, Op.DEC, Op.INC
         var m = regA
         if mode <> Mode.ACC then
@@ -787,7 +787,7 @@ func execute()
             fC = (r >> 6) & 1
             fV = ((r >> 6) ~ (r >> 5)) & 1
         else
-            fV = ((t ~ r) & 0x40) <> 0 and 1 or 0
+            fV = if ((t ~ r) & 0x40) <> 0 then 1 else 0
             var lo = t & 0x0F
             var hi = t >> 4
             var rr = r
@@ -805,7 +805,7 @@ func execute()
     case Op.AXS
         var t = regA & regX
         var m = read8(ea)
-        fC = t >= m and 1 or 0
+        fC = if t >= m then 1 else 0
         regX = (t - m) & 0xFF
         setNZ(regX)
     case Op.XAA
@@ -915,7 +915,7 @@ func cpuRun(bound)
     var reads = READS
     var gate = 0
     if fastCpu then
-        gate = dF == 1 and FASTBIN or FAST
+        gate = if dF == 1 then FASTBIN else FAST
     end
     while true do
         var op = ram[pc + 1]
@@ -949,7 +949,7 @@ func cpuRun(bound)
             t = totalCycles
             stop = -1
             if fastCpu then
-                gate = dF == 1 and FASTBIN or FAST
+                gate = if dF == 1 then FASTBIN else FAST
             end
         else
             pc = (pc + 1) & m16

@@ -137,7 +137,7 @@ func checkControls(programs, controls, keys, made = nil)
         check("{title}: the joystick has six keys of the machine", c.stick == nil or c.stick == false or (#c.stick == 6 and #c.stick.filter(known) == 6), true)
         check("{title}: at most eight buttons", #(c.buttons or []) <= 8, true)
         for b in c.buttons or [] do
-            var held = typeof(b[2]) == "string" and [b[2]] or b[2]
+            var held = if typeof(b[2]) == "string" then [b[2]] else b[2]
             check("{title}: {b[1]} is a key of the machine", typeof(held) == "function" or #held.filter(known) == #held, true)
         end
     end

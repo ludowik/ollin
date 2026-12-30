@@ -81,7 +81,7 @@ class ViewDistance
     end
 
     func mode()
-        return self.manual and "manual" or "auto"
+        return if self.manual then "manual" else "auto"
     end
 
     ## Adjusts the radius from the share of slow frames in the window just past. It measures

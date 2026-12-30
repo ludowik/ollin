@@ -9,6 +9,6 @@ const WASTE_SPREAD = 0.54       ## how much of a card of the waste shows beside 
 func klondikeLayout(w, h)
     var lay = columnsLayout(w, h, COLUMNS, STOCKS, GOALS, ROWS_SHOWN)
     ## The last cards of the waste show side by side, in the place that is free next to it, or one under the other when nothing but the waste lies below.
-    lay.spots[2].spread = lay.beside and {x: 0, y: lay.w * CARD_RATIO * FAN_LEAST} or {x: lay.w * WASTE_SPREAD, y: 0}
+    lay.spots[2].spread = if lay.beside then {x: 0, y: lay.w * CARD_RATIO * FAN_LEAST} else {x: lay.w * WASTE_SPREAD, y: 0}
     return lay
 end

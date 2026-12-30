@@ -39,7 +39,7 @@ end
 ## When a snapshot of each program was last stored (time()), by the name of the program: the states themselves are too long to read for that.
 func quickDates()
     var dates = data.get(DATES_KEY)
-    return typeof(dates) == "map" and dates or {}
+    return if typeof(dates) == "map" then dates else {}
 end
 
 global snapshotNames = func(key) return [key] end       ## the names that the snapshots of an entry of the menu are kept under, from its `entryKey`: several for a machine that comes in several sizes
@@ -99,7 +99,7 @@ func latestState()
     if hasLeft() then
         return quickLeft
     end
-    return hasQuick() and quick or nil
+    return if hasQuick() then quick else nil
 end
 
 ## Goes back to the player's snapshot; returns whether there was one.

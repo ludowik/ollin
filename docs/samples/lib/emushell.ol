@@ -150,11 +150,11 @@ end
 
 ## What the notices call the two actions: the keys, unless the program is played with its buttons, which say what they are called.
 func saveWord()
-    return touchSeen and "SAVE" or "F8"
+    return if touchSeen then "SAVE" else "F8"
 end
 
 func loadWord()
-    return touchSeen and "LOAD" or "F9"
+    return if touchSeen then "LOAD" else "F9"
 end
 
 ## Keeps the machine as it is, with a word on the screen.
@@ -233,12 +233,12 @@ end
 
 func askWhichSave()
     var older = snapshotOutdated()
-    ask({title: "GO ON FROM?", labels: [hasLeft() and "Where you left off" or "The snapshot", "The game's own save"], chosen: older and 2 or 1, hint: older and "the game has saved since" or nil,
+    ask({title: "GO ON FROM?", labels: [if hasLeft() then "Where you left off" else "The snapshot", "The game's own save"], chosen: if older then 2 else 1, hint: if older then "the game has saved since" else nil,
         onAnswer: func(i)
             if i == 1 then
                 goOn()
             else
-                showNotice("from the game's save" + (hasQuick() and " - " + loadWord() + " for the snapshot" or ""))
+                showNotice("from the game's save" + (if hasQuick() then " - " + loadWord() + " for the snapshot" else ""))
             end
         end, onLeave: toMenu})     ## the machine has just been powered on: that is not a place to keep
 end
@@ -401,7 +401,7 @@ func menuKey(key, backKeys)
             pressLine(choice)
             pressLift()
         elseif isSetting(entries[choice]) and (key == "left" or key == "right") then
-            changeSetting(entries[choice], key == "right" and 1 or -1)
+            changeSetting(entries[choice], if key == "right" then 1 else -1)
         elseif (key == "delete" or key == "backspace") and #menuForgets > 0 then
             forgetChosen()
         end
@@ -662,7 +662,7 @@ func updateMachine(most, readInputs = nil)
     chipMuted = fast
     if runs then
         readInputs?()
-        runMachine(frameBudget(most, fast and FAST_RATE or 1))
+        runMachine(frameBudget(most, if fast then FAST_RATE else 1))
     end
     if fast or not runs then
         speedReset()
@@ -730,7 +730,7 @@ const SURROUND = Color(26 / 255, 29 / 255, 46 / 255)    ## around the picture of
 ## What is drawn in place of the machine when there is something to say or to choose: the problem, the menu, or the question. Returns whether it was.
 ## It is on black; the machine that is drawn next, when nothing was, is on SURROUND.
 func drawFront()
-    gfx.clear(playing() and SURROUND or palette.BLACK)
+    gfx.clear(if playing() then SURROUND else palette.BLACK)
     if problem <> nil then
         drawProblem()
     elseif inMenu then
@@ -749,7 +749,7 @@ end
 
 ## The width that the buttons of a touch screen may have on the right of a picture of the width `w` at `x`.
 func besidePicture(x, w)
-    return touchSeen and W - x - w or 0
+    return if touchSeen then W - x - w else 0
 end
 
 ## What every machine shows over its picture: the speed when the machine does not keep up, at the top right (left of the `taken` pixels

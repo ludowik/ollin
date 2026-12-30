@@ -283,7 +283,7 @@ func drawCode(r, i, t, s)
             elseif row.comment then
                 ink = PROCESSED
             end
-            label(row.number, r.x + pad + (4 - #row.number) * cw, y, active and CARET or PROCESSED)
+            label(row.number, r.x + pad + (4 - #row.number) * cw, y, if active then CARET else PROCESSED)
             label(row.text, r.x + pad + CODE_GUTTER * cw, y, ink)
         end
     end
@@ -353,7 +353,7 @@ end
 
 func drawFooter(L, i)
     hits = []
-    var buttons = [{id: "play", text: state.playing and "Pause" or "Play", on: false},
+    var buttons = [{id: "play", text: if state.playing then "Pause" else "Play", on: false},
                    {id: "step", text: "Step", on: state.stepping},
                    {id: "back", text: "Back", on: false}, {id: "next", text: "Next", on: false}]
     if stage.skip then

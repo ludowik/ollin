@@ -7,7 +7,7 @@ import "menutexts.ol"
 const PATIENCE_TEXTS = {
     fr: {
         deal: func(n) return "Donne n° {n}" end,
-        moves: func(n) return n < 2 and "{n} coup" or "{n} coups" end,
+        moves: func(n) return if n < 2 then "{n} coup" else "{n} coups" end,
         won: "Gagné !",
         lost: "Partie perdue",
         stuck: "Plus aucun coup possible",
@@ -29,7 +29,7 @@ const PATIENCE_TEXTS = {
     },
     en: {
         deal: func(n) return "Deal {n}" end,
-        moves: func(n) return n == 1 and "1 move" or "{n} moves" end,
+        moves: func(n) return if n == 1 then "1 move" else "{n} moves" end,
         won: "You win!",
         lost: "Game over",
         stuck: "No move is left",

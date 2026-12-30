@@ -75,7 +75,7 @@ tapRect(titleLay().rivals[1])
 assert(levelIdx == 3 and rivalIdx == 1)
 var wins = [0, 0]
 for i = 1, 12 do
-    tapRect(i == 1 and titleLay().start or playLay().left)
+    tapRect(if i == 1 then titleLay().start else playLay().left)
     assert(state == "play" and isWatched() and thinker <> nil and not canUndo())
     tapCell(1)
     assert(game.count == 0, "nobody else plays")

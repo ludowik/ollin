@@ -362,7 +362,7 @@ check("sprite: flipped in y, the rows are the same here", line(0, 0, 3), "1111")
 ## A sprite that is not the same on every row shows its flip in y.
 startOn(0x93)
 for r = 0, 7 do
-    vram[2 * 16 + r * 2 + 1] = r == 0 and 0xFF or 0x00
+    vram[2 * 16 + r * 2 + 1] = if r == 0 then 0xFF else 0x00
     vram[2 * 16 + r * 2 + 2] = 0x00
 end
 setSprite(0, 16, 8, 2, 0x40)

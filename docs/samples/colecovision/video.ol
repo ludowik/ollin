@@ -33,7 +33,7 @@ func paintRows(x, y, bits, ink, paper, width, height)
     gfx.rect(x, y, width, height)
     if bits <> 0 then
         gfx.fill(shade(ink))
-        drawRuns(width == 8 and RUNS8[bits + 1] or RUNS6[(bits >> 2) + 1], x, y, height)
+        drawRuns(if width == 8 then RUNS8[bits + 1] else RUNS6[(bits >> 2) + 1], x, y, height)
     end
 end
 

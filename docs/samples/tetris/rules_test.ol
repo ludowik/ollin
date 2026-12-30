@@ -17,7 +17,7 @@ func shapeText(kind, turn)
                     on = true
                 end
             end
-            line = line + (on and "X" or ".")
+            line = line + (if on then "X" else ".")
         end
         rows.push(line)
     end

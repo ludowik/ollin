@@ -113,7 +113,7 @@ func onForecast(page, res)
         ## a page that has a weather keeps it: an old reading is better than a message. The message is made when it is
         ## shown, so that it follows a change of language.
         page.failure = func()
-            return why and tr("cannotRead")(reasonText(why)) or describe(res)
+            return if why then tr("cannotRead")(reasonText(why)) else describe(res)
         end
     end
 end
@@ -148,7 +148,7 @@ end
 ## What the next run starts from: the page, and the place that was searched if there is one.
 func save()
     var searched = searchedPage()
-    data.set(PLACE_KEY, {index: app.index, searched: searched and searched.place or nil})
+    data.set(PLACE_KEY, {index: app.index, searched: if searched then searched.place else nil})
 end
 
 ## Settles on a page, asking it again if what it shows is old.
@@ -195,7 +195,7 @@ func onPlace(name, res)
     end
     var place, why = readPlace(res.body)
     if not place then
-        say(why == "noPlace" and tr("noPlace")(name) or tr("cannotRead")(reasonText(why)))
+        say(if why == "noPlace" then tr("noPlace")(name) else tr("cannotRead")(reasonText(why)))
         return
     end
     app.notice = ""
@@ -306,7 +306,7 @@ end
 
 ## The sky behind the weather of a page, or the waiting one while it has none.
 func paletteOf(page)
-    return page.weather and SKY[skyOf(page.weather.code).kind] or WAITING
+    return if page.weather then SKY[skyOf(page.weather.code).kind] else WAITING
 end
 
 ## The sky at a position of the pages: the sky of the page, or the blend of the skies of the two pages it is between.
@@ -382,7 +382,7 @@ func viewOf(page, layout)
         for i = 1, math.min(len(weather.days), FORECAST_DAYS) do
             var day = weather.days[i]
             view.days.push({
-                label: i == 1 and tr("today") or date.weekdayName(day.weekday, i18n.lang, "short"),
+                label: if i == 1 then tr("today") else date.weekdayName(day.weekday, i18n.lang, "short"),
                 low: "{day.low:.0f}°", high: "{day.high:.0f}°"
             })
         end
@@ -577,7 +577,7 @@ func cleanPlace(place)
     if typeof(place) <> "map" or typeof(place.name) <> "string" or not numbersOf([place.lat, place.lon], 2) then
         return nil
     end
-    return {name: place.name, country: typeof(place.country) == "string" and place.country or "", lat: place.lat, lon: place.lon}
+    return {name: place.name, country: if typeof(place.country) == "string" then place.country else "", lat: place.lat, lon: place.lon}
 end
 
 func setup()
@@ -595,7 +595,7 @@ func setup()
         if searched then
             app.pages.push(newPage(searched))
         end
-        index = typeof(saved.index) == "int" and saved.index or 1
+        index = if typeof(saved.index) == "int" then saved.index else 1
     end
     app.index = math.clamp(index, 1, len(app.pages))
     app.pos = app.index

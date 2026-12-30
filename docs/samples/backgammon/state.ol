@@ -92,7 +92,7 @@ func resultFor(winner)
     if mode == "computer" then
         mine = human
     end
-    return winner == mine and "win" or "loss"
+    return if winner == mine then "win" else "loss"
 end
 
 func isThinking()
@@ -143,7 +143,7 @@ func chainTargets()
         var hit = applyMove(board, who, m1)
         var follow = nextMoves(board, who, rest, needed - 1)
         undoMove(board, who, m1, hit)
-        var score = (hit and 10 or 0) + m1.die
+        var score = (if hit then 10 else 0) + m1.die
         for m2 in follow do
             if m2.from == m1.to and not singles.has(m2.to) and (best[m2.to] == nil or best[m2.to].score < score) then
                 best[m2.to] = {to: m2.to, first: m1, second: m2, score: score}

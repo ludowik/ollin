@@ -72,7 +72,7 @@ padRelease(3)
 check("nothing held", touchArm, false)
 
 check("a press on a button of the row is given back", padPress(4, l.strip[1].rect.x + 3, l.strip[1].rect.y + 3), "MENU")
-check("and holds nothing", touchDirs + (touchFire and 1 or 0), 0)
+check("and holds nothing", touchDirs + (if touchFire then 1 else 0), 0)
 func pressKeypadButton()
     elapsedTime += 1
     check("KEYPAD is not the program's", padPress(4, l.strip[#l.strip].rect.x + 3, l.strip[#l.strip].rect.y + 3), nil)
@@ -95,7 +95,7 @@ padRelease(6)
 check("and lets it go", touchKey, nil)
 keypadOpen = false
 padReset()
-check("a reset lets go of everything and shuts the keypad", touchDirs + (touchFire and 1 or 0) + (keypadOpen and 1 or 0), 0)
+check("a reset lets go of everything and shuts the keypad", touchDirs + (if touchFire then 1 else 0) + (if keypadOpen then 1 else 0), 0)
 
 ## Two rows
 var one = padLayout()

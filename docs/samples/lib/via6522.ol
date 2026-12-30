@@ -299,7 +299,7 @@ func viaAdvance(n)
             var step = n
             var t1 = NEVER
             if drivesPb7 then
-                t1 = viaT1Reload and 1 or viaT1 + 1
+                t1 = if viaT1Reload then 1 else viaT1 + 1
                 if t1 < step then
                     step = t1
                 end
@@ -393,7 +393,7 @@ end
 func startShift()
     clearFlags(IRQ_SR)
     viaSrCycles = 0
-    viaSrLeft = shiftsOut() and 8 or 0
+    viaSrLeft = if shiftsOut() then 8 else 0
 end
 
 const TIMED_READ_REGS = (1 << REG_T1CL) | (1 << REG_T1CH) | (1 << REG_T2CL) | (1 << REG_T2CH) | (1 << REG_SR)
@@ -447,7 +447,7 @@ func viaRead(reg)
     case REG_PCR
         return viaPcr
     case REG_IFR
-        return viaIfr | (viaIrq() and 0x80 or 0)
+        return viaIfr | (if viaIrq() then 0x80 else 0)
     else                        ## REG_IER: bit 7 always reads as 1
         return viaIer | 0x80
     end

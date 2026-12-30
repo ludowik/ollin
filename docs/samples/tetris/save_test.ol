@@ -93,7 +93,7 @@ assert(game.frame == 0 and game.clock == 0 and game.held.left == false and len(g
 for st in ["title", "menu", "level", "play", "clearing", "entry", "paused", "over"] do
     arrange()
     game.state = st
-    game.resume = st == "paused" and "entry" or "play"
+    game.resume = if st == "paused" then "entry" else "play"
     if st == "clearing" then
         game.clearing = [16, 17]
         game.wait = 12
@@ -106,8 +106,8 @@ for st in ["title", "menu", "level", "play", "clearing", "entry", "paused", "ove
     scramble()
     restoreSave(readSave(line))
     var running = st == "play" or st == "clearing" or st == "entry"
-    assert(game.state == (running and "paused" or st), "{st}: the screen is {game.state}")
-    assert(game.resume == (running and st or (st == "paused" and "entry" or "play")), "{st}: it returns to {game.resume}")
+    assert(game.state == (if running then "paused" else st), "{st}: the screen is {game.state}")
+    assert(game.resume == (if running then st elseif st == "paused" then "entry" else "play"), "{st}: it returns to {game.resume}")
     assert(game.focus == "level" and game.type == "B" and game.height == 3 and game.score == 6629)
     if st == "clearing" then
         assert(len(game.clearing) == 2 and game.clearing[1] == 16 and game.wait == 12)

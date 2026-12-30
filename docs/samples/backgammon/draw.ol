@@ -221,7 +221,7 @@ func drawTarget(lay, to, col, pulse)
     var r = pointRect(lay, to)
     gfx.fill(withAlpha(col, 0.22 + 0.16 * pulse))
     gfx.rect(r.x, r.y, r.w, r.h, 4)
-    var n = ownerAt(board, to) == who and countAt(board, to) or 0     ## a blot that is hit is not there when the checker lands
+    var n = if ownerAt(board, to) == who then countAt(board, to) else 0     ## a blot that is hit is not there when the checker lands
     var x, y = checkerSlot(lay, to, n, n + 1)
     gfx.noFill()
     gfx.stroke(withAlpha(col, 0.7 + 0.3 * pulse))
@@ -336,8 +336,8 @@ func drawDice(lay)
     end
     var shown = thrownDice()
     var count = #shown
-    var size = count == 4 and 46 or 54
-    var gap = count == 4 and 56 or 76
+    var size = if count == 4 then 46 else 54
+    var gap = if count == 4 then 56 else 76
     var used = diceUsed()
     for i = 1, count do
         var x = cx + (i - (count + 1) / 2) * gap
@@ -348,7 +348,7 @@ func drawDice(lay)
             x += math.sin(elapsedTime * 40 + i * 2) * 4
             y += math.cos(elapsedTime * 33 + i * 3) * 4
         end
-        drawDie(x, y, size, value, who, used[i] and 0.3 or 1.0)
+        drawDie(x, y, size, value, who, if used[i] then 0.3 else 1.0)
     end
 end
 
@@ -366,7 +366,7 @@ func statusText()
         return "", TEXT
     end
     if isWatched() then
-        return tr(phase == "pass" and "sideCannotMove" or "sideMove")(playerName(who)), DIM
+        return tr(if phase == "pass" then "sideCannotMove" else "sideMove")(playerName(who)), DIM
     end
     var mine = isHuman(who)
     var two = mode == "two"
@@ -374,14 +374,14 @@ func statusText()
         if not mine then
             return tr("computerCannotMove"), DIM
         end
-        return two and tr("sideCannotMove")(playerName(who)) or tr("youCannotMove"), DIM
+        return if two then tr("sideCannotMove")(playerName(who)) else tr("youCannotMove"), DIM
     elseif phase == "roll" then
         if not mine then
             return tr("computerTurn"), DIM
         end
-        return two and tr("sideThrow")(playerName(who)) or tr("youThrow"), TEXT
+        return if two then tr("sideThrow")(playerName(who)) else tr("youThrow"), TEXT
     elseif mine then
-        return two and tr("sideMove")(playerName(who)) or tr("yourMove"), TEXT
+        return if two then tr("sideMove")(playerName(who)) else tr("yourMove"), TEXT
     elseif isThinking() then
         return tr("thinking") + dots(), DIM
     end
@@ -393,7 +393,7 @@ func drawHeader(lay)
     var y = lay.headerY
     label(text, VIEW_W / 2, y + 16, 23, col, "center")
     for p = 1, 2 do
-        var x = p == 1 and 96 or 232
+        var x = if p == 1 then 96 else 232
         var active = state == "play" and outcome == nil and who == p
         drawChecker(x, y + 41, 7, p)
         if active then
@@ -403,7 +403,7 @@ func drawHeader(lay)
             gfx.circle(x, y + 41, 10.5)
             gfx.noStroke()
         end
-        label("{playerName(p)} {pipCount(board, p)}", x + 15, y + 41, 14, active and TEXT or DIM, "left")
+        label("{playerName(p)} {pipCount(board, p)}", x + 15, y + 41, 14, if active then TEXT else DIM, "left")
     end
 end
 

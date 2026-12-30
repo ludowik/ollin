@@ -107,7 +107,7 @@ for viewH in [VIEW_MIN, 800, VIEW_MAX] do
     for resumable in [false, true] do
         var watch = titleLayout(viewH, 3, 2, resumable, true)
         assert(watch.first == nil and #watch.rivals == 3, "each side has its level")
-        checkApart(watch.modes.concat(watch.levels).concat(watch.rivals).concat(watch.languages).concat([watch.help, watch.scores, watch.start]).concat(resumable and [watch.cont] or []), viewH)
+        checkApart(watch.modes.concat(watch.levels).concat(watch.rivals).concat(watch.languages).concat([watch.help, watch.scores, watch.start]).concat(if resumable then [watch.cont] else []), viewH)
         var lay = titleLayout(viewH, 3, 2, resumable, false)
         var all = [lay.modes[1], lay.modes[2], lay.modes[3], lay.levels[1], lay.levels[2], lay.levels[3], lay.languages[1], lay.languages[2], lay.help, lay.first, lay.scores, lay.start]
         if resumable then

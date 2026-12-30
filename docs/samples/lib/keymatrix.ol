@@ -33,7 +33,7 @@ end
 ## a key the host still holds.
 func setKey(row, col, down)
     var at = row * 8 + col + 1
-    keyCount[at] = math.max(0, keyCount[at] + (down and 1 or -1))
+    keyCount[at] = math.max(0, keyCount[at] + (if down then 1 else -1))
     if keyCount[at] > 0 then
         keyRows[row + 1] = keyRows[row + 1] | (1 << col)
     else
@@ -231,7 +231,7 @@ end
 
 ## A finger is on the key `name`, or on a button that is several keys (their names); with `shifted`, the latched shifts go down with it and are used up.
 func fingerDown(id, name, shifted = false)
-    var names = typeof(name) == "array" and name or [name]
+    var names = if typeof(name) == "array" then name else [name]
     if shifted then
         names = names.concat(latchedShifts)
         latchedShifts = []
@@ -293,7 +293,7 @@ end
 
 ## The typing that goes on, for a snapshot of the machine: what is still to press, and the key that is down. Without it the line that starts a program would stay half typed.
 func typingState()
-    return {queue: typedQueue.map(func(p) return p.copy() end), pulse: pulse and pulse.copy() or nil, frames: pulseFrames}
+    return {queue: typedQueue.map(func(p) return p.copy() end), pulse: if pulse then pulse.copy() else nil, frames: pulseFrames}
 end
 
 func isPulse(p)
@@ -307,7 +307,7 @@ end
 ## Goes on with it, every key being up.
 func typingRestore(s)
     typedQueue = s.queue.map(func(p) return p.copy() end)
-    pulse = s.pulse and s.pulse.copy() or nil
+    pulse = if s.pulse then s.pulse.copy() else nil
     pulseFrames = s.frames
     if pulse <> nil then
         pulseShifts(pulse, true)

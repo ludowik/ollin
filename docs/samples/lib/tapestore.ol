@@ -108,7 +108,7 @@ end
 
 ## What the delete key does on that line of the menu, nil for nothing.
 func savedHint(entry)
-    return entry[SAVED_NAME] <> nil and "delete forgets the saved program" or nil
+    return if entry[SAVED_NAME] <> nil then "delete forgets the saved program" else nil
 end
 
 ## Forgets the saved program of that line; whether it was one.

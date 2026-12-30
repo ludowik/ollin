@@ -39,7 +39,7 @@ global onColour = nil           ## function(): the colour of a pen is about to c
 func gateWrite(v)
     switch v >> 6
     case 0
-        pen = (v & 16) <> 0 and BORDER or v & 15
+        pen = if (v & 16) <> 0 then BORDER else v & 15
     case 1
         if pens[pen + 1] <> (v & 31) then
             rasterSync(totalCycles)
@@ -49,7 +49,7 @@ func gateWrite(v)
     case 2
         rasterSync(totalCycles)
         modeAsked = v & 3
-        selectView(((v & 4) == 0 and LOWER or 0) | ((v & 8) == 0 and UPPER or 0))
+        selectView((if (v & 4) == 0 then LOWER else 0) | (if (v & 8) == 0 then UPPER else 0))
         if (v & 16) <> 0 then
             interruptReset()
         end
@@ -92,7 +92,7 @@ func ppiWrite(which, v)
             ppiC = 0
         else
             var bit = 1 << ((v >> 1) & 7)
-            ppiC = (v & 1) <> 0 and ppiC | bit or ppiC & ~bit
+            ppiC = if (v & 1) <> 0 then ppiC | bit else ppiC & ~bit
         end
         soundLines()
     end
@@ -109,7 +109,7 @@ func ppiRead(which)
         end
     case 1
         rasterSync(totalCycles)
-        return PORT_B | (vsyncLeft > 0 and 1 or 0)
+        return PORT_B | (if vsyncLeft > 0 then 1 else 0)
     case 2
         return ppiC
     end
@@ -161,7 +161,7 @@ func ioSteadyCpc(port, clock)
         return 0, 0
     end
     rasterSync(clock)
-    return ppiRead(1), lineT + lineLength * (vsyncLeft > 0 and vsyncLeft or linesToPulse()) - 1 - clock
+    return ppiRead(1), lineT + lineLength * (if vsyncLeft > 0 then vsyncLeft else linesToPulse()) - 1 - clock
 end
 
 ## The machine as it is at power-on, with the ROMs loaded by loadRoms. The RAM is cleared.

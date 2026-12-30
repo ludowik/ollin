@@ -55,7 +55,7 @@ typedQueue.push([1, 0])
 var seen = []
 for image = 0, 17 do
     pulseTick(image // 3)
-    seen.push(keyDown("a") and 1 or 0)
+    seen.push(if keyDown("a") then 1 else 0)
 end
 check("a typed key is down for `pressFrames` frames of the machine", seen.join(""), "111111111000000000")
 keysResetState()
@@ -100,7 +100,7 @@ seen = []
 for i = 1, 6 do
     followHost(["return"], true, true)
     held = {}
-    seen.push(keyDown("return") and 1 or 0)
+    seen.push(if keyDown("return") then 1 else 0)
 end
 check("a key let go at once stays down as long as a typed one", seen.join(""), "111000")
 held = {"return": true}

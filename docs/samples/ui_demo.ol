@@ -144,9 +144,9 @@ func draw()
     var r = side * 0.28
     var radius = side * 0.06
     var gap = math.TAU / config.branches
-    gfx.stroke(armColor, config.thick and 8 or 2)
+    gfx.stroke(armColor, if config.thick then 8 else 2)
     gfx.noFill()
-    var direction = config.direction == "clockwise" and 1 or -1
+    var direction = if config.direction == "clockwise" then 1 else -1
     for i = 1, config.branches do
         var angle = direction * t + gap * i
         var cx = CX + math.cos(angle) * r

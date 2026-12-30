@@ -270,7 +270,7 @@ class CardTable
             return
         end
         self.letGo()
-        self.tell(held.moving and "back" or "refused")
+        self.tell(if held.moving then "back" else "refused")
     end
 
     ## The hand opens, and what it held goes back to its place.
@@ -312,7 +312,7 @@ class CardTable
             var lying = pile.cards.filter(func(card) return self.glides[card] == nil and not inHand[card] end)
             if #lying == 0 then
                 var first = pile.kind.first
-                drawPlace(spot.x, spot.y, w, look.place, first <> ANY_RANK and first or nil)
+                drawPlace(spot.x, spot.y, w, look.place, if first <> ANY_RANK then first else nil)
                 if pile.kind.turn <> nil and self.table.stockStep() <> nil then
                     drawRoundArrow(spot.x + w / 2, spot.y + self.cardHeight() / 2, w * 0.22, look.place, true)          ## what was turned can come back
                 end

@@ -21,7 +21,7 @@ func goodSave()
     for s = 1, SHIELDS do
         var rows = []
         for y = 1, SHIELD_H do
-            rows.push(string.repeat(y % 2 == 0 and "#" or ".", SHIELD_W))
+            rows.push(string.repeat(if y % 2 == 0 then "#" else ".", SHIELD_W))
         end
         t.shields.push(rows)
     end

@@ -112,7 +112,7 @@ func machineRun(budget)
     var limit = start + budget
     while totalCycles < limit do
         ## Nothing changes around the processor before the next event: the end of the picture or of the frame, or the end of the budget.
-        var t = z80Advance(math.min(limit - totalCycles, (vblanked and FRAME_T or VBLANK_T) - frameT))
+        var t = z80Advance(math.min(limit - totalCycles, (if vblanked then FRAME_T else VBLANK_T) - frameT))
         totalCycles += t
         frameT += t
         if not vblanked and frameT >= VBLANK_T then

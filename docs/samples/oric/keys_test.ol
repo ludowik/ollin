@@ -145,7 +145,7 @@ held["return"] = true
 var order = []
 for i = 1, 30 do
     keysTick()
-    var now = (keyDown("a") and "a" or "") + (keyDown("return") and "return" or "")
+    var now = (if keyDown("a") then "a" else "") + (if keyDown("return") then "return" else "")
     if now <> "" and (#order == 0 or order[#order] <> now) then
         order.push(now)
     end

@@ -154,7 +154,7 @@ end
 ## A byte written to video RAM at `a` marks what shows it: the cell if it is a name, every cell that uses the pattern if it is a pattern or a colour. Tables that
 ## overlap are both marked. When the registers fold the tables of Graphics II (three thirds sharing patterns) the cells that share are not worked out: all are drawn.
 func vdpTouch(a)
-    var cells = vdpMode == VDP_MODE_TEXT and 960 or 768
+    var cells = if vdpMode == VDP_MODE_TEXT then 960 else 768
     var d = a - vdpNameBase
     if d >= 0 and d < cells then
         vdpCellDirty[d + 1] = true
@@ -227,11 +227,11 @@ end
 
 ## How many cells the picture has in the current mode, and their width in pixels.
 func vdpCellCount()
-    return vdpMode == VDP_MODE_TEXT and 960 or 768
+    return if vdpMode == VDP_MODE_TEXT then 960 else 768
 end
 
 func vdpCellWidth()
-    return vdpMode == VDP_MODE_TEXT and 6 or 8
+    return if vdpMode == VDP_MODE_TEXT then 6 else 8
 end
 
 ## The index of the pattern that cell `cell` (from 0) shows: its name, and in Graphics II the third of the screen it is in, folded by the registers.
@@ -274,7 +274,7 @@ func vdpScanSprites()
     var last = 31
     var big = (vdpReg[2] & 2) <> 0
     var mag = vdpReg[2] & 1
-    var size = big and 16 or 8
+    var size = if big then 16 else 8
     var height = size << mag           ## a sprite is as wide as it is high
     var shift = 32 - height
     var counts = [0].repeat(192)
@@ -355,7 +355,7 @@ func vdpScanSprites()
         vdpStatus = vdpStatus | 0x20
     end
     if (vdpStatus & 0x40) == 0 then
-        vdpStatus = (vdpStatus & 0xE0) | (fifth >= 0 and (0x40 | fifth) or last)
+        vdpStatus = (vdpStatus & 0xE0) | (if fifth >= 0 then (0x40 | fifth) else last)
     end
 end
 

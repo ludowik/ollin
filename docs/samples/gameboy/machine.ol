@@ -299,7 +299,7 @@ end
 ## leaves it out, and so many lines go by in one go. The start of the vertical blank is always in it, since a frame ends there.
 func nextEvents()
     var timer = timerNext()
-    var serial = serialEnd <> 0 and serialEnd or NEVER
+    var serial = if serialEnd <> 0 then serialEnd else NEVER
     var n = NEVER
     if dmaUntil <> 0 then
         n = dmaUntil
@@ -334,7 +334,7 @@ func nextEvents()
         if p < n then
             n = p
         end
-        chipEvt = ppuEvt < timer and ppuEvt or timer
+        chipEvt = if ppuEvt < timer then ppuEvt else timer
     else
         ppuEvt = NEVER
         lyEvt = NEVER
@@ -555,7 +555,7 @@ func runLoop(limit, stopAtFrame)
                 if frames <> f then
                     break
                 end
-                stop = ppuOn and limit or math.min(limit, start + FRAME_T)
+                stop = if ppuOn then limit else math.min(limit, start + FRAME_T)
             end
         end
         clockT += step()

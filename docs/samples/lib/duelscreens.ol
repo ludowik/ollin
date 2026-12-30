@@ -20,7 +20,7 @@ end
 
 ## The move that a point aims at while a game goes on, or nil.
 func aimedMove(x, y)
-    return state == "play" and aimAt(x, y) or nil
+    return if state == "play" then aimAt(x, y) else nil
 end
 
 ## Two people choose no level.
@@ -150,7 +150,7 @@ func keyTitle(key)
     elseif key == "right" then
         chooseLevel(levelIdx + 1)
     elseif playMode == "watch" and (key == "up" or key == "down") then
-        chooseRival(rivalIdx + (key == "up" and 1 or -1))
+        chooseRival(rivalIdx + (if key == "up" then 1 else -1))
     elseif key == "up" or key == "down" or key == "f" then
         toggleFirst()
     elseif key == "l" then

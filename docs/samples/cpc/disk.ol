@@ -103,7 +103,7 @@ func diskInsert(bytes, name)
         if extended then
             size = bytes[53 + t] * 256
         end
-        diskTracks.push(size > 0 and at + TRACK_HEADER <= #bytes and readTrack(bytes, at, extended) or [])
+        diskTracks.push(if size > 0 and at + TRACK_HEADER <= #bytes then readTrack(bytes, at, extended) else [])
         at += size
     end
 end
@@ -188,7 +188,7 @@ end
 
 func giveResult(bytes)
     fdResult = bytes
-    fdPhase = #bytes > 0 and "result" or "command"
+    fdPhase = if #bytes > 0 then "result" else "command"
     fdCommand = []
 end
 
@@ -234,9 +234,9 @@ end
 ## Opens the next sector of a reading or of a writing.
 func openSector()
     var kind = fdCommand[1] & 31
-    var s = kind == 2 and nextSector() or findSector()
+    var s = if kind == 2 then nextSector() else findSector()
     if s == nil then
-        endCommand(#sectorsNow() == 0 and NO_MARK or NO_DATA, trackDiffers() and WRONG_TRACK or 0)
+        endCommand(if #sectorsNow() == 0 then NO_MARK else NO_DATA, if trackDiffers() then WRONG_TRACK else 0)
         return
     end
     if kind == 5 or kind == 9 then
@@ -296,12 +296,12 @@ func dataDone()
             diskBytes.overwrite(s.at + copy * sectorSize(s.n), fdBuffer, 1, size)
         end
         s.st1 = 0
-        s.st2 = (fdCommand[1] & 31) == 9 and DELETED or 0
+        s.st2 = if (fdCommand[1] & 31) == 9 then DELETED else 0
         sectorWritten(s.at, s.size)
         sectorDone(0, 0)
         return
     end
-    var other = (fdCommand[1] & 31) == 12 and DELETED or 0          ## the mark is an error for the command that does not expect it
+    var other = if (fdCommand[1] & 31) == 12 then DELETED else 0          ## the mark is an error for the command that does not expect it
     sectorDone(s.st1 & (DATA_ERROR | NO_DATA | NO_MARK), (s.st2 & (DELETED | DATA_ERROR | NO_MARK)) ~ other)
 end
 
@@ -320,7 +320,7 @@ func formatTrack()
             sectorWritten(s.at, s.size)
         end
     end
-    endCommand(not known and NOT_WRITABLE or 0, 0)
+    endCommand(if not known then NOT_WRITABLE else 0, 0)
 end
 
 func seekTo(track)
@@ -336,7 +336,7 @@ func seekTo(track)
 end
 
 func runCommand()
-    var unit = #fdCommand > 1 and fdCommand[2] & 7 or 0
+    var unit = if #fdCommand > 1 then fdCommand[2] & 7 else 0
     var kind = fdCommand[1] & 31
     if [2, 5, 6, 9, 10, 12, 13].has(kind) and not unitReady() then
         giveResult([ABNORMAL | NOT_READY | unit, 0, 0, 0, 0, 0, 0])
@@ -346,7 +346,7 @@ func runCommand()
     case 3                      ## the times of the head, which has none
         giveResult([])
     case 4                      ## what the drive is like: ready, two sides, on the track 0
-        giveResult([unit | (unitReady() and 0x20 or 0) | (fdHead == 0 and 0x10 or 0) | (diskSides == 2 and 8 or 0)])
+        giveResult([unit | (if unitReady() then 0x20 else 0) | (if fdHead == 0 then 0x10 else 0) | (if diskSides == 2 then 8 else 0)])
     case 7
         seekTo(0)
     case 15
@@ -402,7 +402,7 @@ func mainStatus()
     checkLate()
     switch fdPhase
     case "command"
-        return MAIN_READY | (#fdCommand > 0 and MAIN_BUSY or 0)
+        return MAIN_READY | (if #fdCommand > 0 then MAIN_BUSY else 0)
     case "result"
         return MAIN_READY | MAIN_TO_CPU | MAIN_BUSY
     case "read"
@@ -508,7 +508,7 @@ func diskRestore(s)
     fdResult = s.result.copy()
     fdBuffer = s.buffer.copy()
     fdAt = s.at
-    fdSector = s.sector > 0 and sectorsNow()[s.sector] or nil
+    fdSector = if s.sector > 0 then sectorsNow()[s.sector] else nil
     fdSeek = s.seek
     fdDone = s.done
     fdTaken = s.taken
@@ -523,17 +523,17 @@ const RUN_TEXT = "run" + string.fromCode(34)
 
 ## The names of the catalogue of the disk, "NAME.EXT", in its order, without the hidden ones unless there are no others.
 func catalogue()
-    var first = #diskTracks > 0 and #diskTracks[1] > 0 and diskTracks[1].reduce(func(a, s) return math.min(a, s.r) end, 255) or 0
-    var track = first == SYSTEM_SECTORS and 2 or 0
+    var first = if #diskTracks > 0 and #diskTracks[1] > 0 then diskTracks[1].reduce(func(a, s) return math.min(a, s.r) end, 255) else 0
+    var track = if first == SYSTEM_SECTORS then 2 else 0
     var shown = []
     var hidden = []
     for i = 0, 3 do
-        var found = #diskTracks > track * diskSides and diskTracks[track * diskSides + 1].filter(func(s) return s.r == first + i end) or []
+        var found = if #diskTracks > track * diskSides then diskTracks[track * diskSides + 1].filter(func(s) return s.r == first + i end) else []
         if #found == 1 and found[1].size >= 512 then
             for at = found[1].at, found[1].at + 511, ENTRY_BYTES do
                 var name = entryName(at)
                 if name <> nil then
-                    var list = (diskBytes[at + 10] & 0x80) <> 0 and hidden or shown
+                    var list = if (diskBytes[at + 10] & 0x80) <> 0 then hidden else shown
                     if not list.has(name) then
                         list.push(name)
                     end
@@ -541,7 +541,7 @@ func catalogue()
             end
         end
     end
-    return #shown > 0 and shown or hidden
+    return if #shown > 0 then shown else hidden
 end
 
 ## The name of a file from its entry of the catalogue, nil for an entry that is free, or not the first of its file, or that is a line without a name, or that holds something else.
@@ -555,10 +555,10 @@ func entryName(at)
         if c < 32 or c == 127 then
             return nil
         end
-        name += (i == 9 and "." or "") + string.fromCode(c)
+        name += (if i == 9 then "." else "") + string.fromCode(c)
     end
     name = name.replace(" ", "")
-    return name <> "." and name or nil
+    return if name <> "." then name else nil
 end
 
 ## What the player of the time would have typed to start the disk: RUN and the file that looks like its first one, or |CPM for a disk that starts by itself. nil when nothing does.

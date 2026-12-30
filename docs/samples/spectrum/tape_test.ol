@@ -19,7 +19,7 @@ end
 func header(type, name, length, p1, p2)
     var data = [type]
     for i = 1, 10 do
-        data.push(i <= name.len() and name.substr(i, 1).code() or 32)
+        data.push(if i <= name.len() then name.substr(i, 1).code() else 32)
     end
     for v in [length, p1, p2] do
         data.push(v & 0xFF)
@@ -37,7 +37,7 @@ func call(flag, load, ix, de, routine)
     write16(regSP, 0x1234)
     iff1 = 0
     rg[8] = flag
-    rg[7] = load and 1 or 0
+    rg[7] = if load then 1 else 0
     xy[1] = ix
     rg[3] = de >> 8
     rg[4] = de & 0xFF

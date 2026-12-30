@@ -119,7 +119,7 @@ end
 func drawPiece(kind, turn, px, py)
     var cells = shapes[kind][turn]
     for c in cells do
-        drawBlock(px + c[1] * CELL, py + c[2] * CELL, kind, kind == Piece.I and cellSides(cells, c) or 0)
+        drawBlock(px + c[1] * CELL, py + c[2] * CELL, kind, if kind == Piece.I then cellSides(cells, c) else 0)
     end
 end
 
@@ -137,9 +137,9 @@ func drawWell()
             var v = game.well[wellIdx(c, r)]
             if v <> 0 then
                 if game.clearing.has(r) then
-                    block(wx + c * CELL, r * CELL, CELL, CELL, flash and 1 or 4)
+                    block(wx + c * CELL, r * CELL, CELL, CELL, if flash then 1 else 4)
                 else
-                    drawBlock(wx + c * CELL, r * CELL, v, v == Piece.I and wellSides(c, r) or 0)
+                    drawBlock(wx + c * CELL, r * CELL, v, if v == Piece.I then wellSides(c, r) else 0)
                 end
             end
         end
@@ -149,7 +149,7 @@ func drawWell()
         for c in cells do
             if game.y + c[2] >= 0 then
                 drawBlock(wx + (game.x + c[1]) * CELL, (game.y + c[2]) * CELL, game.kind,
-                    game.kind == Piece.I and cellSides(cells, c) or 0)
+                    if game.kind == Piece.I then cellSides(cells, c) else 0)
             end
         end
     end
@@ -160,7 +160,7 @@ func drawCurtain()
     for i = 0, curtainShown() - 1 do
         var r = ROWS - 1 - i
         for c = 0, COLS - 1 do
-            block(WELL.x + c * CELL, r * CELL, CELL, CELL, (c + r) % 2 == 0 and 3 or 4)
+            block(WELL.x + c * CELL, r * CELL, CELL, CELL, if (c + r) % 2 == 0 then 3 else 4)
         end
     end
 end
@@ -197,8 +197,8 @@ func drawWellText()
         label("PAUSE", cx, 72, 10, 4)
     else
         box(cx - 32, 44, 64, 56)
-        label(m.won and "WELL" or "GAME", cx, 50, 10, 4)
-        label(m.won and "DONE" or "OVER", cx, 62, 10, 4)
+        label(if m.won then "WELL" else "GAME", cx, 50, 10, 4)
+        label(if m.won then "DONE" else "OVER", cx, 62, 10, 4)
         if m.newBest then
             label("NEW BEST", cx, 77, 8, 3)
         else
@@ -226,7 +226,7 @@ func choice(it)
     else
         box(it.x, it.y, it.w, it.h)
     end
-    label(it.text, it.x + it.w / 2, it.y + it.h / 2, it.size, it.lit and 1 or 4)
+    label(it.text, it.x + it.w / 2, it.y + it.h / 2, it.size, if it.lit then 1 else 4)
 end
 
 func drawScreenFrame()
@@ -243,14 +243,14 @@ func drawItems(items)
         elseif it.w <> nil then
             choice(it)
         else
-            label(it.text, it.x, it.y, it.size, it.dim and 3 or 4)
+            label(it.text, it.x, it.y, it.size, if it.dim then 3 else 4)
         end
     end
 end
 
 ## The ink of a pad button: lit while a finger is on it.
 func padFill(name)
-    return view.pads[name] == true and look.padLit or look.padFill
+    return if view.pads[name] == true then look.padLit else look.padFill
 end
 
 ## The cross, the two buttons and START, drawn over the area outside the screen from the very buttons that answer a

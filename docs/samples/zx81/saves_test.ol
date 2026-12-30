@@ -39,7 +39,7 @@ powerOn(ROM, entryBytes(entry), entryLines(entry, mine))
 check("so it is when a snapshot is put back at any moment", shownThroughSnapshots("ONE"), true)
 func linesOf(program)
     var lines = entryLines(program, file.read(program[2]))
-    return lines and lines.join(",") or "none"
+    return if lines then lines.join(",") else "none"
 end
 check("a tape is run when it does not start by itself, and ZX Chess types its own lines", PROGRAMS.filter(func(p) return p[2] <> "" end).map(linesOf).join(" "), "none RUN 3,FAST,RUN none RUN")
 check("nothing is typed after BASIC", entryLines(PROGRAMS[1], nil), nil)

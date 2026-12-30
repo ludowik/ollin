@@ -26,7 +26,7 @@ global painted = 0
 func paint(x, y, w, h, ink)
     painted += 1
     for px = x, x + w - 1 do
-        grid[y * PIC_W * 8 + px + 1] = ink and 1 or 0
+        grid[y * PIC_W * 8 + px + 1] = if ink then 1 else 0
     end
 end
 
@@ -74,7 +74,7 @@ check("once it is drawn there is nothing left to draw", pictureDirty(), false)
 drawPicture(PIC_NORMAL, func(l, c) return (l * 37 + c * 11) & 0xFF end)
 render()
 check("every run of ink is where the bytes of the picture have it", wrongPixels(), 0)
-drawPicture(PIC_NORMAL, func(l, c) return l == 100 and 0x18 or (l * 37 + c * 11) & 0xFF end)
+drawPicture(PIC_NORMAL, func(l, c) return if l == 100 then 0x18 else (l * 37 + c * 11) & 0xFF end)
 render()
 check("a line that changed is drawn alone, and in each byte the paper then the run", "{painted},{wrongPixels()}", "64,0")
 

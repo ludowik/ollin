@@ -227,7 +227,7 @@ func marginLineRun(limitT)
         return 0
     end
     rg2[8] = count
-    rg2[7] = (rg2[7] & FC) | SZ53[count + 1] | ((count & 0x0F) == 0 and FH or 0)
+    rg2[7] = (rg2[7] & FC) | SZ53[count + 1] | (if (count & 0x0F) == 0 then FH else 0)
     nmiPending = false
     haltedFlag = false
     eiDelay = 0
@@ -248,7 +248,7 @@ func rowLineRun(limitT)
     rg[3] = regPC >> 8
     rg[4] = regPC & 0xFF
     rg[2] = left
-    rg[7] = (rg[7] & FC) | SZ53[left + 1] | FN | ((left & 0x0F) == 0x0F and FH or 0)
+    rg[7] = (rg[7] & FC) | SZ53[left + 1] | FN | (if (left & 0x0F) == 0x0F then FH else 0)
     haltedFlag = false
     iff2 = 1
     regWZ = 0x41
@@ -336,7 +336,7 @@ func machineReset()
     fetchHook = videoFetch
     plainReads = true
     burstStop = trapTab
-    burstAlias = ramMirror == 0 and addrMask or ramMirror - 1
+    burstAlias = if ramMirror == 0 then addrMask else ramMirror - 1
     cpuReset()
     clearKeys()
     nmiOn = false

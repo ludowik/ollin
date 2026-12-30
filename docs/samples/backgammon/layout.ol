@@ -74,7 +74,7 @@ func titleLayout(viewH, levelCount, languageCount, hasSave, watched)
     var top = (viewH - VIEW_MIN) // 2
     var x = BOARD_X
     var w = BOARD_W
-    var before = watched and MARK_W or 0
+    var before = if watched then MARK_W else 0
     var lay = {titleY: top + 96, subtitleY: top + 144, modes: rowOf(x, top + 190, w, 52, #MODES, GAP),
         levels: rowOf(x + before, top + 256, w - before, 52, levelCount, GAP)}
     if watched then

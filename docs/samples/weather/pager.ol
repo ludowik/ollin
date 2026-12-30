@@ -50,7 +50,7 @@ end
 ## closed form, so that it carries the speed of the finger on and stays exact whatever the length of the frame. `stiff`
 ## is the rate of the spring, STIFF by default.
 func slide(pos, speed, target, dt, stiff = 0)
-    var rate = stiff > 0 and stiff or STIFF
+    var rate = if stiff > 0 then stiff else STIFF
     var gap = pos - target
     if math.abs(gap) < 0.0005 and math.abs(speed) < 0.01 then
         return target, 0

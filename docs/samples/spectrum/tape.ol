@@ -85,12 +85,12 @@ end
 
 ## Where the tape in the drive is.
 func drivePos()
-    return tapeDrive <> nil and tapeDrive[2] or tapePos
+    return if tapeDrive <> nil then tapeDrive[2] else tapePos
 end
 
 ## What a program (type 0) or something else (arrays and bytes, types 1 to 3) is saved under: a program and its data often have the same name, which is two files of a tape.
 func tapeKey(type, name)
-    return type == 0 and name or name + NEWLINE + type
+    return if type == 0 then name else name + NEWLINE + type
 end
 
 func isProgramKey(key)

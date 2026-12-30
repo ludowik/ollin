@@ -24,7 +24,7 @@ end
 ## Turns the whole sound on or off through the master volume, which also silences what is already playing.
 func setSound(on)
     soundSwitch.on = on
-    audio.volume(on and 1 or 0)
+    audio.volume(if on then 1 else 0)
 end
 
 ## Flips the sound and keeps the choice. Says whether it is on now.

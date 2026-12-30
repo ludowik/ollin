@@ -10,7 +10,7 @@ import "../lib/emu_testlib.ol"
 func queued()
     var parts = []
     for p in typedQueue do
-        parts.push("{p[1]},{p[2]}" + (p[3] and "c" or "") + (p[4] and "s" or ""))
+        parts.push("{p[1]},{p[2]}" + (if p[3] then "c" else "") + (if p[4] then "s" else ""))
     end
     typedQueue = []
     return parts.join(" ")

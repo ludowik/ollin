@@ -65,7 +65,7 @@ end
 
 func noisePeriod()
     var r = apuReg(0xFF22)
-    var divisor = (r & 7) == 0 and 8 or (r & 7) * 16
+    var divisor = if (r & 7) == 0 then 8 else (r & 7) * 16
     return divisor << (r >> 4)
 end
 
@@ -84,12 +84,12 @@ func envReg(ch)
 end
 
 func lenMax(ch)
-    return ch == 3 and 256 or 64
+    return if ch == 3 then 256 else 64
 end
 
 ## A period of 0 counts as 8, for the envelope and the sweep.
 func periodOr8(p)
-    return p == 0 and 8 or p
+    return if p == 0 then 8 else p
 end
 
 func envPeriodOf(ch)
@@ -334,11 +334,11 @@ func mixBlock(out, count)
                 if code == 0 then
                     weight = 0
                 end
-                levels = weight == 0 and SILENT_WAVE or waveLevels(code - 1)
+                levels = if weight == 0 then SILENT_WAVE else waveLevels(code - 1)
             else
                 weight *= chVol[ch]
                 if ch < 3 then
-                    levels = DUTY[(apuRegs[ch == 1 and 2 or 7] >> 6) + 1]
+                    levels = DUTY[(apuRegs[if ch == 1 then 2 else 7] >> 6) + 1]
                 end
             end
             if weight <> 0 and not heard then
@@ -440,7 +440,7 @@ end
 
 ## What a write to the length register of a voice loads, which the chip accepts even while it is off.
 func loadLength(ch, v)
-    chLen[ch] = lenMax(ch) - (ch == 3 and v or (v & 0x3F))
+    chLen[ch] = lenMax(ch) - (if ch == 3 then v else (v & 0x3F))
 end
 
 ## A write to a register of the voice `ch` (NRx0-NRx4 at `a`).

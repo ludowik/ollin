@@ -32,7 +32,7 @@ func restoreSave(t)
     saucerShots = t.saucerShots
     saucer = t.saucer
     if saucer <> nil then
-        saucer.r = saucer.small and SAUCER_SMALL_R or SAUCER_BIG_R
+        saucer.r = if saucer.small then SAUCER_SMALL_R else SAUCER_BIG_R
     end
     debris = []
     fireId = nil

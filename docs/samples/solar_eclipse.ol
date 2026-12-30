@@ -91,7 +91,7 @@ func phase()
         return "no eclipse"
     end
     if d <= math.abs(rl - rs) then
-        return rl >= rs and "total" or "annular"
+        return if rl >= rs then "total" else "annular"
     end
     return "partial"
 end

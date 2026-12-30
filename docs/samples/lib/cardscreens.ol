@@ -68,7 +68,7 @@ end
 ## The arrow that turns back on itself, for undo; the other way round for redo.
 func drawArrow(r, enabled, forward)
     buttonGround(r, MENU_BUTTON)
-    drawRoundArrow(r.x + r.w / 2, r.y + r.h * 0.54, r.h * 0.22, enabled and INK or INK_OFF, forward)
+    drawRoundArrow(r.x + r.w / 2, r.y + r.h * 0.54, r.h * 0.22, if enabled then INK else INK_OFF, forward)
 end
 
 ## The panel of the end waits for the last card to be in its place; until then nothing on it can be pressed.
@@ -113,8 +113,8 @@ func drawEnd()
     var lay = endLayout()
     var p = lay.panel
     var u = lay.u
-    var title = session.won and tr("won") or tr("lost")
-    var second = session.won and tr("deal")(session.number) or tr("stuck")
+    var title = if session.won then tr("won") else tr("lost")
+    var second = if session.won then tr("deal")(session.number) else tr("stuck")
     gfx.noStroke()
     gfx.fill(Color(0, 0, 0, 0.82))
     gfx.rect(p.x, p.y, p.w, p.h, 16)
@@ -122,13 +122,13 @@ func drawEnd()
     label(second, CX, p.y + 84 * u, fitSize(second, 17 * u, p.w - 24), INK, "center")
     label(progressText(), CX, p.y + 110 * u, 17 * u, INK, "center")
     for entry in lay.entries do
-        drawMenuButton(entry.label, entry.rect, entry.primary and MENU_PRIMARY or MENU_BUTTON, 20 * u)
+        drawMenuButton(entry.label, entry.rect, if entry.primary then MENU_PRIMARY else MENU_BUTTON, 20 * u)
     end
 end
 
 func drawMenuButton(text, r, fill, size)
     buttonGround(r, fill)
-    label(text, r.x + r.w / 2, r.y + r.h / 2, fitSize(text, size, r.w * 0.9), fill[1] > 0.5 and Color(0.08, 0.1, 0.08) or INK, "center")
+    label(text, r.x + r.w / 2, r.y + r.h / 2, fitSize(text, size, r.w * 0.9), if fill[1] > 0.5 then Color(0.08, 0.1, 0.08) else INK, "center")
 end
 
 func useCardMenu(soundKey)
@@ -139,7 +139,7 @@ end
 ## The choice of a variant, which waits for the next deal when a game is in progress.
 func variantLabel()
     var text = tr("setting")(tr("variantName"), tr("variants")[session.chosen])
-    return session.chosen == session.variant and text or tr("nextDeal")(text)
+    return if session.chosen == session.variant then text else tr("nextDeal")(text)
 end
 
 func optionEntries()
@@ -149,7 +149,7 @@ func optionEntries()
         {label: tr("statistics"), goes: "statistics"},
         {label: tr("menuHelp"), goes: "help"},
         {label: tr("menuLanguage"), goes: "language"},
-        {label: soundSwitch.on and tr("menuSoundOn") or tr("menuSoundOff"), toggle: switchSound},
+        {label: if soundSwitch.on then tr("menuSoundOn") else tr("menuSoundOff"), toggle: switchSound},
         {label: tr("menuBack"), goes: "game"}
     ]
     if variantCount() > 1 then
@@ -163,11 +163,11 @@ func statisticLines()
     var played = gamesPlayed(book, session.variant)
     var lines = [
         [tr("played"), "{played}"],
-        [tr("wins"), played > 0 and "{s.wins} ({math.round(100 * s.wins / played)} %)" or "0"],
+        [tr("wins"), if played > 0 then "{s.wins} ({math.round(100 * s.wins / played)} %)" else "0"],
         [tr("streak"), "{s.streak}"],
         [tr("bestStreak"), "{s.bestStreak}"],
-        [tr("fewest"), s.fewest > 0 and "{s.fewest}" or tr("none")],
-        [tr("fastest"), s.fastest > 0 and clockText(s.fastest) or tr("none")]
+        [tr("fewest"), if s.fewest > 0 then "{s.fewest}" else tr("none")],
+        [tr("fastest"), if s.fastest > 0 then clockText(s.fastest) else tr("none")]
     ]
     if variantCount() > 1 then
         lines.insert(1, [tr("variantName"), tr("variants")[session.variant]])
@@ -203,7 +203,7 @@ func padLayout()
 end
 
 func dealChosen()
-    return dealTyped == nil and session.number or dealTyped
+    return if dealTyped == nil then session.number else dealTyped
 end
 
 func typeDeal(key)
@@ -225,7 +225,7 @@ func drawDeals()
     label("{dealChosen()}", CX, lay.numberY, lay.size, GOLD, "center")
     label(tr("dealHint")(session.game.deals), CX, lay.hintY, lay.size * 0.36, INK, "center")
     for i, r in lay.keys do
-        drawMenuButton(PAD_KEYS[i] == "OK" and tr("play") or PAD_KEYS[i], r, PAD_KEYS[i] == "OK" and MENU_PRIMARY or MENU_BUTTON, r.h * 0.45)
+        drawMenuButton(if PAD_KEYS[i] == "OK" then tr("play") else PAD_KEYS[i], r, if PAD_KEYS[i] == "OK" then MENU_PRIMARY else MENU_BUTTON, r.h * 0.45)
     end
     drawMenuButton(tr("back"), lay.back, MENU_BUTTON, lay.back.h * 0.45)
 end

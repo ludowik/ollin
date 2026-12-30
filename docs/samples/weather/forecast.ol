@@ -122,7 +122,7 @@ func readForecast(body)
     if not numbersOf([now.temperature_2m, now.weather_code, now.wind_speed_10m], 3) then
         return nil, "nowMissing"
     end
-    var count = typeof(daily.time) == "array" and len(daily.time) or 0
+    var count = if typeof(daily.time) == "array" then len(daily.time) else 0
     var complete = count > 0 and numbersOf(daily.weather_code, count) and numbersOf(daily.temperature_2m_max, count)
     if not complete or not numbersOf(daily.temperature_2m_min, count) then
         return nil, "daysMissing"

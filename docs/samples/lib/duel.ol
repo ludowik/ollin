@@ -108,7 +108,7 @@ end
 
 ## Whether a move can be taken back now. When the computer opens, its opening piece is not the human's to take back.
 func canUndo()
-    return state == "play" and not isWatched() and arrival == nil and game.count > (human == 2 and 1 or 0)
+    return state == "play" and not isWatched() and arrival == nil and game.count > (if human == 2 then 1 else 0)
 end
 
 ## The board that a list of moves makes, or nil when the list is not a game that can have been played: a move that is refused, or one after the game was won. What a save is
@@ -142,7 +142,7 @@ func startThinking(b, level, rng)
 end
 
 func beginThinking()
-    var level = isWatched() and toMove(game) == 2 and rivalIdx or levelIdx
+    var level = if isWatched() and toMove(game) == 2 then rivalIdx else levelIdx
     thinker = startThinking(game, duel.levels[level], rng)
     thought = nil
     thinkTime = 0.0
@@ -170,7 +170,7 @@ func newGame()
     if playMode == "watch" then
         human = NOBODY
     else
-        human = playMode == "duo" and BOTH or humanFirst and 1 or 2
+        human = if playMode == "duo" then BOTH elseif humanFirst then 1 else 2
         forgetGame()
     end
     game = newBoard()
@@ -182,7 +182,7 @@ func continueGame()
     var t = resumable
     levelIdx = t.level
     human = t.human
-    playMode = isShared() and "duo" or "solo"
+    playMode = if isShared() then "duo" else "solo"
     if isSolo() then
         humanFirst = human == 1
     end

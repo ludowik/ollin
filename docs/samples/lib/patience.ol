@@ -184,7 +184,7 @@ class Patience
         var bestWant = nil
         for move in self.movesFrom(from, n) do
             var pile = self.piles[move.to]
-            var want = pile.kind.want[#pile.cards == 0 and 2 or 1]
+            var want = pile.kind.want[if #pile.cards == 0 then 2 else 1]
             if best == nil or want < bestWant then
                 best = move
                 bestWant = want
@@ -222,7 +222,7 @@ class Patience
             turned = turned.concat(step)
             var now = self.text()
             found = #self.allMoves() > 0
-            step = not seen[now] and self.stockStep() or nil
+            step = if not seen[now] then self.stockStep() else nil
             seen[now] = true
         end
         self.revertAll(turned)
@@ -378,7 +378,7 @@ class Patience
         end
         var step = bare.map(func(entry) return {from: entry[1], to: entry[2], n: entry[3]} end)
         var turned = self.stockStep()
-        var given = turned <> nil and startsWith(step, turned) and #turned or 0       ## the moves that the stock gives, which no rule of the piles allows
+        var given = if turned <> nil and startsWith(step, turned) then #turned else 0       ## the moves that the stock gives, which no rule of the piles allows
         for i, move in step do
             if move.from > #self.piles or move.to > #self.piles or (i > given and not self.canMove(move.from, move.to, move.n)) then
                 return false

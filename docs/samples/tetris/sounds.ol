@@ -56,7 +56,7 @@ end
 
 ## A square wave of the frequency f at the time t, between -1 and 1.
 func squareAt(f, t)
-    return (t * f) % 1 < 0.5 and 1 or -1
+    return if (t * f) % 1 < 0.5 then 1 else -1
 end
 
 ## A rising run of square notes, one every `stepLength` seconds, fading at the rate `decay`.

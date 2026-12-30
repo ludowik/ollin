@@ -36,7 +36,7 @@ func stickSetup(described, own)
     stickKeys = controls.stick or ARROW_STICK
     keysHidden = not (own and controls.typed)
     ## A machine with its keys on the screen has the digits there: with a KEYPAD too the buttons beside the picture would need a row more.
-    var extras = own and KEY_EXTRAS or (controls.keypad and ["KEYPAD", "KBD"] or ["KBD"])
+    var extras = if own then KEY_EXTRAS elseif controls.keypad then ["KEYPAD", "KBD"] else ["KBD"]
     padSetup(4, 3, (controls.buttons or []).map(func(k) return k[1] end), extras, TOUCH_KEYPAD, stickLabel(1), stickLabel(2), controls.stick <> false)
     padReset()
     if controls.typed and not own then
@@ -117,7 +117,7 @@ end
 
 ## What is over and around the picture (at `x`, `y`, `w` wide): the speed, then the controls, the keys (`drawKeys`, for a machine that has them) or, with neither, the help.
 func drawControls(x, y, w, drawKeys, help)
-    drawOverPicture(y, padShown() and besidePicture(x, w) or 0)
+    drawOverPicture(y, if padShown() then besidePicture(x, w) else 0)
     if padShown() then
         drawPad()
     elseif keysOut() then

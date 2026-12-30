@@ -148,7 +148,7 @@ func modernWellText(f)
         drawText("PAUSE", cx, cy, c * 1.3, "center", "center", modernLook.ink)
     else
         modernPanel(cx - COLS * c * 0.43, cy - c * 3.6, COLS * c * 0.86, c * 7.2, c * 0.5, modernLook.card)
-        drawText(m.won and "WELL DONE" or "GAME OVER", cx, cy - c * 2.3, c * 1.1, "center", "center", modernLook.ink)
+        drawText(if m.won then "WELL DONE" else "GAME OVER", cx, cy - c * 2.3, c * 1.1, "center", "center", modernLook.ink)
         if m.newBest then
             drawText("NEW BEST", cx, cy - c * 0.5, c * 0.9, "center", "center", modernLook.accent)
         else
@@ -189,12 +189,12 @@ func modernItem(it, m)
             modernPanel(m.ox + it.x * m.s, m.oy + it.y * m.s, it.w * m.s, it.h * m.s, it.h * m.s * 0.22, modernLook.card)
         end
         drawText(it.text, m.ox + (it.x + it.w / 2) * m.s, m.oy + (it.y + it.h / 2) * m.s, it.size * m.s * 1.2,
-            "center", "center", it.lit and modernLook.accentInk or modernLook.ink)
+            "center", "center", if it.lit then modernLook.accentInk else modernLook.ink)
     elseif it.logo then
         modernLogo(it, m)
     else
         drawText(it.text, m.ox + it.x * m.s, m.oy + it.y * m.s, it.size * m.s * 1.2, "center", "center",
-            it.dim and modernLook.dim or modernLook.ink)
+            if it.dim then modernLook.dim else modernLook.ink)
     end
 end
 
@@ -211,8 +211,8 @@ end
 func modernPads()
     for b in view.layout.buttons do
         var lit = view.pads[b.name] == true
-        var fill = lit and modernLook.accent or modernLook.card
-        var ink = lit and modernLook.accentInk or modernLook.ink
+        var fill = if lit then modernLook.accent else modernLook.card
+        var ink = if lit then modernLook.accentInk else modernLook.ink
         if b.r <> nil then
             fillC(modernLook.edge)
             gfx.circle(b.x, b.y, b.r + 1)

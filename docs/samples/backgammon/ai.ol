@@ -35,7 +35,7 @@ func makeRolls()
     var rolls = []
     for d1 = 1, 6 do
         for d2 = d1, 6 do
-            rolls.push({dice: turnDice(d1, d2), ways: d1 == d2 and 1 or 2})
+            rolls.push({dice: turnDice(d1, d2), ways: if d1 == d2 then 1 else 2})
         end
     end
     return rolls

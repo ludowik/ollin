@@ -150,7 +150,7 @@ func keyTitle(key)
     elseif key == "t" then
         chooseMode(nextOf(MODES, mode))
     elseif isWatched() and (key == "up" or key == "down") then
-        chooseRival(rivalIdx + (key == "up" and 1 or -1))
+        chooseRival(rivalIdx + (if key == "up" then 1 else -1))
     elseif key == "up" or key == "down" or key == "f" then
         toggleFirst()
     elseif key == "c" and resumable <> nil then

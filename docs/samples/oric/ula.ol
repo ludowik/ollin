@@ -197,7 +197,7 @@ func renderLine(y, mode, paint)
         elseif hires then
             data = c & mask
         else
-            data = ram[chBase + (alt == 1 and 1024 or 0) + (c & 0x7F) * 8 + chline + 1] & mask
+            data = ram[chBase + (if alt == 1 then 1024 else 0) + (c & 0x7F) * 8 + chline + 1] & mask
         end
         var ink = fg
         var paper = bg

@@ -18,7 +18,7 @@ func arrivalOf(col)
 end
 
 func aimAt(x, y)
-    return inBoardZone(playLay(), x, y) and columnAt(x) or nil
+    return if inBoardZone(playLay(), x, y) then columnAt(x) else nil
 end
 
 func moveHover(dx)

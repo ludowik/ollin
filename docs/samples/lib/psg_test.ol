@@ -302,7 +302,7 @@ func differential(runs, samples)
                 v = rnd(6)
             end
             if reg == 6 then
-                v = rnd(8) * (small and 1 or 4)
+                v = rnd(8) * (if small then 1 else 4)
             end
             psgPut(reg, v)
             model.put(reg, v)
@@ -333,8 +333,8 @@ func differential(runs, samples)
             bits = bits | (b << (i - 1))
         end
         check("run {run}: the noise is where it should be, heard or not", [psgNoiseCount, psgLfsr].join(","), [model.noiseCount, bits].join(","))
-        check("run {run}: and so is the envelope", [psgEnvLevel(), psgEnvHolding and "held" or psgEnvCount].join(","),
-            [shapeLevel(model.shape, model.envStepNo), psgEnvHolding and "held" or model.envCount].join(","))
+        check("run {run}: and so is the envelope", [psgEnvLevel(), if psgEnvHolding then "held" else psgEnvCount].join(","),
+            [shapeLevel(model.shape, model.envStepNo), if psgEnvHolding then "held" else model.envCount].join(","))
         got = psgOut
         assert(#got == samples, "one value per sample: {#got}")
         for i = 1, samples do

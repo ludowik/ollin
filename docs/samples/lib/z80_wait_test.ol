@@ -14,7 +14,7 @@ import "emu_testlib.ol"
 const PORT_T = 700              ## how long the port gives the same value
 
 func portAt(clock)
-    return (clock // PORT_T) % 3 == 0 and 1 or 0
+    return if (clock // PORT_T) % 3 == 0 then 1 else 0
 end
 
 plainReads = true

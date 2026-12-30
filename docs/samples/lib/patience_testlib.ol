@@ -50,7 +50,7 @@ func checkSolution(table, solution)
         return step.split("+").map(func(move)
             var ends = move.split(">")
             var run = ends[2].split("x")
-            return [ends[1].number(), run[1].number(), #run > 1 and run[2].number() or 1]
+            return [ends[1].number(), run[1].number(), if #run > 1 then run[2].number() else 1]
         end)
     end)
     assert(table.replay({past: steps, future: []}), "every step is allowed")

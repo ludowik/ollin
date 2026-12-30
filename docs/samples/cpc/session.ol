@@ -24,7 +24,7 @@ func powerOn(rom, disk, name, start = nil)
     inGame = disk <> nil
     startText = nil
     if inGame then
-        startText = start <> nil and RUN_TEXT + start or startCommand()
+        startText = if start <> nil then RUN_TEXT + start else startCommand()
     end
     if inGame and startText == nil then
         throw "nothing starts this disk"

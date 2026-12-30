@@ -39,12 +39,12 @@ end
 
 ## The height left for the picture: above the keys of the screen, which take `taken`, while they are out under it.
 func roomAbove(taken)
-    return keysOut() and not isLandscape() and visibleH() - taken or pictureRoom()
+    return if keysOut() and not isLandscape() then visibleH() - taken else pictureRoom()
 end
 
 ## The start of a press on the screen of a machine that has a keyboard: what `find(x, y)` says is under it. Anywhere that is not a key raises the system keyboard.
 func keyPressed(x, y, find)
-    var hit = keysOut() and find(x, y) or nil
+    var hit = if keysOut() then find(x, y) else nil
     if hit == nil and keyboard.show then
         keyboard.show()
     end
@@ -94,7 +94,7 @@ end
 
 ## The rectangle of key `n` of row `row` (1 to 4, ten to a row) in the grid `g`. With a `side`, the second half of each row is on the right.
 func keyRect(g, row, n)
-    var cell = (g.side <> nil and 2 * g.side or g.width) / (2 * KEYS_ASIDE)
+    var cell = (if g.side <> nil then 2 * g.side else g.width) / (2 * KEYS_ASIDE)
     var x = g.left + (n - 1) * cell
     if g.side <> nil and n > KEYS_ASIDE then
         x += g.width - 2 * g.side
@@ -172,19 +172,19 @@ end
 
 func drawTouchKey(x, y, w, h, text, legend, keyword, lit, legendColour)
     gfx.strokeSize(1)
-    gfx.fill(lit and Color(0.35) or Color(0.1))
+    gfx.fill(if lit then Color(0.35) else Color(0.1))
     gfx.stroke(Color(0.5))
     gfx.rect(x, y, w, h, 6)
     gfx.noStroke()
-    var big = text.len() > 1 and fittingSize(text, w - 4, 11) or 17
-    label(text, x + w / 2, y + h * (legend == "" and keyword == "" and 0.5 or 0.62), big, Color(0.9), "center")
-    var small = keyword.len() + legend.len() > 8 and 6 or 7
+    var big = if text.len() > 1 then fittingSize(text, w - 4, 11) else 17
+    label(text, x + w / 2, y + h * (if legend == "" and keyword == "" then 0.5 else 0.62), big, Color(0.9), "center")
+    var small = if keyword.len() + legend.len() > 8 then 6 else 7
     if keyword <> "" then
         label(keyword, x + 2, y + h * 0.17, small, Color(0.55, 0.8, 1), "left")
     end
     if legend <> "" then
         ## A key beside the picture is too narrow for the two words on one line.
-        label(legend, x + w - 2, y + h * (w < 41 and h > w and 0.88 or 0.17), small, legendColour, "right")
+        label(legend, x + w - 2, y + h * (if w < 41 and h > w then 0.88 else 0.17), small, legendColour, "right")
     end
 end
 

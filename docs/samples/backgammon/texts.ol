@@ -18,18 +18,18 @@ const TEXTS = {
         white: "Blancs",
         black: "Noirs",
         youWin: func(value)
-            var how = value == 2 and " un gammon" or (value == 3 and " un backgammon" or "")
+            var how = if value == 2 then " un gammon" elseif value == 3 then " un backgammon" else ""
             return "Vous gagnez{how} !"
         end,
         computerWins: func(value)
-            var how = value == 2 and " un gammon" or (value == 3 and " un backgammon" or "")
+            var how = if value == 2 then " un gammon" elseif value == 3 then " un backgammon" else ""
             return "L'ordinateur gagne{how}"
         end,
         sideWins: func(name, value)
-            var how = value == 2 and " un gammon" or (value == 3 and " un backgammon" or "")
+            var how = if value == 2 then " un gammon" elseif value == 3 then " un backgammon" else ""
             return "Les {name} gagnent{how} !"
         end,
-        points: func(n) return n == 1 and "1 point" or "{n} points" end,
+        points: func(n) return if n == 1 then "1 point" else "{n} points" end,
         youCannotMove: "Vous ne pouvez pas jouer",
         computerCannotMove: "L'ordinateur ne peut pas jouer",
         sideCannotMove: func(name) return "Les {name} ne peuvent pas jouer" end,
@@ -75,18 +75,18 @@ const TEXTS = {
         white: "White",
         black: "Black",
         youWin: func(value)
-            var how = value == 2 and " a gammon" or (value == 3 and " a backgammon" or "")
+            var how = if value == 2 then " a gammon" elseif value == 3 then " a backgammon" else ""
             return "You win{how}!"
         end,
         computerWins: func(value)
-            var how = value == 2 and " a gammon" or (value == 3 and " a backgammon" or "")
+            var how = if value == 2 then " a gammon" elseif value == 3 then " a backgammon" else ""
             return "The computer wins{how}"
         end,
         sideWins: func(name, value)
-            var how = value == 2 and " a gammon" or (value == 3 and " a backgammon" or "")
+            var how = if value == 2 then " a gammon" elseif value == 3 then " a backgammon" else ""
             return "{name} wins{how}!"
         end,
-        points: func(n) return n == 1 and "1 point" or "{n} points" end,
+        points: func(n) return if n == 1 then "1 point" else "{n} points" end,
         youCannotMove: "You cannot move",
         computerCannotMove: "The computer cannot move",
         sideCannotMove: func(name) return "{name} cannot move" end,

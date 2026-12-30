@@ -15,7 +15,7 @@ func bootWanted()
 end
 
 func bootSettingLabel()
-    return "Boot picture: " + (bootWanted() and "on" or "off")
+    return "Boot picture: " + (if bootWanted() then "on" else "off")
 end
 
 ## The lines of the menu: [label, file, group], the group being the title it is listed under; the setting is the last, with no file.

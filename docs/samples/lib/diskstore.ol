@@ -53,7 +53,7 @@ end
 
 ## What the delete key does on the line of the menu whose disk is kept under `name`, nil for nothing.
 func diskHint(name)
-    return diskWritten(name) and "delete forgets what was saved on this disk" or nil
+    return if diskWritten(name) then "delete forgets what was saved on this disk" else nil
 end
 
 ## The snapshot goes too: it would bring back a game that had its saves, and hide the next ones (`savedSinceQuick`).

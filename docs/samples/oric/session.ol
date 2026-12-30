@@ -116,7 +116,7 @@ end
 func sessionState()
     keepDisk()
     return {machine: machineState(), booting: booting, runAfter: runAfter, frameClock: frameClock, runDelay: runDelay, frames: vidFrames, videoMode: ulaMode(),
-            tapePos: tapePos, tapeLen: tapeBytes == nil and 0 or #tapeBytes, autoText: autoText, diskCount: diskCount, typing: typingState()}
+            tapePos: tapePos, tapeLen: if tapeBytes == nil then 0 else #tapeBytes, autoText: autoText, diskCount: diskCount, typing: typingState()}
 end
 
 func sessionStateValid(state)

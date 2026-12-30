@@ -60,7 +60,7 @@ for v = 0, 255 do
     if v == 0 then
         f = f | FZ
     end
-    PARITY[v + 1] = (bits & 1) == 0 and FP or 0
+    PARITY[v + 1] = if (bits & 1) == 0 then FP else 0
     SZ53[v + 1] = f
     SZ53P[v + 1] = f | PARITY[v + 1]
 end
@@ -1315,7 +1315,7 @@ func step()
     cpuPfx = 0
     var op = fetchOp()
     while op == 0xDD or op == 0xFD do
-        cpuPfx = op == 0xDD and 1 or 2
+        cpuPfx = if op == 0xDD then 1 else 2
         t += 4
         regQ = 0
         op = fetchOp()
@@ -1496,7 +1496,7 @@ func z80WaitTurn(pc, last, now)
         if size == 3 and ram[pc + 2] == 0x78 and ram[pc + 3] == 0x1F and (ram[last + 1] == 0x30 or ram[last + 1] == 0x38) and ioSteady <> nil then
             var turn = T_IO_C + 4 + 12
             var v, still = ioSteady((rg[1] << 8) | rg[2], now)
-            return turn, 4, ((v & 1) <> 0) == (ram[last + 1] == 0x38) and still // turn or 0       ## the port may have changed since the turn read it
+            return turn, 4, if ((v & 1) <> 0) == (ram[last + 1] == 0x38) then still // turn else 0       ## the port may have changed since the turn read it
         end
     elseif ram[last + 1] <> 0x20 then
         return 0, 0, 0
@@ -1504,7 +1504,7 @@ func z80WaitTurn(pc, last, now)
         if size == 1 then
             return 4 + 12, 2, rg[(op >> 3) + 1] - 1
         end
-    elseif size == 3 and ram[pc + 2] == (op == 0x0B and 0x78 or 0x7A) and ram[pc + 3] == (op == 0x0B and 0xB1 or 0xB3) then
+    elseif size == 3 and ram[pc + 2] == (if op == 0x0B then 0x78 else 0x7A) and ram[pc + 3] == (if op == 0x0B then 0xB1 else 0xB3) then
         var i = (op >> 4) * 2 + 1
         return T6 + 4 + 4 + 12, 4, ((rg[i] << 8) | rg[i + 1]) - 1
     end
@@ -1990,7 +1990,7 @@ func z80Burst(bound)
             cpuPfx = 0
             regWZ = wz
             t = execCB(cb)
-            q = cb < h80 and xs[7] or 0
+            q = if cb < h80 then xs[7] else 0
             pc += 2
             rc += 1
         case 0xE3
@@ -2025,7 +2025,7 @@ func z80Burst(bound)
                 pc = regPC
                 sp = regSP
                 wz = regWZ
-                q = (ed & 1) == 0 and xs[7] or 0
+                q = if (ed & 1) == 0 then xs[7] else 0
                 rc += 1
             elseif (ed & 0xC6) == 0x40 and ed <> 0x70 then
                 ## IN r,(C) and OUT (C),r
@@ -2043,7 +2043,7 @@ func z80Burst(bound)
                     xs[7] = q
                 elseif ioOut <> nil then
                     totalCycles = base + acc
-                    ioOut(port, ed <> 0x71 and xs[(ed >> 3) - 7] or 0)
+                    ioOut(port, if ed <> 0x71 then xs[(ed >> 3) - 7] else 0)
                     ram = mem
                 end
                 if nmiPending or burstLeave then

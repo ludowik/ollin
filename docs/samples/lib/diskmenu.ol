@@ -8,7 +8,7 @@ import "emushell.ol"
 func followDisk()
     gameSaved = hasGameSave
     snapshotOutdated = savedSinceQuick
-    diskKept = func(ok) showNotice(ok and "saved on the disk" or "could not keep what was saved on the disk") end
+    diskKept = func(ok) showNotice(if ok then "saved on the disk" else "could not keep what was saved on the disk") end
     menuHints.push(func(entry) return diskHint(entryKey(entry)) end)
     menuForgets.push(func(entry)
         if diskWritten(entryKey(entry)) then

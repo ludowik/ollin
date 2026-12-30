@@ -70,7 +70,7 @@ func shieldRows(sh)
         var row = ""
         for x = 0, SHIELD_W - 1 do
             var r, g, b, a = image.getPixel(sh.img, x, y)
-            row += a > 0.5 and "#" or "."
+            row += if a > 0.5 then "#" else "."
         end
         rows.push(row)
     end

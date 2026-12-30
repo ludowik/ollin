@@ -32,7 +32,7 @@ const STEM = [0, 0.05, 0.05, 0.36, 0.17, 0.5, -0.17, 0.5, -0.05, 0.36]
 const CROWN = [-0.5, -0.32, -0.22, 0, 0, -0.42, 0.22, 0, 0.5, -0.32, 0.38, 0.35, -0.38, 0.35]
 
 func cardInk(card)
-    return isRed(card) and CARD_RED or CARD_BLACK
+    return if isRed(card) then CARD_RED else CARD_BLACK
 end
 
 ## A suit `size` high around x, y, in the current fill.
@@ -118,8 +118,8 @@ end
 
 ## An arrow that turns round x, y on a circle of radius `s`: clockwise when `forward` is true, the other way when it is not.
 func drawRoundArrow(x, y, s, ink, forward)
-    var side = forward and 1 or -1
-    var from = forward and 70 or -160
+    var side = if forward then 1 else -1
+    var from = if forward then 70 else -160
     gfx.push()
     gfx.translate(x, y)
     gfx.noFill()

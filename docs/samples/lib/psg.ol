@@ -133,7 +133,7 @@ end
 
 ## Register 13: the shape restarts at every write, even a repeated one.
 func psgStartEnvelope(shape)
-    psgEnvAttack = (shape & 4) <> 0 and 15 or 0
+    psgEnvAttack = if (shape & 4) <> 0 then 15 else 0
     if (shape & 8) == 0 then
         ## Continue off: a single ramp, then the level stays at 0 (it stays where the ramp ends, and a ramp up ends high, so it falls back)
         psgEnvHold = true
@@ -289,15 +289,15 @@ func psgRender(n)
     else
         psgCountC, psgToneC = psgSkipTone(psgCountC, psgToneC, psgPeriodC, 4 * n)
     end
-    var np = noiseUsed and psgNoisePeriod or NEVER_COUNTED
+    var np = if noiseUsed then psgNoisePeriod else NEVER_COUNTED
     var ep = psgEnvPeriod
-    var tcA = heardA and psgCountA or 0
-    var tcB = heardB and psgCountB or 0
-    var tcC = heardC and psgCountC or 0
+    var tcA = if heardA then psgCountA else 0
+    var tcB = if heardB then psgCountB else 0
+    var tcC = if heardC then psgCountC else 0
     var toA = psgToneA
     var toB = psgToneB
     var toC = psgToneC
-    var nc = noiseUsed and psgNoiseCount or 0
+    var nc = if noiseUsed then psgNoiseCount else 0
     var lfsr = psgLfsr
     var noise = lfsr & 1
     var ec = psgEnvCount

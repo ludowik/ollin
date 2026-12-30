@@ -21,7 +21,7 @@ func optionEntries()
         {label: tr("menuHelp"), goes: "help"},
         {label: tr("menuPieces"), goes: "pieces"},
         {label: tr("menuLanguage"), goes: "language"},
-        {label: soundSwitch.on and tr("menuSoundOn") or tr("menuSoundOff"), toggle: toggleSound},
+        {label: if soundSwitch.on then tr("menuSoundOn") else tr("menuSoundOff"), toggle: toggleSound},
         {label: tr("menuBack"), goes: "game", primary: true}
     ]
 end

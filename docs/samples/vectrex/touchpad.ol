@@ -56,7 +56,7 @@ end
 
 ## The name of the program's button that the point is on, or nil.
 func stripButtonAt(x, y)
-    return touchSeen and namedRectAt(padLayout().strip, x, y) or nil
+    return if touchSeen then namedRectAt(padLayout().strip, x, y) else nil
 end
 
 func padPressed(id, x, y)
@@ -114,8 +114,8 @@ func drawPad()
     pad.draw()
     for n, c in l.discs do
         var down = buttonHeld(n)
-        drawDisc(c, Color(0.45, 0.65, 1.0, down and 0.6 or 0.12), Color(1, down and 0.9 or 0.4))
-        label("{n}", c.x, c.y, c.r * 0.8, Color(1, down and 1.0 or 0.6), "center")
+        drawDisc(c, Color(0.45, 0.65, 1.0, if down then 0.6 else 0.12), Color(1, if down then 0.9 else 0.4))
+        label("{n}", c.x, c.y, c.r * 0.8, Color(1, if down then 1.0 else 0.6), "center")
     end
     for b in l.strip do
         drawNamedRect(b)

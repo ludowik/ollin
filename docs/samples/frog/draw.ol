@@ -67,7 +67,7 @@ func drawPad()
         if b.name == "pause" or b.name == "sound" then
             var label = "PAUSE"
             if b.name == "sound" then
-                label = soundOn and "SOUND" or "MUTED"
+                label = if soundOn then "SOUND" else "MUTED"
             elseif paused then
                 label = "RESUME"
             end
@@ -103,7 +103,7 @@ func drawLanes()
                 var x = math.floor(it.x0 + 0.5)
                 if frame == 0 then
                     var imgs = laneImgs[lane + 1]
-                    gfx.sprite(imgs[(dives and pose or 0) + 1], x, y, it.x1 - it.x0, CELL)
+                    gfx.sprite(imgs[(if dives then pose else 0) + 1], x, y, it.x1 - it.x0, CELL)
                 else
                     ## a group that dives is a ring of bubbles for each turtle, the board's own picture of something sinking
                     for k = 0, (it.x1 - it.x0) // CELL - 1 do

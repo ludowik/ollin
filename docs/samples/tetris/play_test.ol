@@ -440,7 +440,7 @@ func askedText()
     names.sort(func(a, b) return a < b end)
     var text = ""
     for name in names do
-        text = text == "" and name or text + " " + name
+        text = if text == "" then name else text + " " + name
     end
     return text
 end

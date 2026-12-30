@@ -49,7 +49,7 @@ end
 
 ## The flags as a string, N Z V C, for a compact check.
 func flags()
-    return (flag(CC_N) and "N" or "-") + (flag(CC_Z) and "Z" or "-") + (flag(CC_V) and "V" or "-") + (flag(CC_C) and "C" or "-")
+    return (if flag(CC_N) then "N" else "-") + (if flag(CC_Z) then "Z" else "-") + (if flag(CC_V) then "V" else "-") + (if flag(CC_C) then "C" else "-")
 end
 
 ## Loads, and the flags they set
@@ -857,7 +857,7 @@ func randomMachine(opcode)
     boot([opcode, edgeByte(), edgeByte(), edgeByte()])
     regA = edgeByte()
     regB = edgeByte()
-    regDP = rnd(2) == 0 and 0xC9 or 0xD0
+    regDP = if rnd(2) == 0 then 0xC9 else 0xD0
     regCC = rnd(256)
     rg[RX] = 0xC900 + rnd(0x200)
     rg[RY] = 0xC900 + rnd(0x200)

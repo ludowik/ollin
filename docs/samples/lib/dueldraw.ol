@@ -86,7 +86,7 @@ func drawTitle()
             drawPiece(at.x, at.y, player)
         end
     elseif lay.first <> nil then
-        drawButton(lay.first, humanFirst and tr("youFirst") or tr("computerFirst"), true, false)
+        drawButton(lay.first, if humanFirst then tr("youFirst") else tr("computerFirst"), true, false)
     end
     for i, r in lay.languages do
         drawButton(r, i18n.languages[i].upper(), true, i18n.languages[i] == i18n.lang)
@@ -123,7 +123,7 @@ func drawScores(r)
     var s = book.entries[levelIdx]
     label(tr("levelOf")(levelName()), mid, r.y + 22, 16, look.dim, "center")
     label(tr("record")(s.wins, s.losses, s.draws), mid, r.y + 54, 20, look.ink, "center")
-    var fastest = s.fastest > 0 and tr("moves")(s.fastest) or tr("none")
+    var fastest = if s.fastest > 0 then tr("moves")(s.fastest) else tr("none")
     label(tr("bestRun")(s.bestStreak, fastest), mid, r.y + 92, 15, look.dim, "center")
 end
 

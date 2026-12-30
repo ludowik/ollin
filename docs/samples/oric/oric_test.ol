@@ -63,7 +63,7 @@ check("nor is a name the tape does not have", tapeFind(reel, "D", 1), nil)
 ## The games whose tape begins with a file of machine code, not a BASIC program.
 const CODE_FIRST = ["games/diamant_ile_maudite.tap", "games/petscii_robots.tap", "games/boulder_dash.tap", "games/impossible_mission.tap", "games/stormlord.tap"]
 for p in PROGRAMS do
-    var bytes = p[2] <> "" and file.read(p[2]) or nil
+    var bytes = if p[2] <> "" then file.read(p[2]) else nil
     if bytes <> nil and not isDisk(bytes) then
         var i = tapeInfo(bytes)
         check("{p[2]} is a tape", i <> nil, true)

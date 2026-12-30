@@ -27,7 +27,7 @@ const BRIGHT = 1
 ## The colour `n` (0 to 7: black, blue, red, magenta, green, cyan, yellow, white), bright or not: 16 values, 1 to 16 in `COLOURS`.
 global COLOURS = []
 for b = 0, 1 do
-    var level = b == 1 and BRIGHT or NORMAL
+    var level = if b == 1 then BRIGHT else NORMAL
     for n = 0, 7 do
         COLOURS.push(Color(((n >> 1) & 1) * level, ((n >> 2) & 1) * level, (n & 1) * level))
     end
@@ -82,7 +82,7 @@ end
 func loadGlyphs()
     glyphs = {}
     for c = 32, 127 do
-        glyphs[glyphKey(CHARS_AT + (c - 32) * 8, 1)] = c == 127 and "©" or string.fromCode(c)
+        glyphs[glyphKey(CHARS_AT + (c - 32) * 8, 1)] = if c == 127 then "©" else string.fromCode(c)
     end
 end
 

@@ -106,7 +106,7 @@ end
 
 ## The names among `keys` that the controls hold: `keys` are what stands for up, right, down and left, then for the two buttons ("" for nothing), and a key of the keypad is itself.
 func padKeys(keys)
-    var held = touchDirs | (touchFire and 16 or 0) | (touchArm and 32 or 0)
+    var held = touchDirs | (if touchFire then 16 else 0) | (if touchArm then 32 else 0)
     var names = keys.filter(func(name, i) return name <> "" and (held & (1 << (i - 1))) <> 0 end)
     if touchKey <> nil then
         names.push(touchKey)
@@ -116,7 +116,7 @@ end
 
 ## Where the picture goes while the controls are there, for `fitPicture` (emushell.ol); nil without them.
 func padPicture()
-    return padShown() and padLayout().pic or nil
+    return if padShown() then padLayout().pic else nil
 end
 
 func padReset()

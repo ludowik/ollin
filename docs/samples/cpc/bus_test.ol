@@ -72,7 +72,7 @@ for i = 1, 20000 do
         var isRom = b < BANK and (busView & LOWER) <> 0 or b >= 3 * BANK and (busView & UPPER) <> 0
         var want = model[LAYOUTS[busLayout + 1][(b >> 14) + 1] * BANK + (b & 0x3FFF) + 1]
         if isRom then
-            want = b < BANK and 0x11 or 0x22
+            want = if b < BANK then 0x11 else 0x22
         end
         assert(read8(b) == want, "{b:X} in the layout {busLayout} and the view {busView}: got {read8(b)}, expected {want}")
     end

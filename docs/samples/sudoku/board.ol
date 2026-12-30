@@ -93,7 +93,7 @@ func boardBuild()
     for mask = 0, ALL + 1 do
         var digits = maskDigits(mask)
         board.count.push(len(digits))
-        board.low.push(len(digits) > 0 and digits[1] or 0)
+        board.low.push(if len(digits) > 0 then digits[1] else 0)
     end
 end
 

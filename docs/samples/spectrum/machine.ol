@@ -40,7 +40,7 @@ global trapHook = nil           ## function(address) -> T-states, or nil when th
 
 ## The joystick as the interface gives it, from the directions held (up, right, down, left, from bit 0) and the button.
 func kempstonOf(dirs, fire)
-    return ((dirs >> 1) & 1) | ((dirs >> 2) & 2) | (dirs & 4) | ((dirs & 1) << 3) | (fire and 16 or 0)
+    return ((dirs >> 1) & 1) | ((dirs >> 2) & 2) | (dirs & 4) | ((dirs & 1) << 3) | (if fire then 16 else 0)
 end
 
 global kempston = 0             ## what the joystick of a Kempston interface holds: right, left, down, up and fire, from bit 0

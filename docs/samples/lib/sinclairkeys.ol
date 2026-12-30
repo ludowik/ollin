@@ -132,8 +132,8 @@ func typeFragment(text)
             typeChar(ch)
             i += 1
         else
-            var keyword = lineAtStart and wordAt(text, i, keywords) or nil
-            var sign = keyword == nil and signAt(text, i) or nil
+            var keyword = if lineAtStart then wordAt(text, i, keywords) else nil
+            var sign = if keyword == nil then signAt(text, i) else nil
             lineAtStart = false
             if keyword <> nil then
                 pushKey(keyword[2], false, keyword[3])

@@ -176,7 +176,7 @@ func tapeTrap(pc)
     end
     regA = b
     fN = b >> 7
-    fZ = b == 0 and 1 or 0
+    fZ = if b == 0 then 1 else 0
     fC = 1
     write8(0x2F, b)
     write8(0x2B1, 0)

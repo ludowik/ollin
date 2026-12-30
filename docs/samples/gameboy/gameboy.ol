@@ -71,7 +71,7 @@ func draw()
     if drawFront() then
         return
     end
-    var x, y, w, h = fitPicture(PIC_W, PIC_H, touchSeen and padLayout().pic or nil)
+    var x, y, w, h = fitPicture(PIC_W, PIC_H, if touchSeen then padLayout().pic else nil)
     image.draw(vidImage, x, y, w, h)
     drawAround(x, y, w, drawPad, "arrows move; c is A; x is B; return is start; backspace is select; m is the menu; s keeps a snapshot; l goes back to it; p pauses; r starts over; f held goes fast")
 end

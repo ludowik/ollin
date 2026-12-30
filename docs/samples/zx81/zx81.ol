@@ -45,7 +45,7 @@ end
 ## The picture
 
 func paintRun(x, y, w, h, ink)
-    gfx.fill(ink and INK or PAPER)
+    gfx.fill(if ink then INK else PAPER)
     gfx.rect(x, y, w, h)
 end
 

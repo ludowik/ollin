@@ -53,7 +53,7 @@ for picture in [[160, 144], [256, 192], [768, 544]] do
                 end
                 check("{name}: the controls are apart", apart(outer, inner) and apart(l.stick, inner), true)
                 check("{name}: the inner button leans the way that was asked", (inner.y - outer.y) * lean > 0, true)
-                check("{name}: the picture is in the area, above the rows", l.pic.x >= -0.001 and l.pic.y >= 0 and l.pic.y + l.pic.h <= (l.columns and H or l.foot) + 0.001, true)
+                check("{name}: the picture is in the area, above the rows", l.pic.x >= -0.001 and l.pic.y >= 0 and l.pic.y + l.pic.h <= (if l.columns then H else l.foot) + 0.001, true)
                 if l.columns then
                     check("{name}: the buttons beside the picture are clear of everything", columnsClear(l.cells.concat(l.upper or []), l.pic, [l.stick, outer, inner]), true)
                 end
@@ -78,7 +78,7 @@ for picture in [[160, 144], [256, 192], [768, 544], [33, 41]] do
         var name = "{picture[1]}x{picture[2]} in {W}x{H}, under the page's button"
         check("{name}: the picture is clear of it", overlap(l.pic, corner), false)
         check("{name}: so are the buttons", #l.cells.filter(func(r) return overlap(r, corner) end), 0)
-        check("{name}: and the picture is above the rows", l.pic.y >= 0 and l.pic.y + l.pic.h <= (l.columns and H or l.foot) + 0.001, true)
+        check("{name}: and the picture is above the rows", l.pic.y >= 0 and l.pic.y + l.pic.h <= (if l.columns then H else l.foot) + 0.001, true)
         check("{name}: the joystick is clear of the picture", discClearOf(l.stick, l.pic), true)
     end
 end

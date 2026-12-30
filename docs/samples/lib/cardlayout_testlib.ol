@@ -14,7 +14,7 @@ func checkCardLayout(lay, w, h, piles, firstColumn, rows)
         var column = i >= firstColumn
         rects.push(rectOf(spot.x, spot.y, lay.w, cardH))
         assert((spot.fan > 0) == column, "{name}: only the columns show their cards")
-        var most = cardH + (column and (rows - 1) * cardH * FAN_LEAST or 0)
+        var most = cardH + (if column then (rows - 1) * cardH * FAN_LEAST else 0)
         assert(spot.y + most <= lay.reach + 0.001 and lay.reach < lay.bar.y, "{name}: a column of {rows} cards holds above the bar")
     end
     for i, a in rects do

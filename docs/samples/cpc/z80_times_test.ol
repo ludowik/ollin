@@ -64,14 +64,14 @@ func flagsFor(cc, holds)
     if not holds then
         set = not set
     end
-    return set and FLAG_OF[(cc >> 1) + 1] or 0
+    return if set then FLAG_OF[(cc >> 1) + 1] else 0
 end
 
 for op = 0, 255 do
     var isJr = (op & 0xE7) == 0x20
     var isCond = op >= 0xC0 and ((op & 7) == 0 or (op & 7) == 2 or (op & 7) == 4)
-    var cc = (op >> 3) & (isJr and 3 or 7)
-    var no = (isJr or isCond) and flagsFor(cc, false) or 0
+    var cc = (op >> 3) & (if isJr then 3 else 7)
+    var no = if (isJr or isCond) then flagsFor(cc, false) else 0
     if op <> 0xCB and op <> 0xDD and op <> 0xED and op <> 0xFD and op <> 0x10 then
         checkTime("{op:02X}", [op, 0, 0x20], no, digit(MAIN, op))
     end
@@ -88,14 +88,14 @@ for op = 0, 255 do
     checkTime("CB {op:02X}", [0xCB, op], 0, digit(CB, op))
     if op >= 0x40 and op < 0x80 or op >= 0xA0 and op < 0xC0 and (op & 7) < 4 then
         var again = op >= 0xB0
-        var by = (op & 3) == 1 and 2 or 1
-        checkTime("ED {op:02X}", [0xED, op, 0, 0x20], 0, digit(ED, op) + (again and by or 0))
+        var by = if (op & 3) == 1 then 2 else 1
+        checkTime("ED {op:02X}", [0xED, op, 0, 0x20], 0, digit(ED, op) + (if again then by else 0))
     end
     if op <> 0xCB and op <> 0xDD and op <> 0xED and op <> 0xFD and op <> 0x76 and op <> 0x10 and not isJr and not isCond then
         checkTime("DD {op:02X}", [0xDD, op, 1, 0x20], 0, digit(IX, op))
         checkTime("FD {op:02X}", [0xFD, op, 1, 0x20], 0, digit(IX, op))
     end
-    checkTime("DD CB {op:02X}", [0xDD, 0xCB, 1, op], 0, (op >> 6) == 1 and 6 or 7)
+    checkTime("DD CB {op:02X}", [0xDD, 0xCB, 1, op], 0, if (op >> 6) == 1 then 6 else 7)
 end
 checkTime("DJNZ", [0x10, 4], 0, 4)
 check("DJNZ at its end", timeOf([0x06, 1, 0x10, 4], 0, func() return z80Burst(9) end), 8 + 12)

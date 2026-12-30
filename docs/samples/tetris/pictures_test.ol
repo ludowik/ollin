@@ -109,8 +109,8 @@ assert(len(textRects(font, "?L")) == len(one) and textRects(font, "?L")[1][1] ==
 
 ## The frames: each is the same corner turned over four times, so a box reads the same from either side.
 for size in [[46, 14], [46, 22], [42, 42]] do
-    var corner = size[1] == 42 and NEXT_CORNER or PANEL_CORNER
-    var rings = size[1] == 42 and ". +#" or " +"
+    var corner = if size[1] == 42 then NEXT_CORNER else PANEL_CORNER
+    var rings = if size[1] == 42 then ". +#" else " +"
     var rows = boxRows(size[1], size[2], corner, rings, " ")
     assert(len(rows) == size[2])
     for j = 1, size[2] do

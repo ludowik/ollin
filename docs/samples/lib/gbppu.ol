@@ -497,12 +497,12 @@ func fetchBlock()
     var col = 0
     var x0 = 0
     if winOn then
-        mapBase = (lcdc & 0x40) <> 0 and 0x1C00 or 0x1800
+        mapBase = if (lcdc & 0x40) <> 0 then 0x1C00 else 0x1800
         y = winLine
         col = bgBlock & 31
         x0 = winX - winSkip + bgBlock * 8
     else
-        mapBase = (lcdc & 8) <> 0 and 0x1C00 or 0x1800
+        mapBase = if (lcdc & 8) <> 0 then 0x1C00 else 0x1800
         y = (ppuLine + scy) & 255
         col = ((scx >> 3) + bgBlock) & 31
         x0 = bgBlock * 8 - rFine
@@ -599,10 +599,10 @@ func emitTiles(x, base, limit)
     var colBase = 0
     var blk = bgBlock
     if winOn then
-        mapBase = (lcdc & 0x40) <> 0 and 0x1C00 or 0x1800
+        mapBase = if (lcdc & 0x40) <> 0 then 0x1C00 else 0x1800
         y = winLine
     else
-        mapBase = (lcdc & 8) <> 0 and 0x1C00 or 0x1800
+        mapBase = if (lcdc & 8) <> 0 then 0x1C00 else 0x1800
         y = (ppuLine + scy) & 255
         colBase = scx >> 3
     end

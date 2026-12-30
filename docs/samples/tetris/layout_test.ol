@@ -29,8 +29,8 @@ func touching(p, q)
         return dx * dx + dy * dy < (p.r + q.r) * (p.r + q.r)
     end
     if p.r <> nil or q.r <> nil then
-        var disc = p.r <> nil and p or q
-        var box = boxOf(disc == p and q or p)
+        var disc = if p.r <> nil then p else q
+        var box = boxOf(if disc == p then q else p)
         var nx = math.clamp(disc.x, box.x0, box.x1)
         var ny = math.clamp(disc.y, box.y0, box.y1)
         var dx = disc.x - nx
@@ -45,7 +45,7 @@ for area in AREAS do
     var h = area[2]
     for pads in [false, true] do
         var L = computeLayout(w, h, pads)
-        var suffix = pads and " with pads" or ""
+        var suffix = if pads then " with pads" else ""
         var where = "{w}x{h}{suffix}"
         assert(L.w == w and L.h == h and L.padsShown == pads, "{where}: the arguments are kept")
         assert(L.s > 0, "{where}: no scale")

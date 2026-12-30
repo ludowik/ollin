@@ -226,7 +226,7 @@ regIE = 0x01
 regIF = 0x01
 step()
 step()
-checkHex("EI, HALT: it did not halt", haltedFlag and 1 or 0, 0)
+checkHex("EI, HALT: it did not halt", if haltedFlag then 1 else 0, 0)
 checkHex("EI, HALT: PC is back on the HALT", regPC, 0x101)
 check("EI, HALT: the interrupt", step(), 20)
 checkHex("EI, HALT: it returns to the HALT", mem[0xFFFC + 1], 0x01)

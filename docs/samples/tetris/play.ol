@@ -108,7 +108,7 @@ func spawnPiece()
 end
 
 func bestKey()
-    return game.type == "A" and config.bestKey or config.bestKeyB
+    return if game.type == "A" then config.bestKey else config.bestKeyB
 end
 
 ## The choices of the player (type, level, height) and the best scores are kept under keys of their own (`config`), apart
@@ -123,7 +123,7 @@ func endGame()
     game.state = "over"
     game.wait = 0
     musicStop()
-    playSound(game.won and "level" or "over")
+    playSound(if game.won then "level" else "over")
     if game.score > game.best then
         game.best = game.score
         game.newBest = game.score > 0
@@ -286,11 +286,11 @@ end
 func stepMenu()
     var p = game.pressed
     if p.up or p.down then
-        game.focus = game.focus == "type" and "music" or "type"
+        game.focus = if game.focus == "type" then "music" else "type"
     end
     if p.left or p.right then
         if game.focus == "type" then
-            game.type = game.type == "A" and "B" or "A"
+            game.type = if game.type == "A" then "B" else "A"
             loadBest()
         else
             setMusic(not music.on)
@@ -306,7 +306,7 @@ end
 
 func stepLevel()
     var p = game.pressed
-    var d = (p.right and 1 or 0) - (p.left and 1 or 0)
+    var d = (if p.right then 1 else 0) - (if p.left then 1 else 0)
     if d <> 0 then
         if game.focus == "level" then
             game.startLevel = math.clamp(game.startLevel + d, 0, config.maxStartLevel)
@@ -338,7 +338,7 @@ end
 
 ## The frames the end of a game lasts before START is heard: the curtain falling, or the wait of a won game.
 func overFrames()
-    return game.won and config.wonFrames or ROWS * config.curtainFrames
+    return if game.won then config.wonFrames else ROWS * config.curtainFrames
 end
 
 func overDone()
@@ -462,7 +462,7 @@ end
 
 ## Begins the program: the saved best score, level and music, the sounds, an empty well.
 func gameInit()
-    game.type = data.get(config.typeKey, "A") == "B" and "B" or "A"
+    game.type = if data.get(config.typeKey, "A") == "B" then "B" else "A"
     loadBest()
     game.startLevel = math.clamp(data.get(config.levelKey, 0), 0, config.maxStartLevel)
     game.height = math.clamp(data.get(config.heightKey, 0), 0, config.maxHeight)

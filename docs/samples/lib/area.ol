@@ -91,7 +91,7 @@ end
 
 ## The scale of a picture on an area taller than it is wide: it has all the width, less the gaps, and one that is taller than it is wide is as high as the area is wide.
 func uprightScale(picW, picH)
-    return picW >= picH and (W - 2 * PICTURE_GAP) / picW or W / picH
+    return if picW >= picH then (W - 2 * PICTURE_GAP) / picW else W / picH
 end
 
 ## The place of a picture in the room `room` high, with a border of `inset` pixels round it that counts as the picture. Upright it is at the top, under the page's bar, at `uprightScale`, or smaller if
@@ -104,7 +104,7 @@ func fitClearOf(picW, picH, room, inset = 0)
         return (W - picW * s) / 2, top + inset, picW * s, picH * s, s
     end
     var gap = PICTURE_GAP + inset
-    var beside = (safeTop() > 0 and CORNER or 0) + gap
+    var beside = (if safeTop() > 0 then CORNER else 0) + gap
     var under = safeTop() + gap
     return fitLargest(picW, picH, [rectOf(beside, gap, W - 2 * beside, room - 2 * gap), rectOf(gap, under, W - 2 * gap, room - 2 * under)])
 end
@@ -188,7 +188,7 @@ end
 ## Rows of buttons, each [rectangles, action], the rectangles being nil for a row that is not shown: the action of the one that was hit is given its place in the row. Whether one was.
 func pressRows(rows, x, y)
     for row in rows do
-        var i = row[1] <> nil and rectIndexAt(row[1], x, y) or nil
+        var i = if row[1] <> nil then rectIndexAt(row[1], x, y) else nil
         if i <> nil then
             row[2](i)
             return true

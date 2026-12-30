@@ -146,7 +146,7 @@ end
 func moveHead(track, command)
     fdMoved = true
     fdHead = math.clamp(track, 0, math.max(diskTracks - 1, 0))
-    endSoon((command & 8) <> 0 and ST_HEAD or 0)
+    endSoon(if (command & 8) <> 0 then ST_HEAD else 0)
 end
 
 func openSector()
@@ -174,7 +174,7 @@ func diskCommand(v)
             if kind >= 4 then
                 fdStepIn = kind < 6
             end
-            var step = fdStepIn and 1 or -1
+            var step = if fdStepIn then 1 else -1
             if (kind & 1) <> 0 then
                 fdTrack = (fdTrack + step) & 0xFF
             end
@@ -195,7 +195,7 @@ func diskCommand(v)
             endSoon(ST_NOT_FOUND)
             return
         end
-        fdOp = kind < 0xA and "read" or "write"
+        fdOp = if kind < 0xA then "read" else "write"
     elseif kind == 0xC then
         var under = sectorsOf(fdHead, sideNow()).values()
         if #under == 0 then
@@ -237,7 +237,7 @@ func byteWaits()
 end
 
 func statusNow()
-    var s = (fdOp <> "" or extraDue <> NEVER) and ST_BUSY or fdStatus
+    var s = if (fdOp <> "" or extraDue <> NEVER) then ST_BUSY else fdStatus
     if fdMoved then
         if fdHead == 0 then
             s = s | ST_TRACK0
@@ -267,9 +267,9 @@ func diskRead(a)
         end
         return fdData
     elseif a == DISK_CONTROL then
-        return fdEnded and 0x7F or 0xFF
+        return if fdEnded then 0x7F else 0xFF
     elseif a == DISK_REQUEST then
-        return byteWaits() and 0x7F or 0xFF
+        return if byteWaits() then 0x7F else 0xFF
     end
     return 0xFF
 end

@@ -16,11 +16,11 @@ const PASS_TIME = 1.4           ## how long "no move" is shown before the turn g
 const AUTO_TIME = 0.5           ## how long the only move that can be made waits before it is made
 
 func refreshLegal()
-    legal = outcome == nil and nextMoves(board, who, left, needed) or []
+    legal = if outcome == nil then nextMoves(board, who, left, needed) else []
 end
 
 func beginThinking()
-    var level = isWatched() and who == 2 and rivalIdx or levelIdx
+    var level = if isWatched() and who == 2 then rivalIdx else levelIdx
     thinker = startThinking(board, who, thrownDice(), LEVELS[level], rng)
 end
 
@@ -64,7 +64,7 @@ func newGame()
     board = newBoard()
     who = 1
     turns = 0
-    human = humanFirst and 1 or 2
+    human = if humanFirst then 1 else 2
     settle()
 end
 

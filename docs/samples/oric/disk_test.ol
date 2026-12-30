@@ -31,7 +31,7 @@ func makeDisk(boot)
                 for i = 0, 255 do
                     var v = dataByte(track, side, sector, i)
                     if track == 0 and side == 0 and sector == 2 then
-                        v = i >= 23 and boot[i - 22] or 0
+                        v = if i >= 23 then boot[i - 22] else 0
                     end
                     raw[at + 5 + i] = v or 0
                 end

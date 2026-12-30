@@ -150,8 +150,8 @@ func drawDpad(c, mask)
     gfx.rect(c.x, c.y, half * 2, long * 2)
     for arm in ARMS do
         var along = (long - half)
-        var w = arm[1] <> 0 and along or half * 2
-        var h = arm[2] <> 0 and along or half * 2
+        var w = if arm[1] <> 0 then along else half * 2
+        var h = if arm[2] <> 0 then along else half * 2
         var x = c.x + arm[1] * reach
         var y = c.y + arm[2] * reach
         if (mask & arm[3]) <> 0 then
@@ -171,12 +171,12 @@ end
 
 ## A button of the console: magenta in a darker rim, brighter while held, its letter beside it at the lower right as the console prints it.
 func drawGbButton(c, held, text)
-    var alpha = held and 0.95 or 0.6
+    var alpha = if held then 0.95 else 0.6
     gfx.push()
     gfx.noStroke()
     gfx.fill(Color(RIM_RGB[1], RIM_RGB[2], RIM_RGB[3], alpha))
     gfx.circle(c.x, c.y, c.r)
-    var lit = held and 1.25 or 1
+    var lit = if held then 1.25 else 1
     gfx.fill(Color(math.min(1, BUTTON_RGB[1] * lit), math.min(1, BUTTON_RGB[2] * lit), math.min(1, BUTTON_RGB[3] * lit), alpha))
     gfx.circle(c.x, c.y, c.r * 0.84)
     gfx.pop()
@@ -190,7 +190,7 @@ func drawPill(r, text, held)
     gfx.rotate(PILL_ANGLE)
     gfx.rectMode("center")
     gfx.strokeSize(1)
-    gfx.fill(held and Color(0.9) or Color(0.62))
+    gfx.fill(if held then Color(0.9) else Color(0.62))
     gfx.stroke(Color(0.75))
     gfx.rect(0, 0, r.w * 0.82, r.h * 0.48, r.h * 0.24)
     gfx.noStroke()

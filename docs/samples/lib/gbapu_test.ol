@@ -255,7 +255,7 @@ check("a period of 0 turns the sweep off", chFreq[1], 0x400)
 
 power()
 for i = 0, 15 do
-    apuWrite(0xFF30 + i, i < 8 and 0xFF or 0x00)
+    apuWrite(0xFF30 + i, if i < 8 then 0xFF else 0x00)
 end
 apuWrite(0xFF1A, 0x80)
 apuWrite(0xFF1C, 0x20)

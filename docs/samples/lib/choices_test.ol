@@ -71,7 +71,7 @@ H = 800
 CX = 240
 var many = []
 for i = 1, 100 do
-    many.push(i <= 50 and "First" or "Second")
+    many.push(if i <= 50 then "First" else "Second")
 end
 choiceScroll = 0
 var mx, my, mw, mh = choiceRect(1, many)

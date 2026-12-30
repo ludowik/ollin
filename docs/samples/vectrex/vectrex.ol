@@ -113,7 +113,7 @@ func draw()
     if drawFront() then
         return
     end
-    var x, y, w, h = fitPicture(SCREEN_W, SCREEN_H, touchSeen and padLayout().pic or nil)
+    var x, y, w, h = fitPicture(SCREEN_W, SCREEN_H, if touchSeen then padLayout().pic else nil)
     drawBeam(x, y, w, h)
     drawAround(x, y, w, drawPad, "arrows and A S D F, or touch the screen; M is the menu; F10 starts over")
 end

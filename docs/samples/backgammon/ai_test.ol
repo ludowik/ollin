@@ -22,7 +22,7 @@ end
 var rng = Random(5)
 assert(evaluate(newBoard(), 1, 1) == 0 and evaluate(newBoard(), 2, 1) == 0, "the start favours nobody")
 for i = 1, 60 do
-    var b = randomBoard(rng, i % 3 == 0 and "home" or "mixed")
+    var b = randomBoard(rng, if i % 3 == 0 then "home" else "mixed")
     for p = 1, 2 do
         assert(math.abs(evaluate(b, p, 1) + evaluate(b, 3 - p, 1)) < 0.000001, "position {i}: what is good for one is as bad for the other")
     end
@@ -83,7 +83,7 @@ for level in [EASY, MEDIUM, RANDOM, HARD] do
         positions = 4
     end
     for i = 1, positions do
-        b = randomBoard(rng, i % 3 == 0 and "home" or "mixed")
+        b = randomBoard(rng, if i % 3 == 0 then "home" else "mixed")
         var p = rng.randInt(1, 2)
         var dice = turnDice(rng.randInt(1, 6), rng.randInt(1, 6))
         var before = boardKey(b)

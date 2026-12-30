@@ -33,7 +33,7 @@ func drawIcon(kind, x, y, r)
         drawSun(x - r * 0.45, y - r * 0.4, r * 0.55)
         drawCloud(x + r * 0.1, y + r * 0.2, r, 1)
     else
-        drawCloud(x, y - r * 0.15, r, kind == "storm" and 0.55 or kind == "rain" and 0.8 or 0.97)
+        drawCloud(x, y - r * 0.15, r, if kind == "storm" then 0.55 elseif kind == "rain" then 0.8 else 0.97)
         gfx.stroke(0.55, 0.75, 1, 1)
         gfx.strokeSize(math.max(r * 0.07, 1))
         if kind == "rain" then

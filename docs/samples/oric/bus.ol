@@ -77,7 +77,7 @@ func showHalf(half, bank)
     var at = (half - 1) * HALF + 1
     mem.overwrite(ROM_BASE + at, banks[bank], at, HALF)
     bankSeen[half] = bank
-    pageKind.overwrite((ROM_BASE >> 8) + (half - 1) * HALF_PAGES + 1, bank == BANK_RAM and CLEAN_KINDS or ROM_KINDS)
+    pageKind.overwrite((ROM_BASE >> 8) + (half - 1) * HALF_PAGES + 1, if bank == BANK_RAM then CLEAN_KINDS else ROM_KINDS)
 end
 
 func basicShown()
@@ -85,8 +85,8 @@ func basicShown()
 end
 
 func showBanks(basic, drive)
-    showHalf(1, basic and BANK_BASIC or BANK_RAM)
-    showHalf(2, basic and BANK_BASIC or (drive and BANK_DRIVE or BANK_RAM))
+    showHalf(1, if basic then BANK_BASIC else BANK_RAM)
+    showHalf(2, if basic then BANK_BASIC elseif drive then BANK_DRIVE else BANK_RAM)
 end
 
 ## The banks of a machine that has a drive, whose ROM is `drive` (its upper half only is seen); the BASIC ROM is in place. The RAM is not all zeros: the boot sector would take the system

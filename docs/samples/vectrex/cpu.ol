@@ -359,7 +359,7 @@ end
 ## The one-operand operations (NEG, COM, LSR, ROR, ASR, ASL, ROL, DEC, INC, TST, CLR)
 
 func illegal(op, prefix)
-    var shown = prefix == 0 and "0x{op:02X}" or "0x{prefix:02X}{op:02X}"
+    var shown = if prefix == 0 then "0x{op:02X}" else "0x{prefix:02X}{op:02X}"
     throw "illegal opcode {shown} at 0x{instrPC:04X}"
 end
 
@@ -389,15 +389,15 @@ func unary8(low, v, op)
     case 7                      ## ASR: the sign stays
         return shiftRight(v, v & 0x80)
     case 8, 9                   ## ASL, ROL: V is bit 7 xor bit 6 of the old value
-        var shifted = ((v << 1) | (low == 9 and (regCC & 1) or 0)) & 0xFF
+        var shifted = ((v << 1) | (if low == 9 then (regCC & 1) else 0)) & 0xFF
         regCC = (regCC & 0xFC) | (v >> 7) | ((((v >> 7) ~ (v >> 6)) & 1) << 1)
         setNZ8(shifted)
         return shifted
     case 0xA, 0xC               ## DEC, INC: V when 0x80 goes to 0x7F, or 0x7F to 0x80; C left alone
-        var stepped = (v + (low == 0xA and 0xFF or 1)) & 0xFF
+        var stepped = (v + (if low == 0xA then 0xFF else 1)) & 0xFF
         setNZ8(stepped)
         regCC = regCC & 0xFD
-        if v == (low == 0xA and 0x80 or 0x7F) then
+        if v == (if low == 0xA then 0x80 else 0x7F) then
             regCC = regCC | CC_V
         end
         return stepped
@@ -422,14 +422,14 @@ func memoryOp(op)
     var low = op & 0xF
     if low == 0xE then
         regPC = eaFor(mode, 0)
-        return (mode == 3 and 4 or 3) + extraCycles
+        return (if mode == 3 then 4 else 3) + extraCycles
     end
     var ea = eaFor(mode, 0)
     var r = unary8(low, read8(ea), op)
     if low <> 0xD then
         write8(ea, r)
     end
-    return (mode == 3 and 7 or 6) + extraCycles
+    return (if mode == 3 then 7 else 6) + extraCycles
 end
 
 ## 0x40-0x4F on A and 0x50-0x5F on B.
@@ -523,7 +523,7 @@ func alu(op, prefix)
             setD(logicFlags16(vc))
             cost += 1
         else
-            sub16(rg[prefix == 0 and RX or (prefix == 0x10 and RY or RS)], vc)
+            sub16(rg[if prefix == 0 then RX elseif prefix == 0x10 then RY else RS], vc)
             cost += 2
         end
     case 0xD                    ## A: BSR (0x8D) and JSR. B: STD
@@ -547,14 +547,14 @@ func alu(op, prefix)
             end
         end
     case 0xE                    ## A: LDX, LDY (page 1). B: LDU, LDS (page 1)
-        rg[(useB and RU or RX) + (prefix <> 0 and 1 or 0)] = logicFlags16(read16(eaFor(mode, 2)))      ## X, Y or U, S: the numbers follow
+        rg[(if useB then RU else RX) + (if prefix <> 0 then 1 else 0)] = logicFlags16(read16(eaFor(mode, 2)))      ## X, Y or U, S: the numbers follow
         cost += 1
     else                        ## 0xF: A: STX, STY (page 1). B: STU, STS (page 1)
         if mode == 0 then
             illegal(op, prefix)
         end
         var ea = eaFor(mode, 2)
-        write16(ea, logicFlags16(rg[(useB and RU or RX) + (prefix <> 0 and 1 or 0)]))
+        write16(ea, logicFlags16(rg[(if useB then RU else RX) + (if prefix <> 0 then 1 else 0)]))
         cost += 1
     end
     if writes then
@@ -825,7 +825,7 @@ func miscOp(op)
         regCC = regCC & fetch8()
         return 3
     case 0x1D                   ## SEX
-        regA = (regB & 0x80) <> 0 and 0xFF or 0
+        regA = if (regB & 0x80) <> 0 then 0xFF else 0
         setNZ8(regB)            ## of the word: its high byte only repeats the sign of B
         return 2
     case 0x1E                   ## EXG
@@ -846,8 +846,8 @@ func miscOp(op)
         return 4 + extraCycles
     case 0x34, 0x35, 0x36, 0x37  ## PSHS, PULS, PSHU, PULU
         var pb = fetch8()
-        var moved = op < 0x36 and RS or RU        ## the stack, and the other one that bit 6 names
-        var other = op < 0x36 and RU or RS
+        var moved = if op < 0x36 then RS else RU        ## the stack, and the other one that bit 6 names
+        var other = if op < 0x36 then RU else RS
         if (op & 1) == 0 then
             pushRegs(moved, other, pb)
         else
@@ -970,7 +970,7 @@ func skipDelayLoop()
     end
     var left = value - 1                        ## the trips before the one that leaves the loop, at 0 for a BNE and at 0x80 for a BPL
     if low == 0xC then
-        left = (read8(instrPC) == 0x26 and 0xFF or 0x7F) - value
+        left = (if read8(instrPC) == 0x26 then 0xFF else 0x7F) - value
     elseif read8(instrPC) <> 0x26 then
         return
     end
@@ -979,7 +979,7 @@ func skipDelayLoop()
         return
     end
     skipTrips(trips, cost)
-    var before = low == 0xC and trips - 1 or 1 - trips
+    var before = if low == 0xC then trips - 1 else 1 - trips
     value = unary8(low, value + before, 0)      ## the last step skipped, with its flags
     if op < 0x50 then
         regA = value
@@ -1174,8 +1174,8 @@ for op = 0x80, 0xFF do
     var low = op & 0xF
     var mode = [Fm.IMM8, Fm.DIR, Fm.IDX, Fm.EXT][((op >> 4) & 3) + 1]
     var cycles = T8[((op >> 4) & 3) + 1]
-    var side = op >= 0xC0 and ON_B or 0
-    var reads = mode <> Fm.IMM8 and READS or 0      ## an immediate operand is read by the decoding
+    var side = if op >= 0xC0 then ON_B else 0
+    var reads = if mode <> Fm.IMM8 then READS else 0      ## an immediate operand is read by the decoding
     switch low
     case 0
         fastDef(op, mode, cycles, Fk.SUB, side | reads)
@@ -1203,7 +1203,7 @@ end
 func fastDef16(base, kind, extra)
     for m = 0, 3 do
         var mode = [Fm.IMM16, Fm.DIR, Fm.IDX, Fm.EXT][m + 1]
-        fastDef(base + (m << 4), mode, T8[m + 1] + extra, kind, m > 0 and READS_WORD or 0)
+        fastDef(base + (m << 4), mode, T8[m + 1] + extra, kind, if m > 0 then READS_WORD else 0)
     end
 end
 
@@ -1235,7 +1235,7 @@ end
 for mode = 0, 2 do
     var high = [0x00, 0x60, 0x70][mode + 1]
     var fm = [Fm.DIR, Fm.IDX, Fm.EXT][mode + 1]
-    var cycles = mode == 2 and 7 or 6
+    var cycles = if mode == 2 then 7 else 6
     fastDef(high, fm, cycles, Fk.NEGM, READS)
     fastDef(high | 0xA, fm, cycles, Fk.DECM, READS)
     fastDef(high | 0xC, fm, cycles, Fk.INCM, READS)
@@ -1315,7 +1315,7 @@ func cpuFast()
             pend = attention or (viaIfr & viaIer & 0x7F) <> 0
             continue
         end
-        lim = due < limit and due or limit
+        lim = if due < limit then due else limit
         while t < lim do
             var slow = false
             var cycles = 0
@@ -1360,7 +1360,7 @@ func cpuFast()
                     end
                 case 0x5A
                     var res = (b - 1) & m8
-                    cc = (cc & mNZV) | nz[res + 1] | (b == h80 and k2 or 0)
+                    cc = (cc & mNZV) | nz[res + 1] | (if b == h80 then k2 else 0)
                     b = res
                     pc += 1
                     cycles = 2
@@ -1581,12 +1581,12 @@ func cpuFast()
                             store = true
                         case Fk.DEC
                             var res = (acc - 1) & m8
-                            cc = (cc & mNZV) | nz[res + 1] | (acc == h80 and k2 or 0)
+                            cc = (cc & mNZV) | nz[res + 1] | (if acc == h80 then k2 else 0)
                             acc = res
                             store = true
                         case Fk.INC
                             var res = (acc + 1) & m8
-                            cc = (cc & mNZV) | nz[res + 1] | (acc == 0x7F and k2 or 0)
+                            cc = (cc & mNZV) | nz[res + 1] | (if acc == 0x7F then k2 else 0)
                             acc = res
                             store = true
                         case Fk.CLR
@@ -1597,10 +1597,10 @@ func cpuFast()
                             cc = (cc & mNZV) | nz[acc + 1]
                         case Fk.DECM
                             out = (m - 1) & m8
-                            cc = (cc & mNZV) | nz[out + 1] | (m == h80 and k2 or 0)
+                            cc = (cc & mNZV) | nz[out + 1] | (if m == h80 then k2 else 0)
                         case Fk.INCM
                             out = (m + 1) & m8
-                            cc = (cc & mNZV) | nz[out + 1] | (m == 0x7F and k2 or 0)
+                            cc = (cc & mNZV) | nz[out + 1] | (if m == 0x7F then k2 else 0)
                         case Fk.CLRM
                             cc = (cc & 0xF0) | CC_Z
                             out = 0

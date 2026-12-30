@@ -77,7 +77,7 @@ func cartLoad(bytes)
         cartRamSize = 512
     elseif kind[2] then
         var code = bytes[HEADER_RAM + 1]
-        cartRamSize = code < #RAM_SIZES and RAM_SIZES[code + 1] or 0
+        cartRamSize = if code < #RAM_SIZES then RAM_SIZES[code + 1] else 0
         if cartRamSize == 0 then
             cartRamSize = 0x2000
         end
@@ -155,7 +155,7 @@ func rtcLatch()
     var s = rtcSeconds()
     var days = s // 86400
     var rest = s % 86400
-    var flags = (days >> 8) | (rtcHalted and 0x40 or 0) | (rtcCarry and 0x80 or 0)
+    var flags = (days >> 8) | (if rtcHalted then 0x40 else 0) | (if rtcCarry then 0x80 else 0)
     rtcLatched = [rest % 60, (rest // 60) % 60, rest // 3600, days & 0xFF, flags]
 end
 

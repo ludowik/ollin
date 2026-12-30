@@ -152,7 +152,7 @@ func keyWaitRun(limit)
     mem[0x100 + ((regS - 1) & 0xFF) + 1] = 0xEA
     regA = mem[KEY_FLAG + 1]
     fN = 0
-    fZ = regA == 0 and 1 or 0
+    fZ = if regA == 0 then 1 else 0
     return rounds * KEY_WAIT_ROUND
 end
 

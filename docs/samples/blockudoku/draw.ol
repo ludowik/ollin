@@ -24,7 +24,7 @@ end
 ## The blocks of a shape whose top-left corner is at (x0, y0), s wide each: the one blue, or the washed-out one of a
 ## piece that fits nowhere.
 func drawShape(shape, x0, y0, s, alpha = 1, stuck = false)
-    var col = stuck and config.blueStuck or config.blue
+    var col = if stuck then config.blueStuck else config.blue
     for off in shape.cells do
         drawCell(x0 + off[2] * s, y0 + off[1] * s, s, col, alpha)
     end

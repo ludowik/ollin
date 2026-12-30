@@ -167,8 +167,8 @@ func eachBand(paint)
         if y > PIC_H or shownModes[y] <> shownModes[from] then
             var lines = y - from
             var whole = lines == PIC_H          ## a picture of one mode, which most are, goes as it is, without a copy
-            paint(whole and shownPicture or blockOf(shownPicture, (from - 1) * CODES + 1, lines * CODES), CODE_RUNS[shownModes[from] + 1], from - 1,
-                whole and shownColours or blockOf(shownColours, from, lines))
+            paint(if whole then shownPicture else blockOf(shownPicture, (from - 1) * CODES + 1, lines * CODES), CODE_RUNS[shownModes[from] + 1], from - 1,
+                if whole then shownColours else blockOf(shownColours, from, lines))
             from = y
         end
     end

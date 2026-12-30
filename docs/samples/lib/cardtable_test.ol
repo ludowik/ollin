@@ -7,7 +7,7 @@ const SMALL = {
     decks: 1,
     piles: [["stock", 1], ["waste", 1], ["goal", 1], ["column", 3]],
     kinds: {
-        stock: {faceDown: true, turn: func(table) return #table.piles[1].cards > 0 and [{from: 1, to: 2, n: 1}] or nil end},
+        stock: {faceDown: true, turn: func(table) return if #table.piles[1].cards > 0 then [{from: 1, to: 2, n: 1}] else nil end},
         waste: {gives: true},
         goal: {first: 1, step: 1, suits: Follow.SAME_SUIT, goal: true, want: [1, 1]},
         column: {first: ANY_RANK, step: -1, suits: Follow.OTHER_COLOUR, run: Follow.OTHER_COLOUR, gives: true, want: [2, 3]}
@@ -37,7 +37,7 @@ func newView(cards)
     layOut(view.table, cards)
     view.layout = {w: CARD_W, spots: [], reach: 500}
     for p = 1, 6 do
-        view.layout.spots.push({x: (p - 1) * 200, y: 10, fan: p >= 4 and FAN or 0})
+        view.layout.spots.push({x: (p - 1) * 200, y: 10, fan: if p >= 4 then FAN else 0})
     end
     heardSince()
     return view
