@@ -379,30 +379,14 @@ function ollinComplete(context) {
 }
 
 // Block folding. Ollin is a StreamLanguage, with no Lezer tree, so the block bounds are supplied
-// through the standard `foldService` facet. A block opens on func, if, while, for, class, try or
-// switch and closes on `end`; we track the depth.
-const FOLD_OPENERS = /\b(?:func|if|while|for|class|try|switch)\b/g
-const FOLD_ENDS    = /\bend\b/g
-const countMatches = (s, re) => (s.match(re) || []).length
-
+// through the standard `foldService` facet: from the end of the opening line to that of the last line before `end`.
 function ollinFoldRange(state, lineStart) {
-  const first = state.doc.lineAt(lineStart)
-  const mask = Fmt.valueIfMask()                        // an `if` that gives a value has no `end`
-  const head = mask(Fmt.bareCode(first.text))
-  let depth = countMatches(head, FOLD_OPENERS) - countMatches(head, FOLD_ENDS)
-  if (depth <= 0)
-    return null                                          // not a net opener, or closed again on the line
-  for (let n = first.number + 1; n <= state.doc.lines; n++) {
-    const line = state.doc.line(n)
-    const body = mask(Fmt.bareCode(line.text))
-    depth += countMatches(body, FOLD_OPENERS) - countMatches(body, FOLD_ENDS)
-    if (depth <= 0) {
-      const from = first.to                              // the end of the opening line
-      const to = state.doc.line(n - 1).to                // the end of the last line before `end`
-      return to > from ? { from, to } : null
-    }
-  }
-  return null
+  const doc = state.doc
+  const first = doc.lineAt(lineStart)
+  const end = Fmt.blockEnd(n => doc.line(n).text, first.number, doc.lines)
+  if (end === null) return null
+  const to = doc.line(end - 1).to
+  return to > first.to ? { from: first.to, to } : null
 }
 
 // Editor. Its content is driven by the active project (see the "Projects" section below): the

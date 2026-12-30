@@ -397,9 +397,8 @@ static int str_len(CallCtx& ctx) {
 // string.code(s [, i]): the Unicode number (codepoint) of the i-th CHARACTER, 1-based, or of the
 // first one when the index is omitted — the form that reads well in `for c in s do c.code()`.
 //
-// Out of bounds, and an empty text, give nil and never 0: 0 is a legitimate codepoint (NUL), and
-// it is FALSY in Ollin, so returning it would make `if c.code() then` say the same thing for a
-// real NUL and for no character at all. Same rule as string.number's failure.
+// Out of bounds, and an empty text, give nil and never 0: 0 is a legitimate codepoint (NUL).
+// Same rule as string.number's failure.
 static int str_code(CallCtx& ctx) {
     Value* args = ctx.args;
     int argc = ctx.argc;

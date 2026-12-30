@@ -1464,7 +1464,7 @@ static int gfx_fit_distance(CallCtx& ctx) {
 // gfx.project(camera, x, y, z): where the point (x, y, z) of the scene lands on the screen, seen by
 // `camera`: the pixel (x, y) in the drawing area, and the depth, its distance in front of the camera. A
 // point behind the camera, or asked before the drawing area exists, has no place on the screen: x and y
-// are then nil, and 0 being false, the test to write is on the depth (`depth > 0`). The pixel is raylib's
+// are then nil, and the test to write is on the depth (`depth > 0`). The pixel is raylib's
 // own (GetWorldToScreenEx, the projection begin3d gives the solids), taken from the camera given and not
 // from the last begin3d, so it answers at any time of the frame and for any camera — which is what lets a
 // script draw in 2D what belongs to the 3D scene.

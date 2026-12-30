@@ -25,7 +25,7 @@ const BEFORE_VALUE = new Set(['=', '(', ',', '[', '{', ':', ';', 'return', 'yiel
 
 // Reads lines of bare code in order and gives each back with the words of its value-ifs masked, so that the `if`, `else`…
 // left are those of statements.
-export function valueIfMask() {
+function valueIfMask() {
   const open = []              // the blocks and the value-ifs not finished yet: true for a value-if
   const heads = []             // the `if`s and `elseif`s waiting for their `then`: true for a value-if
   let prev = '', loopHead = false, inRange = false
@@ -34,7 +34,10 @@ export function valueIfMask() {
     return code.replace(/[A-Za-z_]\w*|\d[\w.]*|"|[^\s\w"]/g, (word, at) => {
       const before = prev
       prev = word
-      if (before === '.' || /^\s*:/.test(code.slice(at + word.length)) && /^\w/.test(word)) return word   // a field's name
+      if (before === '.' || /^\s*:/.test(code.slice(at + word.length)) && /^\w/.test(word)) {
+        prev = 'field'   // `m.in` is a name, which no value follows
+        return word
+      }
       let value = false
       switch (word) {
         case 'if':
@@ -74,7 +77,7 @@ export function valueIfMask() {
 
 // Removes strings and the end-of-line comment, leaving only the "bare" code, so that keywords
 // can be counted and spotted without false positives. A string leaves its quote, which tells that a value was there.
-export function bareCode(s) {
+function bareCode(s) {
   let r = '', i = 0, inStr = false
   while (i < s.length) {
     const c = s[i]
@@ -88,6 +91,31 @@ export function bareCode(s) {
     r += c; i++
   }
   return r
+}
+
+const FOLD_OPENERS = /\b(?:func|if|while|for|class|try|switch|enum)\b/g
+
+// The number of the line whose `end` closes the block that line `first` opens, or null when it opens none. `text(n)` is
+// line n, from 1 to `last`. The line before is read too: it says whether an `if` that begins the first one is a statement.
+export function blockEnd(text, first, last) {
+  const mask = valueIfMask()
+  const read = n => mask(bareCode(text(n)))
+  let above = first - 1
+  while (above > 0 && bareCode(text(above)).trim() === '') above--
+  if (above > 0) read(above)
+  let depth = 0
+  let heads = 0   // the `while`s and `for`s waiting for their `do`: another `do` opens a block of its own
+  for (let n = first; n <= last; n++) {
+    const code = read(n)
+    heads += count(code, /\b(?:while|for)\b/g) - count(code, /\bdo\b/g)
+    depth += count(code, FOLD_OPENERS) - count(code, /\bend\b/g)
+    if (heads < 0) {
+      depth -= heads
+      heads = 0
+    }
+    if (depth <= 0) return n > first ? n : null
+  }
+  return null
 }
 
 export function formatOllin(src) {
