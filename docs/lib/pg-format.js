@@ -13,6 +13,8 @@
 // Strings "…" and comments (## a line, ### a block ###) never have their content touched.
 // On unbalanced blocks it returns { ok:false } and reformats nothing.
 
+import { stringEnd } from './cm-lang.js'
+
 const UNIT = '    '
 // Every keyword opening a block closed by `end` (see docs/grammar.ebnf); `switch` and `do` are
 // handled apart (their own stack, and an opener only at the start of a line).
@@ -48,9 +50,7 @@ function codeReader() {
       if (i >= s.length) return r
       if (s[i] === '"') {
         r += '"'
-        i++
-        while (i < s.length && s[i] !== '"') i += s[i] === '\\' ? 2 : 1
-        i++
+        i = stringEnd(s, i + 1)
       } else if (s.startsWith('###', i)) {
         reader.inComment = true
         i += 3
@@ -142,12 +142,10 @@ export function formatOllin(src) {
     const trimmed = raw.replace(/\s+$/, '')   // strips the trailing spaces
     const body = trimmed.trim()
 
-    // Block comment ### … ###: the content is kept verbatim.
+    // A line that begins inside a ### comment is kept as it is, though code may follow the end of the comment.
     const verbatim = reader.inComment
     const code = reader.read(raw).trim()
-    if (verbatim) { out.push(trimmed); continue }
-
-    if (body === '') { out.push(''); continue }
+    if (code === '' && (verbatim || body === '')) { out.push(trimmed); continue }
 
     const first = (code.match(/^([A-Za-z_]\w*)/) || [])[1] || ''
     const inSwitch = top() === 'case' || top() === 'caseblock' || top() === 'switch'
@@ -200,7 +198,7 @@ export function formatOllin(src) {
       }
     }
 
-    out.push(UNIT.repeat(Math.max(0, show)) + body)
+    out.push(verbatim ? trimmed : UNIT.repeat(Math.max(0, show)) + body)
 
     delim = Math.max(0, delim + delimBalance(code))   // update the delimiters for what follows
   }

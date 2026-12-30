@@ -6,9 +6,7 @@ set -u
 cd "$(dirname "$0")/.." || exit 2
 command -v node >/dev/null || { echo "skipped: node is not installed"; exit 0; }
 node --input-type=module - <<'EOF'
-import { readFileSync } from 'fs'
-const source = readFileSync('docs/lib/pg-format.js', 'utf8')
-const { formatOllin, blockEnds } = await import('data:text/javascript,' + encodeURIComponent(source))
+const { formatOllin, blockEnds } = await import(process.cwd() + '/docs/lib/pg-format.js')
 const text = `func f(a)
     yield
     if a then
@@ -21,6 +19,11 @@ const text = `func f(a)
   end
     ###
     m.end = {end: 1, if: "end"}
+    ###
+    a comment that ends before some code
+ ### if a then
+        x = if a then "\\" else "{m["end"]} \\{"
+    end
     if x then
         q(1,
             if a then x else y)
@@ -40,7 +43,7 @@ end
 const result = formatOllin(text)
 const lines = text.trimEnd().split('\n')
 const folds = [...blockEnds(lines)].sort((a, b) => a[0] - b[0]).join(' ')
-if (result.ok && result.code === text && folds === '1,27 3,5 13,19 16,18 20,22 23,25') {
+if (result.ok && result.code === text && folds === '1,32 3,5 15,17 18,24 21,23 25,27 28,30') {
     console.log('formatter and folding OK')
 } else if (result.ok && result.code === text) {
     console.log('FAIL the blocks that fold: ' + folds)

@@ -20,6 +20,29 @@ export const BUILTINS = new Set([
   'tween', 'webcam', 'motion', 'https', 'json', 'file', 'coroutine',
 ])
 
+// Where the string whose first character is at `from`, after its quote, ends in a line: past the closing quote, or at the
+// end of the line. The rules are those of Lexer::interp_string: `\{` is the only escape, so "\" is a whole string, and
+// the expression of an interpolation may hold braces and strings of its own.
+export function stringEnd(line, from) {
+  let depth = 0
+  for (let i = from; i < line.length; i++) {
+    const c = line[i]
+    if (c === '"') {
+      if (depth === 0) return i + 1
+      const close = line.indexOf('"', i + 1)
+      if (close < 0) break
+      i = close
+    } else if (c === '\\' && depth === 0 && line[i + 1] === '{') {
+      i++
+    } else if (c === '{') {
+      depth++
+    } else if (c === '}' && depth > 0) {
+      depth--
+    }
+  }
+  return line.length
+}
+
 export const ollinLang = StreamLanguage.define({
   name: 'ollin',
   startState: () => ({ block: false }),
@@ -35,8 +58,7 @@ export const ollinLang = StreamLanguage.define({
     if (stream.match('##')) { stream.skipToEnd(); return 'comment' }
     // String "…"
     if (stream.peek() === '"') {
-      stream.next()
-      while (!stream.eol()) { const ch = stream.next(); if (ch === '"') break; if (ch === '\\') stream.next() }
+      stream.pos = stringEnd(stream.string, stream.pos + 1)
       return 'string'
     }
     // Number: hex 0x.., octal 0o.., binary 0b.. (before the decimal form), then .5 / 42 / 42.0
