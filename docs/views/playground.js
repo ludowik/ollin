@@ -1460,14 +1460,12 @@ function renderMenuRoot() {
   if (currentProject) {
     projectMenu.appendChild(menuItem('📲 Install as an app', false, async () => {
       closeMenu()
-      const App = await import('../lib/pg-app.js?v=' + ctx.v)
-      if (isExample()) {
-        App.openToInstall(ctx, 'sample/' + exampleFile)
-        return
+      if (!isExample()) {
+        flushEditorToFile()
+        await Store.saveProject(currentProject)
       }
-      flushEditorToFile()
-      await Store.saveProject(currentProject)
-      App.openToInstall(ctx, await App.projectAnchor(currentProject))
+      const App = await import('../lib/pg-app.js?v=' + ctx.v)
+      App.openToInstall(ctx, isExample() ? exampleFile : null, currentProject)
     }))
   }
   projectMenu.appendChild(menuItem('✨ New empty project', false, async () => {
@@ -1662,6 +1660,17 @@ async function renderMenuOpen() {
   }
 }
 
+// Fetches the GitHub version of a project and saves it, in the place of the local one if there is one.
+async function savePulled(slug, local) {
+  const p = await GH.pullProject(slug)
+  if (local) {
+    p.id = local.id
+    p.createdAt = local.createdAt   // what an app installed from this project finds it by (pg-app.js)
+  }
+  p.dirty = false   // freshly fetched, hence synchronised
+  return Store.saveProject(p)
+}
+
 // Opens a REMOTE-ONLY project: pull, save locally, load.
 async function openRemoteProject(slug) {
   closeMenu()
@@ -1671,9 +1680,7 @@ async function openRemoteProject(slug) {
   if (currentProject && currentProject.id !== slug) await Store.saveProject(currentProject)
   setStatus('Fetching…')
   try {
-    const p = await GH.pullProject(slug)
-    p.dirty = false   // freshly fetched, hence synchronised
-    await Store.saveProject(p)
+    const p = await savePulled(slug, existing)
     await loadProject(p.id)
     setStatus('Project opened ✓', true)
   } catch (e) { setStatus('Error: ' + e.message, true, true) }
@@ -1883,11 +1890,7 @@ async function syncOnOpen(project) {
 async function adoptRemote(project, slug) {
   setStatus('Fetching from GitHub…')
   try {
-    const p = await GH.pullProject(slug)
-    p.id = project.id
-    p.createdAt = project.createdAt   // what an app installed from this project finds it by (pg-app.js)
-    p.dirty = false
-    await Store.saveProject(p)
+    const p = await savePulled(slug, project)
     await loadProject(p.id)   // reloads the editor and rereads remote.folderSha
   setStatus('Project up to date ✓', true)
   } catch (e) { setStatus('Error: ' + e.message, true, true) }
@@ -2491,7 +2494,7 @@ function toggleHelp() {
 document.getElementById('help-close')?.addEventListener('click', closeHelp)
 helpOverlay?.addEventListener('click', e => { if (e.target === helpOverlay) closeHelp() })
 
-// A reload that bypasses the cache (the editor's code is kept in localStorage). Useful for picking up a freshly deployed WASM.
+// A reload that bypasses the cache. Useful for picking up a freshly deployed WASM.
 const reloadBtn = document.getElementById('reload-btn')
 reloadBtn.addEventListener('click', hardReload)   // the shared hard reload (pg-run.js, through ctx)
 

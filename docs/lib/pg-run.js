@@ -262,7 +262,7 @@ export async function launchProgram(m, { code, entryName, dataScope, v, pane, ca
 }
 
 // Bytes to base64, in chunks so as not to overflow the argument stack.
-function bytesToB64(bytes) {
+export function bytesToB64(bytes) {
   let bin = ''
   const CHUNK = 0x8000
   for (let i = 0; i < bytes.length; i += CHUNK) {

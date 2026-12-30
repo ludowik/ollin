@@ -3,11 +3,10 @@
 //
 // The files of a new deployment are gathered apart and put in place together, once they are all there: an interrupted download goes on
 // at the next launch, and the copies are never a mix of two versions. The index of the new files, put with them once they are complete, is
-// what makes them count, all at once (sw.js); they are then moved, which the next launch finishes if it is interrupted.
-const KEPT = 'ollin-kept'
-const SEEN = 'ollin-seen'
-const NEXT = 'ollin-next'
-const INDEX = 'kept-index'     // in KEPT, { path: digest }; in NEXT, the one to come
+// what makes them count, all at once (offline-copies.js); they are then moved, which the next launch finishes if it is interrupted.
+await import('./offline-copies.js' + new URL(import.meta.url).search)
+const { KEPT, SEEN, NEXT, INDEX, layers, remember } = self.ollinCopies
+
 const COMPLETE = 'kept-for/'   // in KEPT, one entry for each app that was once complete
 const AT_ONCE = 4
 
@@ -128,17 +127,12 @@ async function keep(file, tell) {
 
 // A synchronous request, which is how a program reads a file by its name, does not go through the service worker, but it does read
 // a blob: what it brings is remembered by the first function, and found again, { address: blob address }, by the second.
-export async function rememberFile(address, bytes) {
-  const url = address.replace(/[?#].*$/, '')
-  if (await (await caches.open(KEPT)).match(url)) return
-  await (await caches.open(SEEN)).put(url, new Response(bytes))
-}
+export const rememberFile = (address, bytes) => remember(address.replace(/[?#].*$/, ''), new Response(bytes))
 
 export async function offlineFiles(folder) {
   const base = at(folder)
   const urls = new Map()
-  for (const name of [KEPT, SEEN]) {
-    const cache = await caches.open(name)
+  for (const cache of await layers(at(''))) {
     for (const request of await cache.keys()) {
       if (!request.url.startsWith(base) || urls.has(request.url)) continue
       urls.set(request.url, URL.createObjectURL(await (await cache.match(request)).blob()))

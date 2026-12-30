@@ -32,8 +32,7 @@ end
 
 ## The mark of `player` in a square of the side `side`, of which the share `part` is drawn.
 func drawMark(x, y, player, side, part, alpha)
-    var c = pieceColour(player)
-    var col = Color(c.r, c.g, c.b, alpha)
+    var col = fade(pieceColour(player), alpha)
     var r = side * REACH
     var bold = side * BOLD
     if player == 1 then

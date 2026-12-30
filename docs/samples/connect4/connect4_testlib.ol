@@ -1,6 +1,7 @@
 ## What the tests of Connect Four share: a game written as a list of columns, a game that ends in a draw, and random positions.
 
 import "board.ol"
+import "../lib/duel.ol"
 
 ## A full game in which nobody has four in a row: 42 columns, found by random play.
 const DRAW = [2,7,2,3,3,7,6,4,7,3,7,3,1,2,6,1,1,1,2,6,6,3,2,2,5,1,3,1,4,4,6,7,6,4,7,5,4,4,5,5,5,5]

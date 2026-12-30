@@ -1,5 +1,5 @@
 ## What the games of lib/duel.ol look like, but for the board: the title, the scores, the line that says whose move it is and how a game ended, the buttons. It only reads the
-## state. The game defines pieceColour(player), drawPiece(x, y, player) for the title, drawLogo(lay) and drawBoard(lay), and says its colours by useLook.
+## state. The game defines pieceColour(player), drawLogo(lay) and drawBoard(lay), and, when it offers the computer against itself, drawPiece(x, y, player) for the title, and says its colours by useLook.
 
 import "duelscreens.ol"
 

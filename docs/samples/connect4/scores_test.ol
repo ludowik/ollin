@@ -1,4 +1,4 @@
-## The scores of Connect Four (docs/samples/connect4/scores.ol): the fewest moves a game was won in, on top of what the book of
+## The scores of Connect Four (docs/samples/lib/duel.ol): the fewest moves a game was won in, on top of what the book of
 ## docs/samples/lib/scorebook.ol keeps (its own test), and that what is written is read back.
 
 import "play.ol"

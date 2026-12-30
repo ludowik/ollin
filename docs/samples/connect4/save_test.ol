@@ -1,4 +1,4 @@
-## The save of a game in progress (docs/samples/connect4/save.ol): what is kept, that it comes back as it was, that a game with no disc
+## The save of a game in progress (docs/samples/lib/duel.ol): what is kept, that it comes back as it was, that a game with no disc
 ## is not kept, and that a save that cannot be trusted — a column that does not exist, a seventh disc in a column, a move after the game
 ## was won — is refused whole.
 

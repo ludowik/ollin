@@ -108,15 +108,3 @@ func winningCells(b)
     end
     return []
 end
-
-## The grid that a list of squares makes, or nil when the list is not a game that can have been played.
-func replay(list)
-    var b = newBoard()
-    for cell in list do
-        if not canPlay(b, cell) or justWon(b) then
-            return nil
-        end
-        playMove(b, cell)
-    end
-    return b
-end

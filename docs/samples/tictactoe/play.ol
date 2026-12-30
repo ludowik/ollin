@@ -16,10 +16,6 @@ func arrivalOf(cell)
     return {cell: cell, who: toMove(game), t: 0.0, dur: DRAW_TIME}
 end
 
-func playLay()
-    return playLayout(viewH)
-end
-
 func aimAt(x, y)
     return cellUnder(playLay(), x, y)
 end

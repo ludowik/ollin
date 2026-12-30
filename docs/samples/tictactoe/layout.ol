@@ -3,7 +3,6 @@
 import "board.ol"
 import "../lib/duellayout.ol"
 
-const VIEW_MIN = TITLE_H + MODE_ROW
 const CELL = 120
 const BOARD_SIDE = SIZE * CELL
 const BOARD_X = (VIEW_W - BOARD_SIDE) // 2

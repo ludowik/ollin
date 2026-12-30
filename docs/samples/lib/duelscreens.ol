@@ -1,7 +1,7 @@
 ## What a touch, a click and a key do on each screen of a game of lib/duel.ol, with no drawing. The rectangles that decide what was hit are the ones the drawing uses. A piece is
 ## AIMED by pressing or moving over the board and played when the finger lifts over it, so that a finger can choose the place and then let go; a click is both at once.
 ##
-## The game defines playLay(), the layout of its screen (playFrame and what it adds); aimAt(x, y), the move a point is over, or nil; and keyOnBoard(key), which aims or plays by
+## The game defines playLayout(viewH), the layout of its screen (playFrame and what it adds); aimAt(x, y), the move a point is over, or nil; and keyOnBoard(key), which aims or plays by
 ## the keys, and says whether the key was one of its own.
 
 import "duel.ol"
@@ -16,6 +16,15 @@ func titleLay()
         watched = watching
     end
     return titleLayout(viewH, #duel.levels, #i18n.languages, resumable <> nil, watched)
+end
+
+func playLay()
+    return playLayout(viewH)
+end
+
+## The move that a point aims at while a game goes on, or nil.
+func aimedMove(x, y)
+    return state == "play" and aimAt(x, y) or nil
 end
 
 func chooseLevel(i)
@@ -88,12 +97,12 @@ end
 ## A press in a game or after it: the board is aimed at, the buttons act at once.
 func pressPlay(id, x, y)
     var lay = playLay()
-    var move = aimAt(x, y)
+    var move = aimedMove(x, y)
     if inRect(x, y, lay.left) then
         pressLeft()
     elseif inRect(x, y, lay.right) then
         goTitle()
-    elseif state == "play" and move <> nil then
+    elseif move <> nil then
         pointerId = id
         hover = move
     end
@@ -114,7 +123,7 @@ func pointerDown(id, x, y)
 end
 
 func pointerMove(id, x, y)
-    var move = state == "play" and aimAt(x, y) or nil
+    var move = aimedMove(x, y)
     if move <> nil then
         hover = move
     end
@@ -126,7 +135,7 @@ func pointerUp(id, x, y)
         return
     end
     pointerId = nil
-    var move = state == "play" and aimAt(x, y) or nil
+    var move = aimedMove(x, y)
     if move <> nil then
         hover = move
         humanPlay(move)

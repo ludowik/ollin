@@ -23,17 +23,13 @@ end
 func drawDisc(x, y, player, alpha)
     var c = pieceColour(player)
     gfx.noStroke()
-    gfx.fill(Color(c.r, c.g, c.b, alpha))
+    gfx.fill(fade(c, alpha))
     gfx.circle(x, y, DISC_R)
     gfx.noFill()
     gfx.stroke(Color(c.r * 0.72, c.g * 0.72, c.b * 0.72, alpha))
     gfx.strokeSize(3)
     gfx.circle(x, y, DISC_R - 7)
     gfx.noStroke()
-end
-
-func drawPiece(x, y, player)
-    drawDisc(x, y, player, 1.0)
 end
 
 ## The grid: the blue panel, a hole for every square, and the discs in them.

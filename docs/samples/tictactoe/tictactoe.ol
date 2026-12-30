@@ -6,7 +6,7 @@ import "draw.ol"
 import "../lib/duelgame.ol"
 
 func setup()
-    startDuel("Tic-tac-toe", VIEW_MIN)
+    startDuel("Tic-tac-toe")
 end
 
 func window.resized(w, h)

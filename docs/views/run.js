@@ -254,9 +254,9 @@ export async function init(ctx) {
   let project = null
   let code = null
   document.getElementById('install-link').addEventListener('click', async () => {
+    if (!exampleFile && !project) return
     const App = await import('../lib/pg-app.js?v=' + ctx.v)
-    if (exampleFile) App.openToInstall(ctx, 'sample/' + exampleFile)
-    else if (project) App.openToInstall(ctx, await App.projectAnchor(project))
+    App.openToInstall(ctx, exampleFile, project)
   })
   if (exampleFile) {
     try {

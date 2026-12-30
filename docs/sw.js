@@ -1,12 +1,7 @@
 // The service worker: it lets the site open without a network. The network always comes first, so that a deployment is seen
-// at the next load as before; a copy answers when it does not. There are two sets of copies, by path, without the version
-// tokens of the addresses:
-//   ollin-kept  the whole site or one example, all of one deployment, that an installed app downloads (lib/pg-offline.js)
-//   ollin-seen  what a page asked for, once the worker was there, and was not kept
-// A new deployment waits in ollin-next, which counts from the moment it holds its index, hence as a whole.
-const KEPT = 'ollin-kept'
-const NEXT = 'ollin-next'
-const SEEN = 'ollin-seen'
+// at the next load as before; a copy (lib/offline-copies.js) answers when it does not.
+importScripts('lib/offline-copies.js')
+
 const SLOW_MS = 5000          // a network that gives nothing for that long counts as none, if there is a copy
 const SLOW_FOR_MS = 60000     // and then for the files that follow too: half a page of each version would not work
 
@@ -20,25 +15,14 @@ function pathOf(url) {
   return url.origin + (path.endsWith('/') ? path + 'index.html' : path)
 }
 
-async function nextCopy(path) {
-  if (!await caches.has(NEXT)) return null
-  const next = await caches.open(NEXT)
-  return (await next.match(new URL('kept-index', self.registration.scope).href)) && next.match(path)
-}
-
 async function copyOf(path) {
-  const copy = (await nextCopy(path)) || (await (await caches.open(KEPT)).match(path)) || (await (await caches.open(SEEN)).match(path))
+  const copy = await self.ollinCopies.find(self.registration.scope, path)
   if (!copy) return null
   // A new answer rather than the stored one, whose address would become that of a module, with its old version token.
   // The header tells the page that the network is away (fetchSample, lib/pg-run.js).
   return new Response(copy.body, {
     headers: { 'content-type': copy.headers.get('content-type') || 'application/octet-stream', 'x-ollin-offline': '1' },
   })
-}
-
-async function remember(path, response) {
-  if (await (await caches.open(KEPT)).match(path)) return
-  await (await caches.open(SEEN)).put(path, response)
 }
 
 async function answer(event, path) {
@@ -51,7 +35,7 @@ async function answer(event, path) {
   try {
     const response = await Promise.race([network, slow])
     if (response) {
-      if (response.status === 200) event.waitUntil(remember(path, response.clone()).catch(() => {}))
+      if (response.status === 200) event.waitUntil(self.ollinCopies.remember(path, response.clone()).catch(() => {}))
       return response
     }
     const kept = await copy()

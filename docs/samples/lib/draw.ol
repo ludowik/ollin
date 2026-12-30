@@ -110,3 +110,7 @@ func fitSize(str, size, maxW)
     end
     return size
 end
+
+func fade(c, alpha)
+    return Color(c.r, c.g, c.b, alpha)
+end

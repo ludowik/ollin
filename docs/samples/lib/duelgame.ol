@@ -5,11 +5,9 @@
 import "dueldraw.ol"
 import "dueltexts.ol"
 
-## `least` is the height of the lowest field that the game's screens fit in.
-func startDuel(name, least)
+func startDuel(name)
     gfx.canvas(W, H, name)
     gfx.fitArea()
-    duel.leastHeight = least
     fitField(window.width, window.height)
     followPointers()
     restoreLanguage()
@@ -21,7 +19,7 @@ end
 
 ## The field for an area of w x h pixels.
 func fitField(w, h)
-    viewH = fieldHeight(w, h, duel.leastHeight)
+    viewH = fieldHeight(w, h, titleHeight(duel.canWatch))
     gfx.viewport(VIEW_W, viewH)
 end
 

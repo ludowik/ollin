@@ -86,6 +86,17 @@ It never replaces the player's snapshot, and a snapshot the player takes removes
 `psgState` (`psg.ol`) and `cpuState` (`z80.ol`; the 6502 and the 6809 have theirs beside the processor). A state is a map of numbers, booleans and arrays of bytes, so that it goes through `data` as it is. The store belongs to this browser on this device: it does not follow the user to
 another, and clearing the site's data removes it.
 
+## duel.ol — a game of pieces against the computer
+
+Connect Four and tic-tac-toe are the same game around two boards. A new one gives its board and its search (`duel.ol` lists the functions), its words and the drawing of its board.
+
+| file | what it is |
+|---|---|
+| `duel.ol` | the turns, the search between frames, the end of a game, undo, the levels, the scores, the game in progress |
+| `duellayout.ol`, `duelscreens.ol`, `dueldraw.ol` | the title and what surrounds the board: where it is, what a touch or a key does, what it looks like |
+| `dueltexts.ol` | the words that such games share, in French and in English |
+| `duelgame.ol` | the program around them, which the entry file relays the callbacks to |
+
 ## cardgame.ol — a patience game
 
 A patience game is a description; the libraries play it. `docs/samples/freecell/` is a whole one: its rules, its layout, its words, and an entry file of a few lines.

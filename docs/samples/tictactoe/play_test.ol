@@ -3,38 +3,18 @@
 
 import "play.ol"
 import "../lib/i18n_testlib.ol"
-
-const FRAME = 0.016
-
-func tapRect(r)
-    pointerDown(0, r.x + r.w / 2, r.y + r.h / 2)
-    pointerUp(0, r.x + r.w / 2, r.y + r.h / 2)
-end
+import "../lib/duel_testlib.ol"
 
 func tapCell(cell)
     var x, y = cellCentre(playLay(), cell)
-    pointerDown(0, x, y)
-    pointerUp(0, x, y)
-end
-
-func runUntil(done)
-    for i = 1, 5000 do
-        if done() then
-            return true
-        end
-        updateFrame(FRAME)
-    end
-    return false
+    tapPoint(x, y)
 end
 
 checkLanguages()
 checkHelpPage()
 
 ## Everything fits, whatever the height of the field and what the title shows.
-func inField(r)
-    return r.x >= 0 and r.y >= 0 and r.x + r.w <= VIEW_W and r.y + r.h <= viewH
-end
-for h = VIEW_MIN, VIEW_MAX, 46 do
+for h = titleHeight(true), VIEW_MAX, 46 do
     viewH = h
     var lay = playLay()
     assert(inField(lay.board) and inField(lay.left) and lay.board.y + lay.board.h < lay.statusY and lay.statusY < lay.left.y)

@@ -3,8 +3,7 @@
 
 import "play.ol"
 import "connect4_testlib.ol"
-
-const FRAME = 0.016
+import "../lib/duel_testlib.ol"
 
 ## A new game at `level`, with the human playing first or not, and a computer that plays the same game every time.
 func fresh(level, first)
@@ -16,20 +15,9 @@ func fresh(level, first)
     newGame()
 end
 
-func run(seconds)
-    for i = 1, math.floor(seconds / FRAME + 0.5) do
-        updateFrame(FRAME)
-    end
-end
-
 ## Runs until the computer has played, and the disc has landed: the number of moves the grid then holds, or the time ran out.
 func untilMoves(count)
-    for i = 1, 600 do
-        if game.count >= count and arrival == nil then
-            return game.count
-        end
-        updateFrame(FRAME)
-    end
+    runUntil(func() return game.count >= count and arrival == nil end)
     return game.count
 end
 

@@ -41,6 +41,13 @@ const NO_ICON = {
 const PHOTO_GROUP = 'Emulators'
 const FLAT = 3                         // a picture whose brightness varies less than this is blank
 
+// The engine does not see a key that is held for less than 150 ms.
+async function tap(page, key, ms) {
+  await page.keyboard.down(key)
+  await page.waitForTimeout(ms)
+  await page.keyboard.up(key)
+}
+
 // Examples whose icon is not the plain square picture of a fresh run. `viewport` is the area the example
 // draws in (CSS px), `seed` the `data` entries stored before it starts (project scope, encoded as the
 // engine writes them: 's' + text), and `crop` the square kept, in CSS px of that area. The crop is
@@ -56,29 +63,22 @@ const SPECS = {
   //   space starts it, then a few shots from a cannon that creeps sideways thin the fleet and score a little.
   'invaders/invaders.ol': {
     async play(page) {
-      const tap = async (key, ms) => {
-        await page.keyboard.down(key)
-        await page.waitForTimeout(ms)
-        await page.keyboard.up(key)
-      }
-      await tap('Space', 150)
+      await tap(page, 'Space', 150)
       await page.waitForTimeout(500)
       for (let i = 0; i < 7; i++) {
-        await tap('Space', 150)
+        await tap(page, 'Space', 150)
         await page.waitForTimeout(900)
-        await tap(i < 4 ? 'ArrowRight' : 'ArrowLeft', 220)
+        await tap(page, i < 4 ? 'ArrowRight' : 'ArrowLeft', 220)
       }
     },
   },
   //   Tic-tac-toe: a game under way against the last level, the crop keeping the grid.
   'tictactoe/tictactoe.ol': {
     viewport: { width: 700, height: 662 },
-    crop: { x: 170, y: 112, side: 360 },
+    crop: { x: 150, y: 114, side: 400 },
     async play(page) {
       for (const key of ['ArrowRight', 'Space', '1', '9']) {
-        await page.keyboard.down(key)
-        await page.waitForTimeout(150)
-        await page.keyboard.up(key)
+        await tap(page, key, 150)
         await page.waitForTimeout(2500)
       }
     },

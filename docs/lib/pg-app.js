@@ -4,6 +4,8 @@
 // has a database of its own, empty: the address of a project therefore carries a copy of it, which serves when the database does not know it. In the database, the project is known by the
 // moment it was created: its id follows its name, and another project may take the same.
 
+const { bytesToB64 } = await import('./pg-run.js' + new URL(import.meta.url).search)
+
 // Beyond this many characters an address is refused by a browser or another; the project then goes without its copy.
 const LONGEST = 1000000
 
@@ -11,12 +13,7 @@ async function through(stream, bytes) {
   return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer())
 }
 
-function toBase64Url(bytes) {
-  let text = ''
-  for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000))
-  return btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-}
-
+const toBase64Url = (bytes) => bytesToB64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 const fromBase64Url = (text) => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))
 
 // The screenshots of the full-screen view are resources like the others: those the program does not name stay behind.
@@ -26,7 +23,7 @@ function neededResources(project) {
     .filter(([name]) => !/^capture-[\d-]+\.png$/.test(name) || code.includes(name)))
 }
 
-export async function projectAnchor(project) {
+async function projectAnchor(project) {
   const anchor = 'project/' + encodeURIComponent(project.id) + '~' + project.createdAt
   const { id, name, entry, files, thumbnail } = project
   const text = JSON.stringify({ id, name, entry, files, thumbnail, resources: neededResources(project) })
@@ -54,8 +51,10 @@ export async function projectOfAnchor(anchor, store) {
   return JSON.parse(new TextDecoder().decode(await through(new DecompressionStream('deflate-raw'), fromBase64Url(copy))))
 }
 
-// Opens the kiosk to install what `anchor` names; its gate then leads back here. On the page rather than in the address, which the app keeps.
-export function openToInstall(ctx, anchor) {
+// Opens the kiosk to install an example, or a project when there is no `exampleFile`; its gate then leads back here. On the page rather than in
+// the address, which the app keeps.
+export async function openToInstall(ctx, exampleFile, project) {
+  const anchor = exampleFile ? 'sample/' + exampleFile : await projectAnchor(project)
   window.__ollinInstallFrom = location.hash
   ctx.navigate('play', anchor)
 }

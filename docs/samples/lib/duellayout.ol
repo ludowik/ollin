@@ -18,6 +18,11 @@ const MARGIN = 24
 const MODE_ROW = BUTTON_H + GAP ## what the choice of who plays adds to the title
 const MARK_W = 48               ## the room of the piece that says whose level a row is, when each side has its own
 
+## The height that the title takes, the most of the screens: it offers the computer against itself or not.
+func titleHeight(canWatch)
+    return TITLE_H + (canWatch and MODE_ROW or 0)
+end
+
 ## The height of the field for an area of w x h pixels: as tall as its shape asks, within bounds.
 func fieldHeight(w, h, least)
     return fitHeight(VIEW_W, w, h, least, VIEW_MAX)
@@ -46,7 +51,7 @@ end
 ## game. `watched` is nil for a game that does not offer the computer against itself; when it does, two buttons choose who plays, and when it is true, a second row of levels, for
 ## the other side, takes the place of who plays first, each row having the piece of its side before it (`marks`).
 func titleLayout(viewH, levelCount, languageCount, hasSave, watched = nil)
-    var top = (viewH - TITLE_H - (watched <> nil and MODE_ROW or 0)) // 2
+    var top = (viewH - titleHeight(watched <> nil)) // 2
     var x = SIDE
     var w = FULL_W
     var lay = {titleY: top + 78, subtitleY: top + 124}

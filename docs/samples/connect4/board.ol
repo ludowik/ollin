@@ -209,16 +209,3 @@ func winningCells(b)
     end
     return []
 end
-
-## The grid a list of columns makes, or nil when the list is not a game that can have been played: a column out of range, a
-## full column, or a move after the game was won. What a save is checked with.
-func replay(list)
-    var b = newBoard()
-    for col in list do
-        if not canPlay(b, col) or justWon(b) then
-            return nil
-        end
-        playMove(b, col)
-    end
-    return b
-end

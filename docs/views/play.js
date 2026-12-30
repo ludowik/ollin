@@ -174,7 +174,7 @@ export async function init(ctx) {
   function loadIcon(address) {
     return new Promise((resolve) => {
       const img = new Image()
-      img.onload = () => resolve({ src: img.src, size: img.naturalWidth })
+      img.onload = () => resolve({ img, src: img.src, size: img.naturalWidth })
       img.onerror = () => resolve(null)
       img.src = new URL(address, location.href).href
     })
@@ -184,12 +184,9 @@ export async function init(ctx) {
   async function loadThumbnail(project) {
     const picture = project.thumbnail ? await loadIcon(project.thumbnail) : null
     if (!picture) return null
-    const img = new Image()
-    img.src = picture.src
-    await img.decode()
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = picture.size
-    canvas.getContext('2d').drawImage(img, 0, 0)
+    canvas.getContext('2d').drawImage(picture.img, 0, 0)
     return { src: canvas.toDataURL('image/png'), size: picture.size }
   }
 

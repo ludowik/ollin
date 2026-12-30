@@ -17,10 +17,6 @@ func arrivalOf(col)
     return {col: col, row: row, who: toMove(game), t: 0.0, dur: FALL_BASE + FALL_PER_ROW * (ROWS - 1 - row)}
 end
 
-func playLay()
-    return playLayout(viewH)
-end
-
 func aimAt(x, y)
     return inBoardZone(playLay(), x, y) and columnAt(x) or nil
 end

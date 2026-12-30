@@ -6,7 +6,7 @@ import "draw.ol"
 import "../lib/duelgame.ol"
 
 func setup()
-    startDuel("Connect Four", VIEW_MIN)
+    startDuel("Connect Four")
 end
 
 func window.resized(w, h)

@@ -1,18 +1,9 @@
-## What touches, clicks and keys do on Connect Four's screens (docs/samples/connect4/screens.ol): the title's choices, aiming a disc and
+## What touches, clicks and keys do on Connect Four's screens (docs/samples/lib/duelscreens.ol): the title's choices, aiming a disc and
 ## dropping it where the finger lifts, the buttons of a game and of its end, and the keys. The rectangles are the drawing's own.
 
 import "play.ol"
 import "connect4_testlib.ol"
-
-func centre(r)
-    return r.x + r.w / 2, r.y + r.h / 2
-end
-
-func tapRect(r)
-    var x, y = centre(r)
-    pointerDown("mouse", x, y)
-    pointerUp("mouse", x, y)
-end
+import "../lib/duel_testlib.ol"
 
 ## The title, with nothing kept, at a known height of field.
 func title(saved)
@@ -42,12 +33,6 @@ func begun()
     title(false)
     newGame()
     outcome = nil
-end
-
-func run(seconds)
-    for i = 1, math.floor(seconds / 0.016 + 0.5) do
-        updateFrame(0.016)
-    end
 end
 
 ## ── The title ────────────────────────────────────────────────────────────────────────────────────────────────────────────

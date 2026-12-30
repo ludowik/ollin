@@ -39,10 +39,6 @@ global monoRatio = nil    ## the width of a monospaced character, per pixel of f
 global noteCache = {prog: 0, id: 0, w: 0, h: 0, lines: [], size: 0}   ## the sentence, wrapped for one size
 global codeCache = {}
 
-func fade(c, alpha)
-    return Color(c.r, c.g, c.b, alpha)
-end
-
 ## A text cut to `max` characters, with a "~" where it was cut.
 func clip(text, max)
     if #text > max then

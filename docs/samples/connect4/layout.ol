@@ -3,7 +3,6 @@
 import "board.ol"
 import "../lib/duellayout.ol"
 
-const VIEW_MIN = TITLE_H
 const CELL = 52                 ## the side of a square of the grid
 const BOARD_W = COLS * CELL
 const BOARD_H = ROWS * CELL
@@ -11,11 +10,6 @@ const PANEL_PAD = 8             ## the blue of the grid goes this far past the s
 const BOARD_X = (VIEW_W - BOARD_W) // 2
 const AIM_H = CELL              ## the strip above the grid where the disc is held before it is dropped
 const BOARD_ROOM = AIM_H + BOARD_H + 2 * PANEL_PAD
-const PLAY_H = playHeight(BOARD_ROOM)
-
-func viewHeight(w, h)
-    return fieldHeight(w, h, VIEW_MIN)
-end
 
 ## The screen of a game: what every game has (duellayout.ol), the strip where the disc is held, and the grid.
 func playLayout(viewH)

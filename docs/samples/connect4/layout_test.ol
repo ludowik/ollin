@@ -1,24 +1,21 @@
 ## Where things are on Connect Four's screen (docs/samples/connect4/layout.ol): how tall the field is, that everything is inside it, that
 ## nothing a finger has to hit overlaps another thing or is too small, and which column a point is over.
 
-import "layout.ol"
+import "play.ol"
+import "../lib/duel_testlib.ol"
 
-assert(viewHeight(400, 800) == VIEW_MAX and viewHeight(390, 844) == VIEW_MAX, "a tall screen gets a tall field")
-assert(viewHeight(1000, 500) == VIEW_MIN and viewHeight(400, 5000) == VIEW_MAX and viewHeight(400, 640) == 640, "within bounds, as tall as the shape asks")
-assert(PLAY_H <= VIEW_MIN, "the game's screen fits the smallest field: {PLAY_H}")
-
-## a rectangle is in the field, and a point is in a rectangle
-func inside(r, viewH)
-    return r.x >= 0 and r.y >= 0 and r.x + r.w <= VIEW_W and r.y + r.h <= viewH
-end
+assert(fieldHeight(400, 800, TITLE_H) == VIEW_MAX and fieldHeight(390, 844, TITLE_H) == VIEW_MAX, "a tall screen gets a tall field")
+assert(fieldHeight(1000, 500, TITLE_H) == TITLE_H and fieldHeight(400, 5000, TITLE_H) == VIEW_MAX and fieldHeight(400, 640, TITLE_H) == 640, "within bounds, as tall as the shape asks")
+assert(playHeight(BOARD_ROOM) <= TITLE_H, "the game's screen fits the smallest field: {playHeight(BOARD_ROOM)}")
 
 func apart(a, b)
     return a.x + a.w <= b.x or b.x + b.w <= a.x or a.y + a.h <= b.y or b.y + b.h <= a.y
 end
 
-for viewH = VIEW_MIN, VIEW_MAX, 50 do
+for h = TITLE_H, VIEW_MAX, 50 do
+    viewH = h
     var lay = playLayout(viewH)
-    assert(inside(lay.panel, viewH) and inside(lay.left, viewH) and inside(lay.right, viewH), "{viewH}: the grid and the buttons are in the field")
+    assert(inField(lay.panel) and inField(lay.left) and inField(lay.right), "{viewH}: the grid and the buttons are in the field")
     assert(lay.headerY >= 0 and lay.aimTop > lay.headerY and lay.aimY > lay.aimTop and lay.panel.y >= lay.aimTop + AIM_H, "{viewH}: from the top down: header, aim, grid")
     assert(lay.statusY > lay.panel.y + lay.panel.h and lay.left.y > lay.statusY, "{viewH}: the status line is between the grid and the buttons")
     assert(apart(lay.left, lay.right) and apart(lay.left, lay.panel) and apart(lay.right, lay.panel), "{viewH}: nothing overlaps")
@@ -46,7 +43,8 @@ for viewH = VIEW_MIN, VIEW_MAX, 50 do
 end
 
 ## the title, with and without a game to go on with
-for viewH = VIEW_MIN, VIEW_MAX, 100 do
+for h = TITLE_H, VIEW_MAX, 100 do
+    viewH = h
     for saved in [false, true] do
         var lay = titleLayout(viewH, 3, 2, saved)
         var all = [lay.first, lay.scores, lay.start, lay.help]
@@ -58,7 +56,7 @@ for viewH = VIEW_MIN, VIEW_MAX, 100 do
         end
         assert(#lay.levels == 3 and #lay.languages == 2 and (lay.cont <> nil) == saved, "{viewH}: a button for each level and each language, and for going on only when there is a game")
         for r in all do
-            assert(inside(r, viewH), "{viewH}: the title's rectangles are in the field")
+            assert(inField(r), "{viewH}: the title's rectangles are in the field")
         end
         for i = 1, #all do
             for j = i + 1, #all do
@@ -71,12 +69,13 @@ for viewH = VIEW_MIN, VIEW_MAX, 100 do
         assert(lay.titleY < lay.subtitleY and lay.subtitleY < lay.levels[1].y and lay.first.y < lay.languages[1].y and lay.languages[1].y < lay.scores.y, "{viewH}: in the order they are read")
     end
 end
-assert(titleLayout(VIEW_MIN, 3, 2, true).start.y > titleLayout(VIEW_MIN, 3, 2, true).cont.y, "the game in progress is offered before a new one")
+assert(titleLayout(TITLE_H, 3, 2, true).start.y > titleLayout(TITLE_H, 3, 2, true).cont.y, "the game in progress is offered before a new one")
 
 ## the page of rules: its text is in the field, between the heading and the line at its foot
-for viewH = VIEW_MIN, VIEW_MAX, 100 do
+for h = TITLE_H, VIEW_MAX, 100 do
+    viewH = h
     var lay = helpArea(viewH)
-    assert(inside(lay.text, viewH) and lay.headingY < lay.text.y and lay.text.y + lay.text.h < lay.hintY and lay.hintY < viewH, "{viewH}: heading, text and hint in order, in the field")
+    assert(inField(lay.text) and lay.headingY < lay.text.y and lay.text.y + lay.text.h < lay.hintY and lay.hintY < viewH, "{viewH}: heading, text and hint in order, in the field")
     assert(lay.text.h >= 400, "{viewH}: room for the rules")
 end
 print("connect4 layout ok")

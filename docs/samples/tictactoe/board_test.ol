@@ -1,6 +1,7 @@
 ## The rules of tic-tac-toe and the computer's play (docs/samples/tictactoe/board.ol, ai.ol): the lines, the lists that are no game, and a computer that never loses.
 
 import "ai.ol"
+import "../lib/duel.ol"
 
 for line in LINES do
     var b = newBoard()

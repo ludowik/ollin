@@ -3,8 +3,8 @@
 ## Four and tic-tac-toe, with duellayout.ol, duelscreens.ol, dueldraw.ol, dueltexts.ol and duelgame.ol, the whole of a game. Imported with "../lib/duel.ol".
 ##
 ## A game says what it is by useDuel, and defines the functions of its board: newBoard(), a map with `count`, how many pieces are down, and `moves`, the list of what was
-## played, whole numbers; toMove(b), 1 or 2; canPlay(b, move), openMoves(b), playMove(b, move) and undo(b); justWon(b), winner(b) and isFull(b); winningCells(b), what the end of a
-## game lights; and replay(moves), nil for a list that is not a game. Also bestMove(b, level, rng), its search, which calls checkpoint() now and then, and arrivalOf(move), the piece
+## played, whole numbers; toMove(b), 1 or 2; canPlay(b, move), openMoves(b), playMove(b, move) and undo(b); justWon(b), winner(b) and isFull(b); and winningCells(b), what the end of a
+## game lights. Also bestMove(b, level, rng), its search, which calls checkpoint() now and then, and arrivalOf(move), the piece
 ## on its way: {who, t: 0.0, dur} and what the drawing needs.
 
 import "gamekit.ol"
@@ -95,6 +95,19 @@ func canUndo()
     return state == "play" and not isWatched() and arrival == nil and game.count > human - 1
 end
 
+## The board that a list of moves makes, or nil when the list is not a game that can have been played: a move that is refused, or one after the game was won. What a save is
+## checked with.
+func replay(moves)
+    var b = newBoard()
+    for move in moves do
+        if not canPlay(b, move) or justWon(b) then
+            return nil
+        end
+        playMove(b, move)
+    end
+    return b
+end
+
 ## The move the computer plays at a level: the search's, or one at random when it blunders. `b` is changed while it thinks and put back before it answers.
 func chooseMove(b, level, rng)
     if level.blunder > 0 and rng.rand() < level.blunder then
@@ -138,11 +151,10 @@ end
 
 ## A new game as the title says. What was in progress is given up, and is not counted; the computer against itself leaves it alone.
 func newGame()
-    human = humanFirst and 1 or 2
     if watching then
         human = 0
-    end
-    if not isWatched() then
+    else
+        human = humanFirst and 1 or 2
         forgetGame()
     end
     game = newBoard()
