@@ -12,9 +12,9 @@ func startDuel(name)
     followPointers()
     restoreLanguage()
     loadBook(book)
-    loadGame()
     buildDuelSounds()
     buildSounds()
+    resumeKept()
 end
 
 ## The field for an area of w x h pixels.

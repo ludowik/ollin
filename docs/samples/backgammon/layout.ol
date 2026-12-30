@@ -11,6 +11,7 @@ import "board.ol"
 import "../lib/area.ol"
 import "../lib/helppage.ol"
 
+const MODES = ["computer", "two", "watch"]      ## who plays (see `mode` in state.ol), in the order of their buttons
 const VIEW_W = 400
 const VIEW_MIN = 720
 const VIEW_MAX = 880
@@ -22,6 +23,7 @@ const TRAY_H = 34
 const DICE_H = 66
 const BUTTON_H = 50
 const GAP = 8
+const MARK_W = 44               ## the room of the checker that says whose level a row is, when each side has its own
 const LANGUAGE_W = 176          ## the row of language buttons, with the button of the rules to the right of it
 const ROWS_HIGH = 13            ## twelve rows of points and the hinge, which is as high as one and a little more
 const HINGE_RIM = 8             ## the rim of each half of the case on the side of the fold
@@ -63,17 +65,24 @@ func playLayout(viewH)
     return lay
 end
 
-## The screen before a game: the title, the two ways to play, a button for each of `levelCount` levels, who plays first, a button for each of
+## The screen before a game: the title, the three ways to play, a button for each of `levelCount` levels, who plays first, a button for each of
 ## `languageCount` languages with the button of the rules beside them, the scores of
 ## what is chosen, and the buttons. `hasSave` says whether there is a game to go on with, which then has a button of its own above the
-## one for a new game.
-func titleLayout(viewH, levelCount, languageCount, hasSave)
+## one for a new game. When the computer plays both sides (`watched`), a second row of levels takes the place of who plays first, each row
+## having the checker of its side before it (`marks`).
+func titleLayout(viewH, levelCount, languageCount, hasSave, watched)
     var top = (viewH - VIEW_MIN) // 2
     var x = BOARD_X
     var w = BOARD_W
-    var lay = {titleY: top + 96, subtitleY: top + 144, modes: rowOf(x, top + 190, w, 52, 2, GAP),
-        levels: rowOf(x, top + 256, w, 52, levelCount, GAP)}
-    lay.first = rectOf(x, top + 322, w, 48)
+    var before = watched and MARK_W or 0
+    var lay = {titleY: top + 96, subtitleY: top + 144, modes: rowOf(x, top + 190, w, 52, #MODES, GAP),
+        levels: rowOf(x + before, top + 256, w - before, 52, levelCount, GAP)}
+    if watched then
+        lay.rivals = rowOf(x + before, top + 316, w - before, 52, levelCount, GAP)
+        lay.marks = [{x: x + before / 2, y: top + 282}, {x: x + before / 2, y: top + 342}]
+    else
+        lay.first = rectOf(x, top + 322, w, 48)
+    end
     lay.languages = rowOf(x, top + 378, LANGUAGE_W, 40, languageCount, GAP)
     lay.help = rectOf(x + LANGUAGE_W + GAP, top + 378, w - LANGUAGE_W - GAP, 40)
     lay.scores = rectOf(x, top + 430, w, 112)

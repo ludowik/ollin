@@ -1,7 +1,8 @@
 ## The save of a game in progress, with no drawing: the position as the turn began, whose turn it is and what they threw, the mode and
 ## the level. The moves of a turn that was left half played are given up (the dice are not thrown again): the game comes back at the
 ## start of the turn. A save that is not a game that can have been played — a position that has lost a checker, a die that is not a die — is
-## refused whole, and the game starts as if there were none. Only a game that is going on is kept; a finished one is in the scores.
+## refused whole, and the game starts as if there were none. Only a game that is going on is kept; a finished one is in the scores,
+## and one of the computer against itself is nobody's.
 
 import "state.ol"
 import "../lib/keep.ol"
@@ -62,7 +63,7 @@ end
 
 ## Keeps the game in progress. A game that has not begun is nothing to go on with, and takes back what an earlier one had kept.
 func saveGame()
-    if state <> "play" then
+    if state <> "play" or isWatched() then
         return
     end
     if turns == 0 and dice == nil then

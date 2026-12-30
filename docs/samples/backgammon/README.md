@@ -1,6 +1,6 @@
 # Backgammon
 
-Backgammon against the computer at three levels, or between two people at one screen. The board is turned to stand upright, as a
+Backgammon against the computer at three levels, between two people at one screen, or the computer against itself. The board is turned to stand upright, as a
 phone holds it: two columns of twelve points that reach in towards the hinge, White's home board under the hinge on the left and
 Black's under it on the right, and a tray under each for the checkers that are borne off.
 
@@ -41,6 +41,7 @@ Black's under it on the right, and a tray under each for the checkers that are b
   is touched a second time. A **red** point is where the chosen checker lands with both dice one after the other, and touching it plays the two moves.
   A move that can only be made one way is made by itself after half a second. **Undo** takes back a move of the
   turn, and is not offered for the last one, which ends it.
+- **The computer against itself** has a level for each side; the game counts in no score and is not kept, and leaves the one that was.
 - **Two people** at one screen take the turns in turn; nothing is hidden from either, and the scores have a row of their own.
 - A turn that cannot be played says so and is given up after a moment, or at a touch.
 

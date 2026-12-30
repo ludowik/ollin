@@ -342,3 +342,11 @@ end
 func loadGame()
     resumable = trusted(data.get(gameKey()), gameSaveValid)
 end
+
+## The program begins: a game that was kept goes on at once, with no button to press; the title comes first otherwise.
+func resumeKept()
+    loadGame()
+    if resumable <> nil then
+        continueGame()
+    end
+end

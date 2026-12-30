@@ -1,4 +1,4 @@
-## Backgammon against the computer, or between two people at one screen: throw the dice, play your checkers round the board and bear them
+## Backgammon against the computer, between two people at one screen, or the computer against itself: throw the dice, play your checkers round the board and bear them
 ## off before the other side does. The computer looks at every way of playing a roll and picks the position it likes best; the game in
 ## progress and the scores are kept between two runs.
 
@@ -18,8 +18,8 @@ func setup()
     followPointers()
     restoreLanguage()
     loadBook(book)
-    loadGame()
     buildSounds()
+    resumeKept()
 end
 
 ## The field for an area of w x h pixels.

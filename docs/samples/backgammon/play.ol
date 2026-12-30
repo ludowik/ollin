@@ -20,7 +20,8 @@ func refreshLegal()
 end
 
 func beginThinking()
-    thinker = startThinking(board, who, thrownDice(), LEVELS[levelIdx], rng)
+    var level = isWatched() and who == 2 and rivalIdx or levelIdx
+    thinker = startThinking(board, who, thrownDice(), LEVELS[level], rng)
 end
 
 func stopThinking()
@@ -54,9 +55,12 @@ func settle()
     beginTurn()
 end
 
-## A new game at the level, in the mode and with the first move that the title shows. What was in progress is given up, and is not counted.
+## A new game at the level, in the mode and with the first move that the title shows. What was in progress is given up, and is not counted;
+## the computer against itself leaves it alone.
 func newGame()
-    forgetGame()
+    if not isWatched() then
+        forgetGame()
+    end
     board = newBoard()
     who = 1
     turns = 0
@@ -110,8 +114,10 @@ func endGame(winner)
     var value = gameValue(board, winner)
     var result = resultFor(winner)
     outcome = {winner: winner, value: value, result: result}
-    recordResult(scoreRow(), result, value)
-    forgetGame()
+    if not isWatched() then
+        recordResult(scoreRow(), result, value)
+        forgetGame()
+    end
 end
 
 func playSoundFor(m, hit)
@@ -249,7 +255,7 @@ func land()
     chainNext = nil
     if outcome <> nil then
         state = "over"
-        if outcome.result == "win" then
+        if outcome.result == "win" or isWatched() then
             playSound(sndWin)
         else
             playSound(sndLose)
@@ -360,4 +366,12 @@ func goTitle()
     stopThinking()
     flight = nil
     state = "title"
+end
+
+## The program begins: a game that was kept goes on at once, with no button to press; the title comes first otherwise.
+func resumeKept()
+    loadGame()
+    if resumable <> nil then
+        continueGame()
+    end
 end

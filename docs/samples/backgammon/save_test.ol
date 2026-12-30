@@ -31,7 +31,15 @@ func refused(t, why)
     resumable = nil
 end
 
+resumeKept()
+assert(state == "play", "with nothing kept, what is on the screen stays")
+goTitle()
+resumeKept()
+assert(state == "title")
 data.set(GAME_KEY, goodSave())
+resumeKept()
+assert(state == "play" and mode == "two" and turns == 7 and phase == "move", "a game that was kept goes on as the program begins")
+goTitle()
 loadGame()
 assert(resumable <> nil and resumable.turns == 7 and resumable.mode == "two", "a save that is right is read")
 var noDice = goodSave()

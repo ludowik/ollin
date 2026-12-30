@@ -11,12 +11,13 @@ const FLIGHT_TIME = 0.28        ## how long a checker takes to go from one point
 
 global state = "title"      ## "title", "play" or "over"
 global phase = "roll"       ## in a game: "roll" (waiting for the dice), "rolling" (they are in the air), "move" or "pass" (nothing can be played)
-global mode = "computer"    ## "computer": a human against the computer, or "two": two people at one screen
+global mode = "computer"    ## "computer": a human against the computer, "two": two people at one screen, or "watch": the computer against itself
 global board = newBoard()
 global turnStart = newBoard()   ## the position as the turn began: what a game is kept as, the moves of a turn being given up when it is left
 global who = 1              ## the player whose turn it is: 1 (White) moves first
 global human = 1            ## in a game against the computer, the human's player
 global levelIdx = 2         ## the level the title shows, and the game in progress is played at: an index into LEVELS
+global rivalIdx = 2         ## the level of Black when the computer plays both sides, levelIdx being White's
 global humanFirst = true    ## what the title says about who plays first
 global dice = nil           ## what the turn threw, [d1, d2]
 global left = []            ## the dice that are still to be played, four of one for a double
@@ -33,13 +34,13 @@ global thinker = nil        ## the computer's search, a coroutine
 global thinkTime = 0.0
 global thought = nil        ## the turn the search has found, kept until the computer has been seen to think for a moment
 global plan = nil           ## the turn the computer chose: a list of moves, played one after the other
-global outcome = nil        ## how the game ended: {winner, value, result ("win" or "loss" for the human, or White's win or loss for two people)}
+global outcome = nil        ## how the game ended: {winner, value, result ("win" or "loss" for the human, or White's win or loss otherwise)}
 global turns = 0            ## how many turns have been played
 global rng = Random()
 global resumable = nil      ## a game in progress that was kept, which the title can go on with
 global viewH = VIEW_MIN     ## the height of the field: it follows the shape of the area
 global playCache = {h: -1, lay: nil}                    ## what was laid out for a height, which is laid out again only when it changes
-global titleCache = {h: -1, kept: false, lay: nil}
+global titleCache = {h: -1, kept: false, watched: false, lay: nil}
 
 ## What a level is called in the language of the moment.
 func levelLabel(i)
@@ -58,8 +59,13 @@ func scoreRow()
     return levelIdx
 end
 
+## Whether the game has nobody but the computer.
+func isWatched()
+    return mode == "watch"
+end
+
 func isHuman(p)
-    return mode == "two" or p == human
+    return mode == "two" or (mode == "computer" and p == human)
 end
 
 func humansTurn()
@@ -75,11 +81,11 @@ func canUndo()
     return humansTurn() and phase == "move" and #done > 0
 end
 
-## The result for the player whose scores the game counts in: the human's against the computer, White's between two people.
+## The result for the player whose scores the game counts in: the human's against the computer, White's otherwise.
 func resultFor(winner)
-    var mine = human
-    if mode == "two" then
-        mine = 1
+    var mine = 1
+    if mode == "computer" then
+        mine = human
     end
     return winner == mine and "win" or "loss"
 end
@@ -219,8 +225,8 @@ end
 
 func titleLay()
     var kept = resumable <> nil
-    if titleCache.h <> viewH or titleCache.kept <> kept then
-        titleCache = {h: viewH, kept: kept, lay: titleLayout(viewH, #LEVELS, #i18n.languages, kept)}
+    if titleCache.h <> viewH or titleCache.kept <> kept or titleCache.watched <> isWatched() then
+        titleCache = {h: viewH, kept: kept, watched: isWatched(), lay: titleLayout(viewH, #LEVELS, #i18n.languages, kept, isWatched())}
     end
     return titleCache.lay
 end

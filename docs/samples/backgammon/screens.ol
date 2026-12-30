@@ -11,7 +11,14 @@ import "../lib/helppage.ol"
 
 func chooseLevel(i)
     levelIdx = math.clamp(i, 1, #LEVELS)
-    mode = "computer"
+    if mode == "two" then
+        mode = "computer"
+    end
+    playSound(sndClick)
+end
+
+func chooseRival(i)
+    rivalIdx = math.clamp(i, 1, #LEVELS)
     playSound(sndClick)
 end
 
@@ -37,12 +44,17 @@ func pressTitle(x, y)
     var lay = titleLay()
     var way = rectIndexAt(lay.modes, x, y)
     if way <> nil then
-        chooseMode(["computer", "two"][way])
+        chooseMode(MODES[way])
         return
     end
     var level = rectIndexAt(lay.levels, x, y)
     if level <> nil then
         chooseLevel(level)
+        return
+    end
+    var rival = lay.rivals <> nil and rectIndexAt(lay.rivals, x, y) or nil
+    if rival <> nil then
+        chooseRival(rival)
         return
     end
     var language = rectIndexAt(lay.languages, x, y)
@@ -52,7 +64,7 @@ func pressTitle(x, y)
     end
     if inRect(x, y, lay.help) then
         openHelp(sndClick)
-    elseif inRect(x, y, lay.first) then
+    elseif lay.first <> nil and inRect(x, y, lay.first) then
         toggleFirst()
     elseif lay.cont <> nil and inRect(x, y, lay.cont) then
         continueGame()
@@ -93,11 +105,20 @@ func touchBoard(lay, x, y)
     end
 end
 
+## The left button takes a move back, or begins another game when nobody is playing.
+func pressLeft()
+    if isWatched() then
+        newGame()
+    else
+        takeBackMove()
+    end
+end
+
 ## A press in a game.
 func pressPlay(x, y)
     var lay = playLay()
     if inRect(x, y, lay.left) then
-        takeBackMove()
+        pressLeft()
     elseif inRect(x, y, lay.right) then
         goTitle()
     elseif inRect(x, y, lay.dice) then
@@ -154,7 +175,9 @@ func keyTitle(key)
     elseif key == "h" then
         openHelp(sndClick)
     elseif key == "t" then
-        chooseMode(mode == "two" and "computer" or "two")
+        chooseMode(MODES[MODES.indexOf(mode) % #MODES + 1])
+    elseif isWatched() and (key == "up" or key == "down") then
+        chooseRival(rivalIdx + (key == "up" and 1 or -1))
     elseif key == "up" or key == "down" or key == "f" then
         toggleFirst()
     elseif key == "c" and resumable <> nil then
@@ -165,7 +188,9 @@ func keyTitle(key)
 end
 
 func keyPlay(key)
-    if key == "space" or key == "return" then
+    if isWatched() and (key == "space" or key == "return") then
+        newGame()
+    elseif key == "space" or key == "return" then
         advance()
     elseif key == "u" or key == "backspace" then
         takeBackMove()

@@ -355,7 +355,7 @@ end
 ## What is said above the board: whose move it is, or how the game ended.
 func statusText()
     if state == "over" then
-        if mode == "two" then
+        if mode <> "computer" then
             return tr("sideWins")(playerName(outcome.winner), outcome.value), TEXT
         elseif outcome.result == "win" then
             return tr("youWin")(outcome.value), GOOD
@@ -364,6 +364,9 @@ func statusText()
     end
     if outcome <> nil or phase == "rolling" then
         return "", TEXT
+    end
+    if isWatched() then
+        return tr(phase == "pass" and "sideCannotMove" or "sideMove")(playerName(who)), DIM
     end
     var mine = isHuman(who)
     var two = mode == "two"
@@ -436,8 +439,8 @@ func drawPlay()
     drawFlight(lay)
     drawResult(lay)
     drawDice(lay)
-    if state == "over" then
-        drawButton(lay.left, tr("playAgain"), true, true)
+    if state == "over" or isWatched() then
+        drawButton(lay.left, tr("playAgain"), true, state == "over")
     else
         drawButton(lay.left, tr("undo"), canUndo(), false)
     end
@@ -450,10 +453,14 @@ func drawScores(r)
     gfx.fill(Color(0.17, 0.13, 0.1))
     gfx.rect(r.x, r.y, r.w, r.h, 12)
     var mid = r.x + r.w / 2
+    if isWatched() then
+        label(tr("watchNote"), mid, r.y + r.h / 2, 16, DIM, "center")
+        return
+    end
     var row = scoreRow()
     var s = book.entries[row]
     if mode == "two" then
-        label(tr("modeTwo"), mid, r.y + 22, 16, DIM, "center")
+        label(tr("modes").two, mid, r.y + 22, 16, DIM, "center")
         label(tr("sides")(s.wins, s.losses), mid, r.y + 56, 21, TEXT, "center")
         label(tr("games")(gamesPlayed(book, row)), mid, r.y + 90, 15, DIM, "center")
         return
@@ -470,12 +477,20 @@ func drawTitle()
     end
     label("Backgammon", VIEW_W / 2, lay.titleY, 40, TEXT, "center")
     label(tr("subtitle"), VIEW_W / 2, lay.subtitleY, 16, DIM, "center")
-    drawButton(lay.modes[1], tr("modeComputer"), true, mode == "computer")
-    drawButton(lay.modes[2], tr("modeTwo"), true, mode == "two")
-    for i, r in lay.levels do
-        drawButton(r, levelLabel(i), true, mode == "computer" and i == levelIdx)
+    for i, r in lay.modes do
+        drawButton(r, tr("modes")[MODES[i]], true, MODES[i] == mode)
     end
-    if not canChooseFirst() then
+    for i, r in lay.levels do
+        drawButton(r, levelLabel(i), true, mode <> "two" and i == levelIdx)
+    end
+    if isWatched() then
+        for i, r in lay.rivals do
+            drawButton(r, levelLabel(i), true, i == rivalIdx)
+        end
+        for player, at in lay.marks do
+            drawChecker(at.x, at.y, 15, player)
+        end
+    elseif not canChooseFirst() then
         drawButton(lay.first, tr("whiteFirst"), false, false)
     elseif humanFirst then
         drawButton(lay.first, tr("youFirst"), true, false)

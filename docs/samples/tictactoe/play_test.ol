@@ -55,7 +55,17 @@ tapCell(5)
 assert(game.count == 2 and humansTurn(), "a square that is taken is refused")
 goTitle()
 loadGame()
-assert(resumable <> nil and resumable.level == 3)
+assert(resumable <> nil and resumable.level == 3 and state == "title")
+resumeKept()
+assert(state == "play" and game.count == 2 and humansTurn(), "it goes on as the program begins")
+goTitle()
+data.set(gameKey(), {v: 0})
+resumeKept()
+assert(state == "title" and resumable == nil, "a save that cannot be trusted leaves the title")
+game = replay([1, 5])
+state = "play"
+saveGame()
+goTitle()
 
 ## The computer against itself, each side at its level: it plays to the end, counts for nobody, and leaves the game that was kept.
 tapRect(titleLay().modes[3])
