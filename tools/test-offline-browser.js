@@ -32,6 +32,16 @@ const ROM = 'tetris-attack-usa-europe-rev-1-sgb-enhanced.gb'
   check('one example is kept', one.last, 'ready')
   check('with the engine', one.paths.includes('wasm/ollin.wasm'), true)
   check('without the other examples', one.paths.some((p) => p.endsWith('earth_day.jpg')), false)
+  // Two apps at once, on copies that start empty again.
+  await page.evaluate(async () => { for (const name of await caches.keys()) await caches.delete(name) })
+  const both = await Promise.all([keep('model_3d/model_3d.ol'), keep('tetris/tetris.ol')])
+  const orphans = await page.evaluate(async () => {
+    const kept = await caches.open('ollin-kept')
+    const index = await (await kept.match('kept-index')).json()
+    const base = new URL('.', location.href).href
+    return (await kept.keys()).filter((r) => !index[r.url.slice(base.length)] && !/kept-(index|for)/.test(r.url)).length
+  })
+  check('two apps at once lose nothing', both.map((b) => b.last).join() + orphans, 'ready,ready0')
   const all = await keep(null)
   check('the site is kept', all.last, 'ready')
   check('without the games of the emulators', all.paths.some((p) => p.includes('/games/')), false)
@@ -68,7 +78,7 @@ const ROM = 'tetris-attack-usa-europe-rev-1-sgb-enhanced.gb'
   await page.evaluate(async () => {
     const Store = await (await import('./lib/pg-provider.js?v=test')).getProvider('test')
     await Store.init()
-    const p = await Store.createProject('Été à deux')
+    const p = await Store.createProject('Untitled')
     p.files = { [p.entry]: 'import "part.ol"\nfunc setup()\n  gfx.canvas(200, 200, title())\nend\nfunc draw()\n  gfx.clear(Color(1, 0, 0))\nend\n',
                 'part.ol': 'func title()\n  return "é"\nend\n' }
     p.resources = { 'capture-20260101-101010.png': { b64: 'AAAA', ext: 'png' } }
@@ -77,14 +87,30 @@ const ROM = 'tetris-attack-usa-europe-rev-1-sgb-enhanced.gb'
   })
   await install('#/run')
   const app = await manifest(page)
-  check('the name of the project', app.name, 'Été à deux')
+  check('the name of the project', app.name, 'Untitled')
   const other = await (await browser.newContext({ hasTouch: true, viewport: { width: 390, height: 844 } })).newPage()
   await other.goto(app.start_url)
   await other.waitForFunction(() => document.getElementById('go-btn')?.textContent === 'Touch to play')
-  check('the project is found where the database is empty', await other.textContent('#gate-title'), 'Été à deux')
+  check('the project is found where the database is empty', await other.textContent('#gate-title'), 'Untitled')
   await other.click('#go-btn')
   await other.waitForFunction(() => document.getElementById('canvas').style.display === 'block', null, { timeout: 20000 })
   check('and it runs', await other.locator('#fail').isVisible(), false)
+  const found = (p, start) => p.evaluate(async (start) => {
+    const App = await import('./lib/pg-app.js?v=test')
+    const Store = await (await import('./lib/pg-provider.js?v=test')).getProvider('test')
+    const project = await App.projectOfAnchor(new URL(start).hash.slice('#/play/'.length), Store)
+    return project ? project.name + ' ' + Object.keys(project.files).includes('part.ol') : 'none'
+  }, start)
+  check('not another project of the same name', await other.evaluate(async () => {
+    const Store = await (await import('./lib/pg-provider.js?v=test')).getProvider('test')
+    await Store.init()
+    return (await Store.listProjects()).map((p) => p.id).join()
+  }) + ' ' + await found(other, app.start_url), 'untitled Untitled true')
+  await page.evaluate(async () => {
+    const Store = await (await import('./lib/pg-provider.js?v=test')).getProvider('test')
+    await Store.renameProject(Store.getActiveId(), 'Renamed')
+  })
+  check('a renamed project is followed', await found(page, app.start_url), 'Renamed true')
   await other.goto('about:blank')
   await other.goto(base + '#/run/sample/tetris/tetris.ol')
   await other.waitForSelector('#bar')
@@ -105,6 +131,7 @@ const ROM = 'tetris-attack-usa-europe-rev-1-sgb-enhanced.gb'
   await page.waitForFunction(() => document.querySelectorAll('.cm-line').length > 5, null, { timeout: 15000 }).catch(() => {})
   check('the editor opens without a server', await page.locator('.cm-line').count() > 5, true)
   check('a game already opened is read without a server', await read(), size)
+  check('an app never complete does not say it is', (await keep('earth/earth.ol')).last, 'missing')
   check('nothing new to keep is not a failure', (await keep(null)).last, 'ready')
 
   await browser.close()

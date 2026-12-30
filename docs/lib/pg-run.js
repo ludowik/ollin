@@ -224,11 +224,17 @@ export function resumeLoop(m) {
   try { m.resumeMainLoop() } catch (_) {}
 }
 
-// Is the app running "installed" (added to the iOS home screen, or in a standalone or full-screen display mode)?
+// Is the app running "installed" (added to the iOS home screen, or in a window of its own)? The full screen alone does not tell: a tab
+// of a browser in full screen shows the same. It counts for a kiosk, whose start address says ?app (views/play.js), and for a window seen
+// without it before.
 export function isStandaloneApp() {
   try {
-    return window.navigator.standalone === true ||
-           (window.matchMedia && window.matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches)
+    const mode = (name) => window.matchMedia('(display-mode: ' + name + ')').matches
+    if (window.navigator.standalone === true || mode('standalone')) {
+      sessionStorage.setItem('ollin-installed', '1')
+      return true
+    }
+    return mode('fullscreen') && (new URLSearchParams(location.search).has('app') || sessionStorage.getItem('ollin-installed') === '1')
   } catch (_) {
     return false
   }

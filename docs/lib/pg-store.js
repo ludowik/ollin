@@ -112,7 +112,7 @@ export async function listProjects() {
   const store = await tx('readonly')
   const all = await reqAsync(store.getAll())
   return all
-    .map(p => ({ id: p.id, name: p.name, entry: p.entry, updatedAt: p.updatedAt,
+    .map(p => ({ id: p.id, name: p.name, entry: p.entry, createdAt: p.createdAt, updatedAt: p.updatedAt,
                  fileCount: Object.keys(p.files || {}).length,
                  remote: p.remote || null,   // the remote link (a slug), for a unified "Open" menu
                  thumbnail: p.thumbnail || null }))   // the picture of the home screen's tile

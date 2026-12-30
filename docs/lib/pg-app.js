@@ -1,7 +1,8 @@
 // A program as an app of its own (the kiosk, views/play.js): the address that opens it, and what this address carries.
 //
 // An example is named by its file. A project is in the database of the browser, and an app added to the home screen of an iPhone or an iPad
-// has a database of its own, empty: the address of a project therefore carries a copy of it, which serves when the database does not know it.
+// has a database of its own, empty: the address of a project therefore carries a copy of it, which serves when the database does not know it. In the database, the project is known by the
+// moment it was created: its id follows its name, and another project may take the same.
 
 // Beyond this many characters an address is refused by a browser or another; the project then goes without its copy.
 const LONGEST = 1000000
@@ -26,7 +27,7 @@ function neededResources(project) {
 }
 
 export async function projectAnchor(project) {
-  const anchor = 'project/' + encodeURIComponent(project.id)
+  const anchor = 'project/' + encodeURIComponent(project.id) + '~' + project.createdAt
   const { id, name, entry, files, thumbnail } = project
   const text = JSON.stringify({ id, name, entry, files, thumbnail, resources: neededResources(project) })
   try {
@@ -36,14 +37,18 @@ export async function projectAnchor(project) {
   return anchor
 }
 
-// The project of an address, or null. The database first: there, it is the project as it is today.
+// Whether an address names a project without its copy: only this browser can open it.
+export const lacksCopy = (anchor) => /^project\/[^/]+$/.test(anchor)
+
+// The project of an address, or null. The database first: there, it is the project as it is today. The store is not initialised, which
+// would create a first project in an empty database.
 export async function projectOfAnchor(anchor, store) {
-  const [kind, id, copy] = anchor.split('/')
-  if (kind !== 'project' || !id) return null
+  const [kind, name, copy] = anchor.split('/')
+  if (kind !== 'project' || !name) return null
+  const createdAt = Number(name.split('~')[1])
   try {
-    await store.init()
-    const project = await store.getProject(decodeURIComponent(id))
-    if (project) return project
+    const found = createdAt && (await store.listProjects()).find((p) => p.createdAt === createdAt)
+    if (found) return await store.getProject(found.id)
   } catch (_) {}
   if (!copy) return null
   return JSON.parse(new TextDecoder().decode(await through(new DecompressionStream('deflate-raw'), fromBase64Url(copy))))

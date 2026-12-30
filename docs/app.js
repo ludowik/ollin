@@ -423,13 +423,13 @@ async function installOffline() {
     navigator.storage?.persist?.().catch(() => {})
     await new Promise((resolve) => setTimeout(resolve, 3000))
     const { view, anchor } = parseHash()
-    const kept = await caches.has('ollin-kept')      // the first time only is worth a word
     const { keepOffline } = await import('./lib/pg-offline.js?v=' + V)
     const { sampleFromAnchor } = await import('./lib/pg-run.js?v=' + V)
-    await keepOffline(ROUTES[view]?.lock ? sampleFromAnchor(anchor) || '' : null, (state) => {
+    await keepOffline(ROUTES[view]?.lock ? sampleFromAnchor(anchor) || '' : null, (state, first) => {
       window.__ollinOffline = state
       window.dispatchEvent(new Event('ollin-offline-state'))
-      if (state === 'ready' && !kept && !ROUTES[parseHash().view]?.transient) {
+      if (state === 'ready' && first &&      // the first time only is worth a word
+          !ROUTES[parseHash().view]?.transient) {
         import('./lib/pg-thumb.js?v=' + V).then((m) => m.showNotice('Ollin now works without a network.'))
       }
     })

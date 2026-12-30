@@ -33,7 +33,7 @@
     #gate h1 { margin:0; font-size:22px; font-weight:600; }
     #gate-about, #gate-controls { margin:0; max-width:340px; color:#a3adc4; font-size:14px; line-height:1.5; }
     #gate-note { margin:0; color:#a3adc4; font-size:14px; min-height:1.4em; }
-    #gate-hint, #gate-browser, #gate-offline { margin:8px 0 0; max-width:320px; color:#a3adc4; font-size:13px; line-height:1.5; }
+    #gate-hint, #gate-browser, #gate-large, #gate-offline { margin:8px 0 0; max-width:320px; color:#a3adc4; font-size:13px; line-height:1.5; }
     .big-btn { padding:14px 34px; border:0; border-radius:12px; background:#9ba1ff; color:#0f1117;
                font:600 17px system-ui, -apple-system, sans-serif; cursor:pointer; touch-action:manipulation; }
     .big-btn:disabled { opacity:0.5; cursor:default; }
@@ -66,6 +66,7 @@
     <button id="install-btn" class="ghost-btn" type="button" hidden>Install as an app</button>
     <p id="gate-hint" hidden>To install it on an iPhone or an iPad: Share, then "Add to Home Screen". On a Mac, with Safari: Share, then "Add to Dock".</p>
     <p id="gate-browser" hidden>An installed app cannot install another one: open this address in the browser.</p>
+    <p id="gate-large" hidden>This project is too large for the app to carry it: on an iPhone or an iPad, the app would not find it.</p>
     <button id="copy-btn" class="ghost-btn" type="button" hidden>Copy the address</button>
     <button id="back-btn" class="ghost-btn" type="button" hidden>Back</button>
     <p id="gate-offline"></p>

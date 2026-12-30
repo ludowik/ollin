@@ -87,7 +87,7 @@ export async function init(ctx) {
   $('copy-btn').addEventListener('click', async (e) => {
     e.stopPropagation()
     try {
-      await navigator.clipboard.writeText(location.href)
+      await navigator.clipboard.writeText(new URL('.', location.href).href + location.hash)
       $('copy-btn').textContent = 'Address copied'
     } catch (_) {
       $('copy-btn').textContent = 'The address could not be copied'
@@ -118,13 +118,14 @@ export async function init(ctx) {
       ? [{ src: icon.src, sizes: icon.size + 'x' + icon.size, type: 'image/png', purpose: 'any' }]
       : [{ src: base + 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
          { src: base + 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }]
+    const app = base + '?app=' + encodeURIComponent(file || 'project/' + project.id)
     const manifest = {
       // The id carries the program: the fragment of a start address is dropped from the identity, so
       // without it two programs installed from the same site would be one and the same app.
-      id: base + '?app=' + encodeURIComponent(file || 'project/' + project.id),
+      id: app,
       name,
       short_name: name,
-      start_url: base + location.hash,
+      start_url: app + location.hash,      // isStandaloneApp reads ?app
       scope: base,
       display: 'fullscreen',
       display_override: ['fullscreen', 'standalone'],
@@ -154,6 +155,7 @@ export async function init(ctx) {
     // The manual way: when the browser offers none to somebody come to install, and on an iPhone, which has no Fullscreen API
     // and where the home screen is the only way to lose Safari's bars. An installed app cannot install another one.
     $('gate-hint').hidden = standalone || !installBtn.hidden || (canFullscreen && !installFrom)
+    $('gate-large').hidden = !(installFrom && App.lacksCopy(ctx.anchor))
     $('gate-browser').hidden = $('copy-btn').hidden = !(standalone && installFrom)
   }
   listen(window, 'ollin-install-state', syncInstall)

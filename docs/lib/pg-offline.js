@@ -2,11 +2,13 @@
 // file of the site with a digest of its content, that of git; it is written by tools/gen-offline-list.sh at each commit.
 //
 // The files of a new deployment are gathered apart and put in place together, once they are all there: an interrupted download goes on
-// at the next launch, and the copies are never a mix of two versions.
+// at the next launch, and the copies are never a mix of two versions. The index of the new files, put with them once they are complete, is
+// what makes them count, all at once (sw.js); they are then moved, which the next launch finishes if it is interrupted.
 const KEPT = 'ollin-kept'
 const SEEN = 'ollin-seen'
 const NEXT = 'ollin-next'
-const INDEX = 'kept-index'     // in KEPT, { path: digest }
+const INDEX = 'kept-index'     // in KEPT, { path: digest }; in NEXT, the one to come
+const COMPLETE = 'kept-for/'   // in KEPT, one entry for each app that was once complete
 const AT_ONCE = 4
 
 // The games of the emulators are most of the weight of the site: they are kept once opened, or with the emulator installed as an app.
@@ -29,18 +31,56 @@ async function digestOf(bytes) {
   return [...sha].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 12)
 }
 
-// Keeps the site (null), or the app of an example or of a project. `tell(state)`: 'ready', 'missing' (it will go on at the next launch), or a percentage.
-export async function keepOffline(file, tell) {
+const at = (path) => new URL(path, document.baseURI.replace(/[?#].*$/, '')).href
+
+async function readIndex(cache) {
+  const stored = await cache.match(at(INDEX))
+  return stored ? stored.json() : null
+}
+
+// Moves the files of a complete NEXT to KEPT.
+async function putInPlace(kept) {
+  const next = await caches.open(NEXT)
+  const index = await readIndex(next)
+  if (!index) return
+  const seen = await caches.open(SEEN)
+  for (const request of await next.keys()) {
+    if (request.url === at(INDEX)) continue
+    await kept.put(request.url, await next.match(request))
+    await seen.delete(request.url)
+  }
+  for (const path of Object.keys((await readIndex(kept)) || {})) {
+    if (!index[path]) await kept.delete(at(path))
+  }
+  await kept.put(at(INDEX), new Response(JSON.stringify(index)))
+  await caches.delete(NEXT)
+}
+
+// Keeps the site (null), or the app of an example or of a project. `tell(state, first)`: 'ready', `first` being true the first time,
+// 'missing' (it will go on at the next launch), or a percentage. One app at a time: they share the copies.
+export function keepOffline(file, tell) {
+  return navigator.locks.request('ollin-offline', async () => {
+    try {
+      await keep(file, tell)
+    } catch (e) {
+      tell('missing')      // no room left, for one
+      throw e
+    }
+  })
+}
+
+async function keep(file, tell) {
   const wanted = file === null ? wholeSite : oneApp(file)
-  const at = (path) => new URL(path, document.baseURI.replace(/[?#].*$/, '')).href
+  const complete = at(COMPLETE + (file === null ? '*' : file))
   const kept = await caches.open(KEPT)
-  const stored = await kept.match(at(INDEX))
-  const index = stored ? await stored.json() : {}
+  await putInPlace(kept)
+  const index = (await readIndex(kept)) || {}
+  const first = !await kept.match(complete)
   let list
   try {
     list = await (await fetch(at('offline.json') + '?keep=' + Date.now())).json()
   } catch (_) {
-    return tell(stored && Object.keys(index).some(wanted) ? 'ready' : 'missing')
+    return tell(first ? 'missing' : 'ready')
   }
   // What another app of the site has kept is brought up to date with the rest.
   const todo = Object.keys(list).filter((path) => (wanted(path) || index[path]) && index[path] !== list[path])
@@ -71,19 +111,19 @@ export async function keepOffline(file, tell) {
   }
   await Promise.all(Array.from({ length: AT_ONCE }, download))
   if (missing) return tell('missing')
-  const seen = await caches.open(SEEN)
-  for (const path of todo) {
-    await kept.put(at(path), await next.match(at(path)))
-    await seen.delete(at(path))
-    index[path] = list[path]
+  if (todo.length || gone.length) {
+    // What an interrupted download of another app left there may be of an older deployment.
+    const ours = new Set(todo.map(at))
+    for (const request of await next.keys()) {
+      if (!ours.has(request.url)) await next.delete(request)
+    }
+    for (const path of todo) index[path] = list[path]
+    for (const path of gone) delete index[path]
+    await next.put(at(INDEX), new Response(JSON.stringify(index)))
+    await putInPlace(kept)
   }
-  for (const path of gone) {
-    await kept.delete(at(path))
-    delete index[path]
-  }
-  if (todo.length || gone.length) await kept.put(at(INDEX), new Response(JSON.stringify(index)))
-  await caches.delete(NEXT)
-  tell('ready')
+  if (first) await kept.put(complete, new Response(''))
+  tell('ready', first)
 }
 
 // A synchronous request, which is how a program reads a file by its name, does not go through the service worker, but it does read
@@ -95,7 +135,7 @@ export async function rememberFile(address, bytes) {
 }
 
 export async function offlineFiles(folder) {
-  const base = new URL(folder, document.baseURI.replace(/[?#].*$/, '')).href
+  const base = at(folder)
   const urls = new Map()
   for (const name of [KEPT, SEEN]) {
     const cache = await caches.open(name)
