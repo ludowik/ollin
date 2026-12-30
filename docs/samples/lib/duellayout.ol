@@ -6,7 +6,7 @@ import "helppage.ol"
 
 const VIEW_W = 400
 const VIEW_MAX = 800
-const TITLE_H = 600
+const TITLE_H = 662             ## the title, the tallest of the screens
 const SIDE = 10                 ## the grid and the buttons go to this far from the edges of the field
 const FULL_W = VIEW_W - 2 * SIDE
 const HEADER_H = 64
@@ -15,13 +15,8 @@ const BUTTON_H = 52
 const GAP = 10
 const LANGUAGE_W = 176          ## the row of language buttons, with the button of the rules to the right of it
 const MARGIN = 24
-const MODE_ROW = BUTTON_H + GAP ## what the choice of who plays adds to the title
+const MODE_ROW = BUTTON_H + GAP ## the row of the buttons that choose who plays
 const MARK_W = 48               ## the room of the piece that says whose level a row is, when each side has its own
-
-## The height that the title takes, the most of the screens: it offers the choice of who plays or not.
-func titleHeight(choosesMode)
-    return TITLE_H + (choosesMode and MODE_ROW or 0)
-end
 
 ## The height of the field for an area of w x h pixels: as tall as its shape asks, within bounds.
 func fieldHeight(w, h, least)
@@ -48,18 +43,16 @@ end
 
 ## The screen before a game: the title, a button for each of `levelCount` levels, who plays first, a button for each of `languageCount` languages with the button of the rules
 ## beside them, the scores of the level shown, and the buttons. `hasSave` says whether there is a game to go on with, which then has a button of its own above the one for a new
-## game. `mode` is nil for a game that does not offer the choice of who plays, which three buttons make otherwise. When the computer plays both sides ("watch"), a second row of levels
+## game. Three buttons choose who plays, which `mode` tells. When the computer plays both sides ("watch"), a second row of levels
 ## takes the place of who plays first, each row having the piece of its side before it (`marks`). Two people ("duo") have neither level nor scores: a note is there instead,
 ## and the buttons that begin a game come up under it.
-func titleLayout(viewH, levelCount, languageCount, hasSave, mode = nil)
-    var top = (viewH - titleHeight(mode <> nil)) // 2
+func titleLayout(viewH, levelCount, languageCount, hasSave, mode)
+    var top = (viewH - TITLE_H) // 2
     var x = SIDE
     var w = FULL_W
     var lay = {titleY: top + 78, subtitleY: top + 124}
-    if mode <> nil then
-        lay.modes = rowOf(x, top + 168, w, BUTTON_H, 3, GAP)
-        top += MODE_ROW
-    end
+    lay.modes = rowOf(x, top + 168, w, BUTTON_H, 3, GAP)
+    top += MODE_ROW
     var before = mode == "watch" and MARK_W or 0
     if mode == "duo" then
         lay.note = rectOf(x, top + 168, w, 122)

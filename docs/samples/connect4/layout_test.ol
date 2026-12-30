@@ -5,7 +5,7 @@ import "play.ol"
 import "../lib/duel_testlib.ol"
 
 assert(fieldHeight(400, 800, TITLE_H) == VIEW_MAX and fieldHeight(390, 844, TITLE_H) == VIEW_MAX, "a tall screen gets a tall field")
-assert(fieldHeight(1000, 500, TITLE_H) == TITLE_H and fieldHeight(400, 5000, TITLE_H) == VIEW_MAX and fieldHeight(400, 640, TITLE_H) == 640, "within bounds, as tall as the shape asks")
+assert(fieldHeight(1000, 500, TITLE_H) == TITLE_H and fieldHeight(400, 5000, TITLE_H) == VIEW_MAX and fieldHeight(400, 700, TITLE_H) == 700, "within bounds, as tall as the shape asks")
 assert(playHeight(BOARD_ROOM) <= TITLE_H, "the game's screen fits the smallest field: {playHeight(BOARD_ROOM)}")
 
 func apart(a, b)
@@ -46,7 +46,7 @@ end
 for h = TITLE_H, VIEW_MAX, 100 do
     viewH = h
     for saved in [false, true] do
-        var lay = titleLayout(viewH, 3, 2, saved)
+        var lay = titleLayout(viewH, 3, 2, saved, "solo")
         var all = [lay.first, lay.scores, lay.start, lay.help]
         for r in lay.levels.concat(lay.languages) do
             all.push(r)
@@ -69,7 +69,7 @@ for h = TITLE_H, VIEW_MAX, 100 do
         assert(lay.titleY < lay.subtitleY and lay.subtitleY < lay.levels[1].y and lay.first.y < lay.languages[1].y and lay.languages[1].y < lay.scores.y, "{viewH}: in the order they are read")
     end
 end
-assert(titleLayout(TITLE_H, 3, 2, true).start.y > titleLayout(TITLE_H, 3, 2, true).cont.y, "the game in progress is offered before a new one")
+assert(titleLayout(TITLE_H, 3, 2, true, "solo").start.y > titleLayout(TITLE_H, 3, 2, true, "solo").cont.y, "the game in progress is offered before a new one")
 
 ## the page of rules: its text is in the field, between the heading and the line at its foot
 for h = TITLE_H, VIEW_MAX, 100 do

@@ -1,6 +1,6 @@
 # Connect Four
 
-Connect Four against the computer, as an example for Ollin: drop discs in a grid of seven columns by six rows, and be the first to line
+Connect Four against the computer, between two people on the same screen, or the computer against itself, as an example for Ollin: drop discs in a grid of seven columns by six rows, and be the first to line
 up four, across, up or on a diagonal.
 
 ## How the computer plays

@@ -250,4 +250,22 @@ assert(i18n.lang == "fr" and data.get(i18n.key) == "fr", "the l key goes to the 
 tapRect(lay.languages[1])
 assert(i18n.lang == "fr")
 data.delete(i18n.key)
+
+## ── Two people, and the computer against itself ──────────────────────────────────────────────────────────────────────────
+title(false)
+tapRect(titleLay().modes[2])
+tapRect(titleLay().start)
+for i, col in [4, 4, 5] do
+    assert(humansTurn() and humanPlay(col) and game.count == i and runUntil(humansTurn) and thinker == nil, "each plays in turn")
+end
+assert(undoMove() and game.moves.join(",") == "4,4", "one disc is taken back")
+title(false)
+tapRect(titleLay().modes[3])
+tapRect(titleLay().rivals[1])
+tapRect(titleLay().levels[1])
+tapRect(titleLay().start)
+assert(isWatched() and runUntil(func() return state == "over" end) and game.count >= 7, "the computer plays both sides to the end")
+assert(gamesPlayed(book, 1) == 0 and data.get(gameKey()) == nil, "with no score")
+goTitle()
+chooseMode("solo")
 print("connect4 screens ok")

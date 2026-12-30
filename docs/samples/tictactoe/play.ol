@@ -10,7 +10,7 @@ const DRAW_TIME = 0.3           ## seconds a mark takes to be drawn
 const STEPS = {left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1]}
 const DIGIT_CELL = digitKeys(CELLS)
 
-useDuel({key: "tictactoe", levels: LEVELS, aim: 5, mostMoves: (CELLS + 1) // 2, choosesMode: true})
+useDuel({key: "tictactoe", levels: LEVELS, aim: 5, mostMoves: (CELLS + 1) // 2})
 
 func arrivalOf(cell)
     return {cell: cell, who: toMove(game), t: 0.0, dur: DRAW_TIME}

@@ -44,7 +44,7 @@ global sndClick = nil
 
 ## `description`: `key`, what the names of its stores start with; `levels`, a list of {name, blunder} and what its search needs, `blunder` being the chance that the computer
 ## plays at random instead of the move it found, which makes a level beatable without making it play stupidly in between; `aim`, the move the aim starts at;
-## `mostMoves`, the most one player makes in a game; and `choosesMode`, whether the title offers two people and the computer against itself.
+## and `mostMoves`, the most one player makes in a game.
 func useDuel(description)
     duel = description
     game = newBoard()
@@ -309,7 +309,7 @@ func gameSaveValid(t)
     if typeof(t) <> "map" or t.v <> GAME_VERSION then
         return false
     end
-    if not isWhole(t.level, 1, #duel.levels) or not isWhole(t.human, 1, duel.choosesMode and BOTH or 2) then
+    if not isWhole(t.level, 1, #duel.levels) or not isWhole(t.human, 1, BOTH) then
         return false
     end
     if typeof(t.moves) <> "array" then

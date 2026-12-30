@@ -19,7 +19,7 @@ end
 
 ## The field for an area of w x h pixels.
 func fitField(w, h)
-    viewH = fieldHeight(w, h, titleHeight(duel.choosesMode))
+    viewH = fieldHeight(w, h, TITLE_H)
     gfx.viewport(VIEW_W, viewH)
 end
 

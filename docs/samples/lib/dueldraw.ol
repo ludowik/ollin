@@ -1,5 +1,5 @@
 ## What the games of lib/duel.ol look like, but for the board: the title, the scores, the line that says whose move it is and how a game ended, the buttons. It only reads the
-## state. The game defines pieceColour(player), drawLogo(lay) and drawBoard(lay), and, when it offers the computer against itself, drawPiece(x, y, player) for the title, and says its colours by useLook.
+## state. The game defines pieceColour(player), drawPiece(x, y, player), for the title, drawLogo(lay) and drawBoard(lay), and says its colours by useLook.
 
 import "duelscreens.ol"
 
@@ -70,10 +70,8 @@ func drawTitle()
     drawLogo(lay)
     label(tr("title"), VIEW_W / 2, lay.titleY, 38, look.ink, "center")
     label(tr("subtitle"), VIEW_W / 2, lay.subtitleY, 16, look.dim, "center")
-    if lay.modes <> nil then
-        for i, r in lay.modes do
-            drawButton(r, tr("modes")[MODES[i]], true, MODES[i] == playMode)
-        end
+    for i, r in lay.modes do
+        drawButton(r, tr("modes")[MODES[i]], true, MODES[i] == playMode)
     end
     if lay.levels <> nil then
         for i, r in lay.levels do

@@ -14,7 +14,7 @@ checkLanguages()
 checkHelpPage()
 
 ## Everything fits, whatever the height of the field and what the title shows.
-for h = titleHeight(true), VIEW_MAX, 46 do
+for h = TITLE_H, VIEW_MAX, 46 do
     viewH = h
     var lay = playLay()
     assert(inField(lay.board) and inField(lay.left) and lay.board.y + lay.board.h < lay.statusY and lay.statusY < lay.left.y)

@@ -13,7 +13,7 @@ const MODES = ["solo", "duo", "watch"]      ## in the order of their buttons
 global viewH = TITLE_H      ## the height of the field: it follows the shape of the area
 
 func titleLay()
-    return titleLayout(viewH, #duel.levels, #i18n.languages, resumable <> nil, duel.choosesMode and playMode or nil)
+    return titleLayout(viewH, #duel.levels, #i18n.languages, resumable <> nil, playMode)
 end
 
 func playLay()
@@ -152,7 +152,7 @@ end
 const TITLE_CHOICE_KEYS = {left: true, right: true, up: true, down: true, f: true}      ## the levels and who begins, which two people do not choose
 
 func keyTitle(key)
-    if key == "t" and duel.choosesMode then
+    if key == "t" then
         chooseMode(MODES[MODES.indexOf(playMode) % #MODES + 1])
     elseif playMode == "duo" and TITLE_CHOICE_KEYS.has(key) then
         return

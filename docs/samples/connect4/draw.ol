@@ -32,6 +32,10 @@ func drawDisc(x, y, player, alpha)
     gfx.noStroke()
 end
 
+func drawPiece(x, y, player)
+    drawDisc(x, y, player, 1.0)
+end
+
 ## The grid: the blue panel, a hole for every square, and the discs in them.
 func drawGrid(lay)
     var p = lay.panel
@@ -51,14 +55,14 @@ func drawGrid(lay)
         var x = cellX(col)
         for row = 0, heightOf(game, col) - 1 do
             if arrival == nil or col <> arrival.col or row <> arrival.row then
-                drawDisc(x, cellY(lay, row), cellAt(game, col, row), 1.0)
+                drawPiece(x, cellY(lay, row), cellAt(game, col, row))
             end
         end
     end
     if arrival <> nil then
         var e = math.min(arrival.t / arrival.dur, 1.0)
         var y = lay.aimY + (cellY(lay, arrival.row) - lay.aimY) * e * e
-        drawDisc(cellX(arrival.col), y, arrival.who, 1.0)
+        drawPiece(cellX(arrival.col), y, arrival.who)
     end
     if outcome <> nil and arrival == nil then
         var pulse = 0.55 + 0.45 * math.sin(elapsedTime * 7)
@@ -80,7 +84,7 @@ func drawAim(lay)
     gfx.noStroke()
     gfx.fill(Color(1, 1, 1, 0.07))
     gfx.rect(cellX(hover) - CELL / 2, lay.panel.y, CELL, lay.panel.h, 10)
-    drawDisc(cellX(hover), lay.aimY, human, 0.85)
+    drawDisc(cellX(hover), lay.aimY, toMove(game), 0.85)
 end
 
 func drawBoard(lay)
@@ -91,6 +95,6 @@ end
 ## A row of discs.
 func drawLogo(lay)
     for i = 1, COLS do
-        drawDisc(cellX(i), lay.titleY - 54, 2 - i % 2, 1.0)
+        drawPiece(cellX(i), lay.titleY - 54, 2 - i % 2)
     end
 end
