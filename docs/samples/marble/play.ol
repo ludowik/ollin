@@ -117,17 +117,22 @@ class Run
     end
 end
 
+## A time in tenths of a second, cut and not rounded: what the clock shows, and so what the stars are given for.
+func tenthsOf(time)
+    return math.floor(time * 10)
+end
+
 ## The stars of a time: one for the finish, two and three for the times of the level.
 func starsFor(level, time)
+    time = tenthsOf(time) / 10
     if time <= level.gold then
         return 3
     end
     return if time <= level.silver then 2 else 1
 end
 
-## A time as the clock shows it: tenths of a second, cut and not rounded, so that a time shown as 12.0 is one that beat 12.1.
 func timeText(time)
-    var tenths = math.floor(time * 10)
+    var tenths = tenthsOf(time)
     var minutes = tenths // 600
     var rest = "{tenths // 10 % 60:02d}.{tenths % 10}"
     return if minutes > 0 then "{minutes}:{rest}" else "{tenths // 10}.{tenths % 10}"

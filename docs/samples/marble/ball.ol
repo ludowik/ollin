@@ -28,6 +28,8 @@ class Ball
         self.grounded = false
         self.on = nil           ## the cell under the ball, when it is on one
         self.carry = nil        ## the mover that it is on
+        self.driftX = 0.0       ## the speed that the mover gave it, which it keeps in the air
+        self.driftZ = 0.0
         self.hit = 0.0          ## how hard the last step hit something
     end
 
@@ -46,14 +48,9 @@ class Ball
             self.vx *= keep
             self.vz *= keep
         end
-        var m = self.carry
-        if m <> nil then
-            self.x += m.vx * dt
-            self.z += m.vz * dt
-        end
-        self.x += self.vx * dt
+        self.x += (self.vx + self.driftX) * dt
         self.y += self.vy * dt
-        self.z += self.vz * dt
+        self.z += (self.vz + self.driftZ) * dt
         self.grounded = false
         self.on = nil
         self.hit = 0.0
@@ -78,8 +75,13 @@ class Ball
         for mover in course.movers do
             self.meetMover(mover)
         end
+        if self.grounded then
+            self.driftX = if self.carry <> nil then self.carry.vx else 0.0
+            self.driftZ = if self.carry <> nil then self.carry.vz else 0.0
+        end
     end
 
+    ## A tile is solid all the way down, so that a ball that fell never comes back under the course.
     func meetCell(cell)
         if cell.gone then
             return

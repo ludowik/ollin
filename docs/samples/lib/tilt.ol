@@ -39,6 +39,7 @@ class Tilt
 
     func calibrate(roll)
         self.neutral = roll
+        self.steer = 0.0          ## no longer what the old neutral made of it
     end
 
     func reset()

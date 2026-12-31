@@ -23,6 +23,7 @@ global field = {scale: 1, x: 0, y: 0, w: FIELD, h: FIELD}
 global pad = Joystick()
 global rollTilt = Tilt(18, 1.5)
 global pitchTilt = Tilt(18, 1.5)
+global isLevelled = false       ## whether the two know how the phone is held when it is level
 global isRecord = false
 global wonFor = 0.0
 global sndClick = nil
@@ -98,11 +99,15 @@ func tiltOn()
     return progress.tilt and motion.state() == "on"
 end
 
-## The way the phone is held now becomes level.
-func levelPhone()
+## What the phone leans the world by. The way it is held at the first answer of a run is level: the sensors may answer only later than the start, since iOS asks for them at the tap on Play.
+func phoneLean(dt)
     var roll, pitch = motion.tilt()
-    rollTilt.calibrate(roll)
-    pitchTilt.calibrate(pitch)
+    if not isLevelled then
+        rollTilt.calibrate(roll)
+        pitchTilt.calibrate(pitch)
+        isLevelled = true
+    end
+    return rollTilt.update(dt, roll), pitchTilt.update(dt, pitch)
 end
 
 func chooseLevel(number)
@@ -144,7 +149,7 @@ func resumeRun()
     state = "play"
     lean.x = 0.0
     lean.z = 0.0
-    levelPhone()
+    isLevelled = false
     playSound(sndClick)
 end
 
@@ -158,6 +163,10 @@ func pauseRun()
     state = "pause"
     pad.release()
     pointerId = nil
+end
+
+func pressPause()
+    pauseRun()
     playSound(sndClick)
 end
 
@@ -183,7 +192,7 @@ func pointerDown(id, x, y)
         pressTitle(fx, fy)
     elseif state == "play" then
         if inRect(fx, fy, pauseButton()) then
-            pauseRun()
+            pressPause()
         elseif pointerId == nil then
             pointerId = id
             pad.press(x, y)
@@ -236,7 +245,7 @@ func keyPressed(key)
         startRun()
     elseif state == "play" then
         if key == "p" or key == "escape" then
-            pauseRun()
+            pressPause()
         end
     elseif key == "escape" or key == "m" then
         goTitle()
@@ -254,9 +263,9 @@ func wantedLean(dt)
     var x = keyHeld("right") - keyHeld("left") + pad.steer()
     var z = keyHeld("down") - keyHeld("up") - pad.throttle()
     if tiltOn() then
-        var roll, pitch = motion.tilt()
-        x += rollTilt.update(dt, roll)
-        z -= pitchTilt.update(dt, pitch)
+        var roll, pitch = phoneLean(dt)
+        x += roll
+        z -= pitch
     end
     ## A diagonal is no steeper than a straight line.
     var most = math.max(math.hypot(x, z), 1)

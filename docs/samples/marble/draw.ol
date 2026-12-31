@@ -11,6 +11,8 @@ const FOV_ACROSS = 44           ## the least that is seen across, which an uprig
 const FOV_MOST = 74
 const RESET = 3.0               ## a jump of the ball longer than this in a frame is a new start: the camera goes there at once
 
+const DISC = 0.05               ## how thick the disc of a spring is
+
 global LOOKS = [
     {top: [0.30, 0.56, 0.84, 1], bottom: [0.80, 0.91, 0.98, 1], tiles: [Color(0.98, 0.90, 0.72), Color(0.86, 0.74, 0.54)], wall: Color(0.20, 0.46, 0.60), cloud: Color(0.90, 0.95, 1)},
     {top: [0.22, 0.16, 0.42, 1], bottom: [0.96, 0.62, 0.48, 1], tiles: [Color(0.98, 0.90, 0.82), Color(0.78, 0.66, 0.72)], wall: Color(0.52, 0.28, 0.50), cloud: Color(0.92, 0.62, 0.62)},
@@ -222,7 +224,7 @@ func drawRings()
             gfx.pop()
         elseif cell.kind == "spring" then
             gfx.fill(WHITE)
-            gfx.cylinder(x, cell.h, z, 0.3, 0.05)
+            gfx.cylinder(x, cell.h, z, 0.3, DISC)
         end
     end
 end
@@ -244,7 +246,7 @@ end
 func groundUnder(ball)
     var cell = cellUnder(run.course, ball.x, ball.z)
     if cell and not cell.gone then
-        return topAt(cell, ball.x, ball.z), cell.sx, cell.sz
+        return topAt(cell, ball.x, ball.z) + (if cell.kind == "spring" then DISC else 0), cell.sx, cell.sz
     end
     for m in run.course.movers do
         if math.abs(ball.x - m.x) < m.w / 2 and math.abs(ball.z - m.z) < m.d / 2 and ball.y > m.y then

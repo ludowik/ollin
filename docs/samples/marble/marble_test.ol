@@ -106,6 +106,18 @@ var ferry = runOf(["1S      G1"], [{size: [2, 1], from: [3.5, 1, 0.5], to: [6.5,
 ferry.ball.put(3.5, STEP + RADIUS, 0.5)
 ferry.update(2.0, 0, 0)
 assert(ferry.falls == 0 and near(ferry.course.movers[1].x, 6.5, 0.02) and near(ferry.ball.x, 6.5, 0.1), "a ferry carries the ball")
+
+## Off the side of a ferry, the ball keeps the speed it left with, whatever the ferry does next.
+var left = runOf(["1S      G1"], [{size: [2, 1], from: [3.5, 1, 0.5], to: [6.5, 1, 0.5], period: 4}])
+left.ball.put(3.5, STEP + RADIUS, 0.5)
+left.update(0.6, 0, 0)
+left.ball.vz = 6.0
+left.update(0.2, 0, 0)
+assert(not left.ball.grounded and left.ball.driftX > 0.5)
+var drift = left.ball.driftX
+var from = left.ball.x
+left.update(0.25, 0, 0)
+assert(left.ball.driftX == drift and near(left.ball.x - from, (drift + left.ball.vx) * 0.25, 0.02))
 var lift = runOf(["1S  G1"], [{size: [1.9, 1], from: [3, 1, 0.5], to: [3, 5, 0.5], period: 4}])
 lift.ball.put(3, STEP + RADIUS, 0.5)
 lift.update(2.0, 0, 0)
@@ -130,6 +142,7 @@ for i, level in LEVELS do
 end
 assert(#WAYS == #LEVELS)
 assert(starsFor(LEVELS[1], LEVELS[1].silver) == 2 and starsFor(LEVELS[1], LEVELS[1].silver + 0.1) == 1)
+assert(starsFor(LEVELS[1], LEVELS[1].gold + 0.05) == 3, "a time shown as the goal is one that reaches it")
 assert(timeText(0) == "0.0" and timeText(9.99) == "9.9" and timeText(61.25) == "1:01.2" and timeText(TIME_MAX) == "99:59.0")
 
 ## What is kept: a save that cannot be trusted is put aside, a level opens after the one before it.
@@ -225,6 +238,29 @@ assert(state == "play" and run.number == 3 and progress.level == 3)
 keyPressed("escape")
 keyPressed("m")
 assert(state == "title")
+
+## The phone: the way it is held when the sensors first answer is level, even if the run has begun by then; a new start forgets how it leaned.
+var tilted = {roll: 0, pitch: 0, state: "pending"}
+motion = {state: func() return tilted.state end, tilt: func() return tilted.roll, tilted.pitch end, enable: func() end}
+progress.tilt = true
+keyPressed("space")
+updateGame(0.1)
+tilted.state = "on"
+tilted.pitch = 45
+for i = 1, 20 do
+    updateGame(0.05)
+end
+assert(state == "play" and lean.z == 0 and run.time == 0, "a phone that is held still leans nothing")
+tilted.pitch = 35
+tilted.roll = 10
+updateGame(0.2)
+assert(lean.x > 0.1 and lean.z > 0.1, "its right side down, its top up")
+keyPressed("r")
+updateGame(0.1)
+assert(lean.x == 0 and lean.z == 0 and run.time == 0, "and is level again at a new start")
+progress.tilt = false
+keyPressed("escape")
+keyPressed("m")
 keyPressed("h")
 assert(helpOpen)
 keyPressed("x")

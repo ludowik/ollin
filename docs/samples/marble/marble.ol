@@ -24,6 +24,14 @@ func window.resized(w, h)
     fitField(w, h)
 end
 
+## Out of sight, nothing calls update() any more: the ball would go on rolling to the ear, and the phone is not held the same way when it comes back.
+func window.hidden()
+    if state == "play" then
+        pauseRun()
+    end
+    rollSound(0, false)
+end
+
 func keyboard.pressed(key)
     keyPressed(key)
 end
