@@ -192,12 +192,9 @@ func update(dt)
         throttle = pad.throttle()
         steer = pad.steer()
     end
-    if keyboard.isDown("up") then throttle = throttle + 1 end
-    if keyboard.isDown("down") then throttle = throttle - 1 end
-    if keyboard.isDown("left") then steer = steer - 1 end
-    if keyboard.isDown("right") then steer = steer + 1 end
-    throttle = math.clamp(throttle, -1, 1)
-    car.update(dt, throttle, math.clamp(steer, -1, 1))
+    var keySteer, keyThrottle = arrowStick()
+    throttle = math.clamp(throttle + keyThrottle, -1, 1)
+    car.update(dt, throttle, math.clamp(steer + keySteer, -1, 1))
     engineSound.update(car.engine)
 
     speedFeel = math.approach(speedFeel, math.clamp(math.abs(car.speed) / car.engine.topSpeed(), 0, 1), SPEED_FEEL_RATE, dt)

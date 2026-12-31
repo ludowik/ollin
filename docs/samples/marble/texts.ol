@@ -7,7 +7,6 @@ const TEXTS = {
     fr: {
         title: "La bille",
         total: func(stars, most) return "{stars} étoiles sur {most}" end,
-        level: func(number, name) return "{number}. {name}" end,
         goals: func(gold, silver) return "3 étoiles : {gold} s    2 étoiles : {silver} s" end,
         best: func(time) return "Record : {time}" end,
         noBest: "Pas encore de record",
@@ -37,7 +36,6 @@ const TEXTS = {
     en: {
         title: "The marble",
         total: func(stars, most) return "{stars} stars out of {most}" end,
-        level: func(number, name) return "{number}. {name}" end,
         goals: func(gold, silver) return "3 stars: {gold} s    2 stars: {silver} s" end,
         best: func(time) return "Best: {time}" end,
         noBest: "No best time yet",

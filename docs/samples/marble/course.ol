@@ -79,20 +79,19 @@ end
 ## A run of ramps goes evenly from the tile at its foot to the one at its head.
 func slopeRamp(course, cell)
     var up = RISES[cell.ch]
-    var before = 0
-    while cellAt(course, cell.row - up[1] * (before + 1), cell.col - up[2] * (before + 1)).ch == cell.ch do
-        before += 1
+    var along = func(n) return cellAt(course, cell.row + up[1] * n, cell.col + up[2] * n) end
+    var foot = -1
+    while along(foot).ch == cell.ch do
+        foot -= 1
     end
-    var after = 0
-    while cellAt(course, cell.row + up[1] * (after + 1), cell.col + up[2] * (after + 1)).ch == cell.ch do
-        after += 1
+    var head = 1
+    while along(head).ch == cell.ch do
+        head += 1
     end
-    var foot = cellAt(course, cell.row - up[1] * (before + 1), cell.col - up[2] * (before + 1)).h
-    var head = cellAt(course, cell.row + up[1] * (after + 1), cell.col + up[2] * (after + 1)).h
-    var slope = (head - foot) / (before + after + 1)
+    var slope = (along(head).h - along(foot).h) / (head - foot - 1)
     cell.sx = slope * up[2]
     cell.sz = slope * up[1]
-    cell.h = foot + slope * (before + 0.5) - (cell.sx + cell.sz) / 2
+    cell.h = along(foot).h - slope * (foot + 0.5) - (cell.sx + cell.sz) / 2
 end
 
 func raiseWall(course, cell)
@@ -118,7 +117,7 @@ end
 func readMover(m)
     var tall = m.tall or 0
     return {
-        w: m.size[1], d: m.size[2], thick: SLAB + tall, period: m.period, phase: m.phase or 0,
+        kind: if tall > 0 then "piston" else "mover", w: m.size[1], d: m.size[2], thick: SLAB + tall, period: m.period,
         from: [m.from[1], m.from[2] * STEP + tall, m.from[3]], to: [m.to[1], m.to[2] * STEP + tall, m.to[3]],
         x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0
     }
@@ -126,7 +125,7 @@ end
 
 ## Where a mover is at the time `t`, `dt` after the last one: its speed is what the ball on it is carried by.
 func placeMover(m, t, dt)
-    var k = (1 - math.cos((t / m.period + m.phase) * math.TAU)) / 2
+    var k = (1 - math.cos(t / m.period * math.TAU)) / 2
     var x = math.lerp(m.from[1], m.to[1], k)
     var y = math.lerp(m.from[2], m.to[2], k)
     var z = math.lerp(m.from[3], m.to[3], k)
@@ -136,6 +135,25 @@ func placeMover(m, t, dt)
     m.x = x
     m.y = y
     m.z = z
+end
+
+## What is under a point no higher than `y`: the height of the top and its slopes, or nil over the void. A mover may be over a tile.
+func groundUnder(course, x, y, z)
+    var top, sx, sz = nil, 0, 0
+    var cell = cellUnder(course, x, z)
+    if cell and not cell.gone and topAt(cell, x, z) <= y then
+        top = topAt(cell, x, z)
+        sx = cell.sx
+        sz = cell.sz
+    end
+    for m in course.movers do
+        if math.abs(x - m.x) < m.w / 2 and math.abs(z - m.z) < m.d / 2 and m.y <= y and (top == nil or m.y > top) then
+            top = m.y
+            sx = 0
+            sz = 0
+        end
+    end
+    return top, sx, sz
 end
 
 func readCourse(level)

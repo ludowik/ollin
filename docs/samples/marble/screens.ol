@@ -6,6 +6,7 @@ import "../lib/area.ol"
 import "../lib/gamekit.ol"
 import "../lib/helppage.ol"
 import "../lib/joystick.ol"
+import "../lib/languagekeys.ol"
 import "../lib/pointer.ol"
 import "../lib/tilt.ol"
 
@@ -23,7 +24,6 @@ global field = {scale: 1, x: 0, y: 0, w: FIELD, h: FIELD}
 global pad = Joystick()
 global rollTilt = Tilt(18, 1.5)
 global pitchTilt = Tilt(18, 1.5)
-global isLevelled = false       ## whether the two know how the phone is held when it is level
 global isRecord = false
 global wonFor = 0.0
 global sndClick = nil
@@ -39,9 +39,9 @@ func fitField(w, h)
     pad.radiusFrac = 70 * s / math.max(h, 1)
 end
 
-func titleLayout(w, h)
-    var x = (w - TITLE_W) / 2
-    var y = (h - TITLE_H) / 2
+func titleLayout()
+    var x = (field.w - TITLE_W) / 2
+    var y = (field.h - TITLE_H) / 2
     var lay = {panel: rectOf(x - 8, y - 6, TITLE_W + 16, TITLE_H + 12), titleY: y + 20, levels: []}
     y += 44
     for i = 0, (#LEVELS - 1) // PER_ROW do
@@ -52,33 +52,26 @@ func titleLayout(w, h)
     lay.goalsY = y + 158
     lay.bestY = y + 178
     lay.controls = rowOf(x, y + 194, TITLE_W, 40, 2, 8)
-    var row = rowOf(x, y + 242, TITLE_W, 40, 4, 8)
-    lay.languages = firstOf(row, 2)
-    lay.help = rectOf(row[3].x, row[3].y, row[4].x + row[4].w - row[3].x, 40)
+    var halves = rowOf(x, y + 242, TITLE_W, 40, 2, 8)
+    lay.languages = rowOf(x, y + 242, halves[1].w, 40, 2, 8)
+    lay.help = halves[2]
     lay.play = rectOf(x, y + 290, TITLE_W, 44)
     return lay
 end
 
-## The panel of a pause or of a finish: `n` buttons under its lines.
-func panelLayout(w, h, n)
+## The panel of a pause or of a finish: its buttons under its lines.
+func panelLayout()
+    var n = #panelActions()
     var pw = 280
     var top = if state == "won" then 128 else 60
     var ph = top + n * 54 + 8
-    var x = (w - pw) / 2
-    var y = (h - ph) / 2
+    var x = (field.w - pw) / 2
+    var y = (field.h - ph) / 2
     var lay = {panel: rectOf(x, y, pw, ph), headY: y + 30, starsY: y + 66, timeY: y + 104, buttons: []}
     for i = 1, n do
         lay.buttons.push(rectOf(x + 16, y + top + (i - 1) * 54, pw - 32, 46))
     end
     return lay
-end
-
-func titleLay()
-    return titleLayout(field.w, field.h)
-end
-
-func panelLay()
-    return panelLayout(field.w, field.h, #panelActions())
 end
 
 func pauseButton()
@@ -99,15 +92,19 @@ func tiltOn()
     return progress.tilt and motion.state() == "on"
 end
 
-## What the phone leans the world by. The way it is held at the first answer of a run is level: the sensors may answer only later than the start, since iOS asks for them at the tap on Play.
-func phoneLean(dt)
-    var roll, pitch = motion.tilt()
-    if not isLevelled then
-        rollTilt.calibrate(roll)
-        pitchTilt.calibrate(pitch)
-        isLevelled = true
+## What the title says of the level that is chosen, after what keeps the phone from being tilted.
+func bestText()
+    var number = progress.level
+    var sensor = if progress.tilt then motion.state() else "on"
+    if sensor == "unsupported" then
+        return tr("noSensor")
+    elseif sensor == "denied" then
+        return tr("denied")
+    elseif not isOpen(number) then
+        return tr("locked")
     end
-    return rollTilt.update(dt, roll), pitchTilt.update(dt, pitch)
+    var best = progress.best[number]
+    return if best > 0 then tr("best")(timeText(best)) else tr("noBest")
 end
 
 func chooseLevel(number)
@@ -123,11 +120,6 @@ func chooseControl(tilt)
         motion.enable()
     end
     saveProgress()
-    playSound(sndClick)
-end
-
-func pickLanguage(code)
-    chooseLanguage(code)
     playSound(sndClick)
 end
 
@@ -149,7 +141,9 @@ func resumeRun()
     state = "play"
     lean.x = 0.0
     lean.z = 0.0
-    isLevelled = false
+    ## The way the phone is held at its first answer is level: iOS may ask for the sensors at the very tap that starts the run.
+    rollTilt.recentre()
+    pitchTilt.recentre()
     playSound(sndClick)
 end
 
@@ -159,10 +153,14 @@ func nextRun()
     startRun()
 end
 
-func pauseRun()
-    state = "pause"
+func dropPointer()
     pad.release()
     pointerId = nil
+end
+
+func pauseRun()
+    state = "pause"
+    dropPointer()
 end
 
 func pressPause()
@@ -171,8 +169,8 @@ func pressPause()
 end
 
 func pressTitle(x, y)
-    var lay = titleLay()
-    if pressRows([[lay.levels, chooseLevel], [lay.controls, func(i) chooseControl(i == 2) end], [lay.languages, func(i) pickLanguage(i18n.languages[i]) end]], x, y) then
+    var lay = titleLayout()
+    if pressRows([[lay.levels, chooseLevel], [lay.controls, func(i) chooseControl(i == 2) end], [lay.languages, func(i) pickLanguage(i18n.languages[i], sndClick) end]], x, y) then
         return
     end
     if inRect(x, y, lay.help) then
@@ -198,7 +196,7 @@ func pointerDown(id, x, y)
             pad.press(x, y)
         end
     elseif state == "pause" or wonFor > WON_WAIT then
-        var i = rectIndexAt(panelLay().buttons, fx, fy)
+        var i = rectIndexAt(panelLayout().buttons, fx, fy)
         if i <> nil then
             panelActions()[i][2]()
         end
@@ -206,15 +204,14 @@ func pointerDown(id, x, y)
 end
 
 func pointerMove(id, x, y)
-    if pointerId <> nil and pointerId == id then
+    if pointerId == id then
         pad.move(x, y)
     end
 end
 
 func pointerUp(id, x, y)
-    if pointerId <> nil and pointerId == id then
-        pointerId = nil
-        pad.release()
+    if pointerId == id then
+        dropPointer()
     end
 end
 
@@ -228,7 +225,7 @@ func keyTitle(key)
     elseif key == "t" then
         chooseControl(not progress.tilt)
     elseif key == "l" then
-        pickLanguage(nextLanguage())
+        pickLanguage(nextLanguage(), sndClick)
     elseif key == "h" then
         openHelp(sndClick)
     elseif key == "space" or key == "return" then
@@ -254,18 +251,15 @@ func keyPressed(key)
     end
 end
 
-func keyHeld(key)
-    return if keyboard and keyboard.isDown(key) then 1 else 0
-end
-
 ## What the world has to lean by now, from the keys, the finger and the phone.
 func wantedLean(dt)
-    var x = keyHeld("right") - keyHeld("left") + pad.steer()
-    var z = keyHeld("down") - keyHeld("up") - pad.throttle()
+    var x, up = arrowStick()
+    x += pad.steer()
+    var z = -up - pad.throttle()
     if tiltOn() then
-        var roll, pitch = phoneLean(dt)
-        x += roll
-        z -= pitch
+        var roll, pitch = motion.tilt()
+        x += rollTilt.update(dt, roll)
+        z -= pitchTilt.update(dt, pitch)
     end
     ## A diagonal is no steeper than a straight line.
     var most = math.max(math.hypot(x, z), 1)
@@ -274,22 +268,22 @@ end
 
 func updateGame(dt)
     wonFor = if state == "won" then wonFor + dt else 0.0
-    if state <> "play" then
-        lean.x = math.approach(lean.x, 0.0, LEAN_RATE, dt)
-        lean.z = math.approach(lean.z, 0.0, LEAN_RATE, dt)
-        return
-    end
     if pointerId == nil then
         pad.release()                  ## its lift may have been missed (releaseLostPointer)
     end
-    var x, z = wantedLean(dt)
+    var x, z = 0.0, 0.0
+    if state == "play" then
+        x, z = wantedLean(dt)
+    end
     lean.x = math.approach(lean.x, x, LEAN_RATE, dt)
     lean.z = math.approach(lean.z, z, LEAN_RATE, dt)
+    if state <> "play" then
+        return
+    end
     run.update(math.min(dt, 0.1), lean.x, lean.z)
     if run.over then
         state = "won"
         isRecord = countTime(run.number, run.time)
-        pad.release()
-        pointerId = nil
+        dropPointer()
     end
 end

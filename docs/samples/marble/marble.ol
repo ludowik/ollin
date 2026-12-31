@@ -42,6 +42,7 @@ func update(dt)
     rollSound(run.ball.speed(), state == "play" and run.ball.grounded)
     playEvents(run.events)
     updateScene(dt)
+    run.events.clear()                 ## once everyone who tells them has seen them
 end
 
 func draw()

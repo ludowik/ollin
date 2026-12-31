@@ -6,6 +6,7 @@
 
 import "duel.ol"
 import "duellayout.ol"
+import "languagekeys.ol"
 import "pointer.ol"
 
 global viewH = TITLE_H      ## the height of the field: it follows the shape of the area
@@ -42,11 +43,6 @@ func chooseMode(mode)
     playSound(sndClick)
 end
 
-func pickLanguage(code)
-    chooseLanguage(code)
-    playSound(sndClick)
-end
-
 ## Who plays first is only asked in a game against the computer.
 func toggleFirst()
     if playMode == "solo" then
@@ -58,7 +54,7 @@ end
 func pressTitle(x, y)
     var lay = titleLay()
     if pressRows([[lay.modes, func(i) chooseMode(MODES[i]) end], [lay.levels, chooseLevel], [lay.rivals, chooseRival],
-                  [lay.languages, func(i) pickLanguage(i18n.languages[i]) end]], x, y) then
+                  [lay.languages, func(i) pickLanguage(i18n.languages[i], sndClick) end]], x, y) then
         return
     end
     if inRect(x, y, lay.help) then
@@ -154,7 +150,7 @@ func keyTitle(key)
     elseif key == "up" or key == "down" or key == "f" then
         toggleFirst()
     elseif key == "l" then
-        pickLanguage(nextLanguage())
+        pickLanguage(nextLanguage(), sndClick)
     elseif key == "h" then
         openHelp(sndClick)
     elseif key == "c" and resumable <> nil then

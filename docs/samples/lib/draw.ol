@@ -42,6 +42,18 @@ func drawGradient(top, bottom)
     end
 end
 
+## The same gradient as an image one pixel wide, to be stretched over the canvas: for a program that is short of time and whose colours do not change.
+func gradientImage(top, bottom)
+    var img = image.create(1, 256)
+    var rows = []
+    for i = 0, 255 do
+        var c = mixColours(top, bottom, i / 255)
+        rows.push(Color(c[1], c[2], c[3]))
+    end
+    image.setPixels(img, rows)
+    return img
+end
+
 ## A text cut into the lines that fit `width` at the font size `size`, breaking between words, or only where `sep` stands (which the end of a
 ## line drops). An empty text has no line.
 func wrapText(str, size, width, sep = " ")

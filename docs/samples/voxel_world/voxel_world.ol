@@ -328,16 +328,11 @@ end
 ## Advances the player, turning and speed together, combining the touch joystick AND the arrow
 ## keys, sliding along slopes that can be climbed and stopping at walls.
 func movePlayer()
-    var turn = pad.steer()
-    if keyboard.isDown("left") then turn = turn - 1 end
-    if keyboard.isDown("right") then turn = turn + 1 end
-    turnVel = math.approach(turnVel, math.clamp(turn, -1, 1) * TURN_MAX, TURN_ACCEL, deltaTime)
+    var keySteer, keyThrottle = arrowStick()
+    turnVel = math.approach(turnVel, math.clamp(pad.steer() + keySteer, -1, 1) * TURN_MAX, TURN_ACCEL, deltaTime)
     yaw = yaw - turnVel * deltaTime
 
-    var thr = pad.throttle()      ## the joystick, in [-1;1], forwards and backwards
-    if keyboard.isDown("up") then thr = thr + 1 end
-    if keyboard.isDown("down") then thr = thr - 1 end   ## the down arrow goes backwards
-    vel = math.approach(vel, math.clamp(thr, -1, 1) * SPEED_MAX, ACCEL, deltaTime)
+    vel = math.approach(vel, math.clamp(pad.throttle() + keyThrottle, -1, 1) * SPEED_MAX, ACCEL, deltaTime)
     ## Below a millimetre a second we are at a standstill: cutting out avoids running the collision
     ## test for an invisible move.
     if math.abs(vel) < 0.001 then

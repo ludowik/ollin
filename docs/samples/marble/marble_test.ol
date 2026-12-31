@@ -78,6 +78,7 @@ assert(dropped.spawn.kind == "check" and eventsOf(dropped).has("check"), "a chec
 dropped.update(0.8, 1, 0)
 assert(dropped.falling and eventsOf(dropped).filter(func(n) return n == "fall" end).join() == "fall", "a fall is told once")
 dropped.update(1.0, 0.1, 0)
+assert(eventsOf(dropped).last() == "respawn")
 assert(dropped.falls == 1 and near(dropped.ball.x, 2.5, 0.6) and near(dropped.ball.z, 0.5, 0.1) and dropped.time > 1.5, "back to the checkpoint")
 
 ## A tile that crumbles holds for a while, then lets the ball through; a new start puts it back.
@@ -122,13 +123,11 @@ var lift = runOf(["1S  G1"], [{size: [1.9, 1], from: [3, 1, 0.5], to: [3, 5, 0.5
 lift.ball.put(3, STEP + RADIUS, 0.5)
 lift.update(2.0, 0, 0)
 assert(near(lift.ball.y, 5 * STEP + RADIUS, 0.05), "a lift raises it")
+var under = groundUnder(lift.course, lift.ball.x, lift.ball.y, lift.ball.z)
+assert(near(under, 5 * STEP), "the shadow is on the lift")
+assert(groundUnder(lift.course, lift.ball.x, STEP, lift.ball.z) == nil, "not on what is over the point")
 lift.update(2.0, 0, 0)
 assert(near(lift.ball.y, STEP + RADIUS, 0.05), "and lowers it")
-var later = readCourse({map: ["S1G"], movers: [{size: [1, 1], from: [0, 1, 0], to: [4, 1, 0], period: 4, phase: 0.25}]}).movers[1]
-placeMover(later, 0, 0)
-assert(near(later.x, 2))
-placeMover(later, 1, 0)
-assert(near(later.x, 4), "a phase is a start further on")
 var pushed = runOf(["11S1111G"], [{size: [1, 1], tall: 0.8, from: [0.5, 1, 0.5], to: [4.5, 1, 0.5], period: 4}])
 pushed.update(2.0, 0, 0)
 assert(pushed.ball.x > 4.9 and pushed.falls == 0, "a piston pushes it")
@@ -172,13 +171,14 @@ end
 
 run = Run(1)
 for size in [[400, 400], [400, 860], [860, 400], [530, 400]] do
-    var lay = titleLayout(size[1], size[2])
+    fitField(size[1], size[2])
+    var lay = titleLayout()
     assert(#lay.levels == #LEVELS)
     checkApart(lay.levels.concat(lay.controls).concat(lay.languages).concat([lay.help, lay.play]), size[1], size[2])
     checkApart([lay.panel], size[1], size[2])
     for s in ["pause", "won"] do
         state = s
-        var panel = panelLayout(size[1], size[2], 3)
+        var panel = panelLayout()
         checkApart(panel.buttons, size[1], size[2])
         assert(panel.buttons.last().y + 46 <= panel.panel.y + panel.panel.h, "the buttons are in the panel")
     end
@@ -194,12 +194,12 @@ W = 800
 H = 1600
 fitField(W, H)
 assert(near(field.scale, 2) and near(field.w, 400) and near(field.h, 800))
-tap(titleLay().levels[3])
+tap(titleLayout().levels[3])
 assert(progress.level == 3 and run.number == 3)
-tap(titleLay().play)
+tap(titleLayout().play)
 assert(state == "title", "a level that is not open does not start")
-tap(titleLay().levels[2])
-tap(titleLay().play)
+tap(titleLayout().levels[2])
+tap(titleLayout().play)
 assert(state == "play" and run.number == 2 and run.time == 0)
 
 ## Another finger does not take the ball from the first one; a pause lets go of it.
@@ -219,7 +219,7 @@ assert(state == "pause" and pointerId == nil and not pad.active)
 var before = run
 updateGame(0.5)
 assert(run.clock <= 0.11, "nothing moves in a pause")
-tap(panelLay().buttons[1])
+tap(panelLayout().buttons[1])
 assert(state == "play" and run == before, "the run goes on")
 keyPressed("r")
 assert(state == "play" and run <> before, "or begins again")
@@ -229,11 +229,11 @@ run.over = true
 run.time = 8.0
 updateGame(0.01)
 assert(state == "won" and isRecord and progress.best[2] == 8.0 and #panelActions() == 3)
-tap(panelLay().buttons[1])
+tap(panelLayout().buttons[1])
 assert(state == "won", "the finger that steered presses nothing")
 updateGame(1.0)
 updateGame(0.1)
-tap(panelLay().buttons[1])
+tap(panelLayout().buttons[1])
 assert(state == "play" and run.number == 3 and progress.level == 3)
 keyPressed("escape")
 keyPressed("m")
@@ -265,11 +265,11 @@ keyPressed("h")
 assert(helpOpen)
 keyPressed("x")
 assert(not helpOpen and state == "title")
-tap(titleLay().controls[2])
+tap(titleLayout().controls[2])
 assert(progress.tilt)
 keyPressed("t")
 assert(not progress.tilt)
-tap(titleLay().languages[2])
+tap(titleLayout().languages[2])
 assert(i18n.lang == i18n.languages[2])
 keyPressed("l")
 assert(i18n.lang == i18n.languages[1])
@@ -283,4 +283,12 @@ keyPressed("a")
 assert(state == "title")
 keyPressed("space")
 assert(state == "play")
+
+progress.level = 9
+assert(bestText() == tr("locked"))
+progress.level = 1
+assert(bestText() == tr("best")("9.0"))
+progress.tilt = true
+tilted.state = "denied"
+assert(bestText() == tr("denied"), "what keeps the phone from being tilted comes first")
 print("marble ok")

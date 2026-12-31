@@ -12,7 +12,8 @@
 ## The neutral is the phone's STANDARD position, a roll of 0: the screen's own horizontal axis level,
 ## as a steering wheel held straight is, in portrait or in landscape alike. Nothing has to be set up
 ## before driving. `calibrate(roll)` takes another position as straight ahead for a player who holds
-## the phone differently, and `reset()` goes back to the standard one.
+## the phone differently, `recentre()` the one it has at the next update (the sensors may not have
+## answered yet when it is called), and `reset()` goes back to the standard one.
 ## `fullLock` is the roll, in degrees from the neutral, that steers fully; `deadZone` the roll
 ## ignored around the neutral so a hand that is not perfectly still does not wander. Past the dead
 ## zone the steering rises from 0, not from a step, and the result is smoothed so that a sensor's
@@ -42,11 +43,18 @@ class Tilt
         self.steer = 0.0          ## no longer what the old neutral made of it
     end
 
+    func recentre()
+        self.neutral = nil
+    end
+
     func reset()
         self.neutral = 0.0
     end
 
     func update(dt, roll)
+        if self.neutral == nil then
+            self.calibrate(roll)
+        end
         var offset = roll - self.neutral
         var past = math.max(math.abs(offset) - self.deadZone, 0.0)
         var target = math.clamp(past / (self.fullLock - self.deadZone), 0.0, 1.0)

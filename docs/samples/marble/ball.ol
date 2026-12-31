@@ -10,12 +10,11 @@ const AIR_PUSH = 0.45           ## the part of it that is left in the air
 const ROLLING = 0.55            ## the part of the speed lost in a second of rolling
 const BOUNCE = 0.35
 const SOFT = 1.8                ## under this speed a contact does not bounce
-const SPRING = 7.4              ## the speed a spring gives
 const FLOOR = 0.6               ## a surface whose normal is higher than this carries the ball
 
 class Ball
-    func init(x, y, z)
-        self.put(x, y, z)
+    func init()
+        self.put(0, 0, 0)
     end
 
     func put(x, y, z)
@@ -53,6 +52,7 @@ class Ball
         self.z += (self.vz + self.driftZ) * dt
         self.grounded = false
         self.on = nil
+        self.carry = nil
         self.hit = 0.0
         var under = cellUnder(course, self.x, self.z)
         ## The cell under the ball first: raised onto it, the ball no longer touches the sides of the tiles around.
@@ -68,9 +68,6 @@ class Ball
                     self.meetCell(cell)
                 end
             end
-        end
-        if self.grounded then
-            self.carry = nil
         end
         for mover in course.movers do
             self.meetMover(mover)
@@ -112,13 +109,8 @@ class Ball
         var qx = math.clamp(self.x, m.x - m.w / 2, m.x + m.w / 2)
         var qz = math.clamp(self.z, m.z - m.d / 2, m.z + m.d / 2)
         var qy = math.clamp(self.y, m.y - m.thick, m.y)
-        var held = false
-        if qx == self.x and qz == self.z and qy == self.y then
-            held = self.push(0, 1, 0, RADIUS + m.y - self.y, m.vx, m.vy, m.vz)
-        else
-            held = self.meet(qx, qy, qz, m.vx, m.vy, m.vz)
-        end
-        if held then
+        var inside = qx == self.x and qz == self.z and qy == self.y
+        if (if inside then self.push(0, 1, 0, RADIUS + m.y - self.y, m.vx, m.vy, m.vz) else self.meet(qx, qy, qz, m.vx, m.vy, m.vz)) then
             self.carry = m
         end
     end
@@ -143,6 +135,7 @@ class Ball
         var carries = ny > FLOOR
         ## The speed of a ball on a mover is told from the mover, which takes it along.
         if carries then
+            self.grounded = true
             sx = 0
             sz = 0
         end
@@ -153,9 +146,6 @@ class Ball
             self.vy += ny * back
             self.vz += nz * back
             self.hit = math.max(self.hit, -into)
-        end
-        if carries then
-            self.grounded = true
         end
         return carries
     end

@@ -28,6 +28,18 @@
 ## moves. Left off, the finger must land INSIDE the disc, which is right for a control the player
 ## can look at.
 
+## The arrow keys as a stick: steering and throttle, each -1, 0 or 1, with the signs of steer() and throttle(). Zero where there is no keyboard.
+func arrowStick()
+    if keyboard == nil then
+        return 0, 0
+    end
+    return heldKey("right") - heldKey("left"), heldKey("up") - heldKey("down")
+end
+
+func heldKey(key)
+    return if keyboard.isDown(key) then 1 else 0
+end
+
 class Joystick
     func init()
         self.active = false       ## armed, a finger being down inside the disc; it stays true if the finger leaves

@@ -9,7 +9,7 @@ const NEAR = 0.3
 func moverAt(n, phase, late = 0.02)
     return func(run)
         var m = run.course.movers[n]
-        return (run.clock / m.period + m.phase - phase + 1) % 1 < late
+        return (run.clock / m.period - phase + 1) % 1 < late
     end
 end
 

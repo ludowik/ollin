@@ -9,7 +9,6 @@ const AHEAD = 2.0               ## how far before the ball the camera looks
 const FOV = 46
 const FOV_ACROSS = 44           ## the least that is seen across, which an upright phone would not have
 const FOV_MOST = 74
-const RESET = 3.0               ## a jump of the ball longer than this in a frame is a new start: the camera goes there at once
 
 const DISC = 0.05               ## how thick the disc of a spring is
 
@@ -34,7 +33,9 @@ global KEYS = {
 
 global cam = nil
 global eye = {x: 0.0, y: 0.0, z: 0.0}   ## what the camera follows: the ball, a little late
+global followed = nil                   ## the run that it was following
 global scene = {number: 0, chunk: nil}
+global skies = []
 global ballSkin = nil
 global ballTurn = nil
 global clouds = []
@@ -45,14 +46,8 @@ func buildScene()
     gfx.light("dir", -0.35, -1, -0.45, Color(0.60, 0.59, 0.56))
     gfx.specular(0.12)
     ballTurn = gfx.quat()
-    ballSkin = image.create(32, 16)
-    var skin = []
-    for y = 1, 16 do
-        for x = 0, 31 do
-            skin.push(if (x // 8 + (y - 1) // 8) % 2 == 0 then Color(0.90, 0.20, 0.22) else WHITE)
-        end
-    end
-    image.setPixels(ballSkin, skin)
+    ballSkin = image.fromPattern(["rwrw", "wrwr"], {r: Color(0.90, 0.20, 0.22), w: WHITE})
+    skies = LOOKS.map(func(look) return gradientImage(look.top, look.bottom) end)
     var rng = Random(7)
     for i = 1, 26 do
         clouds.push({x: rng.rand(-24, 34), y: rng.rand(-18, -10), z: rng.rand(-22, 26), r: rng.rand(1.6, 3.6)})
@@ -60,7 +55,14 @@ func buildScene()
 end
 
 func lookOf(number)
-    return LOOKS[(number - 1) % #LOOKS + 1]
+    return (number - 1) % #LOOKS + 1
+end
+
+## Goes to a point of a surface that has these slopes, and lies on it. Between push and pop.
+func layOn(x, y, z, sx, sz)
+    gfx.translate(x, y, z)
+    gfx.rotateZ(math.deg(math.atan(sx)))
+    gfx.rotateX(-math.deg(math.atan(sz)))
 end
 
 ## How far down a tile is drawn: under the lowest of those that it touches, so that a step up shows a side and not a gap.
@@ -80,9 +82,7 @@ func drawRamps(look)
     for cell in run.course.list do
         if cell.kind == "ramp" then
             gfx.push()
-            gfx.translate(cell.x + 0.5, middleOf(cell), cell.z + 0.5)
-            gfx.rotateZ(math.deg(math.atan(cell.sx)))
-            gfx.rotateX(-math.deg(math.atan(cell.sz)))
+            layOn(cell.x + 0.5, middleOf(cell), cell.z + 0.5, cell.sx, cell.sz)
             gfx.fill(tileColour(look, cell))
             gfx.cube(0, -SLAB / 2, 0, math.sqrt(1 + cell.sx * cell.sx), SLAB, math.sqrt(1 + cell.sz * cell.sz))
             gfx.pop()
@@ -103,7 +103,7 @@ func bakeCourse()
         gfx.freeChunk(scene.chunk)
     end
     scene.number = run.number
-    var look = lookOf(run.number)
+    var look = LOOKS[lookOf(run.number)]
     gfx.beginChunk()
     gfx.noStroke()
     for cell in run.course.list do
@@ -130,7 +130,9 @@ func updateScene(dt)
         rollBall(dt)
     end
     var y = math.max(ball.y, run.course.low - 1)
-    if math.abs(ball.x - eye.x) + math.abs(ball.z - eye.z) > RESET then
+    ## A new start is not followed: the camera is there at once.
+    if followed <> run or run.events.map(func(e) return e.name end).has("respawn") then
+        followed = run
         eye.x = ball.x
         eye.y = y
         eye.z = ball.z
@@ -158,9 +160,8 @@ end
 func aimTitle()
     var course = run.course
     var far = gfx.fitDistance(math.hypot(course.rows, course.cols) / 2, FOV)
-    var angle = elapsedTime * 0.2
-    cam.setPos(course.cols / 2 + math.sin(angle) * far * 0.8, far * 0.6, course.rows / 2 + math.cos(angle) * far * 0.8)
     cam.lookAt(course.cols / 2, 0, course.rows / 2)
+    cam.orbit(elapsedTime * 0.2, far * 0.8, far * 0.6)
     cam.ux = 0
     cam.uy = 1
     cam.uz = 0
@@ -198,7 +199,7 @@ end
 
 func drawMovers()
     for m in run.course.movers do
-        gfx.fill(if m.thick > SLAB then PIECES.piston else PIECES.mover)
+        gfx.fill(PIECES[m.kind])
         gfx.cube(m.x, m.y - m.thick / 2, m.z, m.w, m.thick, m.d)
     end
 end
@@ -242,42 +243,31 @@ func drawBall()
     gfx.pop()
 end
 
-## The top of what is under the ball, tile or mover, and its slopes; nil over the void.
-func groundUnder(ball)
-    var cell = cellUnder(run.course, ball.x, ball.z)
-    if cell and not cell.gone then
-        return topAt(cell, ball.x, ball.z) + (if cell.kind == "spring" then DISC else 0), cell.sx, cell.sz
-    end
-    for m in run.course.movers do
-        if math.abs(ball.x - m.x) < m.w / 2 and math.abs(ball.z - m.z) < m.d / 2 and ball.y > m.y then
-            return m.y, 0, 0
-        end
-    end
-    return nil, 0, 0
-end
-
 ## Where the ball is over, which is what a jump is aimed with. Drawn last, being transparent.
 func drawShadow()
     var ball = run.ball
-    var top, sx, sz = groundUnder(ball)
-    if top == nil or ball.y < top then
+    var top, sx, sz = groundUnder(run.course, ball.x, ball.y, ball.z)
+    if top == nil then
         return
     end
+    var cell = cellUnder(run.course, ball.x, ball.z)
+    if cell and cell.kind == "spring" then
+        top += DISC
+    end
     gfx.push()
-    gfx.translate(ball.x, top + 0.012, ball.z)
-    gfx.rotateZ(math.deg(math.atan(sx)))
-    gfx.rotateX(-math.deg(math.atan(sz)))
+    layOn(ball.x, top + 0.012, ball.z, sx, sz)
     gfx.fill(SHADOW)
     gfx.cylinder(0, 0, 0, RADIUS * 0.95, 0.004)
     gfx.pop()
 end
 
 func drawWorld()
-    var look = lookOf(run.number)
+    var look = LOOKS[lookOf(run.number)]
     bakeCourse()
-    gfx.clear(Color(look.bottom[1], look.bottom[2], look.bottom[3]))
+    gfx.clear(WHITE)                   ## for the depth: the sky covers the colour
     gfx.noStroke()
-    drawGradient(look.top, look.bottom)
+    gfx.fill(WHITE)
+    image.draw(skies[lookOf(run.number)], 0, 0, W, H)
     if state == "title" then
         aimTitle()
     else
@@ -327,27 +317,12 @@ func drawLevelKey(r, number)
     drawStars(r.x + r.w / 2, r.y + 41, 7, 17, starsOf(number))
 end
 
-## What is said of the level that is chosen, after what keeps the phone from being tilted.
-func bestText()
-    var number = progress.level
-    var sensor = if progress.tilt then motion.state() else "on"
-    if sensor == "unsupported" then
-        return tr("noSensor")
-    elseif sensor == "denied" then
-        return tr("denied")
-    elseif not isOpen(number) then
-        return tr("locked")
-    end
-    var best = progress.best[number]
-    return if best > 0 then tr("best")(timeText(best)) else tr("noBest")
-end
-
 func nameOfLevel(number)
-    return tr("level")(number, LEVELS[number].name[i18n.lang])
+    return "{number}. {LEVELS[number].name[i18n.lang]}"
 end
 
 func drawTitle()
-    var lay = titleLay()
+    var lay = titleLayout()
     var mid = field.w / 2
     var number = progress.level
     drawPanel(lay.panel)
@@ -361,18 +336,14 @@ func drawTitle()
     label(bestText(), mid, lay.bestY, 14, MUTED, "center")
     drawKey(KEYS, lay.controls[1], tr("finger"), true, not progress.tilt)
     drawKey(KEYS, lay.controls[2], tr("phone"), true, progress.tilt)
-    for i, r in lay.languages do
-        drawKey(KEYS, r, i18n.languages[i].upper(), true, i18n.languages[i] == i18n.lang)
-    end
+    drawLanguageKeys(KEYS, lay.languages)
     drawKey(KEYS, lay.help, tr("howTo"), true, false)
     drawKey(KEYS, lay.play, tr("play"), isOpen(number), true)
 end
 
 func drawHud()
     var r = pauseButton()
-    gfx.noStroke()
-    gfx.fill(PANEL)
-    gfx.rect(r.x, r.y, 196, r.h, 12)       ## the clock is beside the button, clear of the way ahead
+    drawPanel(rectOf(r.x, r.y, 196, r.h))      ## the clock is beside the button, clear of the way ahead
     gfx.fill(WHITE)
     gfx.rect(r.x + 14, r.y + 13, 5, 18)
     gfx.rect(r.x + 25, r.y + 13, 5, 18)
@@ -383,7 +354,7 @@ func drawHud()
 end
 
 func drawPanelScreen()
-    var lay = panelLay()
+    var lay = panelLayout()
     var mid = field.w / 2
     drawPanel(lay.panel)
     if state == "pause" then
@@ -403,11 +374,13 @@ func drawGame()
     if state == "play" and pad.active then
         pad.draw()
     end
+    if helpOpen then
+        drawPanel(rectOf(0, 0, W, H))
+    end
     gfx.push()
     gfx.translate(field.x, field.y)
     gfx.scale(field.scale)
     if helpOpen then
-        drawPanel(rectOf(-field.x, -field.y, W / field.scale + field.x, H / field.scale + field.y))
         var width = math.min(field.w - 40, 560)
         drawHelpPage(helpPageLayout((field.w - width) / 2, width, field.h), WHITE, MUTED)
     elseif state == "title" then

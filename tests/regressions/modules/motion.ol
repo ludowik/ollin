@@ -31,6 +31,9 @@ assert(math.abs(tw.update(10, 50) - 1) < 1e-6)
 tw.reset()                                           ## back to the standard position, a roll of 0
 assert(math.abs(tw.update(10, 20) - 17 / 27) < 1e-6)   ## 20 steers again: it was the calibrated neutral
 assert(math.abs(tw.update(10, 1)) < 1e-9)
+tw.recentre()                                        ## the next reading is straight ahead, however late it comes
+assert(tw.update(0.01, 45) == 0)
+assert(math.abs(tw.update(10, 75) - 1) < 1e-6)
 var twSlow = Tilt(30, 3)
 var twFirst = twSlow.update(0.01, 100)
 assert(twFirst > 0.1 and twFirst < 0.13)             ## one short frame only moves part of the way

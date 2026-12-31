@@ -88,9 +88,7 @@ func drawTitle()
     elseif lay.first <> nil then
         drawButton(lay.first, if humanFirst then tr("youFirst") else tr("computerFirst"), true, false)
     end
-    for i, r in lay.languages do
-        drawButton(r, i18n.languages[i].upper(), true, i18n.languages[i] == i18n.lang)
-    end
+    drawLanguageKeys(look, lay.languages)
     drawButton(lay.help, tr("howTo"), true, false)
     if lay.note <> nil then
         drawNote(lay.note, tr("notes")[playMode])

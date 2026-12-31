@@ -8,6 +8,7 @@ import "sounds.ol"
 import "../lib/pointer.ol"
 import "../lib/gamekit.ol"
 import "../lib/helppage.ol"
+import "../lib/languagekeys.ol"
 
 func chooseLevel(i)
     levelIdx = math.clamp(i, 1, #LEVELS)
@@ -19,11 +20,6 @@ end
 
 func chooseRival(i)
     rivalIdx = math.clamp(i, 1, #LEVELS)
-    playSound(sndClick)
-end
-
-func pickLanguage(code)
-    chooseLanguage(code)
     playSound(sndClick)
 end
 
@@ -43,7 +39,7 @@ end
 func pressTitle(x, y)
     var lay = titleLay()
     if pressRows([[lay.modes, func(i) chooseMode(MODES[i]) end], [lay.levels, chooseLevel], [lay.rivals, chooseRival],
-                  [lay.languages, func(i) pickLanguage(i18n.languages[i]) end]], x, y) then
+                  [lay.languages, func(i) pickLanguage(i18n.languages[i], sndClick) end]], x, y) then
         return
     end
     if inRect(x, y, lay.help) then
@@ -144,7 +140,7 @@ func keyTitle(key)
     elseif key == "right" then
         chooseLevel(levelIdx + 1)
     elseif key == "l" then
-        pickLanguage(nextLanguage())
+        pickLanguage(nextLanguage(), sndClick)
     elseif key == "h" then
         openHelp(sndClick)
     elseif key == "t" then

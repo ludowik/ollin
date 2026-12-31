@@ -6,6 +6,7 @@ import "levels.ol"
 const DT = 1 / 120              ## a run is the same on every device: its steps do not follow the pictures
 const FALL_DEPTH = 5.0          ## how far under the lowest tile a ball is lost
 const CRUMBLE = 0.6             ## how long a crumbling tile holds once it is touched
+const SPRING = 7.4              ## the speed a spring gives
 const REACH = 0.5               ## how near the middle of the goal the ball has to be
 const THUD = 1.2                ## a hit weaker than this is not told
 const TIME_MAX = 5999           ## the clock stops here: 99 minutes and 59 seconds
@@ -24,7 +25,7 @@ class Run
         self.falling = false
         self.events = []
         self.spawn = self.course.start
-        self.ball = Ball(0, 0, 0)
+        self.ball = Ball()
         for m in self.course.movers do
             placeMover(m, 0, 0)
         end
@@ -86,6 +87,7 @@ class Run
         if under > FALL_DEPTH then
             self.falls += 1
             self.respawn()
+            self.tell("respawn")
         end
     end
 
@@ -133,7 +135,8 @@ end
 
 func timeText(time)
     var tenths = tenthsOf(time)
-    var minutes = tenths // 600
-    var rest = "{tenths // 10 % 60:02d}.{tenths % 10}"
-    return if minutes > 0 then "{minutes}:{rest}" else "{tenths // 10}.{tenths % 10}"
+    if tenths < 600 then
+        return "{tenths // 10}.{tenths % 10}"
+    end
+    return "{tenths // 600}:{tenths // 10 % 60:02d}.{tenths % 10}"
 end

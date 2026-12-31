@@ -497,9 +497,7 @@ func drawTitle()
     else
         drawButton(lay.first, tr("computerFirst"), true, false)
     end
-    for i, r in lay.languages do
-        drawButton(r, i18n.languages[i].upper(), true, i18n.languages[i] == i18n.lang)
-    end
+    drawLanguageKeys(KEYS, lay.languages)
     drawButton(lay.help, tr("howTo"), true, false)
     drawScores(lay.scores)
     if lay.cont <> nil then
