@@ -124,8 +124,14 @@ void gfx_matrix_pop();
 // inside does not reach the ones around. gfx_need_level throws when there is no room for one, before anything is
 // changed.
 void gfx_need_level(const char* fn);
-void gfx_open_level();
+void gfx_open_level(Block block);
 void gfx_close_level();
+bool gfx_innermost(Block block);
+// Ends what is still open inside `block`, which is open itself.
+void gfx_close_inside(Block block);
+// Points rlgl's current matrix back at the transform when a push is open: rlMatrixMode, which raylib's Begin/End calls
+// go through, leaves it on the modelview, and a pop would then restore the wrong one.
+void gfx_resume_transform();
 
 // Ends every image, 3D block and push left open.
 void gfx_close_open_blocks();
@@ -141,7 +147,7 @@ void draw_round_rect_stroke(Rectangle rec, float r, float thick, Color color, in
 // The 3D, for the 2D side and the frame.
 void flush3d_buckets();         // draws the solids collected so far
 void end3d_internal();          // flushes the buckets, then EndMode3D (a no-op outside a 3D block)
-void close3d();                 // the same, and drops the chunk being recorded
+void close_recording();         // drops the chunk being recorded (a no-op when there is none)
 void reset3d_lighting_state();   // resets the 3D lighting to its default state
 void reset3d_graphics_state();   // frees the 3D GL resources, before the context is destroyed
 void reset3d_frame_state();      // resets the tile of the 3D shapes; called every frame by reset_styles

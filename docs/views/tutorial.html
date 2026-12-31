@@ -399,7 +399,7 @@ pre:hover .code-actions,
   <div class="logo">
     <h1>Ollin</h1>
     <p>Documentation</p>
-    <p style="font-size:0.72em;color:var(--muted);margin-top:4px">Version: <span data-build-date>2026-12-31 18:13</span></p>
+    <p style="font-size:0.72em;color:var(--muted);margin-top:4px">Version: <span data-build-date>2026-12-31 20:46</span></p>
   </div>
   <div class="section-label">Getting started</div>
   <a href="#intro">Introduction</a>
@@ -460,7 +460,7 @@ pre:hover .code-actions,
 <main>
 
 <div class="hero">
-  <h1>Ollin <span data-build-date style="font-size:0.34em;font-weight:600;color:var(--text-dim);letter-spacing:0;vertical-align:middle;margin-left:8px">2026-12-31 18:13</span></h1>
+  <h1>Ollin <span data-build-date style="font-size:0.34em;font-weight:600;color:var(--text-dim);letter-spacing:0;vertical-align:middle;margin-left:8px">2026-12-31 20:46</span></h1>
   <p class="subtitle">Minimal · Expressive · Dynamically typed · Compiled · Embeddable</p>
 
   <div class="badges">
@@ -2113,7 +2113,7 @@ print(v3)          ## Vec2(4,6)</code></pre>
     <tr><td><code>gfx.ellipseMode(mode)</code></td><td>The anchor point of <code>gfx.circle</code>, <code>gfx.ellipse</code> and <code>gfx.arc</code>: <code>"center"</code> (the <strong>default</strong> — these primitives are centred, unlike <code>rect</code>) or <code>"corner"</code>, where <code>x, y</code> is the top-left corner of the bounding box (for <code>circle</code>, a box of side <code>2 × r</code>; for <code>arc</code>, that of the whole ellipse, not of the sector drawn).</td></tr>
     <tr><td><code>gfx.spriteMode(mode)</code></td><td>The same for images: <code>"corner"</code> (the default) or <code>"center"</code>. It applies to <code>gfx.sprite</code> <strong>and</strong> to <code>image.draw</code>, as <code>gfx.tint</code> does. The offset uses the <strong>displayed</strong> size: centring an image drawn at 200×200 offsets it by 100, whatever the source's size.</td></tr>
     <tr><td><code>gfx.textMode(h [, v])</code></td><td>The anchor of <code>gfx.text</code>, one axis per argument. Horizontally: <code>"left"</code> (the default — <code>x</code> is the left edge) or its synonym <code>"corner"</code>, <code>"center"</code> (the middle of the line) and <code>"right"</code> (the right edge). Vertically: <code>"top"</code> (the default — <code>y</code> is the top of the line), <code>"center"</code> (the middle of its height), <code>"bottom"</code> (its bottom) and <code>"baseline"</code>, where <code>y</code> is the line the letters sit on and which descenders cross — that is what aligns two different sizes on one line. A call describes the mode in full, so naming only <code>h</code> puts the vertical back to <code>"top"</code>, and calling with no argument puts both back. Reset on every frame, and saved and restored by <code>push</code>/<code>pop</code>. An anchor costs a measurement of the text, paid only when one is asked for.</td></tr>
-    <tr><td><code>gfx.segments(n)</code></td><td>The number of segments of the curved primitives — circle, ellipse and arc in <strong>2D</strong>, sphere, cylinder, cone and torus in <strong>3D</strong> (default 64). Part of the style system, so saved and restored by <code>push</code>/<code>pop</code>.</td></tr>
+    <tr><td><code>gfx.segments(n)</code></td><td>The number of segments of the curved primitives — circle, ellipse and arc in <strong>2D</strong>, sphere, cylinder, cone and torus in <strong>3D</strong> (default 64, back to it on every frame). Part of the style system, so saved and restored by <code>push</code>/<code>pop</code>.</td></tr>
     <tr><td><code>gfx.stroke([grey | r,g,b | color …])</code></td><td>Turns the outline on. The same signature as <code>Color</code>: 1 to 4 numbers (grey, grey+a, r,g,b, r,g,b,a) or a <code>Color</code> object, plus an optional width as a second argument; with no argument, it turns back on with the current colour</td></tr>
     <tr><td><code>gfx.noStroke()</code></td><td>Turns the outline off, leaving no border — the current colour is kept</td></tr>
     <tr><td><code>gfx.fill([grey | r,g,b | color …])</code></td><td>Turns the fill on. The same signature as <code>Color</code>: 1 to 4 numbers (grey, grey+a, r,g,b, r,g,b,a) or a <code>Color</code> object; with no argument, it turns back on with the current colour</td></tr>
@@ -2136,7 +2136,7 @@ print(v3)          ## Vec2(4,6)</code></pre>
     <tr><td><code>gfx.polyline(pts)</code></td><td>An open polyline (stroke only) — the same formats as <code>polygon</code></td></tr>
     <tr><td><code>gfx.sprite(img, x, y [, w, h])</code></td><td>Draws a texture (an <code>image</code> handle) at (x,y) — tinted by the current <code>gfx.tint</code>, white when there is none; it honours the transformation matrix. <code>x, y</code> is the top-left corner or the centre, according to <code>spriteMode</code></td></tr>
     <tr><td><code>gfx.quit()</code></td><td>Stops the <code>run()</code> loop without closing the window (safe in WASM)</td></tr>
-    <tr><td><code>gfx.close()</code></td><td>Closes the window and releases the resources</td></tr>
+    <tr><td><code>gfx.close()</code></td><td>Closes the window and releases the resources. While <code>run()</code> is going, ends it like <code>quit()</code></td></tr>
   </tbody>
 </table>
 
@@ -3206,7 +3206,7 @@ image.endDraw()
     <tr><td><code>image.draw(handle, x, y [, w, h [, tint]])</code></td><td>Draws the texture; an explicit <code>tint</code> (a Color object) wins, otherwise the global <code>gfx.tint</code> applies. The anchoring follows <code>gfx.spriteMode</code>, as <code>gfx.sprite</code> does</td></tr>
     <tr><td><code>image.filter(handle, mode)</code></td><td>How the texture is sampled when it is drawn bigger or smaller than it is: <code>"nearest"</code> (the default, each pixel stays a square: what pixel art wants), <code>"linear"</code> (neighbouring pixels are blended: what a picture stretched over a surface wants) or <code>"mipmap"</code> (linear, plus smaller copies of the picture, so that one seen from afar is averaged instead of sparkling, and sampling along the stretched direction, so that one seen at a slant stays sharp). The copies are redone when the pixels are written with <code>endPixels</code>, but not after <code>beginDraw</code>: call it again then. Any other mode is an error</td></tr>
     <tr><td><code>image.free(handle)</code></td><td>Frees the texture's GPU resources</td></tr>
-    <tr><td><code>image.beginPixels(handle)</code></td><td>Opens pixel-by-pixel access to the texture, to be recomputed every frame</td></tr>
+    <tr><td><code>image.beginPixels(handle)</code></td><td>Opens pixel-by-pixel access to the texture, to be recomputed every frame. Pixels are not written while the image is being drawn into (<code>beginDraw</code>)</td></tr>
     <tr><td><code>image.setPixel(handle, x, y, color)</code></td><td>Writes a pixel — a <code>Color</code> object, or the components <code>r, g, b [, a]</code> in [0,1]. Between <code>beginPixels</code> and <code>endPixels</code>.</td></tr>
     <tr><td><code>image.getPixel(handle, x, y)</code></td><td>Reads a pixel → four values <code>r, g, b, a</code> in [0,1]: <code>var r, g, b, a = image.getPixel(h, x, y)</code></td></tr>
     <tr><td><code>image.endPixels(handle)</code></td><td>Commits the pixel writes and closes the access</td></tr>

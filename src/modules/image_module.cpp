@@ -224,6 +224,16 @@ static Image read_texture_pixels(const Texture2D& tex) {
     return LoadImageFromTexture(tex);
 }
 
+static bool is_drawn_into(const TexHandle& h) {
+    return h.is_render && gfx_is_drawn_into(h.rtt);
+}
+
+// Pixels written meanwhile would land upside down under the drawing, or cover it.
+static void refuse_drawn_into(const TexHandle& h, const char* fn) {
+    if (is_drawn_into(h))
+        throw std::runtime_error(std::string(fn) + ": the image is being drawn into, call image.endDraw first");
+}
+
 static void pixels_open(TexHandle& h) {
     if (h.pixels_open)
         return;
@@ -589,8 +599,7 @@ static int img_free(CallCtx& ctx) {
     auto it = s_images.find(h.id);
     if (it == s_images.end())
         return ctx.ret(Value{});
-    if (h.is_render && gfx_is_drawn_into(h.rtt))
-        throw std::runtime_error("image.free: the image is being drawn into, call image.endDraw first");
+    refuse_drawn_into(h, "image.free");
     args[0].mptr->userdata = nullptr;
     unload_handle(h);
     s_images.erase(it);
@@ -603,7 +612,9 @@ static int img_begin_pixels(CallCtx& ctx) {
     static constexpr const char* FN = "image.beginPixels";
     if (argc < 1)
         throw std::runtime_error(std::string(FN) + ": expected image handle");
-    pixels_open(handle_ptr(args[0], FN));
+    TexHandle& h = handle_ptr(args[0], FN);
+    refuse_drawn_into(h, FN);
+    pixels_open(h);
     return ctx.ret(Value{});
 }
 
@@ -630,6 +641,10 @@ static int img_get_pixel(CallCtx& ctx) {
     int x = (int)num_arg(args, 1, FN);
     int y = (int)num_arg(args, 2, FN);
     pixels_open(h);
+    if (is_drawn_into(h)) {   // what is drawn next must be read too
+        h.pixels_open = false;
+        h.gpu_dirty = true;
+    }
     Color c;
     if (x < 0 || y < 0 || x >= h.cpu.width || y >= h.cpu.height) {
         c = BLANK; // outside the image is transparent; x and y are clamped, or the fast path would read out of bounds
@@ -653,6 +668,7 @@ static int img_set_pixel(CallCtx& ctx) {
     if (argc < 4)
         throw std::runtime_error(std::string(FN) + ": expected img, x, y, color");
     TexHandle& h = handle_ptr(args[0], FN);
+    refuse_drawn_into(h, FN);
     int x = (int)num_arg(args, 1, FN);
     int y = (int)num_arg(args, 2, FN);
     pixels_open(h);
@@ -830,6 +846,7 @@ static int img_set_pixels(CallCtx& ctx) {
     if (argc < 2)
         throw std::runtime_error(std::string(FN) + ": expected img, values");
     TexHandle& h = handle_ptr(args[0], FN);
+    refuse_drawn_into(h, FN);
     if (!args[1].is_array())
         throw std::runtime_error(std::string(FN) + ": the values must be an array, one per pixel");
     const Value* palette = argc >= 3 && !args[2].is_nil() ? &args[2] : nullptr;
@@ -891,6 +908,7 @@ static int img_map_pixel(CallCtx& ctx) {
     if (argc < 2)
         throw std::runtime_error(std::string(FN) + ": expected img, fn");
     TexHandle& h = handle_ptr(args[0], FN);
+    refuse_drawn_into(h, FN);
     Value fn = args[1];
     if (!fn.is_builtin() && !fn.is_func_val() && !fn.is_closure())
         throw std::runtime_error(std::string(FN) + ": second argument must be a function");

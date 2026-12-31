@@ -158,6 +158,91 @@ func viewport_shot(s)
     assert(down > 20 and math.abs(across - down) <= 1, "a sphere is round: {across} by {down}")
 end
 
+## A 3D block and an image inside a push: the transform is given back, and does not pile up from one frame to the next
+func in_a_push()
+    fresh()
+    gfx.fill(1, 0, 0)
+    gfx.push()
+    gfx.translate(20, 0)
+    gfx.begin3d(cam)
+    gfx.end3d()
+    gfx.rect(0, 0, 5, 5)
+    image.beginDraw(a)
+    gfx.begin3d(cam)
+    gfx.end3d()
+    image.endDraw()
+    gfx.rect(20, 0, 5, 5)
+    gfx.pop()
+    gfx.push()
+    gfx.rect(0, 0, 5, 5)
+    gfx.pop()
+end
+
+func in_a_push_shot(s)
+    assert(is(s, 22, 2, 1, 0, 0) and is(s, 42, 2, 1, 0, 0), "the transform goes on after the block")
+    assert(is(s, 2, 2, 1, 0, 0), "and ends with its pop")
+end
+
+func cube(x)
+    gfx.cube(x, 0, 0, 1, 1, 1)
+end
+
+## A chunk recorded around an image, another chunk or a 3D block keeps all its solids
+func chunks()
+    fresh()
+    gfx.fill(1, 0, 0)
+    gfx.beginChunk()
+    cube(0)
+    image.beginDraw(a)
+    gfx.beginChunk()
+    cube(0)
+    assert(gfx.endChunk().count == 1, "an image records its own chunk")
+    image.endDraw()
+    gfx.begin3d(cam)
+    cube(2)
+    refused(gfx.endChunk, "call gfx.end3d first")
+    gfx.end3d()
+    var c = gfx.endChunk()
+    assert(c.count == 2, "nothing is lost: {c.count}")
+    gfx.begin3d(cam)
+    gfx.beginChunk()
+    refused(gfx.end3d, "call gfx.endChunk first")
+    gfx.endChunk()
+    gfx.end3d()
+end
+
+## The last camera answers after its block, even when the block was in an image
+func culling()
+    fresh()
+    gfx.begin3d(gfx.camera(0, 0, 10, 0, 0, 20))
+    gfx.end3d()
+    assert(not gfx.inFrustum(0, 0, 0, 0.1), "behind the camera")
+    image.beginDraw(a)
+    assert(not gfx.inFrustum(0, 0, 0, 0.1), "an image starts from the last camera")
+    gfx.begin3d(cam)
+    gfx.end3d()
+    image.endDraw()
+    assert(gfx.inFrustum(0, 0, 0, 0.1), "the camera of the image is the last one")
+end
+
+## The pixels of an image being drawn into: read as they are now, never written
+func pixels()
+    fresh()
+    image.beginDraw(a)
+    gfx.clear(0, 0, 0)
+    assert(is(a, 5, 5, 0, 0, 0), "nothing drawn yet")
+    gfx.fill(1, 0, 0)
+    gfx.rect(0, 0, 10, 10)
+    assert(is(a, 5, 5, 1, 0, 0), "what was drawn since the last reading")
+    refused(func() image.setPixel(a, 0, 0, 1, 1, 1) end, "image.setPixel: the image is being drawn into")
+    refused(func() image.setPixels(a, []) end, "image.setPixels: the image is being drawn into")
+    refused(func() image.beginPixels(a) end, "image.beginPixels: the image is being drawn into")
+    refused(func() image.mapPixel(a, func(x, y) return 0 end) end, "image.mapPixel: the image is being drawn into")
+    gfx.rect(10, 10, 10, 10)
+    image.endDraw()
+    assert(is(a, 15, 15, 1, 0, 0) and is(a, 5, 15, 0, 0, 0), "and what came after")
+end
+
 func many_pushes()
     for i = 1, 60 do
         gfx.push()
@@ -188,8 +273,9 @@ func refusals_shot(s)
     assert(is(s, 15, 15, 1, 0, 0), "the pushes are undone")
 end
 
-const SCENES = [[nested, nested_shot], [in_3d, in_3d_shot], [left_open, left_open_shot], [refusals, refusals_shot], [fade, nil],
-                [viewport, viewport_shot]]
+const SCENES = [[nested, nested_shot], [in_3d, in_3d_shot], [left_open, left_open_shot], [in_a_push, in_a_push_shot],
+                [in_a_push, in_a_push_shot], [chunks, nil], [culling, nil], [pixels, nil], [refusals, refusals_shot],
+                [fade, nil], [viewport, viewport_shot]]
 
 func draw()
     frames += 1

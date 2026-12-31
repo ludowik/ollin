@@ -233,6 +233,12 @@ static void size_canvas_element(int w, int h) {
 }
 #endif
 
+static void unload_frame_target() {
+    if (s_frame.ready)
+        UnloadRenderTexture(s_frame.rt);
+    s_frame.ready = false;
+}
+
 // The persistent render target, ALWAYS at the physical (device-pixel) resolution — the same density
 // as the screen canvas, systematically, whatever devicePixelRatio is. A fixed supersampling
 // floor (independent of density) was tried here and REMOVED: it kept the final composite a 2:1
@@ -352,10 +358,7 @@ void gfx_program_reset() {
 // a NEW program (styles, lighting and the 3D resources are untouched). The render target is the only
 // thing that must be rebuilt, and render_frame calls this BEFORE binding it.
 static void resize_area(int w, int h) {
-    if (s_frame.ready) {
-        UnloadRenderTexture(s_frame.rt);
-        s_frame.ready = false;
-    }
+    unload_frame_target();
     set_phys_size(w, h);
     SetWindowSize(w, h);
     size_canvas_element(w, h);
@@ -466,6 +469,23 @@ static void give_page_its_keys() {
 }
 #endif
 
+// What this module keeps in the GL context, freed before the context goes or serves another program.
+static void release_gl_resources() {
+    unload_frame_target();
+    reset3d_graphics_state();
+    reset_fxaa_shader();
+}
+
+// A later gfx.canvas opens a window with a new context, where the ids of this one mean nothing.
+static void close_window() {
+    if (IsWindowReady()) {
+        gfx_close_open_blocks();
+        release_gl_resources();
+        engine_font_reset();
+    }
+    CloseWindow();
+}
+
 static int gfx_canvas(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     // The size is CHECKED, as gfx.viewport's is: a window of zero pixels is a mistake, and so
@@ -500,14 +520,8 @@ static int gfx_canvas(CallCtx& ctx) {
     // is the default shader, not ours). So we keep ONE context for the whole session and merely
     // resize it.
     bool reuse = IsWindowReady();
-    if (reuse) {
-        if (s_frame.ready) {                 // free the old target: the context is reused, so the ids are valid
-            UnloadRenderTexture(s_frame.rt);
-            s_frame.ready = false;
-        }
-        reset3d_graphics_state();               // free the 3D shader, meshes, textures and VBOs in THIS context
-        reset_fxaa_shader();
-    }
+    if (reuse)
+        release_gl_resources();   // the context is reused, so the ids are valid
     set_phys_size(w, h);
     // InitWindow with logical dimensions — sets projection [0,w]×[0,h]
     EM_ASM({
@@ -527,13 +541,8 @@ static int gfx_canvas(CallCtx& ctx) {
     size_canvas_element(w, h);
 #else
     if (IsWindowReady()) {
-        if (s_frame.ready) {
-            UnloadRenderTexture(s_frame.rt);
-            s_frame.ready = false;
-        }
-        reset3d_graphics_state();   // free the 3D GL resources before any reinitialisation
-        reset_fxaa_shader();
-        engine_font_reset();        // InitWindow below makes a new context: the font atlases and their shader are gone
+        release_gl_resources();
+        engine_font_reset();   // InitWindow below makes a new context: the font atlases and their shader are gone
     }
     set_phys_size(w, h);
     SetConfigFlags(FLAG_MSAA_4X_HINT);
@@ -720,14 +729,6 @@ static void flush_pending_screenshot() {
     s_capture.to_file = false;
 }
 
-static int gfx_close(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    (void)args;
-    (void)argc;
-    CloseWindow();
-    return ctx.ret(Value{});
-}
-
 // window.hidden(): the program goes out of sight and may never run again, so what it wants to keep is kept now.
 static void call_hidden_if_any() {
     if (s_loop.alive)
@@ -861,6 +862,16 @@ static int gfx_quit(CallCtx& ctx) {
     return ctx.ret(Value{});
 }
 
+static int gfx_close(CallCtx& ctx) {
+    Value* args = ctx.args; int argc = ctx.argc;
+    (void)args;
+    (void)argc;
+    if (s_loop.alive)
+        return gfx_quit(ctx);   // the frame is still being drawn: the loop closes the window once out of it
+    close_window();
+    return ctx.ret(Value{});
+}
+
 // Updates deltaTime and elapsedTime in the VM and calls update(dt) when it is defined.
 static void call_update_if_any() {
     double dt = s_loop.dt;   // our own reliable measure, not GetFrameTime() (see above)
@@ -974,6 +985,7 @@ static void render_frame(const Value& draw_fn, bool* tex, bool* drawing) {
         s_loop.dt = s_loop.last_frame < 0.0 ? 0.0 : now - s_loop.last_frame;
     s_loop.break_seconds = -1.0;
     s_loop.last_frame = now;
+    gfx_close_open_blocks();   // what setup() or a callback left open, while its own target is still the one bound
     if (s_frame.ready) {
         bind_frame_target();
         *tex = true;
@@ -1138,11 +1150,7 @@ static int gfx_run(CallCtx& ctx) {
     }
     call_hidden_if_any();        // the window was closed; nothing after gfx.quit
     s_loop.alive = false;
-    if (s_frame.ready) {
-        UnloadRenderTexture(s_frame.rt);
-        s_frame.ready = false;
-    }
-    CloseWindow();
+    close_window();
 #endif
     return ctx.ret(Value{});
 }

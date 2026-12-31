@@ -136,7 +136,6 @@ static void pop_style() {
 // Every frame starts from the default style and the identity, whatever the last one left: push and pop are balanced
 // within draw, unless it failed.
 void reset_styles() {
-    gfx_close_open_blocks();
     gfx_ctx.pushed.clear();
     restore_style(Style{});
     reset3d_frame_state();

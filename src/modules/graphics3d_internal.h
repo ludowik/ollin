@@ -34,16 +34,6 @@ inline Tiles gfx_atlas;
 
 enum Shape3D { SH_CUBE = 0, SH_SPHERE = 1, SH_CYLINDER = 2, SH_PLANE = 3, SH_CONE = 4, SH_TORUS = 5, SH_COUNT = 6 };
 
-struct Bucket3D {
-    unsigned int vaoId;          // the mesh key: it identifies the GPU mesh, a primitive OR an external model
-    Mesh mesh;                   // the mesh to draw: a unit primitive, or one of a model's meshes
-    unsigned int texId;
-    bool flip_v;                // the texture's rows are bottom-up (painted by image.beginDraw)
-    std::vector<Matrix> xforms;
-    std::vector<float> colors;   // 4 floats (rgba 0..1) par instance
-    std::vector<float> tiles;    // 3 floats per instance (top/side/bottom, -1 = none)
-};
-
 // Lighting: ambient plus one light. Opt-in: as long as no light
 // or ambient is set, the render is FLAT (white ambient, light off).
 struct Lighting {
@@ -68,9 +58,6 @@ bool lit_begin_draw();
 void lit_bind_instances(unsigned int vaoId, unsigned int vbo_x, unsigned int vbo_c, unsigned int vbo_t);
 void lit_draw_instanced(const Mesh& mesh, unsigned int texId, int n, bool flip_v);
 
-// The chunk being recorded: its solids, the see-through ones apart since they are drawn after all the others.
-std::vector<Bucket3D>& recorded_shapes(bool transparent);
-void close_recording();
 void reset3d_chunks();
 void reset3d_models();
 

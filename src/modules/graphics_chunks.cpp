@@ -12,8 +12,6 @@
 // beginChunk/endChunk record shapes ONCE into persistent VBOs; drawChunk redraws them
 // every frame in one call per kind of shape, so Ollin no longer has to re-emit each cube every frame
 // (per-chunk culling on the script side).
-static std::vector<Bucket3D> s_rec_opaque;
-static std::vector<Bucket3D> s_rec_alpha;   // the instances whose colour is transparent (alpha < 1, water for one)
 
 // An instanced draw repeats a single mesh: a chunk has as many parts as it holds kinds of shapes.
 struct InstPart {
@@ -59,12 +57,11 @@ static void release_group_gpu(InstGroup& g) {
 
 // Gives back the transform that beginChunk set aside, and forgets what was recorded.
 void close_recording() {
-    if (gfx_ctx.view3d.recording) {
-        gfx_close_level();
-    }
-    gfx_ctx.view3d.recording = false;
-    s_rec_opaque.clear();
-    s_rec_alpha.clear();
+    if (!gfx_ctx.chunk.open)
+        return;
+    gfx_close_inside(Block::CHUNK);
+    gfx_close_level();
+    gfx_ctx.chunk = Recording{};
 }
 
 // gfx.beginChunk(): starts recording a group of shapes. The gfx.cube(...) calls
@@ -75,9 +72,9 @@ static int gfx_begin_chunk(CallCtx& ctx) {
     // transform around it: it is drawn in the scene's coordinates, on frames that know nothing of that one.
     close_recording();
     gfx_need_level("gfx.beginChunk");
-    gfx_open_level();
+    gfx_open_level(Block::CHUNK);
     rlLoadIdentity();
-    gfx_ctx.view3d.recording = true;
+    gfx_ctx.chunk.open = true;
     return ctx.ret(Value{});
 }
 
@@ -138,8 +135,10 @@ static Value make_chunk_handle(int id, int id_alpha, int count, int count_alpha)
 }
 
 static int gfx_end_chunk(CallCtx& ctx) {
-    InstGroup g = build_group(s_rec_opaque);
-    InstGroup w = build_group(s_rec_alpha);
+    if (gfx_ctx.chunk.open && !gfx_innermost(Block::CHUNK))
+        throw std::runtime_error("gfx.endChunk: a 3D block is open, call gfx.end3d first");
+    InstGroup g = build_group(gfx_ctx.chunk.opaque);
+    InstGroup w = build_group(gfx_ctx.chunk.alpha);
     close_recording();
     int count = group_count(g);
     int count_alpha = group_count(w);
@@ -480,10 +479,6 @@ void reset3d_chunks() {
     s_groups.clear();
     s_free_groups.clear();
     close_recording();
-}
-
-std::vector<Bucket3D>& recorded_shapes(bool transparent) {
-    return transparent ? s_rec_alpha : s_rec_opaque;
 }
 
 void register_chunks(Value& m) {

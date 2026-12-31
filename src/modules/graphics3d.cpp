@@ -216,9 +216,9 @@ void push_instance(const Mesh& mesh, unsigned int texId, Vector3 pos, Vector3 si
     // immediate primitives.
     Matrix local = MatrixMultiply(MatrixScale(size.x, size.y, size.z), MatrixTranslate(pos.x, pos.y, pos.z));
     Matrix placed = MatrixMultiply(local, rlGetMatrixTransform());
-    std::vector<Bucket3D>& list = gfx_ctx.view3d.recording ? recorded_shapes(col.a < 250) : s_buckets;
+    std::vector<Bucket3D>& list = !gfx_ctx.chunk.open ? s_buckets : col.a < 250 ? gfx_ctx.chunk.alpha : gfx_ctx.chunk.opaque;
     // A baked group ignores the texture: it is white, or the atlas, plus a per-instance colour.
-    Bucket3D& b = bucket_for(list, mesh, gfx_ctx.view3d.recording ? 0 : texId);
+    Bucket3D& b = bucket_for(list, mesh, gfx_ctx.chunk.open ? 0 : texId);
     b.xforms.push_back(placed);
     push_color(b.colors, col);
     b.tiles.insert(b.tiles.end(), gfx_atlas.current, gfx_atlas.current + 3);
@@ -407,15 +407,12 @@ void end3d_internal() {
     if (!gfx_ctx.view3d.open) {
         return;
     }
+    gfx_close_inside(Block::SCENE);
     flush3d_buckets();   // still in Mode3D, so the view and projection matrices are available
     gfx_close_level();   // and the transform mode begin3d opened with it
     EndMode3D();
+    gfx_resume_transform();
     gfx_ctx.view3d.open = false;
-}
-
-void close3d() {
-    close_recording();
-    end3d_internal();
 }
 
 static int gfx_begin3d(CallCtx& ctx) {
@@ -424,13 +421,13 @@ static int gfx_begin3d(CallCtx& ctx) {
         throw std::runtime_error("gfx.begin3d: expected a camera (gfx.camera)");
     const Camera3D camera = camera_from_map(args[0], "gfx.begin3d");
     gfx_need_level("gfx.begin3d");
-    close3d();
+    end3d_internal();
     gfx_ctx.view3d.camera = camera;
     s_buckets.clear();
     BeginMode3D(camera);
     // raylib takes the proportions of the render target, which are not those of the drawing space under a gfx.viewport.
     Matrix projection = rlGetMatrixProjection();
-    projection.m0 *= (float)(rlGetFramebufferWidth() / (rlGetFramebufferHeight() * area_aspect()));
+    projection.m0 *= (float)(GetRenderWidth() / (GetRenderHeight() * area_aspect()));
     rlSetMatrixProjection(projection);
     gfx_ctx.view3d.view = rlGetMatrixModelview();   // the view ALONE, before any transform the user applied
     gfx_ctx.view3d.projection = rlGetMatrixProjection();  // the perspective projection is frozen, so inFrustum is right even outside the 3D block
@@ -440,7 +437,7 @@ static int gfx_begin3d(CallCtx& ctx) {
     // rlGetMatrixTransform) instead of into the modelview. The instanced solids (baked) AND
     // the immediate primitives (transform_required) then receive the same transform, which is
     // consistent without requiring push/pop. Closed again by end3d_internal.
-    gfx_open_level();
+    gfx_open_level(Block::SCENE);
     gfx_ctx.view3d.open = true;
     return ctx.ret(Value{});
 }
@@ -449,6 +446,8 @@ static int gfx_end3d(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     (void)args;
     (void)argc;
+    if (gfx_ctx.view3d.open && !gfx_innermost(Block::SCENE))
+        throw std::runtime_error("gfx.end3d: a chunk is being recorded, call gfx.endChunk first");
     end3d_internal();   // idempotent
     return ctx.ret(Value{});
 }
