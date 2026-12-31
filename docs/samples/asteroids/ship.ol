@@ -81,19 +81,9 @@ end
 ## twice: the nose swings towards it and the thrust follows its length, so half a push is half the
 ## acceleration and a player can hold a slow drift.
 func steerShip(dt)
-    var turn = 0.0
-    if keyboard.isDown("left") then
-        turn -= 1.0
-    end
-    if keyboard.isDown("right") then
-        turn += 1.0
-    end
-    ship.ang += turn * TURN_SPEED * dt
+    ship.ang += (heldKey("right") - heldKey("left")) * TURN_SPEED * dt
 
-    var push = 0.0
-    if keyboard.isDown("up") then
-        push = 1.0
-    end
+    var push = heldKey("up")
     var sx = pad.steer()
     var sy = pad.throttle()
     var m = math.hypot(sx, sy)

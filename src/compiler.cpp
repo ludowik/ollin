@@ -1365,7 +1365,7 @@ FuncIdx Compiler::compile_func_body(const std::string& name, const std::vector<s
 
     FuncProto fp{func_addr, (Field)n_fixed, variadic, is_static, defaults_idx, 0, {}};
     FuncIdx func_idx = chunk.add_func(fp);
-    chunk.func_debug.push_back({name, func_addr, 0}); // add_func appends, so this entry has the same index
+    chunk.func_debug.push_back({name, 0}); // add_func appends, so this entry has the same index
 
     fn_stack_.back().proto_idx = func_idx;
     if (on_registered)
@@ -2412,6 +2412,7 @@ void Compiler::emit_inline(const CallExpr& e, const InlineFn& f, int dest) {
     }
     int saved_line = current_line_;
     int saved_file = current_file_idx_;
+    const SourceLoc site = sloc();
     inlining_.push_back(&f);
     {
         ScopeGuard guard(scopes());
@@ -2420,8 +2421,7 @@ void Compiler::emit_inline(const CallExpr& e, const InlineFn& f, int dest) {
         note_line(f.ret->line, f.ret->file_idx);
         CodeAddr start = chunk.current_pos();
         compile_into(*f.ret->values[0], dest);
-        chunk.inlined_calls.push_back(
-            {f.decl->name, start, (CodeAddr)chunk.current_pos(), {(uint16_t)saved_file, (uint16_t)saved_line}});
+        chunk.inlined_calls.push_back({f.decl->name, start, (CodeAddr)chunk.current_pos(), site});
     }
     inlining_.pop_back();
     note_line(saved_line, saved_file);

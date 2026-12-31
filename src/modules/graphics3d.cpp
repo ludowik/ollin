@@ -148,9 +148,10 @@ static double cam_field(const Value& self, const char* k) {
 static int cam_set_pos(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     Value self = args[0];
-    self.map_set(Value(std::string("px")), Value(num_arg(args, argc, 1, "Camera.setPos")));
-    self.map_set(Value(std::string("py")), Value(num_arg(args, argc, 2, "Camera.setPos")));
-    self.map_set(Value(std::string("pz")), Value(num_arg(args, argc, 3, "Camera.setPos")));
+    MapBuilder(self)
+        .num("px", num_arg(args, argc, 1, "Camera.setPos"))
+        .num("py", num_arg(args, argc, 2, "Camera.setPos"))
+        .num("pz", num_arg(args, argc, 3, "Camera.setPos"));
     return ctx.ret(self);
 }
 
@@ -158,9 +159,10 @@ static int cam_set_pos(CallCtx& ctx) {
 static int cam_look_at(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     Value self = args[0];
-    self.map_set(Value(std::string("tx")), Value(num_arg(args, argc, 1, "Camera.lookAt")));
-    self.map_set(Value(std::string("ty")), Value(num_arg(args, argc, 2, "Camera.lookAt")));
-    self.map_set(Value(std::string("tz")), Value(num_arg(args, argc, 3, "Camera.lookAt")));
+    MapBuilder(self)
+        .num("tx", num_arg(args, argc, 1, "Camera.lookAt"))
+        .num("ty", num_arg(args, argc, 2, "Camera.lookAt"))
+        .num("tz", num_arg(args, argc, 3, "Camera.lookAt"));
     return ctx.ret(self);
 }
 
@@ -174,9 +176,10 @@ static int cam_set_up(CallCtx& ctx) {
     if (is_null_direction(x, y, z)) {
         throw std::runtime_error("Camera.setUp: (0, 0, 0) is no direction");
     }
-    self.map_set(Value(std::string("ux")), Value(x));
-    self.map_set(Value(std::string("uy")), Value(y));
-    self.map_set(Value(std::string("uz")), Value(z));
+    MapBuilder(self)
+        .num("ux", x)
+        .num("uy", y)
+        .num("uz", z);
     return ctx.ret(self);
 }
 
@@ -188,12 +191,13 @@ static int cam_move(CallCtx& ctx) {
     double dx = num_arg(args, argc, 1, "Camera.move");
     double dy = num_arg(args, argc, 2, "Camera.move");
     double dz = num_arg(args, argc, 3, "Camera.move");
-    self.map_set(Value(std::string("px")), Value(cam_field(self, "px") + dx));
-    self.map_set(Value(std::string("py")), Value(cam_field(self, "py") + dy));
-    self.map_set(Value(std::string("pz")), Value(cam_field(self, "pz") + dz));
-    self.map_set(Value(std::string("tx")), Value(cam_field(self, "tx") + dx));
-    self.map_set(Value(std::string("ty")), Value(cam_field(self, "ty") + dy));
-    self.map_set(Value(std::string("tz")), Value(cam_field(self, "tz") + dz));
+    MapBuilder(self)
+        .num("px", cam_field(self, "px") + dx)
+        .num("py", cam_field(self, "py") + dy)
+        .num("pz", cam_field(self, "pz") + dz)
+        .num("tx", cam_field(self, "tx") + dx)
+        .num("ty", cam_field(self, "ty") + dy)
+        .num("tz", cam_field(self, "tz") + dz);
     return ctx.ret(self);
 }
 
@@ -212,9 +216,10 @@ static int cam_zoom(CallCtx& ctx) {
         double tx = cam_field(self, "tx"), ty = cam_field(self, "ty"), tz = cam_field(self, "tz");
         double px = cam_field(self, "px"), py = cam_field(self, "py"), pz = cam_field(self, "pz");
         double dx = px - tx, dy = py - ty, dz = pz - tz;
-        self.map_set(Value(std::string("px")), Value(tx + dx * factor));
-        self.map_set(Value(std::string("py")), Value(ty + dy * factor));
-        self.map_set(Value(std::string("pz")), Value(tz + dz * factor));
+        MapBuilder(self)
+            .num("px", tx + dx * factor)
+            .num("py", ty + dy * factor)
+            .num("pz", tz + dz * factor);
     }
     return ctx.ret(self);
 }
@@ -232,9 +237,10 @@ static int cam_orbit(CallCtx& ctx) {
     double ty = cam_field(self, "ty");
     double tz = cam_field(self, "tz");
     double py = (argc > 3) ? ty + num_arg(args, argc, 3, "Camera.orbit") : cam_field(self, "py");
-    self.map_set(Value(std::string("px")), Value(tx + std::cos(angle) * radius));
-    self.map_set(Value(std::string("py")), Value(py));
-    self.map_set(Value(std::string("pz")), Value(tz + std::sin(angle) * radius));
+    MapBuilder(self)
+        .num("px", tx + std::cos(angle) * radius)
+        .num("py", py)
+        .num("pz", tz + std::sin(angle) * radius);
     return ctx.ret(self);
 }
 
@@ -375,17 +381,10 @@ static std::map<std::string, Model> s_model_cache;          // the models loaded
 // (per-chunk culling on the script side).
 static bool s_recording = false;
 
-// The recorded instances of ONE mesh: an instanced draw repeats a single mesh, so a chunk holds as many of
-// these as it has kinds of shapes.
-struct Recorded {
-    Mesh mesh;
-    std::vector<Matrix> xforms;
-    std::vector<float> colors;   // 4 floats (rgba 0..1) per instance
-    std::vector<float> tiles;    // 3 floats per instance
-};
-static std::vector<Recorded> s_rec_opaque;
-static std::vector<Recorded> s_rec_alpha;   // the instances whose colour is transparent (alpha < 1, water for one)
+static std::vector<Bucket3D> s_rec_opaque;
+static std::vector<Bucket3D> s_rec_alpha;   // the instances whose colour is transparent (alpha < 1, water for one)
 
+// An instanced draw repeats a single mesh: a chunk has as many parts as it holds kinds of shapes.
 struct InstPart {
     Mesh mesh;
     unsigned int vbo_x;   // the transforms VBO, persistent
@@ -568,28 +567,17 @@ static void load_lit_shader() {
     s_lit_ready = true;
 }
 
-// Current bucket for (mesh, current texture), created on demand. Keyed by mesh.vaoId, so
+// The bucket of (mesh, texture) in `list`, created on demand. Keyed by mesh.vaoId, so
 // unit primitives AND the meshes of external models share the same instanced, lit path
 // (N shapes of the same (mesh, texture) = one draw call).
-static Bucket3D& bucket_for(const Mesh& mesh, unsigned int texId) {
-    for (auto& b : s_buckets) {
+static Bucket3D& bucket_for(std::vector<Bucket3D>& list, const Mesh& mesh, unsigned int texId) {
+    for (auto& b : list) {
         if (b.vaoId == mesh.vaoId && b.texId == texId) {
             return b;
         }
     }
-    s_buckets.push_back(Bucket3D{mesh.vaoId, mesh, texId, image_gl_flipped(texId), {}, {}, {}});
-    return s_buckets.back();
-}
-
-// The recording of `mesh` among `parts`, made on its first instance.
-static Recorded& recorded_for(std::vector<Recorded>& parts, const Mesh& mesh) {
-    for (Recorded& part : parts) {
-        if (part.mesh.vaoId == mesh.vaoId) {
-            return part;
-        }
-    }
-    parts.push_back(Recorded{mesh, {}, {}, {}});
-    return parts.back();
+    list.push_back(Bucket3D{mesh.vaoId, mesh, texId, image_gl_flipped(texId), {}, {}, {}});
+    return list.back();
 }
 
 // Pushes an instance (its place, the current transform, its colour) into its (mesh, texId) bucket, or into the
@@ -602,15 +590,9 @@ static void push_instance(const Mesh& mesh, unsigned int texId, Vector3 pos, Vec
     // immediate primitives.
     Matrix local = MatrixMultiply(MatrixScale(size.x, size.y, size.z), MatrixTranslate(pos.x, pos.y, pos.z));
     Matrix placed = MatrixMultiply(local, rlGetMatrixTransform());
-    if (s_recording) {
-        // texId is ignored: a baked group is a white texture, or the atlas, plus a per-instance colour.
-        Recorded& part = recorded_for(col.a < 250 ? s_rec_alpha : s_rec_opaque, mesh);
-        part.xforms.push_back(placed);
-        push_color(part.colors, col);
-        part.tiles.insert(part.tiles.end(), s_cur_tile, s_cur_tile + 3);
-        return;
-    }
-    Bucket3D& b = bucket_for(mesh, texId);
+    std::vector<Bucket3D>& list = !s_recording ? s_buckets : col.a < 250 ? s_rec_alpha : s_rec_opaque;
+    // A baked group ignores the texture: it is white, or the atlas, plus a per-instance colour.
+    Bucket3D& b = bucket_for(list, mesh, s_recording ? 0 : texId);
     b.xforms.push_back(placed);
     push_color(b.colors, col);
     b.tiles.insert(b.tiles.end(), s_cur_tile, s_cur_tile + 3);
@@ -618,7 +600,7 @@ static void push_instance(const Mesh& mesh, unsigned int texId, Vector3 pos, Vec
 
 // Activates the lit shader and sets the frame's uniforms (MVP = the view·proj frozen at
 // begin3d, camera position, lighting). Returns false if the shader is unavailable.
-// Shared by flush_bucket (collected instances) AND draw_chunk (a baked group).
+// Shared by flush_bucket (collected instances) AND draw_group (a baked group).
 static bool lit_begin_draw() {
     load_lit_shader();
     if (s_lit.id == 0) {
@@ -756,12 +738,14 @@ static void flush_bucket(const Bucket3D& b) {
     rlDisableShader();
 }
 
-// Gives back the transform that beginChunk set aside.
+// Gives back the transform that beginChunk set aside, and forgets what was recorded.
 static void close_recording() {
     if (s_recording) {
         rlPopMatrix();
     }
     s_recording = false;
+    s_rec_opaque.clear();
+    s_rec_alpha.clear();
 }
 
 void reset3d_lighting_state() {
@@ -814,8 +798,6 @@ void reset3d_graphics_state() {
     s_groups.clear();
     s_free_groups.clear();
     close_recording();
-    s_rec_opaque.clear();
-    s_rec_alpha.clear();
     if (s_white_ready) {
         UnloadTexture(s_white_tex);
         s_white_tex = Texture2D{};
@@ -1466,9 +1448,9 @@ static int gfx_model_size(CallCtx& ctx) {
 
 // Width over height of the drawing area.
 static double area_aspect() {
-    int sh = GetScreenHeight();
-    int sw = GetScreenWidth();
-    return (sh > 0 && sw > 0) ? (double)sw / (double)sh : 1.0;
+    int width = gfx_logical_width();
+    int height = gfx_logical_height();
+    return (width > 0 && height > 0) ? (double)width / (double)height : 1.0;
 }
 
 // gfx.fitFov(across [, fovy [, most]]): the vertical field of view of a camera that has to show at least
@@ -1592,20 +1574,17 @@ static int gfx_in_frustum(CallCtx& ctx) {
 static int gfx_begin_chunk(CallCtx& ctx) {
     // As in begin3d, the push opens rlgl's transform mode. The chunk starts from the identity whatever the
     // transform around it: it is drawn in the scene's coordinates, on frames that know nothing of that one.
-    if (!s_recording) {
-        rlPushMatrix();
-    }
+    close_recording();
+    rlPushMatrix();
     rlLoadIdentity();
     s_recording = true;
-    s_rec_opaque.clear();
-    s_rec_alpha.clear();
     return ctx.ret(Value{});
 }
 
 // Builds an InstGroup (persistent VBOs) from what was recorded.
-static InstGroup build_group(const std::vector<Recorded>& recorded) {
+static InstGroup build_group(const std::vector<Bucket3D>& recorded) {
     InstGroup g{};
-    for (const Recorded& r : recorded) {
+    for (const Bucket3D& r : recorded) {
         int count = (int)r.xforms.size();
         std::vector<float16> xf(count);
         for (int i = 0; i < count; i++) {
@@ -1659,11 +1638,9 @@ static Value make_chunk_handle(int id, int id_alpha, int count, int count_alpha)
 }
 
 static int gfx_end_chunk(CallCtx& ctx) {
-    close_recording();
     InstGroup g = build_group(s_rec_opaque);
     InstGroup w = build_group(s_rec_alpha);
-    s_rec_opaque.clear();
-    s_rec_alpha.clear();
+    close_recording();
     int count = group_count(g);
     int count_alpha = group_count(w);
     // No slot for an empty group: freeChunk gives back only the ones that hold something.
@@ -1968,16 +1945,13 @@ static void free_group_by_id(Value& handle, const char* key) {
         return;
     }
     InstGroup& g = s_groups[id - 1];
-    bool live = !g.parts.empty();
-    release_group_gpu(g);
-    g.hf_cols = 0;
-    g.hf_rows = 0;
-    std::vector<float>().swap(g.hf_heights);
-    // The slot returns to the pool ONLY if it was alive, which makes a double free idempotent
-    // (a second free of the same handle is a no-op, with no duplicate slot in the pool).
-    if (live) {
-        s_free_groups.push_back(id - 1);
+    // An empty slot is in the pool already: freeing a handle twice must not put it there twice.
+    if (g.parts.empty()) {
+        return;
     }
+    release_group_gpu(g);
+    g = InstGroup{};
+    s_free_groups.push_back(id - 1);
 }
 
 static int gfx_free_chunk(CallCtx& ctx) {

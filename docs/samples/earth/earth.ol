@@ -15,6 +15,7 @@
 ## only way for the light to stay where the Sun is while the view turns.
 
 import "astro.ol"
+import "../lib/joystick.ol"
 import "../lib/trackball.ol"
 import "../lib/hint.ol"
 
@@ -281,15 +282,10 @@ func update(dt)
     if not config.paused then
         days += dt * speedRate()
     end
-    var dx = 0
-    var dy = 0
-    if keyboard.isDown("left") then dx -= 1 end
-    if keyboard.isDown("right") then dx += 1 end
-    if keyboard.isDown("up") then dy -= 1 end
-    if keyboard.isDown("down") then dy += 1 end
-    if dx <> 0 or dy <> 0 then
+    var right, up = arrowStick()
+    if right <> 0 or up <> 0 then
         var speed = KEY_PIXELS_PER_SECOND * degreesPerPixel() * dt
-        ball.spin(dx * speed, dy * speed)
+        ball.spin(right * speed, -up * speed)
     end
 end
 

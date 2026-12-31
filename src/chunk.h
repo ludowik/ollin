@@ -17,8 +17,7 @@ struct UpvalDesc {
 // the debugger. Apart from FuncProto, which every call reads.
 struct FuncDebug {
     std::string name;
-    CodeAddr start = 0;
-    CodeAddr end = 0;
+    CodeAddr end = 0; // where it starts is FuncProto::addr
 };
 
 // A call whose body the compiler wrote in its place (Compiler::emit_inline): the code from `start` to `end`, called at `loc`.

@@ -596,15 +596,6 @@ Value debug_field(const Value& v, const Value& key) {
 }
 #endif
 
-std::string VM::err_line() const {
-    uint32_t idx = ip > 0 ? ip - 1 : 0;
-    if (idx >= ch->lines.size())
-        return "?";
-    auto& loc = ch->lines[idx];
-    const std::string& f = (loc.file_idx < ch->source_files.size()) ? ch->source_files[loc.file_idx] : "?";
-    return f + ":" + std::to_string(loc.line);
-}
-
 VM* VM::current() {
     return s_current_vm;
 }

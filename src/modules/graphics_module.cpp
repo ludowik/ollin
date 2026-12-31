@@ -567,6 +567,12 @@ void gfx_matrix_changed(const Matrix& before) {
     rlSetMatrixModelview(now);
 }
 
+static void set_modelview(const Matrix& modelview) {
+    Matrix before = rlGetMatrixModelview();
+    rlSetMatrixModelview(modelview);
+    gfx_matrix_changed(before);
+}
+
 static int gfx_clear(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     Color c = BLACK;
@@ -584,14 +590,12 @@ static int gfx_clear(CallCtx& ctx) {
         // The fade is independent of the current transform and, like ClearBackground, covers the whole canvas:
         // the push sets aside what a gfx.push opened, and the modelview what was applied outside of one.
         Matrix modelview = rlGetMatrixModelview();
-        rlSetMatrixModelview(MatrixIdentity());
-        gfx_matrix_changed(modelview);
+        set_modelview(MatrixIdentity());
         rlPushMatrix();
         rlLoadIdentity();
         DrawRectangle(0, 0, s_logicalW, s_logicalH, c);
         rlPopMatrix();
-        rlSetMatrixModelview(modelview);
-        gfx_matrix_changed(MatrixIdentity());
+        set_modelview(modelview);
         gfx_apply_blend_mode();
     } else {
         ClearBackground(c);   // opaque → effacement net (glClear)
@@ -1891,13 +1895,40 @@ static void bind_frame_target() {
     rlLoadIdentity();
 }
 
-bool gfx_frame_target_bound() {
-    return s_frame_target_bound;
+// An image.beginDraw inside draw() is a block nested in the frame's own, which raylib knows nothing of: its
+// EndTextureMode goes to the screen, so the rest of draw() would be drawn there and the composed frame would miss it.
+static bool s_nested_in_frame = false;
+static Matrix s_frame_modelview;
+static bool s_transform_aside = false;   // the transform of a gfx.push around the block is set aside
+
+void gfx_begin_nested_target(const RenderTexture2D& target) {
+    s_nested_in_frame = s_frame_target_bound;
+    if (s_nested_in_frame) {
+        s_frame_modelview = rlGetMatrixModelview();
+    }
+    BeginTextureMode(target);
+    // That resets the modelview, and not the transform a gfx.push opened: the drawing would land beside the image.
+    const Matrix around = rlGetMatrixTransform();
+    const Matrix identity = MatrixIdentity();
+    s_transform_aside = std::memcmp(&around, &identity, sizeof(Matrix)) != 0;
+    if (s_transform_aside) {
+        rlPushMatrix();
+        rlLoadIdentity();
+    }
 }
 
-void gfx_resume_frame_target(const Matrix& modelview) {
+void gfx_end_nested_target() {
+    if (s_transform_aside) {
+        s_transform_aside = false;
+        rlPopMatrix();
+    }
+    EndTextureMode();
+    if (!s_nested_in_frame) {
+        return;
+    }
+    s_nested_in_frame = false;
     bind_frame_target();
-    rlMultMatrixf(MatrixToFloat(modelview));
+    rlMultMatrixf(MatrixToFloat(s_frame_modelview));
     // rlMatrixMode, which every Begin/EndTextureMode calls, points rlgl's current matrix back at the modelview: inside a gfx.push
     // it should be the transform that translate and pop work on, or the pop restores the wrong one and the translation of the
     // push is left behind, growing a little every frame. A push and a pop put the pointer where it belongs, and change nothing else.

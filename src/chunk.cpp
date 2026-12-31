@@ -3,6 +3,14 @@
 #include <stdexcept>
 #include <string>
 
+int Chunk::function_at(CodeAddr pc) const {
+    // A body nested in another is compiled after its parent opened, so it has a higher index.
+    for (size_t i = funcs.size(); i-- > 0;)
+        if (funcs[i].addr <= pc && pc < func_debug[i].end)
+            return (int)i;
+    return -1;
+}
+
 PoolIdx Chunk::add_constant(Value v) {
     // Strict per-type dedup on (tag, raw union bytes): one pool entry per distinct literal.
     uint64_t bits;

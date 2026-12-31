@@ -10,15 +10,6 @@
 static constexpr size_t k_newest = 10;
 static constexpr size_t k_oldest = 3;
 
-int Chunk::function_at(CodeAddr pc) const {
-    int found = -1;
-    for (size_t i = 0; i < func_debug.size(); ++i)
-        if (func_debug[i].start <= pc && pc < func_debug[i].end &&
-            (found < 0 || func_debug[i].start > func_debug[found].start))
-            found = (int)i;
-    return found;
-}
-
 bool VM::nothing_catches() const {
     if (!handler_stack.empty())
         return false;
@@ -45,8 +36,8 @@ std::string VM::call_trace() const {
     // What an instruction says of the calls it is in, asked once each: a deep recursion passes through few of them.
     struct Inside {
         std::string inlined; // the calls whose body the compiler wrote in their place, which have no frame: whole lines
-        size_t inlined_count = 0;
         int func;
+        size_t calls; // those, and the function itself
     };
     std::unordered_map<CodeAddr, Inside> known;
     auto inside = [&](CodeAddr pc) -> const Inside& {
@@ -55,27 +46,23 @@ std::string VM::call_trace() const {
         if (!is_new)
             return in;
         in.func = ch->function_at(pc);
-        const CodeAddr start = in.func < 0 ? 0 : ch->func_debug[in.func].start;
+        in.calls = in.func >= 0 ? 1 : 0;
         for (const InlinedCall& call : ch->inlined_calls)
-            if (call.start >= start && call.start <= pc && pc < call.end) {
+            if (call.start <= pc && pc < call.end) {
                 in.inlined += "\n    in " + call.name + ", called at " + call.loc.str(ch->source_files);
-                ++in.inlined_count;
+                ++in.calls;
             }
         return in;
-    };
-    auto calls_of = [&](size_t i) {
-        const Inside& in = inside(reached[i]);
-        return in.inlined_count + (in.func >= 0 ? 1 : 0);
     };
 
     // The two ends are whole frames, so as not to cut the calls written inside one.
     size_t newest = 0, oldest = reached.size(), skipped = 0;
     for (size_t shown = 0; newest < oldest && shown < k_newest; ++newest)
-        shown += calls_of(newest);
+        shown += inside(reached[newest]).calls;
     for (size_t shown = 0; newest < oldest && shown < k_oldest; --oldest)
-        shown += calls_of(oldest - 1);
+        shown += inside(reached[oldest - 1]).calls;
     for (size_t i = newest; i < oldest; ++i)
-        skipped += calls_of(i);
+        skipped += inside(reached[i]).calls;
 
     std::string out;
     for (size_t i = 0; i < reached.size(); ++i) {
@@ -92,6 +79,11 @@ std::string VM::call_trace() const {
             out += ", called at " + ch->lines[reached[i + 1]].str(ch->source_files);
     }
     return out;
+}
+
+std::string VM::err_line() const {
+    uint32_t idx = ip > 0 ? ip - 1 : 0;
+    return idx < ch->lines.size() ? ch->lines[idx].str(ch->source_files) : "?";
 }
 
 void VM::throw_located(const std::string& bare) const {

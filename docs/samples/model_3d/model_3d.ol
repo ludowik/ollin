@@ -12,6 +12,7 @@
 
 ## The mouse rotation lives in trackball.ol, a library shared by the 3D examples: the host
 ## relays the three mouse callbacks to it.
+import "../lib/joystick.ol"
 import "../lib/trackball.ol"
 import "../lib/hint.ol"
 global ball = Trackball()
@@ -128,24 +129,11 @@ const DRIFT    = 30    ## the gentle rotation at rest, in degrees per second
 global drifting = true   ## space toggles it; the arrows and a drag work either way
 
 func arrowSpin(dt)
-    var dx = 0
-    var dy = 0
-    if keyboard.isDown("left") then
-        dx -= 1
-    end
-    if keyboard.isDown("right") then
-        dx += 1
-    end
-    if keyboard.isDown("up") then
-        dy -= 1
-    end
-    if keyboard.isDown("down") then
-        dy += 1
-    end
-    if dx == 0 and dy == 0 then
+    var right, up = arrowStick()
+    if right == 0 and up == 0 then
         return false
     end
-    ball.spin(dx * KEY_SPIN * dt, dy * KEY_SPIN * dt)
+    ball.spin(right * KEY_SPIN * dt, -up * KEY_SPIN * dt)
     return true
 end
 

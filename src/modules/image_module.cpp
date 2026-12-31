@@ -7,7 +7,6 @@
 #include <cstring>
 #include <memory>
 #include <raylib.h>
-#include <raymath.h>
 #include <rlgl.h>
 #include <stdexcept>
 #include <string>
@@ -182,17 +181,36 @@ void image_preload_reset() {
     s_preloaded.clear();
 }
 
+// Making, freeing and, on an OpenGL ES context (the browser, the handhelds), reading back a texture go through a
+// framebuffer of raylib's own, which leaves the default one bound: inside draw() or an image.beginDraw, everything
+// drawn afterwards would be lost. This binds the target again when it goes out of scope.
+struct KeepTarget {
+    unsigned int bound = rlGetActiveFramebuffer();
+    ~KeepTarget() {
+        rlEnableFramebuffer(bound);
+    }
+};
+
+// The batch goes first: what was drawn with the texture still waits for it.
+static void unload_handle(TexHandle& h) {
+    rlDrawRenderBatchActive();
+    if (h.cpu.data)
+        UnloadImage(h.cpu);
+    if (h.is_render) {
+        KeepTarget target;
+        UnloadRenderTexture(h.rtt);
+    } else {
+        UnloadTexture(h.tex);
+    }
+}
+
 void image_reset() {
     bool gl = IsWindowReady();
     for (auto& [id, h] : s_images) {
-        if (h->cpu.data)
-            UnloadImage(h->cpu);   // CPU memory is always freed, being independent of GL
-        if (!gl)
-            continue;              // the window is gone: skip the GPU calls, but NOT the CPU free
-        if (h->is_render)
-            UnloadRenderTexture(h->rtt);
-        else
-            UnloadTexture(h->tex);
+        if (gl)
+            unload_handle(*h);
+        else if (h->cpu.data)
+            UnloadImage(h->cpu);   // the GPU side went with the window
     }
     s_images.clear();
     s_next_id = 1;
@@ -226,33 +244,10 @@ static Color to_color(const Value& v) {
     return {gc(K_R, 1), gc(K_G, 1), gc(K_B, 1), gc(K_A, 1)};
 }
 
-// Making, freeing and, on an OpenGL ES context (the browser, the handhelds), reading back a texture go through a
-// framebuffer of raylib's own, which leaves the default one bound: inside draw() or an image.beginDraw, everything
-// drawn afterwards would be lost. This binds the target again when it goes out of scope.
-struct KeepTarget {
-    unsigned int bound = rlGetActiveFramebuffer();
-    ~KeepTarget() {
-        rlEnableFramebuffer(bound);
-    }
-};
-
 static Image read_texture_pixels(const Texture2D& tex) {
     KeepTarget target;
     rlDrawRenderBatchActive();   // the texture may be the very one being drawn into
     return LoadImageFromTexture(tex);
-}
-
-// The batch goes first: what was drawn with the texture still waits for it.
-static void unload_handle(TexHandle& h) {
-    rlDrawRenderBatchActive();
-    if (h.cpu.data)
-        UnloadImage(h.cpu);
-    if (h.is_render) {
-        KeepTarget target;
-        UnloadRenderTexture(h.rtt);
-    } else {
-        UnloadTexture(h.tex);
-    }
 }
 
 static void pixels_open(TexHandle& h) {
@@ -443,9 +438,8 @@ static TexHandle& new_render_handle(int w, int h, int* id_out) {
         hnd.rtt = LoadRenderTexture(w, h);
     }
     hnd.is_render = true;
-    // A PERSISTENT CPU shadow (RGBA8), the source of truth for the pixels. It avoids any mid-frame
-    // glReadPixels through LoadImageFromTexture — which breaks WebGL/WASM rendering by losing the
-    // current FBO — and speeds up begin/setPixel/endPixels.
+    // A PERSISTENT CPU shadow (RGBA8), the source of truth for the pixels: reading them back from the GPU
+    // stalls it.
     hnd.cpu = GenImageColor(w, h, BLANK);
     int id = s_next_id++;
     hnd.id = id;
@@ -532,10 +526,6 @@ static int img_from_pattern(CallCtx& ctx) {
     return ctx.ret(make_handle(id, w, h, &hnd));
 }
 
-static bool s_resume_frame = false;
-static Matrix s_frame_modelview;
-static bool s_transform_aside = false;   // the transform of a gfx.push around the block is set aside
-
 static int img_begin(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     static constexpr const char* FN = "image.beginDraw";
@@ -548,36 +538,13 @@ static int img_begin(CallCtx& ctx) {
         upload_cpu(h, true);
     h.pixels_open = false;
     h.gpu_dirty = true;   // the GPU drawing will diverge from the CPU shadow, so it resyncs on the next pixel access
-    // Called inside draw(), the render texture is a block nested in the frame's own: remember how to come back to it.
-    s_resume_frame = gfx_frame_target_bound();
-    if (s_resume_frame)
-        s_frame_modelview = rlGetMatrixModelview();
-    BeginTextureMode(h.rtt);
-    // That resets the modelview, and not the transform a gfx.push opened: the drawing would land beside the image.
-    const Matrix around = rlGetMatrixTransform();
-    const Matrix identity = MatrixIdentity();
-    s_transform_aside = std::memcmp(&around, &identity, sizeof(Matrix)) != 0;
-    if (s_transform_aside) {
-        rlPushMatrix();
-        rlLoadIdentity();
-    }
+    gfx_begin_nested_target(h.rtt);
     return ctx.ret(Value{});
 }
 
 
 static int img_end(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    (void)args;
-    (void)argc;
-    if (s_transform_aside) {
-        s_transform_aside = false;
-        rlPopMatrix();
-    }
-    EndTextureMode();
-    if (s_resume_frame) {
-        s_resume_frame = false;
-        gfx_resume_frame_target(s_frame_modelview);
-    }
+    gfx_end_nested_target();
     return ctx.ret(Value{});
 }
 
