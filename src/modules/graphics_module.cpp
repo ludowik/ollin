@@ -71,10 +71,6 @@ static void publish_draw_size();
 static bool s_target_ready = false;
 static int s_targetW = 0, s_targetH = 0;   // the render texture's real size, always == the physical
                                             // size (see gfx_canvas) — never a separate density
-// Current blend mode, set by gfx.blendMode and tracked so it can be restored after a fade — a
-// clear with alpha — and reset to ALPHA every frame.
-static int s_blend_mode = BLEND_ALPHA;
-
 // FXAA post-process, applied on the final composite draw only — draw() itself is untouched. The
 // RenderTexture has no MSAA (see the density comment above), and a thin animated stroke rasterises
 // with a hard edge that pops between pixel rows frame to frame; FXAA smooths that edge after the
@@ -308,6 +304,7 @@ static void lock_orientation(bool lock) {
 }
 
 void gfx_program_reset() {
+    gfx_ctx = DrawContext{};   // setup() draws too, into images
     s_fit_area = false;
     s_looping = true;
     s_redraw_pending = true;
@@ -451,7 +448,6 @@ static int gfx_canvas(CallCtx& ctx) {
     std::string title = argc > 2 ? args[2].as_string() : std::string("Ollin");
     s_shot_pending = false;   // a new program: forget any pending screenshot
     gfx_reset_capture();      // likewise for the capture the host asked for
-    s_blend_mode = BLEND_ALPHA;
     // The 3D lighting is reset HERE, before setup() or the top level set ambient and light — and not
     // in gfx_run, which runs AFTER and would wipe the configuration.
     reset3d_lighting_state();
@@ -604,7 +600,7 @@ static int gfx_clear(CallCtx& ctx) {
 }
 
 void gfx_apply_blend_mode() {
-    BeginBlendMode(s_blend_mode);
+    BeginBlendMode(gfx_ctx.style.blend_mode);
 }
 
 // Blend mode for the drawing that follows. Accepts a string ("alpha", "add", "multiply", "subtract",
@@ -637,64 +633,19 @@ static int gfx_blend_mode(CallCtx& ctx) {
         // silence, and the drawing then simply ignored the mode asked for.
         throw std::runtime_error("gfx.blendMode: expected a mode name or a blend constant");
     }
-    s_blend_mode = mode;
-    BeginBlendMode(mode);
+    gfx_ctx.style.blend_mode = mode;
+    gfx_apply_blend_mode();
     return ctx.ret(Value{});
 }
-
-static float s_stroke_size = 2.0f;
-static float s_font_size = 18.0f;   // the font size, a piece of state like s_stroke_size
-// Current font, an index into the engine registry (engine_font.h). It is a style STATE like the size,
-// so push and pushStyle save it and every frame resets it to the default.
-static int s_font_idx = engine_font_default();
-// Anchoring for rect: x,y is the top-left corner by default, or the centre. It is a STATE like
-// blendMode — it does not change the geometry but how it is read.
-static const int RECT_CORNER = 0;
-static const int RECT_CENTER = 1;
-static int s_rect_mode = RECT_CORNER;
-// Anchoring for text, on the two axes separately: x is the left edge, the middle or the right edge;
-// y is the top of the line, its middle, its bottom, or the BASELINE — the line the letters sit on,
-// which is what one aligns text to when mixing sizes. "corner" is accepted as a synonym of "left",
-// so the word used by rect and sprite keeps its meaning here. The vertical middle is named
-// TEXT_MIDDLE and not TEXT_V_CENTER: the two axes both expose it as "center", and one internal name
-// per anchor keeps the offsets below unambiguous.
-static const int TEXT_LEFT = 0;
-static const int TEXT_CENTER = 1;
-static const int TEXT_RIGHT = 2;
-static int s_text_mode = TEXT_LEFT;
-static const int TEXT_TOP = 0;
-static const int TEXT_BOTTOM = 1;
-static const int TEXT_BASELINE = 2;
-static const int TEXT_MIDDLE = 3;
-static int s_text_valign = TEXT_TOP;
-// Anchoring for circle and ellipse. Those primitives have always been centred, so the default stays
-// "center", unlike rect.
-static const int ELLIPSE_CORNER = 0;
-static const int ELLIPSE_CENTER = 1;
-static int s_ellipse_mode = ELLIPSE_CENTER;
 
 // In corner mode the caller passed the top-left corner of the bounding box, so we bring it back to the
 // centre, the only form the drawing routines understand.
 static void anchor_oval(float* cx, float* cy, float rx, float ry) {
-    if (s_ellipse_mode == ELLIPSE_CORNER) {
+    if (gfx_ctx.style.ellipse_mode == ELLIPSE_CORNER) {
         *cx += rx;
         *cy += ry;
     }
 }
-static bool s_has_stroke = true;
-static Color s_stroke_color = WHITE;
-static bool s_has_fill = false;
-static Color s_fill_color = WHITE;
-static int s_segments = 64;
-
-static void apply_stroke_size(float sz) {
-    s_stroke_size = sz;
-}
-
-static void apply_font_size(float sz) {
-    s_font_size = sz;
-}
-
 // Sub-pixel strokes: the RenderTexture has no MSAA, so a thickness below 1 renders as dots — partial
 // coverage without smoothing. We approximate anti-aliasing by keeping a CONTINUOUS 1 px stroke and
 // modulating the alpha by the coverage, that is by the thickness, giving a thin continuous line that
@@ -713,20 +664,11 @@ struct StrokeWC {
     Color c;
 };
 static StrokeWC stroke_params() {
-    float w = s_stroke_size;
-    Color c = s_stroke_color;
+    float w = gfx_ctx.style.stroke_size;
+    Color c = gfx_ctx.style.stroke;
     subpixel_stroke(w, c);
     return {w, c};
 }
-static void apply_stroke(bool en, Color c = WHITE) {
-    s_has_stroke = en;
-    s_stroke_color = c;
-}
-static void apply_fill(bool en, Color c = WHITE) {
-    s_has_fill = en;
-    s_fill_color = c;
-}
-
 // Style-state accessors, declared in graphics_internal.h and read by graphics3d.cpp.
 int gfx_logical_width() {
     return s_logicalW;
@@ -773,91 +715,6 @@ static void publish_draw_size() {
     vm->set_global("SIZE", Value((int64_t)std::min(w, h)));
 }
 
-bool gfx_has_fill() {
-    return s_has_fill;
-}
-Color gfx_fill_color() {
-    return s_fill_color;
-}
-bool gfx_has_stroke() {
-    return s_has_stroke;
-}
-Color gfx_stroke_color() {
-    return s_stroke_color;
-}
-float gfx_stroke_size() {
-    return s_stroke_size;
-}
-int gfx_segments() {
-    return s_segments;
-}
-
-// Style contexts, kept on a stack.
-// Saves and restores the WHOLE drawing state: stroke, fill, blend mode, image tint (image_module) and
-// the current 3D texture (graphics3d). Used by push/pop, which cover the matrix and the style, and by
-// pushStyle/popStyle, which cover the style alone.
-struct StyleState {
-    float stroke_size;
-    float font_size;
-    int font_idx;
-    int rect_mode;
-    int ellipse_mode;
-    int sprite_mode;
-    int   text_mode;
-    int   text_valign;
-    bool  has_stroke;
-    Color stroke_color;
-    bool  has_fill;
-    Color fill_color;
-    int   blendMode;
-    bool  has_tint;
-    Color tint;
-    unsigned int tex3d;
-    int   segments;
-};
-static std::vector<StyleState> s_style_stack;
-
-static StyleState capture_style() {
-    StyleState s;
-    s.stroke_size = s_stroke_size;
-    s.font_size = s_font_size;
-    s.font_idx = s_font_idx;
-    s.rect_mode = s_rect_mode;
-    s.ellipse_mode = s_ellipse_mode;
-    s.sprite_mode = image_get_sprite_mode();
-    s.text_mode = s_text_mode;
-    s.text_valign = s_text_valign;
-    s.has_stroke = s_has_stroke;
-    s.stroke_color = s_stroke_color;
-    s.has_fill = s_has_fill;
-    s.fill_color = s_fill_color;
-    s.blendMode = s_blend_mode;
-    image_get_tint(&s.has_tint, &s.tint.r, &s.tint.g, &s.tint.b, &s.tint.a);
-    s.tex3d = gfx3d_get_texture();
-    s.segments = s_segments;
-    return s;
-}
-
-static void restore_style(const StyleState& s) {
-    s_stroke_size = s.stroke_size;
-    s_font_size = s.font_size;
-    s_font_idx = s.font_idx;
-    s_rect_mode = s.rect_mode;
-    s_ellipse_mode = s.ellipse_mode;
-    image_set_sprite_mode(s.sprite_mode);
-    s_text_mode = s.text_mode;
-    s_text_valign = s.text_valign;
-    s_has_stroke = s.has_stroke;
-    s_stroke_color = s.stroke_color;
-    s_has_fill = s.has_fill;
-    s_fill_color = s.fill_color;
-    s_blend_mode = s.blendMode;
-    BeginBlendMode(s.blendMode);
-    image_set_tint(s.has_tint, s.tint.r, s.tint.g, s.tint.b, s.tint.a);
-    gfx3d_set_texture(s.tex3d);
-    s_segments = s.segments;
-}
-
 // Undoes every push still open. rlgl does not say how many there are, and a pop too many changes nothing. A push
 // forgotten inside begin3d leaves the matrices one step off, so the transform is not to be trusted at the bottom of the
 // stack: it is made the identity, and rlMatrixMode has the last pop write into the modelview instead of over it.
@@ -873,30 +730,36 @@ static void empty_matrix_stack() {
     rlSetMatrixModelview(modelview);
 }
 
+static void restore_style(const Style& style) {
+    gfx_ctx.style = style;
+    gfx_apply_blend_mode();
+}
+
+static void push_style() {
+    gfx_ctx.pushed.push_back(gfx_ctx.style);
+}
+
+static void pop_style() {
+    if (!gfx_ctx.pushed.empty()) {
+        restore_style(gfx_ctx.pushed.back());
+        gfx_ctx.pushed.pop_back();
+    }
+}
+
+// Every frame starts from the default style and the identity, whatever the last one left: push and pop are balanced
+// within draw, unless it failed.
 static void reset_styles() {
-    apply_stroke_size(2.0f);
-    apply_font_size(18.0f);   // the most common size, so it need not be written out
-    s_font_idx = engine_font_default();
-    s_rect_mode = RECT_CORNER;
-    s_ellipse_mode = ELLIPSE_CENTER;
-    image_set_sprite_mode(SPRITE_CORNER);
-    s_text_mode = TEXT_LEFT;
-    s_text_valign = TEXT_TOP;
-    apply_stroke(true, WHITE);
-    apply_fill(false);
-    image_set_tint(false, 255, 255, 255, 255);   // no tint by default; like fill and stroke, it is reset every frame
-    s_blend_mode = BLEND_ALPHA;                   // the blend mode returns to its default every frame
-    reset3d_frame_state();                          // the 3D texture returns to "none", hence white, every frame
-    s_style_stack.clear();                        // the style stack starts afresh every frame; push and pop are balanced within draw
-    BeginBlendMode(BLEND_ALPHA);
-    empty_matrix_stack();                         // likewise for the matrices: the last frame may have failed inside a push
+    gfx_ctx.pushed.clear();
+    restore_style(Style{});
+    reset3d_frame_state();
+    empty_matrix_stack();
     rlLoadIdentity();
 }
 
 static int gfx_stroke_size(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     if (argc > 0 && args[0].is_number())
-        apply_stroke_size((float)args[0].as_num());
+        gfx_ctx.style.stroke_size = (float)args[0].as_num();
     return ctx.ret(Value{});
 }
 
@@ -906,8 +769,8 @@ static int gfx_font_size(CallCtx& ctx) {
     Value* args = ctx.args;
     int argc = ctx.argc;
     if (argc > 0 && args[0].is_number())
-        apply_font_size((float)args[0].as_num());
-    return ctx.ret(Value((double)s_font_size));
+        gfx_ctx.style.font_size = (float)args[0].as_num();
+    return ctx.ret(Value((double)gfx_ctx.style.font_size));
 }
 
 // gfx.font([name]) picks the current font among the engine's and ALWAYS returns its name. An
@@ -930,9 +793,9 @@ static int gfx_font(CallCtx& ctx) {
             }
             throw std::runtime_error("gfx.font: unknown font '" + name + "' (available: " + known + ")");
         }
-        s_font_idx = idx;
+        gfx_ctx.style.font = idx;
     }
-    return ctx.ret(Value(std::string(engine_font_name(s_font_idx))));
+    return ctx.ret(Value(std::string(engine_font_name(gfx_ctx.style.font))));
 }
 
 // What the text PRIMITIVES draw is converted, never refused: `gfx.text(score, x, y)` writes
@@ -956,7 +819,7 @@ static int gfx_measure_text(CallCtx& ctx) {
     int argc = ctx.argc;
     if (argc < 1)
         throw std::runtime_error("gfx.measureText: expected a text");
-    if (!engine_font_usable(s_font_idx)) {
+    if (!engine_font_usable(gfx_ctx.style.font)) {
         // With no drawing area no font is loaded, so we return 0 rather than divide by the native
         // height — the same choice as gfx.text, which draws nothing.
         ctx.set_result(0, Value(0.0));
@@ -966,7 +829,7 @@ static int gfx_measure_text(CallCtx& ctx) {
     // Same conversion as gfx.text, and for the same reason: measuring must agree with
     // drawing, or a number could be written but never centred.
     std::string text = drawn_text(args, argc, 0);
-    Vector2 size = engine_text_size(s_font_idx, text.c_str(), s_font_size);
+    Vector2 size = engine_text_size(gfx_ctx.style.font, text.c_str(), gfx_ctx.style.font_size);
     ctx.set_result(0, Value((double)size.x));
     ctx.set_result(1, Value((double)size.y));
     return 2;
@@ -979,17 +842,17 @@ static int gfx_measure_text(CallCtx& ctx) {
 static const char* const CORNER_CENTER[] = {"corner", "center"};
 
 static int gfx_rect_mode(CallCtx& ctx) {
-    s_rect_mode = mode_arg(ctx, 0, "gfx.rectMode", CORNER_CENTER, RECT_CORNER);
+    gfx_ctx.style.rect_mode = mode_arg(ctx, 0, "gfx.rectMode", CORNER_CENTER, RECT_CORNER);
     return ctx.ret(Value{});
 }
 
 static int gfx_ellipse_mode(CallCtx& ctx) {
-    s_ellipse_mode = mode_arg(ctx, 0, "gfx.ellipseMode", CORNER_CENTER, ELLIPSE_CENTER);
+    gfx_ctx.style.ellipse_mode = mode_arg(ctx, 0, "gfx.ellipseMode", CORNER_CENTER, ELLIPSE_CENTER);
     return ctx.ret(Value{});
 }
 
 static int gfx_sprite_mode(CallCtx& ctx) {
-    image_set_sprite_mode(mode_arg(ctx, 0, "gfx.spriteMode", CORNER_CENTER, SPRITE_CORNER));
+    gfx_ctx.style.sprite_mode = mode_arg(ctx, 0, "gfx.spriteMode", CORNER_CENTER, SPRITE_CORNER);
     return ctx.ret(Value{});
 }
 
@@ -1008,8 +871,8 @@ static int gfx_text_mode(CallCtx& ctx) {
     // itself back at left/top without asking. A refused call must change nothing.
     int horizontal = TEXT_H_VALUES[mode_arg(ctx, 0, "gfx.textMode", TEXT_H_NAMES, 0)];
     int vertical = TEXT_V_VALUES[mode_arg(ctx, 1, "gfx.textMode", TEXT_V_NAMES, 0)];
-    s_text_mode = horizontal;
-    s_text_valign = vertical;
+    gfx_ctx.style.text_align = horizontal;
+    gfx_ctx.style.text_valign = vertical;
     return ctx.ret(Value{});
 }
 
@@ -1041,22 +904,23 @@ static int gfx_viewport(CallCtx& ctx) {
 static int gfx_segments(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     if (argc > 0 && args[0].is_number())
-        s_segments = std::max(3, (int)args[0].as_num());
+        gfx_ctx.style.segments = std::max(3, (int)args[0].as_num());
     return ctx.ret(Value{});
 }
 
 static int gfx_stroke(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     if (argc == 0) {
-        s_has_stroke = true;                   // with no argument it (re)enables with the current colour
+        gfx_ctx.style.has_stroke = true;                   // with no argument it (re)enables with the current colour
         return ctx.ret(Value{});
     }
     ColorRGBA k = parse_color(args, argc, "stroke");
-    apply_stroke(true, rgba_color(k.r, k.g, k.b, k.a));
+    gfx_ctx.style.has_stroke = true;
+    gfx_ctx.style.stroke = rgba_color(k.r, k.g, k.b, k.a);
     // The optional size is accepted only with a Color object as first argument — stroke(Color, size).
     // For the numeric forms use gfx.strokeSize, since there the numbers are the colour.
     if ((args[0].is_map() || args[0].is_class()) && argc > 1 && args[1].is_number())
-        apply_stroke_size((float)args[1].as_num());
+        gfx_ctx.style.stroke_size = (float)args[1].as_num();
     return ctx.ret(Value{});
 }
 
@@ -1064,18 +928,19 @@ static int gfx_no_stroke(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     (void)args;
     (void)argc;
-    s_has_stroke = false;                       // stop drawing an outline, the colour being kept
+    gfx_ctx.style.has_stroke = false;                       // stop drawing an outline, the colour being kept
     return ctx.ret(Value{});
 }
 
 static int gfx_fill(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     if (argc == 0) {
-        s_has_fill = true;                   // with no argument it (re)enables with the current colour
+        gfx_ctx.style.has_fill = true;                   // with no argument it (re)enables with the current colour
         return ctx.ret(Value{});
     }
     ColorRGBA k = parse_color(args, argc, "fill");
-    apply_fill(true, rgba_color(k.r, k.g, k.b, k.a));
+    gfx_ctx.style.has_fill = true;
+    gfx_ctx.style.fill = rgba_color(k.r, k.g, k.b, k.a);
     return ctx.ret(Value{});
 }
 
@@ -1083,7 +948,7 @@ static int gfx_no_fill(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     (void)args;
     (void)argc;
-    s_has_fill = false;                       // stop filling, the colour being kept
+    gfx_ctx.style.has_fill = false;                       // stop filling, the colour being kept
     return ctx.ret(Value{});
 }
 
@@ -1093,8 +958,7 @@ static int gfx_tint(CallCtx& ctx) {
     if (argc == 0)
         return ctx.ret(Value{});   // with no argument: changes nothing
     ColorRGBA k = parse_color(args, argc, "tint");   // the same signature as clear, fill and stroke
-    Color c = rgba_color(k.r, k.g, k.b, k.a);
-    image_set_tint(true, c.r, c.g, c.b, c.a);
+    gfx_ctx.style.tint = rgba_color(k.r, k.g, k.b, k.a);
     return ctx.ret(Value{});
 }
 
@@ -1102,7 +966,7 @@ static int gfx_no_tint(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     (void)args;
     (void)argc;
-    image_set_tint(false, 255, 255, 255, 255);
+    gfx_ctx.style.tint = WHITE;
     return ctx.ret(Value{});
 }
 
@@ -1110,7 +974,7 @@ static int gfx_line(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     if (argc < 4)
         throw std::runtime_error("gfx.line: expected x1, y1, x2, y2");
-    if (!s_has_stroke)
+    if (!gfx_ctx.style.has_stroke)
         return ctx.ret(Value{});
     float x1 = (float)num_arg(args, 0, "gfx.line");
     float y1 = (float)num_arg(args, 1, "gfx.line");
@@ -1177,7 +1041,7 @@ static int gfx_rect(CallCtx& ctx) {
     double yn = gfx_to_num(args[1]);
     // Centre mode: x,y denote the CENTRE. The offset is applied before the conversion to integers,
     // otherwise an odd size would bias the position.
-    if (s_rect_mode == RECT_CENTER) {
+    if (gfx_ctx.style.rect_mode == RECT_CENTER) {
         xn -= wn * 0.5;
         yn -= hn * 0.5;
     }
@@ -1195,24 +1059,24 @@ static int gfx_rect(CallCtx& ctx) {
         float roundness = (float)(2.0 * r / side);
         if (roundness > 1.0f)
             roundness = 1.0f;
-        if (s_has_fill)
-            DrawRectangleRounded(rec, roundness, s_segments, s_fill_color);
-        if (s_has_stroke) {
+        if (gfx_ctx.style.has_fill)
+            DrawRectangleRounded(rec, roundness, gfx_ctx.style.segments, gfx_ctx.style.fill);
+        if (gfx_ctx.style.has_stroke) {
             StrokeWC s = stroke_params();
             if ((float)side > 2.0f * s.w) {
-                draw_round_rect_stroke(rec, std::min((float)r, (float)side * 0.5f), s.w, s.c, s_segments);
+                draw_round_rect_stroke(rec, std::min((float)r, (float)side * 0.5f), s.w, s.c, gfx_ctx.style.segments);
             } else {
                 // A stroke thicker than half the shorter side covers the whole shape. The
                 // square-cornered path then fills it — measured: a 20x20 square with a 12 stroke lights
                 // all 400 pixels — so we degrade the same way here rather than draw nothing.
-                DrawRectangleRounded(rec, roundness, s_segments, s.c);
+                DrawRectangleRounded(rec, roundness, gfx_ctx.style.segments, s.c);
             }
         }
         return ctx.ret(Value{});
     }
-    if (s_has_fill)
-        DrawRectangle(x, y, w, h, s_fill_color);
-    if (s_has_stroke) {
+    if (gfx_ctx.style.has_fill)
+        DrawRectangle(x, y, w, h, gfx_ctx.style.fill);
+    if (gfx_ctx.style.has_stroke) {
         StrokeWC s = stroke_params();
         DrawRectangleLinesEx(rec, s.w, s.c);
     }
@@ -1322,7 +1186,7 @@ static int gfx_text(CallCtx& ctx) {
     // A guard DrawText applied and that calling DrawTextEx directly lost: with no canvas the default
     // font is not loaded (null glyphs, baseSize at 0), which means a division by zero and then a null
     // dereference. Draw nothing, as before.
-    if (!engine_font_usable(s_font_idx))
+    if (!engine_font_usable(gfx_ctx.style.font))
         return ctx.ret(Value{});
     // Converted only once the canvas is known to exist: with no drawing area nothing is drawn, so
     // an `__str` must not run either.
@@ -1331,20 +1195,20 @@ static int gfx_text(CallCtx& ctx) {
     // Only the anchors that need the text MEASURED pay for it: measuring walks the whole string,
     // and a baseline needs the font's ascent alone. Guarding both axes at once made "left" plus
     // "baseline" — what the Primitives sample uses — measure for nothing.
-    if (s_text_mode != TEXT_LEFT || s_text_valign == TEXT_BOTTOM || s_text_valign == TEXT_MIDDLE) {
-        Vector2 size = engine_text_size(s_font_idx, text.c_str(), s_font_size);
-        if (s_text_mode == TEXT_CENTER)
+    if (gfx_ctx.style.text_align != TEXT_LEFT || gfx_ctx.style.text_valign == TEXT_BOTTOM || gfx_ctx.style.text_valign == TEXT_MIDDLE) {
+        Vector2 size = engine_text_size(gfx_ctx.style.font, text.c_str(), gfx_ctx.style.font_size);
+        if (gfx_ctx.style.text_align == TEXT_CENTER)
             pos.x -= size.x / 2.0f;
-        else if (s_text_mode == TEXT_RIGHT)
+        else if (gfx_ctx.style.text_align == TEXT_RIGHT)
             pos.x -= size.x;
-        if (s_text_valign == TEXT_BOTTOM)
+        if (gfx_ctx.style.text_valign == TEXT_BOTTOM)
             pos.y -= size.y;
-        else if (s_text_valign == TEXT_MIDDLE)
+        else if (gfx_ctx.style.text_valign == TEXT_MIDDLE)
             pos.y -= size.y / 2.0f;
     }
-    if (s_text_valign == TEXT_BASELINE)
-        pos.y -= engine_font_ascent(s_font_idx, s_font_size);
-    engine_draw_text(s_font_idx, text.c_str(), pos, s_font_size, s_stroke_color);
+    if (gfx_ctx.style.text_valign == TEXT_BASELINE)
+        pos.y -= engine_font_ascent(gfx_ctx.style.font, gfx_ctx.style.font_size);
+    engine_draw_text(gfx_ctx.style.font, text.c_str(), pos, gfx_ctx.style.font_size, gfx_ctx.style.stroke);
     return ctx.ret(Value{});
 }
 
@@ -1435,9 +1299,9 @@ static int gfx_polygon(CallCtx& ctx) {
     auto pts = parse_points(args[0], FN);
     if ((int)pts.size() < 3)
         return ctx.ret(Value{});
-    if (s_has_fill)
-        poly_fill(pts, s_fill_color);
-    if (s_has_stroke) {
+    if (gfx_ctx.style.has_fill)
+        poly_fill(pts, gfx_ctx.style.fill);
+    if (gfx_ctx.style.has_stroke) {
         StrokeWC s = stroke_params();
         draw_thick_path(pts, true, s.w, s.c);
     }
@@ -1449,7 +1313,7 @@ static int gfx_polyline(CallCtx& ctx) {
     static constexpr const char* FN = "gfx.polyline";
     if (argc < 1 || !args[0].is_array())
         throw std::runtime_error(std::string(FN) + ": expected array of points");
-    if (!s_has_stroke)
+    if (!gfx_ctx.style.has_stroke)
         return ctx.ret(Value{});
     auto pts = parse_points(args[0], FN);
     StrokeWC s = stroke_params();
@@ -1499,9 +1363,9 @@ static void draw_ellipse_fill(float cx, float cy, float rx, float ry, Color colo
 
 static void draw_oval(float cx, float cy, float rx, float ry, int segs) {
     anchor_oval(&cx, &cy, rx, ry);
-    if (s_has_fill)
-        draw_ellipse_fill(cx, cy, rx, ry, s_fill_color, segs);
-    if (s_has_stroke) {
+    if (gfx_ctx.style.has_fill)
+        draw_ellipse_fill(cx, cy, rx, ry, gfx_ctx.style.fill, segs);
+    if (gfx_ctx.style.has_stroke) {
         StrokeWC s = stroke_params();
         if (rx == ry) {
             // A circle uses raylib's native ring: a smooth outline, thickness centred on r.
@@ -1520,7 +1384,7 @@ static int gfx_ellipse(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     if (argc < 4)
         throw std::runtime_error("gfx.ellipse: expected x, y, width, height");
-    int segs = (argc > 4 && args[4].is_number()) ? std::max(3, (int)args[4].as_num()) : s_segments;
+    int segs = (argc > 4 && args[4].is_number()) ? std::max(3, (int)args[4].as_num()) : gfx_ctx.style.segments;
     draw_oval((float)num_arg(args, 0, "gfx.ellipse"), (float)num_arg(args, 1, "gfx.ellipse"),
              (float)num_arg(args, 2, "gfx.ellipse") * 0.5f, (float)num_arg(args, 3, "gfx.ellipse") * 0.5f, segs);
     return ctx.ret(Value{});
@@ -1530,7 +1394,7 @@ static int gfx_circle(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     if (argc < 3)
         throw std::runtime_error("gfx.circle: expected x, y, radius");
-    int segs = (argc > 3 && args[3].is_number()) ? std::max(3, (int)args[3].as_num()) : s_segments;
+    int segs = (argc > 3 && args[3].is_number()) ? std::max(3, (int)args[3].as_num()) : gfx_ctx.style.segments;
     float r = (float)num_arg(args, 2, "gfx.circle");
     draw_oval((float)num_arg(args, 0, "gfx.circle"), (float)num_arg(args, 1, "gfx.circle"), r, r, segs);
     return ctx.ret(Value{});
@@ -1600,13 +1464,13 @@ static int gfx_arc(CallCtx& ctx) {
         span = 2.0f * PI;
         stop = start + span;
     }
-    int segs = (int)ceilf((float)s_segments * span / (2.0f * PI));
+    int segs = (int)ceilf((float)gfx_ctx.style.segments * span / (2.0f * PI));
     if (segs < 2) {
         segs = 2;
     }
-    if (s_has_fill)
-        draw_arc_fill(cx, cy, rx, ry, start, stop, s_fill_color, segs);
-    if (s_has_stroke) {
+    if (gfx_ctx.style.has_fill)
+        draw_arc_fill(cx, cy, rx, ry, start, stop, gfx_ctx.style.fill, segs);
+    if (gfx_ctx.style.has_stroke) {
         StrokeWC s = stroke_params();
         draw_arc_stroke(cx, cy, rx, ry, start, stop, s.w, s.c, segs);
     }
@@ -1617,11 +1481,11 @@ static int gfx_point(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     if (argc < 2)
         throw std::runtime_error("gfx.point: expected x, y");
-    if (!s_has_stroke)
+    if (!gfx_ctx.style.has_stroke)
         return ctx.ret(Value{});
     float x = (float)num_arg(args, 0, "gfx.point");
     float y = (float)num_arg(args, 1, "gfx.point");
-    DrawCircleV({x, y}, s_stroke_size, s_stroke_color);
+    DrawCircleV({x, y}, gfx_ctx.style.stroke_size, gfx_ctx.style.stroke);
     return ctx.ret(Value{});
 }
 
@@ -2133,7 +1997,7 @@ static int gfx_push(CallCtx& ctx) {
     (void)args;
     (void)argc;
     rlPushMatrix();
-    s_style_stack.push_back(capture_style());
+    push_style();
     return ctx.ret(Value{});
 }
 
@@ -2141,10 +2005,7 @@ static int gfx_pop(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     (void)args;
     (void)argc;
-    if (!s_style_stack.empty()) {
-        restore_style(s_style_stack.back());
-        s_style_stack.pop_back();
-    }
+    pop_style();
     rlPopMatrix();
     return ctx.ret(Value{});
 }
@@ -2169,7 +2030,7 @@ static int gfx_push_style(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     (void)args;
     (void)argc;
-    s_style_stack.push_back(capture_style());
+    push_style();
     return ctx.ret(Value{});
 }
 
@@ -2177,10 +2038,7 @@ static int gfx_pop_style(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     (void)args;
     (void)argc;
-    if (!s_style_stack.empty()) {
-        restore_style(s_style_stack.back());
-        s_style_stack.pop_back();
-    }
+    pop_style();
     return ctx.ret(Value{});
 }
 
@@ -2294,10 +2152,7 @@ static int gfx_sprite(CallCtx& ctx) {
     float dw = argc > 3 ? (float)num_arg(args, 3, "gfx.sprite") : 0.0f;
     float dh = argc > 4 ? (float)num_arg(args, 4, "gfx.sprite") : 0.0f;
 
-    bool has = false;
-    unsigned char r = 255, g = 255, b = 255, a = 255;
-    image_get_tint(&has, &r, &g, &b, &a);
-    image_draw_sprite(id, x, y, dw, dh, r, g, b, a);
+    image_draw_sprite(id, x, y, dw, dh);
     return ctx.ret(Value{});
 }
 

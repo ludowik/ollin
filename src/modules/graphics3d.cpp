@@ -23,14 +23,12 @@
 #endif
 
 // 3D state private to this unit.
-// s_in_3d: true between begin3d and end3d. s_cur_tex3d: current 3D texture
-// (0 = white), reset every frame by reset3d_frame_state().
+// s_in_3d: true between begin3d and end3d.
 static bool s_in_3d = false;
 
 bool gfx_in_3d() {
     return s_in_3d;
 }
-static unsigned int s_cur_tex3d = 0;
 
 // Tile atlas (voxel terrain): one texture as a grid (cols×rows). Each cube carries a
 // triple of tiles (top/side/bottom); the shader picks according to the normal and samples
@@ -444,7 +442,7 @@ void reset3d_shape_cache() {
 }
 
 static Mesh get_shape_mesh(int shape) {
-    int seg = gfx_segments();
+    int seg = gfx_ctx.style.segments;
     auto key = std::make_pair(shape, seg);
     auto it = s_shape_cache.find(key);
     if (it != s_shape_cache.end())
@@ -755,7 +753,6 @@ void reset3d_lighting_state() {
     s_bump[1] = 0.0f;
     s_lighting_used = false;
     s_light_on = false;
-    s_cur_tex3d = 0;
     s_amb3d[0] = 0.15f;
     s_amb3d[1] = 0.15f;
     s_amb3d[2] = 0.15f;
@@ -820,7 +817,7 @@ void reset3d_graphics_state() {
     }
     s_buckets.clear();
     s_in_3d = false;
-    s_cur_tex3d = 0;
+    gfx_ctx.style.tex3d = 0;
     s_atlas_texid = 0;
     s_atlas_flipped = false;
     s_atlas_grid[0] = 1.0f;
@@ -1093,7 +1090,7 @@ static int gfx_texture(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     if (argc > 0 && args[0].is_map()) {
         Value idv = args[0].map_get(Value(std::string("id")));
-        s_cur_tex3d = idv.is_integer() ? image_gl_texid((int)idv.as_int()) : 0;
+        gfx_ctx.style.tex3d = idv.is_integer() ? image_gl_texid((int)idv.as_int()) : 0;
     }
     return ctx.ret(Value{});
 }
@@ -1102,7 +1099,7 @@ static int gfx_no_texture(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     (void)args;
     (void)argc;
-    s_cur_tex3d = 0;
+    gfx_ctx.style.tex3d = 0;
     return ctx.ret(Value{});
 }
 
@@ -1173,10 +1170,10 @@ static int gfx_cube(CallCtx& ctx) {
                 (float)num_arg(args, argc, 2, "gfx.cube")};
     Vector3 size{(float)num_arg(args, argc, 3, "gfx.cube"), (float)num_arg(args, argc, 4, "gfx.cube"),
                  (float)num_arg(args, argc, 5, "gfx.cube")};
-    if (gfx_has_fill())
-        push_instance(get_shape_mesh(SH_CUBE), s_cur_tex3d, pos, size, gfx_fill_color());
-    if (gfx_has_stroke())
-        DrawCubeWiresV(pos, size, gfx_stroke_color());
+    if (gfx_ctx.style.has_fill)
+        push_instance(get_shape_mesh(SH_CUBE), gfx_ctx.style.tex3d, pos, size, gfx_ctx.style.fill);
+    if (gfx_ctx.style.has_stroke)
+        DrawCubeWiresV(pos, size, gfx_ctx.style.stroke);
     return ctx.ret(Value{});
 }
 
@@ -1187,10 +1184,10 @@ static int gfx_sphere(CallCtx& ctx) {
     Vector3 pos{(float)num_arg(args, argc, 0, "gfx.sphere"), (float)num_arg(args, argc, 1, "gfx.sphere"),
                 (float)num_arg(args, argc, 2, "gfx.sphere")};
     float r = (float)num_arg(args, argc, 3, "gfx.sphere");
-    if (gfx_has_fill())
-        push_instance(get_shape_mesh(SH_SPHERE), s_cur_tex3d, pos, Vector3{2.0f * r, 2.0f * r, 2.0f * r}, gfx_fill_color());
-    if (gfx_has_stroke())
-        DrawSphereWires(pos, r, 16, 16, gfx_stroke_color());
+    if (gfx_ctx.style.has_fill)
+        push_instance(get_shape_mesh(SH_SPHERE), gfx_ctx.style.tex3d, pos, Vector3{2.0f * r, 2.0f * r, 2.0f * r}, gfx_ctx.style.fill);
+    if (gfx_ctx.style.has_stroke)
+        DrawSphereWires(pos, r, 16, 16, gfx_ctx.style.stroke);
     return ctx.ret(Value{});
 }
 
@@ -1203,10 +1200,10 @@ static int gfx_cylinder(CallCtx& ctx) {
                 (float)num_arg(args, argc, 2, "gfx.cylinder")};
     float r = (float)num_arg(args, argc, 3, "gfx.cylinder");
     float h = (float)num_arg(args, argc, 4, "gfx.cylinder");
-    if (gfx_has_fill())
-        push_instance(get_shape_mesh(SH_CYLINDER), s_cur_tex3d, pos, Vector3{r, h, r}, gfx_fill_color());
-    if (gfx_has_stroke())
-        DrawCylinderWires(pos, r, r, h, 16, gfx_stroke_color());
+    if (gfx_ctx.style.has_fill)
+        push_instance(get_shape_mesh(SH_CYLINDER), gfx_ctx.style.tex3d, pos, Vector3{r, h, r}, gfx_ctx.style.fill);
+    if (gfx_ctx.style.has_stroke)
+        DrawCylinderWires(pos, r, r, h, 16, gfx_ctx.style.stroke);
     return ctx.ret(Value{});
 }
 
@@ -1217,10 +1214,10 @@ static int gfx_cone(CallCtx& ctx) {
                 (float)num_arg(args, argc, 2, "gfx.cone")};
     float r = (float)num_arg(args, argc, 3, "gfx.cone");
     float h = (float)num_arg(args, argc, 4, "gfx.cone");
-    if (gfx_has_fill())
-        push_instance(get_shape_mesh(SH_CONE), s_cur_tex3d, pos, Vector3{r, h, r}, gfx_fill_color());
-    if (gfx_has_stroke())
-        DrawCylinderWires(pos, r, 0.0f, h, 16, gfx_stroke_color());
+    if (gfx_ctx.style.has_fill)
+        push_instance(get_shape_mesh(SH_CONE), gfx_ctx.style.tex3d, pos, Vector3{r, h, r}, gfx_ctx.style.fill);
+    if (gfx_ctx.style.has_stroke)
+        DrawCylinderWires(pos, r, 0.0f, h, 16, gfx_ctx.style.stroke);
     return ctx.ret(Value{});
 }
 
@@ -1234,10 +1231,10 @@ static int gfx_torus(CallCtx& ctx) {
     float r    = (float)num_arg(args, argc, 3, "gfx.torus");
     float tube = (float)num_arg(args, argc, 4, "gfx.torus");
     // Mesh: major=1 (XY), tube=0.3 (Z), hence XY scaled by r and Z by tube/0.3.
-    if (gfx_has_fill())
-        push_instance(get_shape_mesh(SH_TORUS), s_cur_tex3d, pos, {r, r, tube / 0.3f}, gfx_fill_color());
-    if (gfx_has_stroke())
-        DrawCircle3D(pos, r, {1, 0, 0}, 90.0f, gfx_stroke_color());
+    if (gfx_ctx.style.has_fill)
+        push_instance(get_shape_mesh(SH_TORUS), gfx_ctx.style.tex3d, pos, {r, r, tube / 0.3f}, gfx_ctx.style.fill);
+    if (gfx_ctx.style.has_stroke)
+        DrawCircle3D(pos, r, {1, 0, 0}, 90.0f, gfx_ctx.style.stroke);
     return ctx.ret(Value{});
 }
 
@@ -1249,9 +1246,9 @@ static int gfx_plane(CallCtx& ctx) {
                 (float)num_arg(args, argc, 2, "gfx.plane")};
     float sx = (float)num_arg(args, argc, 3, "gfx.plane");
     float sz = (float)num_arg(args, argc, 4, "gfx.plane");
-    if (gfx_has_fill() || gfx_has_stroke()) {   // nothing to draw without fill or stroke, consistently with cube and sphere
-        Color c = gfx_has_fill() ? gfx_fill_color() : gfx_stroke_color();
-        push_instance(get_shape_mesh(SH_PLANE), s_cur_tex3d, pos, Vector3{sx, 1.0f, sz}, c);
+    if (gfx_ctx.style.has_fill || gfx_ctx.style.has_stroke) {   // nothing to draw without fill or stroke, consistently with cube and sphere
+        Color c = gfx_ctx.style.has_fill ? gfx_ctx.style.fill : gfx_ctx.style.stroke;
+        push_instance(get_shape_mesh(SH_PLANE), gfx_ctx.style.tex3d, pos, Vector3{sx, 1.0f, sz}, c);
     }
     return ctx.ret(Value{});
 }
@@ -1263,8 +1260,8 @@ static int gfx_line3d(CallCtx& ctx) {
               (float)num_arg(args, argc, 2, "gfx.line3d")};
     Vector3 b{(float)num_arg(args, argc, 3, "gfx.line3d"), (float)num_arg(args, argc, 4, "gfx.line3d"),
               (float)num_arg(args, argc, 5, "gfx.line3d")};
-    float r = gfx_stroke_size() * 0.02f;
-    DrawCylinderEx(a, b, r, r, 6, gfx_stroke_color());
+    float r = gfx_ctx.style.stroke_size * 0.02f;
+    DrawCylinderEx(a, b, r, r, 6, gfx_ctx.style.stroke);
     return ctx.ret(Value{});
 }
 
@@ -1274,8 +1271,8 @@ static int gfx_point3d(CallCtx& ctx) {
     float x = (float)num_arg(args, argc, 0, "gfx.point3d");
     float y = (float)num_arg(args, argc, 1, "gfx.point3d");
     float z = (float)num_arg(args, argc, 2, "gfx.point3d");
-    float r = gfx_stroke_size() * 0.015f;
-    push_instance(get_shape_mesh(SH_SPHERE), s_cur_tex3d, {x, y, z}, {2.0f * r, 2.0f * r, 2.0f * r}, gfx_stroke_color());
+    float r = gfx_ctx.style.stroke_size * 0.015f;
+    push_instance(get_shape_mesh(SH_SPHERE), gfx_ctx.style.tex3d, {x, y, z}, {2.0f * r, 2.0f * r, 2.0f * r}, gfx_ctx.style.stroke);
     return ctx.ret(Value{});
 }
 
@@ -1394,10 +1391,10 @@ static int gfx_draw_model(CallCtx& ctx) {
     Vector3 size{s, s, s};
     // fill is a GLOBAL tint (a multiplier): a white fill leaves the model its own colours and
     // textures, a coloured fill tints it.
-    Color fill = gfx_has_fill() ? gfx_fill_color() : WHITE;
+    Color fill = gfx_ctx.style.has_fill ? gfx_ctx.style.fill : WHITE;
     for (int i = 0; i < mdl->meshCount; i++) {
         // The mesh's material (GLB/GLTF): diffuse texture plus base colour.
-        unsigned int texId = s_cur_tex3d;   // by default the current 3D texture, or white
+        unsigned int texId = gfx_ctx.style.tex3d;   // by default the current 3D texture, or white
         Color base = WHITE;
         int mi = mdl->meshMaterial ? mdl->meshMaterial[i] : 0;
         if (mdl->materials && mi >= 0 && mi < mdl->materialCount) {
@@ -1964,7 +1961,7 @@ static int gfx_free_chunk(CallCtx& ctx) {
     return ctx.ret(Value{});
 }
 
-// Resets the current 3D texture (called every frame by reset_styles, on the 2D side).
+// Called every frame by reset_styles, on the 2D side.
 void reset3d_frame_state() {
     // Once per FRAME, not per chunk drawn: the two chunk draws asked per call and
     // image_gl_flipped scans every image, which is a hundred scans a frame for one texture. Asked
@@ -1972,18 +1969,9 @@ void reset3d_frame_state() {
     // it after declaring it, which changes the answer.
     if (s_atlas_texid != 0)
         s_atlas_flipped = image_gl_flipped(s_atlas_texid);
-    s_cur_tex3d = 0;
     s_cur_tile[0] = -1.0f;
     s_cur_tile[1] = -1.0f;
     s_cur_tile[2] = -1.0f;
-}
-
-// Current 3D texture, exposed for style save and restore (push/pushStyle).
-unsigned int gfx3d_get_texture() {
-    return s_cur_tex3d;
-}
-void gfx3d_set_texture(unsigned int id) {
-    s_cur_tex3d = id;
 }
 
 // Registers the 3D builtins in the graphics module (called by make_graphics_module).

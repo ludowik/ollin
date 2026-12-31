@@ -17,37 +17,11 @@
 #include <emscripten.h>
 #endif
 
-static bool s_has_tint = false;
-static Color s_tint = WHITE;
-
-void image_set_tint(bool has, unsigned char r, unsigned char g, unsigned char b, unsigned char a) {
-    s_has_tint = has;
-    s_tint = {r, g, b, a};
-}
-
-void image_get_tint(bool* has, unsigned char* r, unsigned char* g, unsigned char* b, unsigned char* a) {
-    *has = s_has_tint;
-    *r = s_tint.r;
-    *g = s_tint.g;
-    *b = s_tint.b;
-    *a = s_tint.a;
-}
-
-static int s_sprite_mode = SPRITE_CORNER;
-
-void image_set_sprite_mode(int mode) {
-    s_sprite_mode = mode;
-}
-
-int image_get_sprite_mode() {
-    return s_sprite_mode;
-}
-
 // Destination rectangle for the current anchoring. The offset applies to the DESTINATION size
 // (dw/dh, already resolved): centring an image drawn at 200x200 shifts it by 100, whatever the
 // source size.
 static Rectangle sprite_dest(float x, float y, float dw, float dh) {
-    if (s_sprite_mode == SPRITE_CENTER) {
+    if (gfx_ctx.style.sprite_mode == SPRITE_CENTER) {
         x -= dw * 0.5f;
         y -= dh * 0.5f;
     }
@@ -563,7 +537,7 @@ static int img_draw(CallCtx& ctx) {
     float dw = argc > 3 ? (float)num_arg(args, 3, FN) : (float)tex.width;
     float dh = argc > 4 ? (float)num_arg(args, 4, FN) : (float)tex.height;
     // the tint: an explicit argument wins, otherwise the global one (gfx.tint)
-    Color tint = (argc > 5 && args[5].is_map()) ? to_color(args[5]) : (s_has_tint ? s_tint : WHITE);
+    Color tint = (argc > 5 && args[5].is_map()) ? to_color(args[5]) : gfx_ctx.style.tint;
 
     // A texture written by RENDERING holds its rows bottom-up (OpenGL) — negate src.height to
     // correct. One filled from the CPU shadow is already top-down and must NOT be flipped.
@@ -960,8 +934,7 @@ static int img_map_pixel(CallCtx& ctx) {
 }
 
 
-void image_draw_sprite(int id, float x, float y, float dw, float dh, unsigned char cr, unsigned char cg,
-                       unsigned char cb, unsigned char ca) {
+void image_draw_sprite(int id, float x, float y, float dw, float dh) {
     auto it = s_images.find(id);
     if (it == s_images.end())
         return;
@@ -978,8 +951,7 @@ void image_draw_sprite(int id, float x, float y, float dw, float dh, unsigned ch
     float sh = h.gpu_flipped ? -(float)tex.height : (float)tex.height;
     Rectangle src = {0, 0, (float)tex.width, sh};
     Rectangle dst = sprite_dest(x, y, dw, dh);
-    Color tint = {cr, cg, cb, ca};
-    DrawTexturePro(tex, src, dst, {0, 0}, 0.0f, tint);
+    DrawTexturePro(tex, src, dst, {0, 0}, 0.0f, gfx_ctx.style.tint);
 }
 
 

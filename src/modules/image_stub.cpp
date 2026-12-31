@@ -11,16 +11,5 @@ void image_preload_reset() {
 }
 void image_reset() {
 }
-void image_draw_sprite(int, float, float, float, float, unsigned char, unsigned char, unsigned char, unsigned char) {
-}
-void image_set_tint(bool, unsigned char, unsigned char, unsigned char, unsigned char) {
-}
-void image_set_sprite_mode(int) {
-}
-int image_get_sprite_mode() {
-    return SPRITE_CORNER;
-}
-void image_get_tint(bool* has, unsigned char* r, unsigned char* g, unsigned char* b, unsigned char* a) {
-    *has = false; // the output parameters are initialised: no tint, hence white
-    *r = *g = *b = *a = 255;
+void image_draw_sprite(int, float, float, float, float) {
 }

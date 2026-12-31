@@ -511,6 +511,9 @@ end
 func scene_i()
     gfx.clear(0, 0, 0)
     gfx.noStroke()
+    gfx.fill(1, 1, 0)
+    gfx.circle(40, 10, 8)                         ## round again: every frame starts from the default style
+    gfx.segments(3)
     dotAt(0, 0, 1)
     gfx.push()
     gfx.translate(20, 0)
@@ -530,6 +533,11 @@ func check_open_push(file, colour)
     var x = if file == SHOT_H then 33 else 23
     var y = if file == SHOT_H then 33 else 3
     assert(not is(s, x, y, 0, 0, 0) and is(s, 50, 50, 0, 0, 0), "{file}: the moved one")
+    if file == SHOT_I then
+        for a = 0, 7 do
+            assert(is(s, math.floor(40 + 6 * math.cos(a * math.PI / 4)), math.floor(10 + 6 * math.sin(a * math.PI / 4)), 1, 1, 0), "a circle, eighth {a}")
+        end
+    end
     image.free(s)
 end
 

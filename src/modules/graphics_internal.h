@@ -2,9 +2,9 @@
 // Internal boundary between the two translation units of the graphics module:
 //   graphics_module.cpp  2D, window and render loop, styles, transforms, registry
 //   graphics3d.cpp       3D: camera, lighting, instanced batcher, 3D primitives
-// The statics are NOT exposed wholesale: what crosses is a set of accessors for the style state
-// (defined on the 2D side, read on the 3D side) and a few function bridges between the files.
+// What they share is the state of the drawing (graphics_state.h) and the few functions below; the rest is private to each.
 #include "engine_font.h"
+#include "graphics_state.h"
 #include "value.h"
 #include <raylib.h>
 #include <string>
@@ -118,13 +118,6 @@ void gfx_end_nested_target();
 // which must not touch the depth of a 2D drawing (see gfx_scale).
 bool gfx_in_3d();
 
-// Current style state: defined in graphics_module.cpp, read by graphics3d.cpp.
-bool gfx_has_fill();
-Color gfx_fill_color();
-bool gfx_has_stroke();
-Color gfx_stroke_color();
-float gfx_stroke_size();
-int gfx_segments();
 void gfx_apply_blend_mode();   // the script's, after a drawing that needed another
 void draw_round_rect_stroke(Rectangle rec, float r, float thick, Color color, int segs);
 
@@ -135,12 +128,8 @@ void reset3d_shape_cache();
 void end3d_internal();          // flushes the buckets, then EndMode3D (a no-op outside a 3D block)
 void reset3d_lighting_state();   // resets the 3D lighting to its default state
 void reset3d_graphics_state();   // frees the 3D GL resources, before the context is destroyed
-void reset3d_frame_state();      // resets the current 3D texture; called every frame by reset_styles
+void reset3d_frame_state();      // resets the tile of the 3D shapes; called every frame by reset_styles
 void register3d_graphics(Value& m);   // registers the 3D builtins in the graphics module
-
-// Current 3D texture: a style state, saved and restored by push and pushStyle.
-unsigned int gfx3d_get_texture();      // the GL id of the current 3D texture (0 = white)
-void gfx3d_set_texture(unsigned int id);
 
 // External models: the bytes are preloaded, the GPU load deferred.
 #include <vector>

@@ -36,9 +36,7 @@ bool image_gl_flipped(unsigned int gl_texid);
 
 // Called by gfx.sprite() — draws image id at (x,y) scaled to (dw,dh).
 // Pass dw=0/dh=0 to use the image's natural size.
-// tint is RGBA 0-255 components.
-void image_draw_sprite(int id, float x, float y, float dw, float dh, unsigned char r, unsigned char g, unsigned char b,
-                       unsigned char a);
+void image_draw_sprite(int id, float x, float y, float dw, float dh);
 
 // Streaming texture API (webcam module).
 // Creates a plain Texture2D from blank RGBA data. Returns a handle map {id,width,height}.
@@ -50,15 +48,3 @@ void  image_push_pixels(int id, const uint8_t* rgba);
 bool  image_tex_valid(int id);
 // Frees a streaming texture (GPU + CPU shadow) by id. No-op if invalid.
 void  image_free_tex(int id);
-
-// Global tint (gfx.tint / noTint), applied by default to image.draw and gfx.sprite.
-// RGBA in 0-255; has=false means no tint, that is white.
-void image_set_tint(bool has, unsigned char r, unsigned char g, unsigned char b, unsigned char a);
-void image_get_tint(bool* has, unsigned char* r, unsigned char* g, unsigned char* b, unsigned char* a);
-
-// Global image anchoring (gfx.spriteMode): x,y is either the top-left corner or the centre.
-// Like the tint, the state lives here because it applies to BOTH surfaces that draw an image,
-// gfx.sprite and image.draw.
-enum { SPRITE_CORNER = 0, SPRITE_CENTER = 1 };
-void image_set_sprite_mode(int mode);
-int image_get_sprite_mode();
