@@ -20,6 +20,7 @@
 #include <raymath.h>
 #include <cmath>
 #include <stdexcept>
+#include <cstring>
 #include <vector>
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
@@ -527,7 +528,12 @@ static int gfx_is_open(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     (void)args;
     (void)argc;
+#ifdef __EMSCRIPTEN__
+    // raylib's answer sleeps, which a page cannot do: the engine would abort. A page has no window to close either.
+    return ctx.ret(Value::make_bool(IsWindowReady()));
+#else
     return ctx.ret(Value::make_bool(!WindowShouldClose()));
+#endif
 }
 
 static int gfx_begin_draw(CallCtx& ctx) {
@@ -547,6 +553,20 @@ static int gfx_end_draw(CallCtx& ctx) {
     return ctx.ret(Value{});
 }
 
+Matrix gfx_matrix_in_force() {
+    return rlGetMatrixModelview();
+}
+
+void gfx_matrix_changed(const Matrix& before) {
+    Matrix now = rlGetMatrixModelview();
+    if (std::memcmp(&before, &now, sizeof(Matrix)) == 0) {
+        return;
+    }
+    rlSetMatrixModelview(before);
+    rlDrawRenderBatchActive();
+    rlSetMatrixModelview(now);
+}
+
 static int gfx_clear(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     Color c = BLACK;
@@ -561,10 +581,17 @@ static int gfx_clear(CallCtx& ctx) {
         // rectangle, then the current blend mode — the one gfx.blendMode set in draw() — is
         // restored.
         BeginBlendMode(BLEND_ALPHA);
-        rlPushMatrix();                 // the fade is independent of the current transform
-        rlLoadIdentity();               // (like ClearBackground) covers the whole canvas
+        // The fade is independent of the current transform and, like ClearBackground, covers the whole canvas:
+        // the push sets aside what a gfx.push opened, and the modelview what was applied outside of one.
+        Matrix modelview = rlGetMatrixModelview();
+        rlSetMatrixModelview(MatrixIdentity());
+        gfx_matrix_changed(modelview);
+        rlPushMatrix();
+        rlLoadIdentity();
         DrawRectangle(0, 0, s_logicalW, s_logicalH, c);
         rlPopMatrix();
+        rlSetMatrixModelview(modelview);
+        gfx_matrix_changed(MatrixIdentity());
         BeginBlendMode(s_blend_mode);
     } else {
         ClearBackground(c);   // opaque → effacement net (glClear)
@@ -2281,13 +2308,13 @@ Value make_graphics_module() {
     m.map_set(Value(std::string("popMatrix")), Value::make_builtin(with_area_text_safe<gfx_pop_matrix>));
     m.map_set(Value(std::string("pushStyle")), Value::make_builtin(gfx_push_style));
     m.map_set(Value(std::string("popStyle")), Value::make_builtin(with_area_text_safe<gfx_pop_style>));
-    m.map_set(Value(std::string("translate")), Value::make_builtin(with_area<gfx_translate>));
-    m.map_set(Value(std::string("rotate")), Value::make_builtin(with_area<gfx_rotate>));
-    m.map_set(Value(std::string("rotateX")), Value::make_builtin(with_area<gfx_rotate_x>));
-    m.map_set(Value(std::string("rotateY")), Value::make_builtin(with_area<gfx_rotate_y>));
-    m.map_set(Value(std::string("rotateZ")), Value::make_builtin(with_area<gfx_rotate_z>));
-    m.map_set(Value(std::string("scale")), Value::make_builtin(with_area<gfx_scale>));
-    m.map_set(Value(std::string("resetTransform")), Value::make_builtin(with_area<gfx_reset_transform>));
+    m.map_set(Value(std::string("translate")), Value::make_builtin(with_matrix<gfx_translate>));
+    m.map_set(Value(std::string("rotate")), Value::make_builtin(with_matrix<gfx_rotate>));
+    m.map_set(Value(std::string("rotateX")), Value::make_builtin(with_matrix<gfx_rotate_x>));
+    m.map_set(Value(std::string("rotateY")), Value::make_builtin(with_matrix<gfx_rotate_y>));
+    m.map_set(Value(std::string("rotateZ")), Value::make_builtin(with_matrix<gfx_rotate_z>));
+    m.map_set(Value(std::string("scale")), Value::make_builtin(with_matrix<gfx_scale>));
+    m.map_set(Value(std::string("resetTransform")), Value::make_builtin(with_matrix<gfx_reset_transform>));
     m.map_set(Value(std::string("polygon")), Value::make_builtin(with_area_text_safe<gfx_polygon>));
     m.map_set(Value(std::string("polyline")), Value::make_builtin(with_area_text_safe<gfx_polyline>));
     m.map_set(Value(std::string("ellipse")), Value::make_builtin(with_area_text_safe<gfx_ellipse>));

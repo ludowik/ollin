@@ -8,9 +8,11 @@ const SHOT_B = "/tmp/ollin_gfx_graphics_b.png"
 const SHOT_C = "/tmp/ollin_gfx_graphics_c.png"
 const SHOT_D = "/tmp/ollin_gfx_graphics_d.png"
 const SHOT_E = "/tmp/ollin_gfx_graphics_e.png"
+const SHOT_G = "/tmp/ollin_gfx_graphics_g.png"
 const SHOT_F = "/tmp/ollin_gfx_graphics_f.png"
 
 global frames = 0
+global tile = nil
 global updates = 0
 global lastDt = -1
 
@@ -61,6 +63,7 @@ func setup()
     gfx.antialias(false)
     quarterSprite = image.fromPattern(["####", "####"], {"#": Color(0, 1, 0, 0.25)})
     dot = image.fromPattern(["##", "##"], {"#": Color(0, 1, 0)})   ## made OUTSIDE draw: creating a target there unbinds the frame's
+    tile = image.create(12, 12)
 end
 
 ## ── state that can be read back, and what is refused ──────────────────────
@@ -439,6 +442,58 @@ func check_f()
     image.free(s)
 end
 
+## ── scene G: a transform outside push moves what follows it, never what came before ──
+func dotAt(r, g, b)
+    gfx.fill(r, g, b)
+    gfx.rect(0, 0, 6, 6)
+end
+
+func scene_g()
+    gfx.clear(0, 0, 0)
+    gfx.noStroke()
+    gfx.translate(10, 10)
+    dotAt(1, 0, 0)                                ## at 10, 10
+    gfx.translate(20, 0)
+    dotAt(0, 1, 0)                                ## at 30, 10
+    gfx.scale(2)
+    gfx.translate(5, 0)
+    dotAt(0, 0, 1)                                ## at 40, 10, twice as big
+    gfx.rotate(90)
+    gfx.translate(20, 0)
+    dotAt(1, 1, 0)                                ## turned: from 28 to 40 across, from 50 to 62 down
+    gfx.rotateQuat(gfx.quatAxis(0, 0, 1, -90))
+    gfx.translate(10, 0)
+    dotAt(0, 1, 1)                                ## the quaternion turned it back: at 60, 50
+    gfx.resetTransform()
+    dotAt(1, 0, 1)                                ## the origin again
+    image.beginDraw(tile)
+    gfx.clear(0, 0, 0)
+    gfx.translate(6, 0)
+    dotAt(1, 1, 1)
+    gfx.resetTransform()
+    dotAt(1, 0, 0)
+    image.endDraw()
+    gfx.translate(70, 0)
+    image.draw(tile, 0, 0, 12, 12)
+    gfx.translate(10, 40)
+    dotAt(1, 0, 0)                                ## at 80, 40, still to be sent when the fade comes
+    gfx.clear(0, 0, 0, 0.5)                       ## a fade covers the whole canvas, wherever the origin is
+    gfx.translate(10, 0)
+    dotAt(1, 1, 1)                                ## at 90, 40: the matrix is still there after it
+    gfx.screenshot(SHOT_G)
+end
+
+func check_g()
+    var s = image.load(SHOT_G)
+    assert(is(s, 13, 13, 0.5, 0, 0) and is(s, 50, 20, 0, 0, 0.5))
+    assert(is(s, 32, 12, 0, 0.5, 0) and is(s, 38, 18, 0, 0, 0) and is(s, 20, 13, 0, 0, 0))
+    assert(is(s, 34, 56, 0.5, 0.5, 0) and is(s, 42, 56, 0, 0, 0) and is(s, 65, 55, 0, 0.5, 0.5))
+    assert(is(s, 3, 3, 0.5, 0, 0.5) and is(s, 3, 60, 0, 0, 0))
+    assert(is(s, 73, 3, 0.5, 0, 0) and is(s, 79, 3, 0.5, 0.5, 0.5) and is(s, 79, 9, 0, 0, 0))
+    assert(is(s, 83, 43, 0.5, 0, 0) and is(s, 93, 43, 1, 1, 1) and is(s, 78, 43, 0, 0, 0))
+    image.free(s)
+end
+
 ## ── the viewport variables ────────────────────────────────────────────────
 func check_viewport()
     gfx.viewport(50, 40)
@@ -474,6 +529,9 @@ func draw()
         scene_f()
     elseif frames == 9 then
         check_f()
+        scene_g()
+    elseif frames == 10 then
+        check_g()
         assert(updates >= 5 and lastDt >= 0)
         var gone = image.fromPattern(["#"])
         image.free(gone)

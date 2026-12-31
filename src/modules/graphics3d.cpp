@@ -2050,6 +2050,6 @@ void register3d_graphics(Value& m) {
     m.map_set(Value(std::string("freeChunk")), Value::make_builtin(with_area<gfx_free_chunk>));
     m.map_set(Value(std::string("line3d")), Value::make_builtin(with_area<gfx_line3d>));
     m.map_set(Value(std::string("point3d")), Value::make_builtin(with_area<gfx_point3d>));
-    m.map_set(Value(std::string("rotateQuat")), Value::make_builtin(with_area<gfx_rotate_quat>));
+    m.map_set(Value(std::string("rotateQuat")), Value::make_builtin(with_matrix<gfx_rotate_quat>));
     register_quat(m);   // quat / quatAxis / quatEuler (the Quat class, graphics_quat.cpp)
 }

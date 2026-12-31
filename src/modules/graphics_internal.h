@@ -82,10 +82,8 @@ void gfx_need_area();
 // For the functions that can follow a text without closing its run: the text itself, the shapes
 // (raylib draws them through a white texel, which the distance-field shader leaves as it is) and the
 // save/restore of the stack. A function belongs here only if it never draws a texture that has soft
-// alpha AND never changes what the pending vertices will be drawn with: a bare translate or rotate edits
-// the modelview matrix, which rlgl applies when the batch is FLUSHED, so a text still waiting would move
-// with it — those close the run, which flushes it first. The default, with_area, is the safe side: the
-// cost of a forgotten one is speed.
+// alpha AND never changes what the pending vertices will be drawn with (the matrix has with_matrix). The
+// default, with_area, is the safe side: the cost of a forgotten one is speed.
 template <int (*F)(CallCtx&)> int with_area_text_safe(CallCtx& ctx) {
     gfx_need_area();
     return F(ctx);
@@ -96,6 +94,19 @@ template <int (*F)(CallCtx&)> int with_area_text_safe(CallCtx& ctx) {
 template <int (*F)(CallCtx&)> int with_area(CallCtx& ctx) {
     engine_text_run_end();
     return with_area_text_safe<F>(ctx);
+}
+
+// For the functions that change the current matrix. Inside a push rlgl transforms each vertex as it comes; outside,
+// they edit the modelview, which it applies to the whole batch when it is FLUSHED: what was drawn before would move
+// with what follows. gfx_matrix_changed draws the pending vertices with the matrix they were given under.
+Matrix gfx_matrix_in_force();
+void gfx_matrix_changed(const Matrix& before);
+template <int (*F)(CallCtx&)> int with_matrix(CallCtx& ctx) {
+    gfx_need_area();
+    Matrix before = gfx_matrix_in_force();
+    int results = F(ctx);
+    gfx_matrix_changed(before);
+    return results;
 }
 
 // The frame's render target is bound (draw() and update() are running). image.beginDraw inside a frame needs this to put it back:
