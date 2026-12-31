@@ -225,18 +225,33 @@ static Color to_color(const Value& v) {
     return {gc(K_R, 1), gc(K_G, 1), gc(K_B, 1), gc(K_A, 1)};
 }
 
-// Reads a texture back to the CPU. On an OpenGL ES context (the browser, the handhelds) raylib does it through a
-// temporary framebuffer and leaves the default one bound, so a read made inside draw() silently sends everything
-// drawn afterwards nowhere. The frame's target is bound again, with the modelview it had.
+// Making, freeing and, on an OpenGL ES context (the browser, the handhelds), reading back a texture go through a
+// framebuffer of raylib's own, which leaves the default one bound: inside draw() or an image.beginDraw, everything
+// drawn afterwards would be lost. This binds the target again when it goes out of scope.
+struct KeepTarget {
+    unsigned int bound = rlGetActiveFramebuffer();
+    ~KeepTarget() {
+        rlEnableFramebuffer(bound);
+    }
+};
+
 static Image read_texture_pixels(const Texture2D& tex) {
-    bool in_frame = gfx_frame_target_bound();
-    Matrix modelview = rlGetMatrixModelview();
-    if (in_frame)
-        rlDrawRenderBatchActive();
-    Image img = LoadImageFromTexture(tex);
-    if (in_frame)
-        gfx_resume_frame_target(modelview);
-    return img;
+    KeepTarget target;
+    rlDrawRenderBatchActive();   // the texture may be the very one being drawn into
+    return LoadImageFromTexture(tex);
+}
+
+// The batch goes first: what was drawn with the texture still waits for it.
+static void unload_handle(TexHandle& h) {
+    rlDrawRenderBatchActive();
+    if (h.cpu.data)
+        UnloadImage(h.cpu);
+    if (h.is_render) {
+        KeepTarget target;
+        UnloadRenderTexture(h.rtt);
+    } else {
+        UnloadTexture(h.tex);
+    }
 }
 
 static void pixels_open(TexHandle& h) {
@@ -422,7 +437,10 @@ static int img_load_data(CallCtx& ctx) {
 static TexHandle& new_render_handle(int w, int h, int* id_out) {
     auto uptr = std::make_unique<TexHandle>();
     TexHandle& hnd = *uptr;
-    hnd.rtt = LoadRenderTexture(w, h);
+    {
+        KeepTarget target;
+        hnd.rtt = LoadRenderTexture(w, h);
+    }
     hnd.is_render = true;
     // A PERSISTENT CPU shadow (RGBA8), the source of truth for the pixels. It avoids any mid-frame
     // glReadPixels through LoadImageFromTexture — which breaks WebGL/WASM rendering by losing the
@@ -617,12 +635,7 @@ static int img_free(CallCtx& ctx) {
     if (it == s_images.end())
         return ctx.ret(Value{});
     args[0].mptr->userdata = nullptr;
-    if (h.cpu.data)
-        UnloadImage(h.cpu);   // the persistent CPU-side copy
-    if (h.is_render)
-        UnloadRenderTexture(h.rtt);
-    else
-        UnloadTexture(h.tex);
+    unload_handle(h);
     s_images.erase(it);
     return ctx.ret(Value{});
 }
@@ -1024,13 +1037,7 @@ void image_free_tex(int id) {
     auto it = s_images.find(id);
     if (it == s_images.end())
         return;
-    TexHandle& h = *it->second;
-    if (h.cpu.data)
-        UnloadImage(h.cpu);
-    if (h.is_render)
-        UnloadRenderTexture(h.rtt);
-    else
-        UnloadTexture(h.tex);
+    unload_handle(*it->second);
     s_images.erase(it);
 }
 
