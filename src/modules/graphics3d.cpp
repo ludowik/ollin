@@ -30,15 +30,25 @@ bool gfx_in_3d() {
 
 // Tile atlas (voxel terrain): one texture as a grid (cols×rows). Each cube carries a
 // triple of tiles (top/side/bottom); the shader picks according to the normal and samples
-// the atlas. s_cur_tile = tiles of the next cube (state, like fill); -1 = no tile
-// (plain colour / ordinary texture0).
-static unsigned int s_atlas_texid = 0;
-// Whether the atlas's rows are bottom-up, answered ONCE when the atlas is declared: the two chunk
-// draws asked per call, and image_gl_flipped scans every image — a hundred scans a frame for a
-// texture that cannot change until the next tileset().
-static bool s_atlas_flipped = false;
-static float s_atlas_grid[2] = {1.0f, 1.0f};
-static float s_cur_tile[3] = {-1.0f, -1.0f, -1.0f};
+// the atlas.
+struct Tiles {
+    unsigned int atlas = 0;   // the GL texture
+    // Whether the atlas's rows are bottom-up, answered ONCE when the atlas is declared: the two chunk
+    // draws asked per call, and image_gl_flipped scans every image — a hundred scans a frame for a
+    // texture that cannot change until the next tileset().
+    bool flipped = false;
+    float grid[2] = {1.0f, 1.0f};
+    float current[3] = {-1.0f, -1.0f, -1.0f};   // of the next cube (state, like fill); -1 = no tile (plain colour / texture)
+    float animated = -1.0f;                     // the tile whose UV scrolls, water for one; -1 means none
+    // Its ripple: {scroll, wave speed, spatial frequency, amplitude}. The defaults give a water look; tunable through
+    // gfx.tileAnim(t, ...).
+    float ripple[4] = {0.09f, 1.6f, 8.0f, 0.045f};
+    void no_tile() {
+        current[0] = current[1] = current[2] = -1.0f;
+    }
+};
+static Tiles s_tiles;
+
 // Is argument `i` a colour (an instance of the Color class, which is a map)?
 static bool is_color_arg(const Value* args, int argc, int i) {
     return argc > i && (args[i].is_map() || args[i].is_class());
@@ -70,11 +80,6 @@ static void push_color(std::vector<float>& out, Color c) {
     color_to_floats(c, f);
     out.insert(out.end(), f, f + 4);
 }
-
-static float s_anim_tile = -1.0f;   // the animated tile, whose UV scrolls, water for one; -1 means none
-// Ripple parameters of the animated tile: {scroll, wave speed, spatial frequency,
-// amplitude}. Defaults give a water look; tunable through gfx.tileAnim(t, ...).
-static float s_anim_params[4] = {0.09f, 1.6f, 8.0f, 0.045f};
 
 // 3D display rests DIRECTLY on raylib's API (Camera3D / BeginMode3D…).
 // The camera is a first-class value (a map) built by gfx.camera; begin3d/end3d
@@ -476,53 +481,62 @@ static unsigned int white_tex_id() {
     return s_white_tex.id;
 }
 
-// Lighting state (phase 1: ambient + one directional light). Opt-in: as long as no light
+// Lighting: ambient plus one light. Opt-in: as long as no light
 // or ambient is set, the render is FLAT (white ambient, light off).
-static bool s_lighting_used = false;
-static float s_amb3d[4] = {0.15f, 0.15f, 0.15f, 1.0f};
-static bool s_light_on = false;
-static int s_light_type = 0;   // 0 = directional, 1 = point
-static Vector3 s_light_pos = {0.0f, 0.0f, 0.0f};
-static Vector3 s_light_tgt = {0.0f, -1.0f, 0.0f};
-static float s_light_col[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+struct Lighting {
+    bool used = false;
+    float ambient[4] = {0.15f, 0.15f, 0.15f, 1.0f};
+    bool on = false;                              // the light, the ambient aside
+    int type = 0;                                 // 0 = directional, 1 = point
+    Vector3 position = {0.0f, 0.0f, 0.0f};
+    Vector3 target = {0.0f, -1.0f, 0.0f};
+    float color[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+    float specular[2] = {0.3f, 16.0f};            // the highlight: how strong, and how narrow (the exponent of the cosine)
+    float bump[2] = {0.0f, 0.0f};                 // relief drawn from the texture: the height of a white texel, then of the grain
+};
+static Lighting s_light;
 
 // Instanced Blinn-Phong shader (per-instance transform and colour) plus a texture.
-static Shader s_lit{};
-static bool s_lit_ready = false;
-static int s_loc_vertcolor = -1;
-static int s_loc_instcolor = -1, s_loc_viewpos = -1, s_loc_ambient = -1;
-static int s_loc_insttile = -1, s_loc_atlasgrid = -1, s_loc_utime = -1, s_loc_animtile = -1;
-static int s_loc_animparams = -1, s_loc_flipv = -1, s_loc_specular = -1, s_loc_bump = -1;
-// The highlight of the light on a surface: how strong, and how narrow (the exponent of the cosine).
-static constexpr float k_default_specular_strength = 0.3f;
-static constexpr float k_default_specular_shininess = 16.0f;
-static float s_specular[2] = {k_default_specular_strength, k_default_specular_shininess};
-// Relief drawn from the texture itself (gfx.bump): the height of a white texel, then the height of the grain.
-static float s_bump[2] = {0.0f, 0.0f};
-static int s_loc_l_en = -1, s_loc_l_type = -1, s_loc_l_pos = -1, s_loc_l_tgt = -1, s_loc_l_col = -1;
+struct LitShader {
+    Shader shader{};
+    bool ready = false;
+    int vert_color = -1, inst_color = -1, inst_tile = -1;                      // attributes
+    int view_pos = -1, ambient = -1, specular = -1, bump = -1, flip_v = -1;   // uniforms, from here on
+    int atlas_grid = -1, time = -1, anim_tile = -1, anim_params = -1;
+    int light_on = -1, light_type = -1, light_pos = -1, light_target = -1, light_color = -1;
+};
+static LitShader s_lit;
 
 // PERSISTENT instance VBOs (transform + colour): reused from one frame to the next
 // (updated by glBufferSubData) instead of being created and destroyed for every
 // bucket and frame. Capacities are in bytes, and only ever grow.
-static unsigned int s_inst_vbo_xform = 0, s_inst_vbo_color = 0, s_inst_vbo_tile = 0;
-static int s_inst_cap_xform = 0, s_inst_cap_color = 0, s_inst_cap_tile = 0;
+struct InstanceBuffer {
+    unsigned int vbo = 0;
+    int capacity = 0;
+};
+static InstanceBuffer s_inst_xform, s_inst_color, s_inst_tile;
+
+static void free_instance_buffer(InstanceBuffer& b) {
+    if (b.vbo != 0)
+        rlUnloadVertexBuffer(b.vbo);
+    b = InstanceBuffer{};
+}
 
 // Creates (first time, or on growth) or updates an instance VBO, and leaves the VBO
 // bound on exit, for the rlSetVertexAttribute that follows.
-static void upload_instance_vbo(unsigned int& vbo, int& cap, const void* data, int bytes) {
-    if (vbo == 0 || bytes > cap) {
-        if (vbo != 0)
-            rlUnloadVertexBuffer(vbo);
-        vbo = rlLoadVertexBuffer(data, bytes, true);   // GL_DYNAMIC_DRAW, and it leaves the buffer bound
-        cap = bytes;
+static void upload_instance_vbo(InstanceBuffer& b, const void* data, int bytes) {
+    if (b.vbo == 0 || bytes > b.capacity) {
+        free_instance_buffer(b);
+        b.vbo = rlLoadVertexBuffer(data, bytes, true);   // GL_DYNAMIC_DRAW, and it leaves the buffer bound
+        b.capacity = bytes;
     } else {
-        rlEnableVertexBuffer(vbo);
-        rlUpdateVertexBuffer(vbo, data, bytes, 0);
+        rlEnableVertexBuffer(b.vbo);
+        rlUpdateVertexBuffer(b.vbo, data, bytes, 0);
     }
 }
 
 static void load_lit_shader() {
-    if (s_lit_ready) {
+    if (s_lit.ready) {
         return;
     }
     // The GLSL lives in src/shaders/lit.vert and lit.frag, pasted into a generated header at
@@ -530,28 +544,28 @@ static void load_lit_shader() {
     // added here.
     std::string vs = std::string(k_shader_header) + k_lit_vertex_src;
     std::string fs = std::string(k_shader_header) + k_lit_fragment_src;
-    s_lit = LoadShaderFromMemory(vs.c_str(), fs.c_str());
-    if (s_lit.locs[SHADER_LOC_VERTEX_INSTANCETRANSFORM] <= 0) {
-        s_lit.locs[SHADER_LOC_VERTEX_INSTANCETRANSFORM] = GetShaderLocationAttrib(s_lit, "instanceTransform");
+    s_lit.shader = LoadShaderFromMemory(vs.c_str(), fs.c_str());
+    if (s_lit.shader.locs[SHADER_LOC_VERTEX_INSTANCETRANSFORM] <= 0) {
+        s_lit.shader.locs[SHADER_LOC_VERTEX_INSTANCETRANSFORM] = GetShaderLocationAttrib(s_lit.shader, "instanceTransform");
     }
-    s_loc_vertcolor = GetShaderLocationAttrib(s_lit, "vertexColor");
-    s_loc_instcolor = GetShaderLocationAttrib(s_lit, "instanceColor");
-    s_loc_insttile = GetShaderLocationAttrib(s_lit, "instanceTile");
-    s_loc_atlasgrid = GetShaderLocation(s_lit, "atlasGrid");
-    s_loc_utime = GetShaderLocation(s_lit, "uTime");
-    s_loc_animtile = GetShaderLocation(s_lit, "animTile");
-    s_loc_animparams = GetShaderLocation(s_lit, "animParams");
-    s_loc_flipv = GetShaderLocation(s_lit, "uFlipV");
-    s_loc_viewpos = GetShaderLocation(s_lit, "viewPos");
-    s_loc_ambient = GetShaderLocation(s_lit, "ambient");
-    s_loc_specular = GetShaderLocation(s_lit, "specular");
-    s_loc_bump = GetShaderLocation(s_lit, "bump");
-    s_loc_l_en = GetShaderLocation(s_lit, "light0.enabled");
-    s_loc_l_type = GetShaderLocation(s_lit, "light0.type");
-    s_loc_l_pos = GetShaderLocation(s_lit, "light0.position");
-    s_loc_l_tgt = GetShaderLocation(s_lit, "light0.target");
-    s_loc_l_col = GetShaderLocation(s_lit, "light0.color");
-    s_lit_ready = true;
+    s_lit.vert_color = GetShaderLocationAttrib(s_lit.shader, "vertexColor");
+    s_lit.inst_color = GetShaderLocationAttrib(s_lit.shader, "instanceColor");
+    s_lit.inst_tile = GetShaderLocationAttrib(s_lit.shader, "instanceTile");
+    s_lit.atlas_grid = GetShaderLocation(s_lit.shader, "atlasGrid");
+    s_lit.time = GetShaderLocation(s_lit.shader, "uTime");
+    s_lit.anim_tile = GetShaderLocation(s_lit.shader, "animTile");
+    s_lit.anim_params = GetShaderLocation(s_lit.shader, "animParams");
+    s_lit.flip_v = GetShaderLocation(s_lit.shader, "uFlipV");
+    s_lit.view_pos = GetShaderLocation(s_lit.shader, "viewPos");
+    s_lit.ambient = GetShaderLocation(s_lit.shader, "ambient");
+    s_lit.specular = GetShaderLocation(s_lit.shader, "specular");
+    s_lit.bump = GetShaderLocation(s_lit.shader, "bump");
+    s_lit.light_on = GetShaderLocation(s_lit.shader, "light0.enabled");
+    s_lit.light_type = GetShaderLocation(s_lit.shader, "light0.type");
+    s_lit.light_pos = GetShaderLocation(s_lit.shader, "light0.position");
+    s_lit.light_target = GetShaderLocation(s_lit.shader, "light0.target");
+    s_lit.light_color = GetShaderLocation(s_lit.shader, "light0.color");
+    s_lit.ready = true;
 }
 
 // The bucket of (mesh, texture) in `list`, created on demand. Keyed by mesh.vaoId, so
@@ -582,7 +596,7 @@ static void push_instance(const Mesh& mesh, unsigned int texId, Vector3 pos, Vec
     Bucket3D& b = bucket_for(list, mesh, gfx_ctx.view3d.recording ? 0 : texId);
     b.xforms.push_back(placed);
     push_color(b.colors, col);
-    b.tiles.insert(b.tiles.end(), s_cur_tile, s_cur_tile + 3);
+    b.tiles.insert(b.tiles.end(), s_tiles.current, s_tiles.current + 3);
 }
 
 // Activates the lit shader and sets the frame's uniforms (MVP = the view·proj frozen at
@@ -590,52 +604,52 @@ static void push_instance(const Mesh& mesh, unsigned int texId, Vector3 pos, Vec
 // Shared by flush_bucket (collected instances) AND draw_group (a baked group).
 static bool lit_begin_draw() {
     load_lit_shader();
-    if (s_lit.id == 0) {
+    if (s_lit.shader.id == 0) {
         return false;
     }
-    rlEnableShader(s_lit.id);
+    rlEnableShader(s_lit.shader.id);
     // A mesh WITHOUT per-vertex colours leaves attribute location 3 unfed, and OpenGL then serves
     // the generic value, (0, 0, 0, 1) by default: every model would come out black. The constant
     // is posted white once per draw; a mesh that HAS the buffer overrides it from its own VAO.
-    if (s_loc_vertcolor >= 0) {
+    if (s_lit.vert_color >= 0) {
         float white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-        rlSetVertexAttributeDefault(s_loc_vertcolor, white, SHADER_ATTRIB_VEC4, 4);
+        rlSetVertexAttributeDefault(s_lit.vert_color, white, SHADER_ATTRIB_VEC4, 4);
     }
     Matrix mvp = MatrixMultiply(gfx_ctx.view3d.view, rlGetMatrixProjection());
-    rlSetUniformMatrix(s_lit.locs[SHADER_LOC_MATRIX_MVP], mvp);
+    rlSetUniformMatrix(s_lit.shader.locs[SHADER_LOC_MATRIX_MVP], mvp);
     float vp[3] = {gfx_ctx.view3d.camera.position.x, gfx_ctx.view3d.camera.position.y, gfx_ctx.view3d.camera.position.z};
-    rlSetUniform(s_loc_viewpos, vp, RL_SHADER_UNIFORM_VEC3, 1);
+    rlSetUniform(s_lit.view_pos, vp, RL_SHADER_UNIFORM_VEC3, 1);
     float amb[4] = {1.0f, 1.0f, 1.0f, 1.0f};
     int en = 0;
-    if (s_lighting_used) {
-        amb[0] = s_amb3d[0];
-        amb[1] = s_amb3d[1];
-        amb[2] = s_amb3d[2];
-        amb[3] = s_amb3d[3];
-        en = s_light_on ? 1 : 0;
+    if (s_light.used) {
+        amb[0] = s_light.ambient[0];
+        amb[1] = s_light.ambient[1];
+        amb[2] = s_light.ambient[2];
+        amb[3] = s_light.ambient[3];
+        en = s_light.on ? 1 : 0;
     }
-    rlSetUniform(s_loc_ambient, amb, RL_SHADER_UNIFORM_VEC4, 1);
-    rlSetUniform(s_loc_specular, s_specular, RL_SHADER_UNIFORM_VEC2, 1);
-    rlSetUniform(s_loc_bump, s_bump, RL_SHADER_UNIFORM_VEC2, 1);
-    rlSetUniform(s_loc_l_en, &en, RL_SHADER_UNIFORM_INT, 1);
-    rlSetUniform(s_loc_l_type, &s_light_type, RL_SHADER_UNIFORM_INT, 1);
-    float lp[3] = {s_light_pos.x, s_light_pos.y, s_light_pos.z};
-    rlSetUniform(s_loc_l_pos, lp, RL_SHADER_UNIFORM_VEC3, 1);
-    float lt[3] = {s_light_tgt.x, s_light_tgt.y, s_light_tgt.z};
-    rlSetUniform(s_loc_l_tgt, lt, RL_SHADER_UNIFORM_VEC3, 1);
-    rlSetUniform(s_loc_l_col, s_light_col, RL_SHADER_UNIFORM_VEC4, 1);
-    if (s_loc_atlasgrid >= 0) {
-        rlSetUniform(s_loc_atlasgrid, s_atlas_grid, RL_SHADER_UNIFORM_VEC2, 1);
+    rlSetUniform(s_lit.ambient, amb, RL_SHADER_UNIFORM_VEC4, 1);
+    rlSetUniform(s_lit.specular, s_light.specular, RL_SHADER_UNIFORM_VEC2, 1);
+    rlSetUniform(s_lit.bump, s_light.bump, RL_SHADER_UNIFORM_VEC2, 1);
+    rlSetUniform(s_lit.light_on, &en, RL_SHADER_UNIFORM_INT, 1);
+    rlSetUniform(s_lit.light_type, &s_light.type, RL_SHADER_UNIFORM_INT, 1);
+    float lp[3] = {s_light.position.x, s_light.position.y, s_light.position.z};
+    rlSetUniform(s_lit.light_pos, lp, RL_SHADER_UNIFORM_VEC3, 1);
+    float lt[3] = {s_light.target.x, s_light.target.y, s_light.target.z};
+    rlSetUniform(s_lit.light_target, lt, RL_SHADER_UNIFORM_VEC3, 1);
+    rlSetUniform(s_lit.light_color, s_light.color, RL_SHADER_UNIFORM_VEC4, 1);
+    if (s_lit.atlas_grid >= 0) {
+        rlSetUniform(s_lit.atlas_grid, s_tiles.grid, RL_SHADER_UNIFORM_VEC2, 1);
     }
-    if (s_loc_utime >= 0) {
+    if (s_lit.time >= 0) {
         float tm = (float)GetTime();
-        rlSetUniform(s_loc_utime, &tm, RL_SHADER_UNIFORM_FLOAT, 1);
+        rlSetUniform(s_lit.time, &tm, RL_SHADER_UNIFORM_FLOAT, 1);
     }
-    if (s_loc_animtile >= 0) {
-        rlSetUniform(s_loc_animtile, &s_anim_tile, RL_SHADER_UNIFORM_FLOAT, 1);
+    if (s_lit.anim_tile >= 0) {
+        rlSetUniform(s_lit.anim_tile, &s_tiles.animated, RL_SHADER_UNIFORM_FLOAT, 1);
     }
-    if (s_loc_animparams >= 0) {
-        rlSetUniform(s_loc_animparams, s_anim_params, RL_SHADER_UNIFORM_VEC4, 1);
+    if (s_lit.anim_params >= 0) {
+        rlSetUniform(s_lit.anim_params, s_tiles.ripple, RL_SHADER_UNIFORM_VEC4, 1);
     }
     return true;
 }
@@ -644,7 +658,7 @@ static bool lit_begin_draw() {
 // VBOs ALREADY FILLED. The VAO is assumed to be active. Shared by lit_bind_instances (a baked
 // group) and flush_bucket (shared VBOs).
 static void bind_instance_vbos(unsigned int vbo_x, unsigned int vbo_c, unsigned int vbo_t) {
-    int loc_t = s_lit.locs[SHADER_LOC_VERTEX_INSTANCETRANSFORM];
+    int loc_t = s_lit.shader.locs[SHADER_LOC_VERTEX_INSTANCETRANSFORM];
     rlEnableVertexBuffer(vbo_x);
     for (unsigned int i = 0; i < 4; i++) {
         rlEnableVertexAttribute(loc_t + i);
@@ -652,16 +666,16 @@ static void bind_instance_vbos(unsigned int vbo_x, unsigned int vbo_c, unsigned 
         rlSetVertexAttributeDivisor(loc_t + i, 1);
     }
     rlEnableVertexBuffer(vbo_c);
-    if (s_loc_instcolor >= 0) {
-        rlEnableVertexAttribute(s_loc_instcolor);
-        rlSetVertexAttribute(s_loc_instcolor, 4, RL_FLOAT, 0, 0, 0);
-        rlSetVertexAttributeDivisor(s_loc_instcolor, 1);
+    if (s_lit.inst_color >= 0) {
+        rlEnableVertexAttribute(s_lit.inst_color);
+        rlSetVertexAttribute(s_lit.inst_color, 4, RL_FLOAT, 0, 0, 0);
+        rlSetVertexAttributeDivisor(s_lit.inst_color, 1);
     }
-    if (s_loc_insttile >= 0 && vbo_t != 0) {
+    if (s_lit.inst_tile >= 0 && vbo_t != 0) {
         rlEnableVertexBuffer(vbo_t);
-        rlEnableVertexAttribute(s_loc_insttile);
-        rlSetVertexAttribute(s_loc_insttile, 3, RL_FLOAT, 0, 0, 0);
-        rlSetVertexAttributeDivisor(s_loc_insttile, 1);
+        rlEnableVertexAttribute(s_lit.inst_tile);
+        rlSetVertexAttribute(s_lit.inst_tile, 3, RL_FLOAT, 0, 0, 0);
+        rlSetVertexAttributeDivisor(s_lit.inst_tile, 1);
     }
 }
 
@@ -678,13 +692,13 @@ static void lit_draw_instanced(const Mesh& mesh, unsigned int texId, int n, bool
     rlActiveTextureSlot(0);
     rlEnableTexture(texId ? texId : white_tex_id());
     int slot = 0;
-    rlSetUniform(s_lit.locs[SHADER_LOC_MAP_DIFFUSE], &slot, RL_SHADER_UNIFORM_INT, 1);
+    rlSetUniform(s_lit.shader.locs[SHADER_LOC_MAP_DIFFUSE], &slot, RL_SHADER_UNIFORM_INT, 1);
     // An image painted by RENDERING has its rows bottom-up (OpenGL's framebuffer origin), and
     // the 3D path samples the texture directly: without this the picture came out upside down.
     // Set per DRAW, the texture being part of a bucket's key.
-    if (s_loc_flipv >= 0) {
+    if (s_lit.flip_v >= 0) {
         float fv = flip_v ? 1.0f : 0.0f;
-        rlSetUniform(s_loc_flipv, &fv, RL_SHADER_UNIFORM_FLOAT, 1);
+        rlSetUniform(s_lit.flip_v, &fv, RL_SHADER_UNIFORM_FLOAT, 1);
     }
     rlEnableVertexArray(mesh.vaoId);
     if (mesh.indices != nullptr) {
@@ -715,10 +729,10 @@ static void flush_bucket(const Bucket3D& b) {
         xf[i] = MatrixToFloatV(b.xforms[i]);
     }
     rlEnableVertexArray(mesh.vaoId);
-    upload_instance_vbo(s_inst_vbo_xform, s_inst_cap_xform, xf.data(), n * (int)sizeof(float16));
-    upload_instance_vbo(s_inst_vbo_color, s_inst_cap_color, b.colors.data(), n * 4 * (int)sizeof(float));
-    upload_instance_vbo(s_inst_vbo_tile, s_inst_cap_tile, b.tiles.data(), n * 3 * (int)sizeof(float));
-    bind_instance_vbos(s_inst_vbo_xform, s_inst_vbo_color, s_inst_vbo_tile);
+    upload_instance_vbo(s_inst_xform, xf.data(), n * (int)sizeof(float16));
+    upload_instance_vbo(s_inst_color, b.colors.data(), n * 4 * (int)sizeof(float));
+    upload_instance_vbo(s_inst_tile, b.tiles.data(), n * 3 * (int)sizeof(float));
+    bind_instance_vbos(s_inst_xform.vbo, s_inst_color.vbo, s_inst_tile.vbo);
     rlDisableVertexBuffer();
     rlDisableVertexArray();
     lit_draw_instanced(mesh, b.texId, n, b.flip_v);
@@ -736,16 +750,7 @@ static void close_recording() {
 }
 
 void reset3d_lighting_state() {
-    s_specular[0] = k_default_specular_strength;
-    s_specular[1] = k_default_specular_shininess;
-    s_bump[0] = 0.0f;
-    s_bump[1] = 0.0f;
-    s_lighting_used = false;
-    s_light_on = false;
-    s_amb3d[0] = 0.15f;
-    s_amb3d[1] = 0.15f;
-    s_amb3d[2] = 0.15f;
-    s_amb3d[3] = 1.0f;
+    s_light = Lighting{};
 }
 
 // Frees ALL cached 3D GL resources (shader, unit meshes, white texture, instance VBOs)
@@ -756,10 +761,9 @@ void reset3d_lighting_state() {
 // It only makes GL calls when a context is current (the IsWindowReady guard sits in the
 // caller); on the first run the *_ready flags are false, so it is a no-op.
 void reset3d_graphics_state() {
-    if (s_lit_ready) {
-        UnloadShader(s_lit);
-        s_lit = Shader{};
-        s_lit_ready = false;
+    if (s_lit.ready) {
+        UnloadShader(s_lit.shader);
+        s_lit = LitShader{};
     }
     reset3d_shape_cache();
     // Models loaded into the GPU: invalid once the context is destroyed, so we unload them
@@ -789,36 +793,13 @@ void reset3d_graphics_state() {
         s_white_tex = Texture2D{};
         s_white_ready = false;
     }
-    if (s_inst_vbo_xform != 0) {
-        rlUnloadVertexBuffer(s_inst_vbo_xform);
-        s_inst_vbo_xform = 0;
-        s_inst_cap_xform = 0;
-    }
-    if (s_inst_vbo_color != 0) {
-        rlUnloadVertexBuffer(s_inst_vbo_color);
-        s_inst_vbo_color = 0;
-        s_inst_cap_color = 0;
-    }
-    if (s_inst_vbo_tile != 0) {
-        rlUnloadVertexBuffer(s_inst_vbo_tile);
-        s_inst_vbo_tile = 0;
-        s_inst_cap_tile = 0;
-    }
+    free_instance_buffer(s_inst_xform);
+    free_instance_buffer(s_inst_color);
+    free_instance_buffer(s_inst_tile);
     s_buckets.clear();
     gfx_ctx.view3d.open = false;
     gfx_ctx.style.tex3d = 0;
-    s_atlas_texid = 0;
-    s_atlas_flipped = false;
-    s_atlas_grid[0] = 1.0f;
-    s_atlas_grid[1] = 1.0f;
-    s_cur_tile[0] = -1.0f;
-    s_cur_tile[1] = -1.0f;
-    s_cur_tile[2] = -1.0f;
-    s_anim_tile = -1.0f;
-    s_anim_params[0] = 0.09f;
-    s_anim_params[1] = 1.6f;
-    s_anim_params[2] = 8.0f;
-    s_anim_params[3] = 0.045f;
+    s_tiles = Tiles{};
 }
 
 void flush3d_buckets() {
@@ -892,16 +873,16 @@ static int gfx_end3d(CallCtx& ctx) {
 static int gfx_ambient(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     if (is_color_arg(args, argc, 0)) {
-        color_to_floats(gfx_to_color(args[0]), s_amb3d);
-        s_amb3d[3] = 1.0f;
+        color_to_floats(gfx_to_color(args[0]), s_light.ambient);
+        s_light.ambient[3] = 1.0f;
     } else {
         float v = argc > 0 ? (float)num_arg(args, argc, 0, "gfx.ambient") : 0.15f;
-        s_amb3d[0] = v;
-        s_amb3d[1] = v;
-        s_amb3d[2] = v;
-        s_amb3d[3] = 1.0f;
+        s_light.ambient[0] = v;
+        s_light.ambient[1] = v;
+        s_light.ambient[2] = v;
+        s_light.ambient[3] = 1.0f;
     }
-    s_lighting_used = true;
+    s_light.used = true;
     return ctx.ret(Value{});
 }
 
@@ -910,8 +891,9 @@ static int gfx_ambient(CallCtx& ctx) {
 // narrows the spot. With no argument the defaults come back.
 static int gfx_specular(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
-    double strength = argc > 0 ? num_arg(args, argc, 0, "gfx.specular") : k_default_specular_strength;
-    double shininess = argc > 1 ? num_arg(args, argc, 1, "gfx.specular") : k_default_specular_shininess;
+    const Lighting unset;
+    double strength = argc > 0 ? num_arg(args, argc, 0, "gfx.specular") : unset.specular[0];
+    double shininess = argc > 1 ? num_arg(args, argc, 1, "gfx.specular") : unset.specular[1];
     // Written as the negation of the valid range, so that NaN (which compares false to everything) is refused too.
     if (!(strength >= 0.0)) {
         throw std::runtime_error("gfx.specular: the strength must be 0 or more");
@@ -919,8 +901,8 @@ static int gfx_specular(CallCtx& ctx) {
     if (!(shininess >= 1.0)) {
         throw std::runtime_error("gfx.specular: the shininess must be at least 1");
     }
-    s_specular[0] = (float)strength;
-    s_specular[1] = (float)shininess;
+    s_light.specular[0] = (float)strength;
+    s_light.specular[1] = (float)shininess;
     return ctx.ret(Value{});
 }
 
@@ -939,8 +921,8 @@ static int gfx_bump(CallCtx& ctx) {
     if (!(grain >= 0.0)) {
         throw std::runtime_error("gfx.bump: the grain must be 0 or more");
     }
-    s_bump[0] = (float)height;
-    s_bump[1] = (float)grain;
+    s_light.bump[0] = (float)height;
+    s_light.bump[1] = (float)grain;
     return ctx.ret(Value{});
 }
 
@@ -965,20 +947,20 @@ static void apply_light_from_instance(const Value& self) {
     // silently ignored. A point light has no such case: its position is a place, not a direction.
     if (type == 0)
         refuse_null_direction(x, y, z);
-    s_light_type = type;
+    s_light.type = type;
     if (type == 1) {
-        s_light_pos = Vector3{x, y, z};
-        s_light_tgt = Vector3{0.0f, 0.0f, 0.0f};
+        s_light.position = Vector3{x, y, z};
+        s_light.target = Vector3{0.0f, 0.0f, 0.0f};
     } else {
-        s_light_pos = Vector3{0.0f, 0.0f, 0.0f};
-        s_light_tgt = Vector3{x, y, z};
+        s_light.position = Vector3{0.0f, 0.0f, 0.0f};
+        s_light.target = Vector3{x, y, z};
     }
-    s_light_col[0] = (float)map_number_or(self, "r", 1.0);
-    s_light_col[1] = (float)map_number_or(self, "g", 1.0);
-    s_light_col[2] = (float)map_number_or(self, "b", 1.0);
-    s_light_col[3] = (float)map_number_or(self, "a", 1.0);
-    s_light_on = holds(self.map_get(Value(std::string("enabled"))));
-    s_lighting_used = true;
+    s_light.color[0] = (float)map_number_or(self, "r", 1.0);
+    s_light.color[1] = (float)map_number_or(self, "g", 1.0);
+    s_light.color[2] = (float)map_number_or(self, "b", 1.0);
+    s_light.color[3] = (float)map_number_or(self, "a", 1.0);
+    s_light.on = holds(self.map_get(Value(std::string("enabled"))));
+    s_light.used = true;
 }
 
 // light.setDir(x,y,z): aims a directional light (direction of propagation).
@@ -1117,15 +1099,15 @@ static int gfx_tileset(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     if (argc > 0 && args[0].is_map()) {
         Value idv = args[0].map_get(Value(std::string("id")));
-        s_atlas_texid = idv.is_integer() ? image_gl_texid((int)idv.as_int()) : 0;
-        s_atlas_flipped = image_gl_flipped(s_atlas_texid);
+        s_tiles.atlas = idv.is_integer() ? image_gl_texid((int)idv.as_int()) : 0;
+        s_tiles.flipped = image_gl_flipped(s_tiles.atlas);
     }
-    s_atlas_grid[0] = argc > 1 ? (float)num_arg(args, argc, 1, "gfx.tileset") : 1.0f;
-    s_atlas_grid[1] = argc > 2 ? (float)num_arg(args, argc, 2, "gfx.tileset") : 1.0f;
-    if (s_atlas_texid != 0) {
+    s_tiles.grid[0] = argc > 1 ? (float)num_arg(args, argc, 1, "gfx.tileset") : 1.0f;
+    s_tiles.grid[1] = argc > 2 ? (float)num_arg(args, argc, 2, "gfx.tileset") : 1.0f;
+    if (s_tiles.atlas != 0) {
         // Crisp pixels (the voxel look): NEAREST filtering, no mipmap.
-        rlTextureParameters(s_atlas_texid, RL_TEXTURE_MAG_FILTER, RL_TEXTURE_FILTER_NEAREST);
-        rlTextureParameters(s_atlas_texid, RL_TEXTURE_MIN_FILTER, RL_TEXTURE_FILTER_NEAREST);
+        rlTextureParameters(s_tiles.atlas, RL_TEXTURE_MAG_FILTER, RL_TEXTURE_FILTER_NEAREST);
+        rlTextureParameters(s_tiles.atlas, RL_TEXTURE_MIN_FILTER, RL_TEXTURE_FILTER_NEAREST);
     }
     return ctx.ret(Value{});
 }
@@ -1133,9 +1115,9 @@ static int gfx_tileset(CallCtx& ctx) {
 // gfx.tiles(top, side, bottom): tiles of the next cube (state, like fill).
 static int gfx_tiles(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
-    s_cur_tile[0] = argc > 0 ? (float)num_arg(args, argc, 0, "gfx.tiles") : -1.0f;
-    s_cur_tile[1] = argc > 1 ? (float)num_arg(args, argc, 1, "gfx.tiles") : s_cur_tile[0];
-    s_cur_tile[2] = argc > 2 ? (float)num_arg(args, argc, 2, "gfx.tiles") : s_cur_tile[1];
+    s_tiles.current[0] = argc > 0 ? (float)num_arg(args, argc, 0, "gfx.tiles") : -1.0f;
+    s_tiles.current[1] = argc > 1 ? (float)num_arg(args, argc, 1, "gfx.tiles") : s_tiles.current[0];
+    s_tiles.current[2] = argc > 2 ? (float)num_arg(args, argc, 2, "gfx.tiles") : s_tiles.current[1];
     return ctx.ret(Value{});
 }
 
@@ -1143,9 +1125,9 @@ static int gfx_tiles(CallCtx& ctx) {
 static int gfx_tile(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     float t = argc > 0 ? (float)num_arg(args, argc, 0, "gfx.tile") : -1.0f;
-    s_cur_tile[0] = t;
-    s_cur_tile[1] = t;
-    s_cur_tile[2] = t;
+    s_tiles.current[0] = t;
+    s_tiles.current[1] = t;
+    s_tiles.current[2] = t;
     return ctx.ret(Value{});
 }
 
@@ -1154,18 +1136,18 @@ static int gfx_tile(CallCtx& ctx) {
 // (defaults give a water look); the spatial phase is in world coordinates.
 static int gfx_tile_anim(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
-    s_anim_tile = argc > 0 ? (float)num_arg(args, argc, 0, "gfx.tileAnim") : -1.0f;
+    s_tiles.animated = argc > 0 ? (float)num_arg(args, argc, 0, "gfx.tileAnim") : -1.0f;
     if (argc > 1) {
-        s_anim_params[0] = (float)num_arg(args, argc, 1, "gfx.tileAnim");
+        s_tiles.ripple[0] = (float)num_arg(args, argc, 1, "gfx.tileAnim");
     }
     if (argc > 2) {
-        s_anim_params[1] = (float)num_arg(args, argc, 2, "gfx.tileAnim");
+        s_tiles.ripple[1] = (float)num_arg(args, argc, 2, "gfx.tileAnim");
     }
     if (argc > 3) {
-        s_anim_params[2] = (float)num_arg(args, argc, 3, "gfx.tileAnim");
+        s_tiles.ripple[2] = (float)num_arg(args, argc, 3, "gfx.tileAnim");
     }
     if (argc > 4) {
-        s_anim_params[3] = (float)num_arg(args, argc, 4, "gfx.tileAnim");
+        s_tiles.ripple[3] = (float)num_arg(args, argc, 4, "gfx.tileAnim");
     }
     return ctx.ret(Value{});
 }
@@ -1892,7 +1874,7 @@ static void draw_group(int id) {
         // The atlas is bound if declared (tiles >= 0 sample it), otherwise white (plain colour).
         // CONTRACT: with a tileset active, give a tile to EVERY cube of the chunk — a cube with
         // tile -1 would sample the atlas at fragTexCoord (tile 0) instead of a plain colour.
-        lit_draw_instanced(part.mesh, s_atlas_texid, part.count, s_atlas_flipped);
+        lit_draw_instanced(part.mesh, s_tiles.atlas, part.count, s_tiles.flipped);
     }
     rlDisableShader();
 }
@@ -1969,11 +1951,9 @@ void reset3d_frame_state() {
     // image_gl_flipped scans every image, which is a hundred scans a frame for one texture. Asked
     // here and not only at tileset() time, because a script may paint the atlas by RENDERING into
     // it after declaring it, which changes the answer.
-    if (s_atlas_texid != 0)
-        s_atlas_flipped = image_gl_flipped(s_atlas_texid);
-    s_cur_tile[0] = -1.0f;
-    s_cur_tile[1] = -1.0f;
-    s_cur_tile[2] = -1.0f;
+    if (s_tiles.atlas != 0)
+        s_tiles.flipped = image_gl_flipped(s_tiles.atlas);
+    s_tiles.no_tile();
 }
 
 // Registers the 3D builtins in the graphics module (called by make_graphics_module).

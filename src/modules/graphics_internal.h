@@ -2,7 +2,8 @@
 // Internal boundary between the two translation units of the graphics module:
 //   graphics_module.cpp  2D, window and render loop, styles, transforms, registry
 //   graphics3d.cpp       3D: camera, lighting, instanced batcher, 3D primitives
-// What they share is the state of the drawing (graphics_state.h) and the few functions below; the rest is private to each.
+// What they share is the state of the drawing (graphics_state.h) and the few functions below; the rest is private to
+// each.
 #include "engine_font.h"
 #include "graphics_state.h"
 #include "value.h"
@@ -40,7 +41,8 @@ void gfx_show_unfinished_frame();
 
 // Declares that the render loop stopped, so the next frame's wall gap is an interruption and counts
 // as zero elapsed time. The host calls it around the playground's pause; the engine calls it itself
-// when the window comes back. `seconds` is what it counts instead of zero: for a debugger, which may stop in every frame,
+// when the window comes back. `seconds` is what it counts instead of zero: for a debugger, which may stop in every
+// frame,
 // and under which a program would otherwise not move.
 void gfx_clock_break(double seconds = 0.0);
 // The host says that the program goes out of sight (window.hidden); `last` when it is not coming back.
@@ -109,7 +111,8 @@ template <int (*F)(CallCtx&)> int with_matrix(CallCtx& ctx) {
     return results;
 }
 
-// Drawing into an image (image.beginDraw): a context over the one in force, starting from its style and from no transform. Its
+// Drawing into an image (image.beginDraw): a context over the one in force, starting from its style and from no
+// transform. Its
 // end gives back the one below exactly as it was; an end too many changes nothing.
 void gfx_begin_target(const RenderTexture2D& target);
 void gfx_end_target();
@@ -119,7 +122,8 @@ DrawContext& gfx_screen_ctx();   // the first one, whatever is drawn into
 // The script's pushes, counted: a pop too many changes nothing, and a push too many is refused.
 void gfx_matrix_push(const char* fn);
 void gfx_matrix_pop();
-// A block with a matrix of its own (begin3d, beginChunk): closing it undoes the pushes left open inside, and a pop inside
+// A block with a matrix of its own (begin3d, beginChunk): closing it undoes the pushes left open inside, and a pop
+// inside
 // does not reach the ones around. gfx_need_level throws when there is no room for one, before anything is changed.
 void gfx_need_level(const char* fn);
 void gfx_open_level();
@@ -150,5 +154,6 @@ void register3d_graphics(Value& m);   // registers the 3D builtins in the graphi
 // External models: the bytes are preloaded, the GPU load deferred.
 #include <vector>
 void model_preload_bytes(const std::string& name, std::vector<unsigned char> bytes, const std::string& ext);
-// Forgets the preloaded bytes, as the host empties them before each run (the models already on the GPU go at gfx.canvas).
+// Forgets the preloaded bytes, as the host empties them before each run (the models already on the GPU go at
+// gfx.canvas).
 void model_preload_reset();
