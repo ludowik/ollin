@@ -112,7 +112,7 @@ if(EMSCRIPTEN)
     endif()
 
     function(add_web_engine target output)
-        add_executable(${target} src/wasm_main.cpp ${OLLIN_SOURCES} ${ARGN} src/modules/graphics_module.cpp src/modules/graphics3d.cpp src/modules/graphics_quat.cpp src/modules/keyboard_module.cpp src/modules/mouse_module.cpp src/modules/window_module.cpp src/modules/image_module.cpp src/modules/ui_module.cpp src/modules/engine_font.cpp src/modules/webcam_module.cpp src/modules/audio_module.cpp src/modules/sound_output.cpp src/modules/touch_module.cpp src/modules/motion_module.cpp src/modules/https_engine_web.cpp)
+        add_executable(${target} src/wasm_main.cpp ${OLLIN_SOURCES} ${ARGN} src/modules/graphics_module.cpp src/modules/graphics_context.cpp src/modules/graphics3d.cpp src/modules/graphics_quat.cpp src/modules/keyboard_module.cpp src/modules/mouse_module.cpp src/modules/window_module.cpp src/modules/image_module.cpp src/modules/ui_module.cpp src/modules/engine_font.cpp src/modules/webcam_module.cpp src/modules/audio_module.cpp src/modules/sound_output.cpp src/modules/touch_module.cpp src/modules/motion_module.cpp src/modules/https_engine_web.cpp)
         target_include_directories(${target} PRIVATE src libs)
         target_compile_options(${target} PRIVATE -Wall -Wextra -fexceptions)
         set_target_properties(${target} PROPERTIES OUTPUT_NAME "${output}" SUFFIX ".js")
@@ -180,7 +180,7 @@ else()
         if(TARGET raylib)
             target_compile_definitions(raylib PRIVATE SUPPORT_FILEFORMAT_JPG=1)
         endif()
-        set(OLLIN_GRAPHICS_SOURCE src/modules/graphics_module.cpp src/modules/graphics3d.cpp src/modules/graphics_quat.cpp src/modules/keyboard_module.cpp src/modules/mouse_module.cpp src/modules/image_module.cpp src/modules/ui_module.cpp src/modules/engine_font.cpp src/modules/webcam_stub.cpp src/modules/audio_module.cpp src/modules/sound_output.cpp src/modules/touch_module.cpp src/modules/motion_stub.cpp src/modules/https_engine_stub.cpp)
+        set(OLLIN_GRAPHICS_SOURCE src/modules/graphics_module.cpp src/modules/graphics_context.cpp src/modules/graphics3d.cpp src/modules/graphics_quat.cpp src/modules/keyboard_module.cpp src/modules/mouse_module.cpp src/modules/image_module.cpp src/modules/ui_module.cpp src/modules/engine_font.cpp src/modules/webcam_stub.cpp src/modules/audio_module.cpp src/modules/sound_output.cpp src/modules/touch_module.cpp src/modules/motion_stub.cpp src/modules/https_engine_stub.cpp)
         set(OLLIN_GRAPHICS_LIB raylib)
         set(OLLIN_GRAPHICS_DEFINES OLLIN_HAS_RAYLIB)
         if(OLLIN_GLES)
@@ -240,7 +240,7 @@ else()
 
     find_program(EMCC emcc)
     if(EMCC)
-        set(WASM_SOURCES ${OLLIN_SOURCES} src/wasm_main.cpp src/debugger.cpp src/debug_expression.cpp src/modules/graphics_module.cpp src/modules/graphics3d.cpp src/modules/graphics_quat.cpp src/modules/keyboard_module.cpp src/modules/mouse_module.cpp src/modules/window_module.cpp src/modules/image_module.cpp src/modules/ui_module.cpp src/modules/engine_font.cpp src/modules/audio_module.cpp src/modules/sound_output.cpp src/modules/touch_module.cpp src/modules/motion_module.cpp src/modules/https_engine_web.cpp)
+        set(WASM_SOURCES ${OLLIN_SOURCES} src/wasm_main.cpp src/debugger.cpp src/debug_expression.cpp src/modules/graphics_module.cpp src/modules/graphics_context.cpp src/modules/graphics3d.cpp src/modules/graphics_quat.cpp src/modules/keyboard_module.cpp src/modules/mouse_module.cpp src/modules/window_module.cpp src/modules/image_module.cpp src/modules/ui_module.cpp src/modules/engine_font.cpp src/modules/audio_module.cpp src/modules/sound_output.cpp src/modules/touch_module.cpp src/modules/motion_module.cpp src/modules/https_engine_web.cpp)
         # The HEADERS too: the engine's types and its instruction format live there, so a change
         # confined to them left the SERVED artefact built from the previous sources — silently,
         # since the target reported itself up to date. Globbed, and at configure time only: the

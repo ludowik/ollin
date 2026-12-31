@@ -68,6 +68,7 @@ static int s_view_w = 0;
 static int s_view_h = 0;
 // Defined further down, next to the logical-size accessors it reads; used by gfx_canvas above them.
 static void publish_draw_size();
+static void bind_frame_target();
 static bool s_target_ready = false;
 static int s_targetW = 0, s_targetH = 0;   // the render texture's real size, always == the physical
                                             // size (see gfx_canvas) — never a separate density
@@ -227,6 +228,8 @@ static void create_render_target() {
         load_fxaa_shader();
     }
     s_redraw_pending = true;   // a new target is blank
+    if (gfx_ctx.target.id != 0)
+        bind_frame_target();   // gfx.canvas called by draw() itself: the rest of the frame goes into the new one
 }
 
 // The size a script reads back as window.width and window.height, with the margins the device may cut off.
@@ -304,7 +307,9 @@ static void lock_orientation(bool lock) {
 }
 
 void gfx_program_reset() {
-    gfx_ctx = DrawContext{};   // setup() draws too, into images
+    if (IsWindowReady())
+        gfx_close_open_blocks();   // a program that failed left its own open
+    gfx_ctx = DrawContext{};
     s_fit_area = false;
     s_looping = true;
     s_redraw_pending = true;
@@ -446,6 +451,8 @@ static int gfx_canvas(CallCtx& ctx) {
     if (argc > 2 && !args[2].is_string())
         throw std::runtime_error("gfx.canvas: the title must be a string");
     std::string title = argc > 2 ? args[2].as_string() : std::string("Ollin");
+    if (IsWindowReady())
+        gfx_close_open_blocks();
     s_shot_pending = false;   // a new program: forget any pending screenshot
     gfx_reset_capture();      // likewise for the capture the host asked for
     // The 3D lighting is reset HERE, before setup() or the top level set ambient and light — and not
@@ -583,13 +590,13 @@ static int gfx_clear(CallCtx& ctx) {
         // rectangle, then the current blend mode — the one gfx.blendMode set in draw() — is
         // restored.
         BeginBlendMode(BLEND_ALPHA);
-        // The fade is independent of the current transform and, like ClearBackground, covers the whole canvas:
+        // The fade is independent of the current transform and, like ClearBackground, covers the whole surface:
         // the push sets aside what a gfx.push opened, and the modelview what was applied outside of one.
         Matrix modelview = rlGetMatrixModelview();
         set_modelview(MatrixIdentity());
         rlPushMatrix();
         rlLoadIdentity();
-        DrawRectangle(0, 0, s_logicalW, s_logicalH, c);
+        DrawRectangle(0, 0, gfx_ctx.width, gfx_ctx.height, c);
         rlPopMatrix();
         set_modelview(modelview);
         gfx_apply_blend_mode();
@@ -597,10 +604,6 @@ static int gfx_clear(CallCtx& ctx) {
         ClearBackground(c);   // opaque → effacement net (glClear)
     }
     return ctx.ret(Value{});
-}
-
-void gfx_apply_blend_mode() {
-    BeginBlendMode(gfx_ctx.style.blend_mode);
 }
 
 // Blend mode for the drawing that follows. Accepts a string ("alpha", "add", "multiply", "subtract",
@@ -703,31 +706,18 @@ bool gfx_view_map(float* x, float* y) {
 // W, H, CX, CY and SIZE name the space the script DRAWS in, so they follow the viewport — that is
 // the whole point of one: a single frame of reference for the drawing and for the input.
 static void publish_draw_size() {
+    int w = s_view_w > 0 ? s_view_w : s_logicalW;
+    int h = s_view_h > 0 ? s_view_h : s_logicalH;
+    gfx_screen_ctx().width = w;
+    gfx_screen_ctx().height = h;
     VM* vm = VM::current();
     if (!vm)
         return;
-    int w = s_view_w > 0 ? s_view_w : s_logicalW;
-    int h = s_view_h > 0 ? s_view_h : s_logicalH;
     vm->set_global("W", Value((int64_t)w));
     vm->set_global("H", Value((int64_t)h));
     vm->set_global("CX", Value((double)w / 2.0));
     vm->set_global("CY", Value((double)h / 2.0));
     vm->set_global("SIZE", Value((int64_t)std::min(w, h)));
-}
-
-// Undoes every push still open. rlgl does not say how many there are, and a pop too many changes nothing. A push
-// forgotten inside begin3d leaves the matrices one step off, so the transform is not to be trusted at the bottom of the
-// stack: it is made the identity, and rlMatrixMode has the last pop write into the modelview instead of over it.
-static void empty_matrix_stack() {
-    const Matrix modelview = rlGetMatrixModelview();
-    for (int i = 0; i < RL_MAX_MATRIX_STACK_SIZE; i++) {
-        rlPopMatrix();
-    }
-    rlPushMatrix();
-    rlLoadIdentity();
-    rlMatrixMode(RL_MODELVIEW);
-    rlPopMatrix();
-    rlSetMatrixModelview(modelview);
 }
 
 static void restore_style(const Style& style) {
@@ -749,10 +739,10 @@ static void pop_style() {
 // Every frame starts from the default style and the identity, whatever the last one left: push and pop are balanced
 // within draw, unless it failed.
 static void reset_styles() {
+    gfx_close_open_blocks();
     gfx_ctx.pushed.clear();
     restore_style(Style{});
     reset3d_frame_state();
-    empty_matrix_stack();
     rlLoadIdentity();
 }
 
@@ -1711,8 +1701,7 @@ static void run_user_callbacks(const Value& draw_fn) {
     s_redraw_pending = false;
     if (draw_now)
         VM::current()->call_value(const_cast<Value&>(draw_fn));
-    end3d_internal();   // a no-op outside 3D; otherwise it flushes and closes, should draw() have forgotten end3d
-    empty_matrix_stack();   // a push left open would move the composition that follows
+    gfx_close_open_blocks();   // what draw() forgot to close would swallow or move the composition that follows
     engine_text_run_end();   // likewise for the text shader: the composition and the overlay must not read through it
 }
 
@@ -1722,10 +1711,9 @@ static void draw_interface() {
     engine_text_run_end();
 }
 
-// Binds the frame's render target and installs the projection draw() works in. Also the way back from a nested render texture
-// (image.beginDraw inside draw()): raylib's EndTextureMode returns to the SCREEN, not to the target that was bound before.
-static bool s_frame_target_bound = false;
+// Binds the frame's render target and installs the projection draw() works in.
 static void bind_frame_target() {
+    gfx_ctx.target = s_target;
     BeginTextureMode(s_target);   // binds the FBO; does NOT clear
     // The RT is at physical resolution, but BeginTextureMode installed a projection in physical
     // pixels. We replace it with the LOGICAL extents, origin at the top left as raylib does, so
@@ -1748,8 +1736,8 @@ static void bind_frame_target() {
     // flipped with rotateY. It costs nothing and changes no existing drawing: the 2D pass runs
     // with the depth TEST OFF (EndMode3D disables it), so the layering depth only ever decided
     // clipping, never what covers what — that stays the order things are drawn in.
-    int draw_w = (s_view_w > 0 ? s_view_w : s_logicalW);
-    int draw_h = (s_view_w > 0 ? s_view_h : s_logicalH);
+    int draw_w = gfx_ctx.width;
+    int draw_h = gfx_ctx.height;
     // At least 1 deep: gfx.canvas does not refuse a size of zero the way gfx.viewport
     // does, and a span of zero would divide by far - near in the ortho matrix, leaving a NaN
     // projection that draws nothing at all.
@@ -1757,47 +1745,6 @@ static void bind_frame_target() {
     rlOrtho(0, draw_w, draw_h, 0, -span, span);
     rlMatrixMode(RL_MODELVIEW);
     rlLoadIdentity();
-}
-
-// An image.beginDraw inside draw() is a block nested in the frame's own, which raylib knows nothing of: its
-// EndTextureMode goes to the screen, so the rest of draw() would be drawn there and the composed frame would miss it.
-static bool s_nested_in_frame = false;
-static Matrix s_frame_modelview;
-static bool s_transform_aside = false;   // the transform of a gfx.push around the block is set aside
-
-void gfx_begin_nested_target(const RenderTexture2D& target) {
-    s_nested_in_frame = s_frame_target_bound;
-    if (s_nested_in_frame) {
-        s_frame_modelview = rlGetMatrixModelview();
-    }
-    BeginTextureMode(target);
-    // That resets the modelview, and not the transform a gfx.push opened: the drawing would land beside the image.
-    const Matrix around = rlGetMatrixTransform();
-    const Matrix identity = MatrixIdentity();
-    s_transform_aside = std::memcmp(&around, &identity, sizeof(Matrix)) != 0;
-    if (s_transform_aside) {
-        rlPushMatrix();
-        rlLoadIdentity();
-    }
-}
-
-void gfx_end_nested_target() {
-    if (s_transform_aside) {
-        s_transform_aside = false;
-        rlPopMatrix();
-    }
-    EndTextureMode();
-    if (!s_nested_in_frame) {
-        return;
-    }
-    s_nested_in_frame = false;
-    bind_frame_target();
-    rlMultMatrixf(MatrixToFloat(s_frame_modelview));
-    // rlMatrixMode, which every Begin/EndTextureMode calls, points rlgl's current matrix back at the modelview: inside a gfx.push
-    // it should be the transform that translate and pop work on, or the pop restores the wrong one and the translation of the
-    // push is left behind, growing a little every frame. A push and a pop put the pointer where it belongs, and change nothing else.
-    rlPushMatrix();
-    rlPopMatrix();
 }
 
 static void render_frame(const Value& draw_fn, bool* tex, bool* drawing) {
@@ -1816,11 +1763,10 @@ static void render_frame(const Value& draw_fn, bool* tex, bool* drawing) {
     s_last_frame_time = now;
     if (s_target_ready) {
         bind_frame_target();
-        s_frame_target_bound = true;
         *tex = true;
         run_user_callbacks(draw_fn);
         *tex = false;
-        s_frame_target_bound = false;
+        gfx_ctx.target = {};
         EndTextureMode();
 
         BeginDrawing();
@@ -1904,7 +1850,7 @@ static void stop_on_error(const std::exception& e) {
 // a COPY to lay over the canvas: composing it here, in the middle of whatever the script is drawing (3D, a shader, a clip,
 // a blend mode), would have to put all of that back, and a blit to the multisampled screen is refused.
 void gfx_show_unfinished_frame() {
-    if (!s_frame_target_bound)
+    if (gfx_screen_ctx().target.id == 0)
         return;
     rlDrawRenderBatchActive();
     const unsigned int drawing = rlGetActiveFramebuffer();
@@ -1932,7 +1878,8 @@ static void emscripten_frame() {
         render_frame(s_run_callback, &tex, &drawing);
     } catch (const std::exception& e) {
         engine_text_run_end();     // and the text shader a failed frame left bound
-        s_frame_target_bound = false;
+        gfx_close_open_blocks();
+        gfx_ctx.target = {};
         if (tex)                   // close the blocks left open, without ending twice
             EndTextureMode();
         if (drawing)
@@ -1996,7 +1943,7 @@ static int gfx_push(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     (void)args;
     (void)argc;
-    rlPushMatrix();
+    gfx_matrix_push("gfx.push");
     push_style();
     return ctx.ret(Value{});
 }
@@ -2006,7 +1953,7 @@ static int gfx_pop(CallCtx& ctx) {
     (void)args;
     (void)argc;
     pop_style();
-    rlPopMatrix();
+    gfx_matrix_pop();
     return ctx.ret(Value{});
 }
 
@@ -2014,7 +1961,7 @@ static int gfx_push_matrix(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     (void)args;
     (void)argc;
-    rlPushMatrix();
+    gfx_matrix_push("gfx.pushMatrix");
     return ctx.ret(Value{});
 }
 
@@ -2022,7 +1969,7 @@ static int gfx_pop_matrix(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     (void)args;
     (void)argc;
-    rlPopMatrix();
+    gfx_matrix_pop();
     return ctx.ret(Value{});
 }
 

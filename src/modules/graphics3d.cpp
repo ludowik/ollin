@@ -23,11 +23,9 @@
 #endif
 
 // 3D state private to this unit.
-// s_in_3d: true between begin3d and end3d.
-static bool s_in_3d = false;
 
 bool gfx_in_3d() {
-    return s_in_3d;
+    return gfx_ctx.view3d.open;
 }
 
 // Tile atlas (voxel terrain): one texture as a grid (cols×rows). Each cube carries a
@@ -363,7 +361,6 @@ struct Bucket3D {
     std::vector<float> tiles;    // 3 floats per instance (top/side/bottom, -1 = none)
 };
 static std::vector<Bucket3D> s_buckets;
-static Camera3D s_cam3d{};   // the current begin3d block's camera, for viewPos
 
 // External models, declared here because reset3d_graphics_state refers to them (definitions further down).
 struct PendingModel {
@@ -377,8 +374,6 @@ static std::map<std::string, Model> s_model_cache;          // the models loaded
 // beginChunk/endChunk record shapes ONCE into persistent VBOs; drawChunk redraws them
 // every frame in one call per kind of shape, so Ollin no longer has to re-emit each cube every frame
 // (per-chunk culling on the script side).
-static bool s_recording = false;
-
 static std::vector<Bucket3D> s_rec_opaque;
 static std::vector<Bucket3D> s_rec_alpha;   // the instances whose colour is transparent (alpha < 1, water for one)
 
@@ -424,12 +419,6 @@ static void release_group_gpu(InstGroup& g) {
     }
     g.parts.clear();
 }
-static Matrix s_view3d = MatrixIdentity();   // the view frozen at begin3d, for the solids' MVP; the identity by default, as a fail-safe should a flush precede begin3d
-// The six frustum planes (unit normal x,y,z and offset) of s_view3d · s_proj3d, worked out on the
-// first inFrustum of a frame instead of at every call: a script culls dozens of blocks a frame.
-static float s_frustum[6][4];
-static bool s_frustum_ready = false;
-static Matrix s_proj3d = MatrixIdentity();   // the perspective projection frozen at begin3d, for inFrustum called OUTSIDE the 3D block, where rlGetMatrixProjection returns the 2D ortho restored by end3d
 
 // Mesh cache keyed by (shape, segments): several resolutions coexist, so a
 // push→segments(8)→sphere→pop does not invalidate the 64-segment sphere of the same frame.
@@ -588,9 +577,9 @@ static void push_instance(const Mesh& mesh, unsigned int texId, Vector3 pos, Vec
     // immediate primitives.
     Matrix local = MatrixMultiply(MatrixScale(size.x, size.y, size.z), MatrixTranslate(pos.x, pos.y, pos.z));
     Matrix placed = MatrixMultiply(local, rlGetMatrixTransform());
-    std::vector<Bucket3D>& list = !s_recording ? s_buckets : col.a < 250 ? s_rec_alpha : s_rec_opaque;
+    std::vector<Bucket3D>& list = !gfx_ctx.view3d.recording ? s_buckets : col.a < 250 ? s_rec_alpha : s_rec_opaque;
     // A baked group ignores the texture: it is white, or the atlas, plus a per-instance colour.
-    Bucket3D& b = bucket_for(list, mesh, s_recording ? 0 : texId);
+    Bucket3D& b = bucket_for(list, mesh, gfx_ctx.view3d.recording ? 0 : texId);
     b.xforms.push_back(placed);
     push_color(b.colors, col);
     b.tiles.insert(b.tiles.end(), s_cur_tile, s_cur_tile + 3);
@@ -612,9 +601,9 @@ static bool lit_begin_draw() {
         float white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
         rlSetVertexAttributeDefault(s_loc_vertcolor, white, SHADER_ATTRIB_VEC4, 4);
     }
-    Matrix mvp = MatrixMultiply(s_view3d, rlGetMatrixProjection());
+    Matrix mvp = MatrixMultiply(gfx_ctx.view3d.view, rlGetMatrixProjection());
     rlSetUniformMatrix(s_lit.locs[SHADER_LOC_MATRIX_MVP], mvp);
-    float vp[3] = {s_cam3d.position.x, s_cam3d.position.y, s_cam3d.position.z};
+    float vp[3] = {gfx_ctx.view3d.camera.position.x, gfx_ctx.view3d.camera.position.y, gfx_ctx.view3d.camera.position.z};
     rlSetUniform(s_loc_viewpos, vp, RL_SHADER_UNIFORM_VEC3, 1);
     float amb[4] = {1.0f, 1.0f, 1.0f, 1.0f};
     int en = 0;
@@ -738,10 +727,10 @@ static void flush_bucket(const Bucket3D& b) {
 
 // Gives back the transform that beginChunk set aside, and forgets what was recorded.
 static void close_recording() {
-    if (s_recording) {
-        rlPopMatrix();
+    if (gfx_ctx.view3d.recording) {
+        gfx_close_level();
     }
-    s_recording = false;
+    gfx_ctx.view3d.recording = false;
     s_rec_opaque.clear();
     s_rec_alpha.clear();
 }
@@ -816,7 +805,7 @@ void reset3d_graphics_state() {
         s_inst_cap_tile = 0;
     }
     s_buckets.clear();
-    s_in_3d = false;
+    gfx_ctx.view3d.open = false;
     gfx_ctx.style.tex3d = 0;
     s_atlas_texid = 0;
     s_atlas_flipped = false;
@@ -832,7 +821,7 @@ void reset3d_graphics_state() {
     s_anim_params[3] = 0.045f;
 }
 
-static void flush3d_buckets() {
+void flush3d_buckets() {
     // Flush the pending immediate batch (wireframe and grid, drawn during the collection)
     // before our instanced draw calls, so the order stays consistent.
     rlDrawRenderBatchActive();
@@ -843,32 +832,51 @@ static void flush3d_buckets() {
 }
 
 void end3d_internal() {
-    if (!s_in_3d) {
+    if (!gfx_ctx.view3d.open) {
         return;
     }
     flush3d_buckets();   // still in Mode3D, so the view and projection matrices are available
-    rlPopMatrix();      // closes the transform mode begin3d opened (rlPushMatrix)
+    gfx_close_level();   // and the transform mode begin3d opened with it
     EndMode3D();
-    s_in_3d = false;
+    gfx_ctx.view3d.open = false;
+}
+
+// Width over height of the drawing area.
+static double area_aspect() {
+    int width = gfx_ctx.width;
+    int height = gfx_ctx.height;
+    return (width > 0 && height > 0) ? (double)width / (double)height : 1.0;
+}
+
+void close3d() {
+    close_recording();
+    end3d_internal();
 }
 
 static int gfx_begin3d(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     if (argc < 1)
         throw std::runtime_error("gfx.begin3d: expected a camera (gfx.camera)");
-    s_cam3d = camera_from_map(args[0], "gfx.begin3d");
+    const Camera3D camera = camera_from_map(args[0], "gfx.begin3d");
+    gfx_need_level("gfx.begin3d");
+    close3d();
+    gfx_ctx.view3d.camera = camera;
     s_buckets.clear();
-    BeginMode3D(s_cam3d);
-    s_view3d = rlGetMatrixModelview();   // the view ALONE, before any transform the user applied
-    s_proj3d = rlGetMatrixProjection();  // the perspective projection is frozen, so inFrustum is right even outside the 3D block
-    s_frustum_ready = false;
+    BeginMode3D(camera);
+    // raylib takes the proportions of the render target, which are not those of the drawing space under a gfx.viewport.
+    Matrix projection = rlGetMatrixProjection();
+    projection.m0 *= (float)(rlGetFramebufferWidth() / (rlGetFramebufferHeight() * area_aspect()));
+    rlSetMatrixProjection(projection);
+    gfx_ctx.view3d.view = rlGetMatrixModelview();   // the view ALONE, before any transform the user applied
+    gfx_ctx.view3d.projection = rlGetMatrixProjection();  // the perspective projection is frozen, so inFrustum is right even outside the 3D block
+    gfx_ctx.view3d.frustum_ready = false;
     // Enters rlgl's "transform" mode for the WHOLE 3D block, so that translate/rotate/scale
     // — WITH OR WITHOUT push/pop — write into RLGL.State.transform (world space, read by
     // rlGetMatrixTransform) instead of into the modelview. The instanced solids (baked) AND
     // the immediate primitives (transform_required) then receive the same transform, which is
-    // consistent without requiring push/pop. Closed again by end3d_internal's rlPopMatrix.
-    rlPushMatrix();
-    s_in_3d = true;
+    // consistent without requiring push/pop. Closed again by end3d_internal.
+    gfx_open_level();
+    gfx_ctx.view3d.open = true;
     return ctx.ret(Value{});
 }
 
@@ -1443,13 +1451,6 @@ static int gfx_model_size(CallCtx& ctx) {
     return ctx.ret(r);
 }
 
-// Width over height of the drawing area.
-static double area_aspect() {
-    int width = gfx_logical_width();
-    int height = gfx_logical_height();
-    return (width > 0 && height > 0) ? (double)width / (double)height : 1.0;
-}
-
 // gfx.fitFov(across [, fovy [, most]]): the vertical field of view of a camera that has to show at least
 // `across` degrees from side to side. It is `fovy` (45 by default) on an area wide enough for it, and opens as the
 // area narrows — a phone held upright — up to `most` (75 by default), past which the picture is bent too much. The
@@ -1503,8 +1504,8 @@ static int gfx_project(CallCtx& ctx) {
     Value sy;
     // The drawing area in LOGICAL units, the space W and H name: GetScreenWidth() would be in physical pixels.
     // Before gfx.canvas there is none (0 by 0, hence a NaN aspect): no place on the screen either.
-    int width = gfx_logical_width();
-    int height = gfx_logical_height();
+    int width = gfx_ctx.width;
+    int height = gfx_ctx.height;
     if ((depth > 0.0 || camera.projection == CAMERA_ORTHOGRAPHIC) && width > 0 && height > 0) {
         Vector2 pixel = GetWorldToScreenEx(p, camera, width, height);
         sx = Value((double)pixel.x);
@@ -1527,12 +1528,12 @@ static int gfx_in_frustum(CallCtx& ctx) {
     float y = (float)num_arg(args, argc, 1, "gfx.inFrustum");
     float z = (float)num_arg(args, argc, 2, "gfx.inFrustum");
     float r = argc > 3 ? (float)num_arg(args, argc, 3, "gfx.inFrustum") : 0.0f;
-    if (!s_frustum_ready) {
-        // Uses the projection FROZEN at begin3d (s_proj3d), not rlGetMatrixProjection() live:
+    if (!gfx_ctx.view3d.frustum_ready) {
+        // Uses the projection FROZEN at begin3d (gfx_ctx.view3d.projection), not rlGetMatrixProjection() live:
         // per-chunk culling happens BEFORE begin3d, where the current projection is the 2D ortho
         // restored by the previous end3d, giving a wrong frustum (distant chunks wrongly culled;
         // they "appear" as one draws near).
-        Matrix vp = MatrixMultiply(s_view3d, s_proj3d);
+        Matrix vp = MatrixMultiply(gfx_ctx.view3d.view, gfx_ctx.view3d.projection);
         // Rows of VP (clip.x/y/z/w = row · (x,y,z,1)), in raylib's column-major layout.
         float rows[4][4] = {
             {vp.m0, vp.m4, vp.m8, vp.m12},   // clip.x
@@ -1543,7 +1544,7 @@ static int gfx_in_frustum(CallCtx& ctx) {
         // Six planes = row_w ± row_i (left/right, bottom/top, near/far).
         for (int i = 0; i < 3; i++) {
             for (int sgn = 0; sgn < 2; sgn++) {
-                float* pl = s_frustum[i * 2 + sgn];
+                float* pl = gfx_ctx.view3d.frustum[i * 2 + sgn];
                 for (int k = 0; k < 4; k++) {
                     pl[k] = rows[3][k] + (sgn ? -rows[i][k] : rows[i][k]);
                 }
@@ -1554,10 +1555,10 @@ static int gfx_in_frustum(CallCtx& ctx) {
                 }
             }
         }
-        s_frustum_ready = true;
+        gfx_ctx.view3d.frustum_ready = true;
     }
     for (int i = 0; i < 6; i++) {
-        const float* pl = s_frustum[i];
+        const float* pl = gfx_ctx.view3d.frustum[i];
         if (pl[0] * x + pl[1] * y + pl[2] * z + pl[3] < -r) {
             return ctx.ret(Value::make_bool(false));   // entirely on the wrong side of a plane, hence off screen
         }
@@ -1572,9 +1573,10 @@ static int gfx_begin_chunk(CallCtx& ctx) {
     // As in begin3d, the push opens rlgl's transform mode. The chunk starts from the identity whatever the
     // transform around it: it is drawn in the scene's coordinates, on frames that know nothing of that one.
     close_recording();
-    rlPushMatrix();
+    gfx_need_level("gfx.beginChunk");
+    gfx_open_level();
     rlLoadIdentity();
-    s_recording = true;
+    gfx_ctx.view3d.recording = true;
     return ctx.ret(Value{});
 }
 

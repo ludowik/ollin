@@ -512,13 +512,13 @@ static int img_begin(CallCtx& ctx) {
         upload_cpu(h, true);
     h.pixels_open = false;
     h.gpu_dirty = true;   // the GPU drawing will diverge from the CPU shadow, so it resyncs on the next pixel access
-    gfx_begin_nested_target(h.rtt);
+    gfx_begin_target(h.rtt);
     return ctx.ret(Value{});
 }
 
 
 static int img_end(CallCtx& ctx) {
-    gfx_end_nested_target();
+    gfx_end_target();
     return ctx.ret(Value{});
 }
 
@@ -589,6 +589,8 @@ static int img_free(CallCtx& ctx) {
     auto it = s_images.find(h.id);
     if (it == s_images.end())
         return ctx.ret(Value{});
+    if (h.is_render && gfx_is_drawn_into(h.rtt))
+        throw std::runtime_error("image.free: the image is being drawn into, call image.endDraw first");
     args[0].mptr->userdata = nullptr;
     unload_handle(h);
     s_images.erase(it);

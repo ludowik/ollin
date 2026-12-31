@@ -109,10 +109,24 @@ template <int (*F)(CallCtx&)> int with_matrix(CallCtx& ctx) {
     return results;
 }
 
-// Drawing into a render texture (image.beginDraw), inside a frame or not: the second gives the frame's target, matrices
-// included, back to the rest of draw().
-void gfx_begin_nested_target(const RenderTexture2D& target);
-void gfx_end_nested_target();
+// Drawing into an image (image.beginDraw): a context over the one in force, starting from its style and from no transform. Its
+// end gives back the one below exactly as it was; an end too many changes nothing.
+void gfx_begin_target(const RenderTexture2D& target);
+void gfx_end_target();
+bool gfx_is_drawn_into(const RenderTexture2D& target);
+DrawContext& gfx_screen_ctx();   // the first one, whatever is drawn into
+
+// The script's pushes, counted: a pop too many changes nothing, and a push too many is refused.
+void gfx_matrix_push(const char* fn);
+void gfx_matrix_pop();
+// A block with a matrix of its own (begin3d, beginChunk): closing it undoes the pushes left open inside, and a pop inside
+// does not reach the ones around. gfx_need_level throws when there is no room for one, before anything is changed.
+void gfx_need_level(const char* fn);
+void gfx_open_level();
+void gfx_close_level();
+
+// Ends every image, 3D block and push left open.
+void gfx_close_open_blocks();
 
 // Inside a begin3d/end3d block? Defined on the 3D side, read by the 2D side's gfx.scale,
 // which must not touch the depth of a 2D drawing (see gfx_scale).
@@ -125,7 +139,9 @@ void draw_round_rect_stroke(Rectangle rec, float r, float thick, Color color, in
 void reset3d_shape_cache();
 
 // Bridges from 2D to 3D, defined in graphics3d.cpp.
+void flush3d_buckets();         // draws the solids collected so far
 void end3d_internal();          // flushes the buckets, then EndMode3D (a no-op outside a 3D block)
+void close3d();                 // the same, and drops the chunk being recorded
 void reset3d_lighting_state();   // resets the 3D lighting to its default state
 void reset3d_graphics_state();   // frees the 3D GL resources, before the context is destroyed
 void reset3d_frame_state();      // resets the tile of the 3D shapes; called every frame by reset_styles
