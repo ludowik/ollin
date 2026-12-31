@@ -84,9 +84,7 @@ func placeCamera()
     var up = look.rotateVec(0, 1, 0)
     cam.setPos(eye[1], eye[2], eye[3])
     cam.lookAt(0, 0, 0)
-    cam.ux = up[1]
-    cam.uy = up[2]
-    cam.uz = up[3]
+    cam.setUp(up[1], up[2], up[3])
 end
 
 func zoomBy(factor)

@@ -93,12 +93,23 @@ func check_state()
     var straight = gfx.camera(0, 5, 0, 0, 0, 0)               ## looking straight down with the default up: no right to find
     var none = straight.getRight()
     assert(none.x == 0 and none.y == 0 and none.z == 0)
+    axes.lookAt(0, 0, 0)
+    assert(axes.setPos(0, 10, 0).setUp(1, 0, 0) == axes and axes.getUp().x == 1)      ## seen from above, x upwards
+    expect(refusal(func() axes.setUp(0, 1e-46, 0) end), "Camera.setUp: (0, 0, 0) is no direction")
+    expect(refusal(func() axes.setUp(1, 2) end), "Camera.setUp: missing argument")
+    assert(axes.ux == 1 and axes.uy == 0)              ## a refused up leaves the camera as it was
     var o = gfx.cameraOrtho(0, 0, 10, 0, 0, 0)
     assert(o.ortho == 1 and o.fovy == 10)
     o.zoom(0.5)                                        ## for an orthographic camera it narrows the view
     assert(o.fovy == 5)
     assert(gfx.cameraOrtho(0, 0, 10, 0, 0, 0, 20).fovy == 20)
     assert(near(gfx.fitDistance(2), 5.226) and near(gfx.fitDistance(2, 30), 7.727))
+    ## 120 x 90 is wide enough for 50 degrees across, not for 80: the angle opens, up to its limit.
+    assert(gfx.fitFov(50) == 45 and gfx.fitFov(50, 30, 35) == 35)
+    assert(near(gfx.fitFov(80), 64.37) and gfx.fitFov(120) == 75 and near(gfx.fitFov(120, 45, 110), 104.82))
+    assert(gfx.fitFov(120, 80) == 80)                  ## the angle asked for is never narrowed
+    expect(refusal(func() gfx.fitFov(0) end), "gfx.fitFov: an angle must be between 0 and 180 degrees")
+    expect(refusal(func() gfx.fitFov(50, 45, 180) end), "gfx.fitFov: an angle must be between 0 and 180 degrees")
 
     ## The classes build the objects the module factories build, with the same checks.
     var cc = Camera(1, 2, 3, 4, 5, 6)
@@ -150,7 +161,7 @@ func check_state()
     expect(refusal(func() gfx.modelSize({}) end), "gfx.modelSize: invalid model handle")
     expect(refusal(func() gfx.drawChunk(5) end), "gfx.drawChunk: expected a chunk handle (gfx.endChunk)")
     expect(refusal(func() gfx.drawChunk({}) end), "gfx.drawChunk: invalid chunk handle")
-    for name in ["cube", "plane", "cylinder", "cone", "torus", "line3d", "point3d", "terrainHeight", "inFrustum", "fitDistance"] do
+    for name in ["cube", "plane", "cylinder", "cone", "torus", "line3d", "point3d", "terrainHeight", "inFrustum", "fitDistance", "fitFov"] do
         expect(refusal(func() gfx[name]() end), "gfx.{name}: missing argument")
     end
     expect(refusal(func() gfx.sphere(1, 2, 3) end), "gfx.sphere: missing argument")
@@ -554,6 +565,94 @@ func check_g()
     image.free(s)
 end
 
+## ── scene H: a chunk draws exactly what the same calls draw at once ────────
+func turnedShapes()
+    gfx.noStroke()
+    gfx.fill(1, 0, 0)
+    gfx.push()
+    gfx.translate(-2, 1, 0)
+    gfx.rotateZ(30)
+    gfx.scale(1, 0.5, 1)
+    gfx.cube(0, 0, 0, 3, 1, 1)
+    gfx.pop()
+    gfx.fill(0, 1, 0)
+    gfx.sphere(2, 1, 0, 1)
+    gfx.translate(0, -2, 0)                       ## bare: it carries on to what follows
+    gfx.fill(0, 0, 1)
+    gfx.cone(-2, 0, 0, 1, 1.5)
+end
+
+func turnedGlass()
+    gfx.fill(1, 1, 0, 0.5)
+    gfx.rotateX(60)
+    gfx.plane(2, 0, 0, 2, 2)
+    gfx.cube(0, 0, 0, 1, 1, 1)
+end
+
+func scene_h(baked)
+    gfx.clear(0, 0, 0)
+    gfx.noStroke()
+    gfx.tileset({}, 1, 1)
+    if baked then
+        gfx.push()
+        gfx.translate(50, 0, 0)                   ## around the recording: no part of it, and still there after it
+        gfx.beginChunk()
+        turnedShapes()
+        turnedGlass()
+        var shapes = gfx.endChunk()
+        gfx.fill(1, 1, 1)
+        gfx.rect(-50, 0, 5, 5)
+        gfx.pop()
+        assert(shapes.count == 3 and shapes.wcount == 2)
+        gfx.beginChunk()
+        gfx.fill(1, 0, 0)
+        gfx.sphere(0, 0, 0, 9)
+        gfx.freeChunk(gfx.endChunk())
+        gfx.beginChunk()
+        var empty = gfx.endChunk()                ## nothing of the chunk before it
+        assert(empty.count == 0 and empty.wcount == 0)
+        gfx.beginChunk()
+        gfx.cube(0, 0, 0, 1, 1, 1)
+        gfx.freeChunk(gfx.endChunk())
+        assert(gfx.endChunk().count == 0)         ## an end without a beginning gives nothing back
+        gfx.begin3d(cam)
+        gfx.drawChunk(empty)
+        gfx.drawChunk(shapes)
+        gfx.drawChunkAlpha(shapes)
+        gfx.end3d()
+    else
+        gfx.fill(1, 1, 1)
+        gfx.rect(0, 0, 5, 5)
+        gfx.begin3d(cam)
+        turnedShapes()
+        gfx.end3d()
+        gfx.begin3d(cam)                          ## the glass last, as drawChunkAlpha has it
+        gfx.translate(0, -2, 0)
+        turnedGlass()
+        gfx.end3d()
+    end
+    gfx.screenshot(SHOT + (if baked then "h2.png" else "h1.png"))
+end
+
+func check_h()
+    var a = image.load(SHOT + "h1.png")
+    var b = image.load(SHOT + "h2.png")
+    var drawn = 0
+    var apart = 0
+    for y = 0, 89 do
+        for x = 0, 119 do
+            var ar, ag, ab = image.getPixel(a, x, y)
+            var br, bg, bb = image.getPixel(b, x, y)
+            drawn += if ar + ag + ab > 0.1 then 1 else 0
+            apart += if math.abs(ar - br) + math.abs(ag - bg) + math.abs(ab - bb) > 0.05 then 1 else 0
+        end
+    end
+    assert(drawn > 1500, "{drawn} pixels drawn")
+    assert(apart == 0, "{apart} pixels differ between the shapes and their chunk")
+    image.free(a)
+    image.free(b)
+end
+
 func draw()
     frames += 1
     if frames == 1 then
@@ -598,6 +697,11 @@ func draw()
         scene_g()
     elseif frames == 16 then
         check_g()
+        scene_h(false)
+    elseif frames == 17 then
+        scene_h(true)
+    elseif frames == 18 then
+        check_h()
         check_state()                                  ## last: creating a light turns the lighting on for good
         gfx.quit()
     end

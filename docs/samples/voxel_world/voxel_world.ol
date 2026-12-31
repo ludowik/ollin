@@ -514,9 +514,7 @@ func draw()
         var high = vd.radius * CS * 2.0 + 40
         ctrlCam.setPos(camX, camY + high, camZ)
         ctrlCam.lookAt(camX, camY, camZ)
-        ctrlCam.ux = math.sin(yaw)
-        ctrlCam.uy = 0
-        ctrlCam.uz = math.cos(yaw)
+        ctrlCam.setUp(math.sin(yaw), 0, math.cos(yaw))
         rcam = ctrlCam
     end
 

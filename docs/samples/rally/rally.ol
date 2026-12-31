@@ -144,11 +144,6 @@ global FOV_V = 45.0
 global FOV_H_MIN = 60.0
 global FOV_MAX = 75.0
 
-func viewFov()
-    var wide = 2 * math.atan(math.tan(math.rad(FOV_H_MIN) / 2) / (W / H))
-    return math.clamp(math.deg(wide), FOV_V, FOV_MAX)
-end
-
 ## The two pedals and the recentre button, as {x, y, w, h} in the drawing area's units.
 func pedal(right)
     var w = SIZE * 0.34
@@ -201,7 +196,7 @@ func update(dt)
     chase.height = math.lerp(CHASE_HEIGHT, CHASE_HEIGHT_FAST, speedFeel)
     chase.update(dt, car.x, surfaceAt(car.x, car.z) + 1.2, car.z, car.heading)
     chase.apply(cam)
-    cam.fovy = math.min(viewFov() + FOV_SPEED_GAIN * speedFeel, FOV_CAP)
+    cam.fovy = math.min(gfx.fitFov(FOV_H_MIN, FOV_V, FOV_MAX) + FOV_SPEED_GAIN * speedFeel, FOV_CAP)
 end
 
 ## A wheel that rolls without slipping turns by travelled / radius. A plain cylinder looks the

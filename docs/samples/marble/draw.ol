@@ -77,19 +77,6 @@ func bottomOf(course, cell)
     return low - SLAB
 end
 
-## Not baked: a chunk keeps a cube where it is, without the turn it is drawn with.
-func drawRamps(look)
-    for cell in run.course.list do
-        if cell.kind == "ramp" then
-            gfx.push()
-            layOn(cell.x + 0.5, middleOf(cell), cell.z + 0.5, cell.sx, cell.sz)
-            gfx.fill(tileColour(look, cell))
-            gfx.cube(0, -SLAB / 2, 0, math.sqrt(1 + cell.sx * cell.sx), SLAB, math.sqrt(1 + cell.sz * cell.sz))
-            gfx.pop()
-        end
-    end
-end
-
 func tileColour(look, cell)
     return if cell.kind == "wall" then look.wall else PIECES[cell.kind] or look.tiles[(cell.row + cell.col) % 2 + 1]
 end
@@ -107,9 +94,14 @@ func bakeCourse()
     gfx.beginChunk()
     gfx.noStroke()
     for cell in run.course.list do
-        if cell.kind <> "crumble" and cell.kind <> "ramp" then
+        gfx.fill(tileColour(look, cell))
+        if cell.kind == "ramp" then
+            gfx.push()
+            layOn(cell.x + 0.5, middleOf(cell), cell.z + 0.5, cell.sx, cell.sz)
+            gfx.cube(0, -SLAB / 2, 0, math.sqrt(1 + cell.sx * cell.sx), SLAB, math.sqrt(1 + cell.sz * cell.sz))
+            gfx.pop()
+        elseif cell.kind <> "crumble" then
             var bottom = bottomOf(run.course, cell)
-            gfx.fill(tileColour(look, cell))
             gfx.cube(cell.x + 0.5, (cell.h + bottom) / 2, cell.z + 0.5, 1, cell.h - bottom, 1)
         end
     end
@@ -150,10 +142,8 @@ func aimPlay()
     var up = turn.rotateVec(0, 1, 0)
     cam.setPos(eye.x + from[1], eye.y + from[2], eye.z + from[3])
     cam.lookAt(eye.x + to[1], eye.y + to[2], eye.z + to[3])
-    cam.ux = up[1]
-    cam.uy = up[2]
-    cam.uz = up[3]
-    cam.fovy = math.clamp(math.deg(2 * math.atan(math.tan(math.rad(FOV_ACROSS) / 2) * H / W)), FOV, FOV_MOST)
+    cam.setUp(up[1], up[2], up[3])
+    cam.fovy = gfx.fitFov(FOV_ACROSS, FOV, FOV_MOST)
 end
 
 ## Behind the title, the level goes round.
@@ -162,9 +152,7 @@ func aimTitle()
     var far = gfx.fitDistance(math.hypot(course.rows, course.cols) / 2, FOV)
     cam.lookAt(course.cols / 2, 0, course.rows / 2)
     cam.orbit(elapsedTime * 0.2, far * 0.8, far * 0.6)
-    cam.ux = 0
-    cam.uy = 1
-    cam.uz = 0
+    cam.setUp(0, 1, 0)
     cam.fovy = FOV
 end
 
@@ -277,7 +265,6 @@ func drawWorld()
     drawClouds(look)
     gfx.fill(WHITE)
     gfx.drawChunk(scene.chunk)
-    drawRamps(look)
     drawCrumbles()
     drawMovers()
     drawRings()

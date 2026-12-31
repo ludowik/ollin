@@ -246,6 +246,7 @@ const MODULE_MEMBERS = {
     fn('gfx.plane','plane(x,y,z, sx,sz)'),
     fn('gfx.model','model(name)'),            fn('gfx.drawModel','drawModel(handle, x,y,z [, scale])'),
     fn('gfx.modelSize','modelSize(handle)'),  fn('gfx.fitDistance','fitDistance(radius [, fovy])'),
+    fn('gfx.fitFov','fitFov(across [, fovy [, most]])'),
     fn('gfx.inFrustum','inFrustum(x,y,z [, radius])'),
     fn('gfx.beginChunk','beginChunk()'),      fn('gfx.endChunk','endChunk()'),
     fn('gfx.drawChunk','drawChunk(handle)'),  fn('gfx.drawChunkAlpha','drawChunkAlpha(handle)'),
