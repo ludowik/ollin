@@ -43,7 +43,7 @@ Aucun diff n'est lu, `refs/reviewed` n'est ni consulté ni avancé. Résoudre l'
 - un nom court (`ui`, `tween`, `sound`, `gfx`, `touch`, `image`, `data`…) →
   `src/modules/<nom>_module.cpp` **plus** tout fichier frère du même préfixe : en-tête
   (`<nom>_module.h`), stub (`<nom>_stub.cpp`), frontière interne (`<nom>_internal.h`), fichiers éclatés
-  (`graphics3d.cpp`, `graphics_quat.cpp`, `sound_output*.cpp`). Un module se juge avec sa frontière.
+  (`graphics_*.cpp`, `graphics3d.cpp`, `sound_output*.cpp`). Un module se juge avec sa frontière.
 
 Lire ces fichiers **en entier**. Puis, en un seul appel de recherche, relever les **appelants** hors du
 module (`grep` du nom des fonctions exposées et des symboles de la frontière) : beaucoup de défauts

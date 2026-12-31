@@ -1,78 +1,38 @@
-// Module graphics — 3D PART. The 2D drawing, the window and render loop, the styles and the
-// transforms live in graphics_module.cpp; the boundary between the two units is
-// graphics_internal.h. Compiled only in the raylib/WASM builds.
-#include "graphics_internal.h"
-#include "../paths.h"
+// The 3D: the begin3d block, the solids collected by mesh and drawn by the lit shader, the textures and the tiles.
+#include "graphics3d_internal.h"
 #include "shader_sources.h"
 #include "graphics_quat.h"
 #include "image_module.h"
 #include "module_utils.h"
 #include "value.h"
-#include "vm.h"
 #include <raylib.h>
 #include <rlgl.h>
 #include <raymath.h>
-#include <cmath>
-#include <cstdio>
 #include <map>
 #include <stdexcept>
 #include <string>
 #include <vector>
-#ifdef __EMSCRIPTEN__
-#include <emscripten.h>
-#endif
-
-// 3D state private to this unit.
 
 bool gfx_in_3d() {
     return gfx_ctx.view3d.open;
 }
 
-// Tile atlas (voxel terrain): one texture as a grid (cols×rows). Each cube carries a
-// triple of tiles (top/side/bottom); the shader picks according to the normal and samples
-// the atlas.
-struct Tiles {
-    unsigned int atlas = 0;   // the GL texture
-    // Whether the atlas's rows are bottom-up, answered ONCE when the atlas is declared: the two chunk
-    // draws asked per call, and image_gl_flipped scans every image — a hundred scans a frame for a
-    // texture that cannot change until the next tileset().
-    bool flipped = false;
-    float grid[2] = {1.0f, 1.0f};
-    float current[3] = {-1.0f, -1.0f, -1.0f};   // of the next cube (state, like fill); -1 = no tile (plain colour / texture)
-    float animated = -1.0f;                     // the tile whose UV scrolls, water for one; -1 means none
-    // Its ripple: {scroll, wave speed, spatial frequency, amplitude}. The defaults give a water look; tunable through
-    // gfx.tileAnim(t, ...).
-    float ripple[4] = {0.09f, 1.6f, 8.0f, 0.045f};
-    void no_tile() {
-        current[0] = current[1] = current[2] = -1.0f;
-    }
-};
-static Tiles s_tiles;
-
 // Is argument `i` a colour (an instance of the Color class, which is a map)?
-static bool is_color_arg(const Value* args, int argc, int i) {
+bool is_color_arg(const Value* args, int argc, int i) {
     return argc > i && (args[i].is_map() || args[i].is_class());
 }
 
 // Argument `i` as a colour, white when it is missing or not a colour.
-static Color color_arg_or_white(const Value* args, int argc, int i) {
+Color color_arg_or_white(const Value* args, int argc, int i) {
     return is_color_arg(args, argc, i) ? gfx_to_color(args[i]) : WHITE;
 }
 
 // A colour as four floats in [0;1], the way every instance and uniform carries it.
-static void color_to_floats(Color c, float* out) {
+void color_to_floats(Color c, float* out) {
     out[0] = c.r / 255.0f;
     out[1] = c.g / 255.0f;
     out[2] = c.b / 255.0f;
     out[3] = c.a / 255.0f;
-}
-
-// A colour as the r/g/b/a fields (0..1) of a map — how a Light instance carries its colour.
-static void set_color_fields(Value& map, Color c) {
-    map.map_set(Value(std::string("r")), Value(c.r / 255.0));
-    map.map_set(Value(std::string("g")), Value(c.g / 255.0));
-    map.map_set(Value(std::string("b")), Value(c.b / 255.0));
-    map.map_set(Value(std::string("a")), Value(c.a / 255.0));
 }
 
 static void push_color(std::vector<float>& out, Color c) {
@@ -89,353 +49,33 @@ static void push_color(std::vector<float>& out, Color c) {
 // clears the colour buffer AND the depth buffer, through rlClearScreenBuffers).
 
 // A number stored in a map under `key`, or `def` when it is missing or not a number.
-static double map_number_or(const Value& map, const char* key, double def) {
+double map_number_or(const Value& map, const char* key, double def) {
     Value f = map.map_get(Value(std::string(key)));
     return f.is_number() ? f.as_num() : def;
 }
 
 // A numeric flag stored in a map: true when the field is a non-zero number.
-static bool map_flag(const Value& map, const char* key) {
+bool map_flag(const Value& map, const char* key) {
     return map_number_or(map, key, 0.0) != 0.0;
 }
 
 // Tested on the FLOAT values the shader and the view get: 1e-46 is not zero as a double and is as a float.
-static bool is_null_direction(double x, double y, double z) {
+bool is_null_direction(double x, double y, double z) {
     return (float)x == 0.0f && (float)y == 0.0f && (float)z == 0.0f;
 }
-
-static Camera3D read_camera(const Value& v) {
-    auto get = [&](const char* k, double def) -> float { return (float)map_number_or(v, k, def); };
-    bool ortho = map_flag(v, "ortho");
-    Camera3D cam{};
-    cam.position = Vector3{get("px", 0), get("py", 0), get("pz", 0)};
-    cam.target = Vector3{get("tx", 0), get("ty", 0), get("tz", 0)};
-    cam.up = Vector3{get("ux", 0), get("uy", 1), get("uz", 0)};
-    cam.fovy = get("fovy", ortho ? 10.0f : 45.0f);
-    cam.projection = ortho ? CAMERA_ORTHOGRAPHIC : CAMERA_PERSPECTIVE;
-    return cam;
-}
-
-// Rebuilds a raylib Camera3D from the map handle (gfx.camera). Default up = +Y,
-// perspective projection, raylib's default near/far. Reading the camera out of its map is most of the cost
-// of a call that projects a point, and a script projects a few thousand a frame through ONE camera: the
-// last one read is kept, as long as the map has not changed (a version of 0 is a map never written to,
-// which says nothing about what it held before).
-static Camera3D camera_from_map(const Value& v, const char* fn) {
-    static const Map* s_map = nullptr;
-    static uint64_t s_version = 0;
-    static Camera3D s_camera{};
-    if (!v.is_map())
-        throw std::runtime_error(std::string(fn) + ": expected a camera (gfx.camera)");
-    const Map* map = v.mptr;
-    if (map != s_map || map->version != s_version || map->version == 0) {
-        s_camera = read_camera(v);
-        s_map = map;
-        s_version = map->version;
-    }
-    return s_camera;
-}
-
-// Camera class (native, like Color).
-// A camera is a class INSTANCE (a map with a class) carrying px,py,pz (position),
-// tx,ty,tz (target) and fovy. Since an instance is still a T_MAP, camera_from_map reads
-// it unchanged. The methods MUTATE self in place (a camera is mutable between frames)
-// and return self, so calls chain.
-static double cam_field(const Value& self, const char* k) {
-    return map_number_or(self, k, 0.0);
-}
-
-// cam.setPos(x,y,z): sets the camera position.
-static int cam_set_pos(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    Value self = args[0];
-    MapBuilder(self)
-        .num("px", num_arg(args, argc, 1, "Camera.setPos"))
-        .num("py", num_arg(args, argc, 2, "Camera.setPos"))
-        .num("pz", num_arg(args, argc, 3, "Camera.setPos"));
-    return ctx.ret(self);
-}
-
-// cam.lookAt(x,y,z): aims the camera at the target point (x,y,z).
-static int cam_look_at(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    Value self = args[0];
-    MapBuilder(self)
-        .num("tx", num_arg(args, argc, 1, "Camera.lookAt"))
-        .num("ty", num_arg(args, argc, 2, "Camera.lookAt"))
-        .num("tz", num_arg(args, argc, 3, "Camera.lookAt"));
-    return ctx.ret(self);
-}
-
-// cam.setUp(x,y,z): what is up on the screen, a hint that need not be square to the view (camera_axes).
-static int cam_set_up(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    Value self = args[0];
-    double x = num_arg(args, argc, 1, "Camera.setUp");
-    double y = num_arg(args, argc, 2, "Camera.setUp");
-    double z = num_arg(args, argc, 3, "Camera.setUp");
-    if (is_null_direction(x, y, z)) {
-        throw std::runtime_error("Camera.setUp: (0, 0, 0) is no direction");
-    }
-    MapBuilder(self)
-        .num("ux", x)
-        .num("uy", y)
-        .num("uz", z);
-    return ctx.ret(self);
-}
-
-// cam.move(dx,dy,dz): translates the camera AND its target by the same delta, so the
-// viewing direction is preserved (a sideways or forward move of the viewpoint).
-static int cam_move(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    Value self = args[0];
-    double dx = num_arg(args, argc, 1, "Camera.move");
-    double dy = num_arg(args, argc, 2, "Camera.move");
-    double dz = num_arg(args, argc, 3, "Camera.move");
-    MapBuilder(self)
-        .num("px", cam_field(self, "px") + dx)
-        .num("py", cam_field(self, "py") + dy)
-        .num("pz", cam_field(self, "pz") + dz)
-        .num("tx", cam_field(self, "tx") + dx)
-        .num("ty", cam_field(self, "ty") + dy)
-        .num("tz", cam_field(self, "tz") + dz);
-    return ctx.ret(self);
-}
-
-// cam.zoom(factor): multiplies the size of the visible world (ortho: fovy *= factor;
-// perspective: moves the position along the viewing axis).
-static int cam_zoom(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    Value self = args[0];
-    double factor = num_arg(args, argc, 1, "Camera.zoom");
-    if (factor <= 0.0) return ctx.ret(self);
-    bool ortho = map_flag(self, "ortho");
-    if (ortho) {
-        double fovy = cam_field(self, "fovy");
-        self.map_set(Value(std::string("fovy")), Value(std::max(0.01, fovy * factor)));
-    } else {
-        double tx = cam_field(self, "tx"), ty = cam_field(self, "ty"), tz = cam_field(self, "tz");
-        double px = cam_field(self, "px"), py = cam_field(self, "py"), pz = cam_field(self, "pz");
-        double dx = px - tx, dy = py - ty, dz = pz - tz;
-        MapBuilder(self)
-            .num("px", tx + dx * factor)
-            .num("py", ty + dy * factor)
-            .num("pz", tz + dz * factor);
-    }
-    return ctx.ret(self);
-}
-
-// cam.orbit(angle, radius [, height]): puts the camera in orbit around its target, on a
-// circle of the XZ plane. `angle` is in RADIANS (composable with elapsedTime and
-// math.cos/sin). The optional `height` is the altitude ABOVE the target (by default the
-// current height is kept).
-static int cam_orbit(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    Value self = args[0];
-    double angle = num_arg(args, argc, 1, "Camera.orbit");
-    double radius = num_arg(args, argc, 2, "Camera.orbit");
-    double tx = cam_field(self, "tx");
-    double ty = cam_field(self, "ty");
-    double tz = cam_field(self, "tz");
-    double py = (argc > 3) ? ty + num_arg(args, argc, 3, "Camera.orbit") : cam_field(self, "py");
-    MapBuilder(self)
-        .num("px", tx + std::cos(angle) * radius)
-        .num("py", py)
-        .num("pz", tz + std::sin(angle) * radius);
-    return ctx.ret(self);
-}
-
-static Vector3 camera_forward(const Camera3D& camera) {
-    return Vector3Normalize(Vector3Subtract(camera.target, camera.position));
-}
-
-// The camera's own axes, unit vectors: where it looks (forward), what is to the right of the screen and what
-// is up on it. The up the camera was given is only a hint (it need not be square to the view): `up` here is
-// the axis it implies, square to both. A target equal to the position, or an up along the view, leaves the
-// axes that cannot be worked out as null vectors.
-struct CameraAxes {
-    Vector3 forward;
-    Vector3 right;
-    Vector3 up;
-};
-
-static CameraAxes camera_axes(const Value& self) {
-    Camera3D camera = camera_from_map(self, "Camera");
-    CameraAxes axes;
-    axes.forward = camera_forward(camera);
-    axes.right = Vector3Normalize(Vector3CrossProduct(axes.forward, camera.up));
-    axes.up = Vector3CrossProduct(axes.right, axes.forward);
-    return axes;
-}
-
-static Value vector_map(Vector3 v) {
-    Value out = Value::make_map();
-    out.map_set(Value(std::string("x")), Value((double)v.x));
-    out.map_set(Value(std::string("y")), Value((double)v.y));
-    out.map_set(Value(std::string("z")), Value((double)v.z));
-    return out;
-}
-
-// cam.getViewDir() / cam.getRight() / cam.getUp(): one axis of the camera, as a map {x,y,z}.
-static int cam_get_view_dir(CallCtx& ctx) {
-    return ctx.ret(vector_map(camera_axes(ctx.args[0]).forward));
-}
-
-static int cam_get_right(CallCtx& ctx) {
-    return ctx.ret(vector_map(camera_axes(ctx.args[0]).right));
-}
-
-static int cam_get_up(CallCtx& ctx) {
-    return ctx.ret(vector_map(camera_axes(ctx.args[0]).up));
-}
-
-// Fills a Camera instance from (px,py,pz, tx,ty,tz [, fovy or size]): what gfx.camera, gfx.cameraOrtho and the
-// Camera constructor share, `who` naming the caller in an error. `last_default` is the vertical field of view, or
-// the visible height of an orthographic camera, when the call gives none.
-static void camera_fill(Value& cam, Value* args, int argc, const char* who, double last_default) {
-    static const char* const fields[] = {"px", "py", "pz", "tx", "ty", "tz"};
-    for (int i = 0; i < 6; i++)
-        cam.map_set(Value(std::string(fields[i])), Value(num_arg(args, argc, i, who)));
-    cam.map_set(Value(std::string("fovy")), Value(argc > 6 ? num_arg(args, argc, 6, who) : last_default));
-}
-
-// Camera(px,py,pz, tx,ty,tz [, fovy]): the constructor of a perspective camera, the same as gfx.camera.
-static int cam_init(CallCtx& ctx) {
-    camera_fill(ctx.args[0], ctx.args + 1, ctx.argc - 1, "Camera", 45.0);
-    return ctx.ret(Value{});
-}
-
-static Value make_camera_class() {
-    return MapBuilder(Value::make_class("Camera"))
-        .fn("init", cam_init)
-        .fn("setPos", cam_set_pos)
-        .fn("lookAt", cam_look_at)
-        .fn("setUp", cam_set_up)
-        .fn("move", cam_move)
-        .fn("orbit", cam_orbit)
-        .fn("zoom", cam_zoom)
-        .fn("getViewDir", cam_get_view_dir)
-        .fn("getRight", cam_get_right)
-        .fn("getUp", cam_get_up)
-        .done();
-}
-
-// Shared Camera class, built once and reused by every instance.
-Value camera_class() {
-    static Value cls = make_camera_class();
-    return cls;
-}
-
-// gfx.camera(px,py,pz, tx,ty,tz [, fovy]): a Camera class INSTANCE. Looks at
-// (tx,ty,tz) from (px,py,pz), up = +Y, fovy = vertical field of view (45° by default).
-// Mutable through its methods (setPos/lookAt/setUp/move/orbit/zoom); getViewDir, getRight and getUp return its
-// axes {x,y,z}.
-static int gfx_camera(CallCtx& ctx) {
-    Value cam = Value::make_map();
-    cam.set_class(camera_class());
-    camera_fill(cam, ctx.args, ctx.argc, "gfx.camera", 45.0);
-    return ctx.ret(cam);
-}
-
-// gfx.cameraOrtho(px,py,pz, tx,ty,tz [, size]): an orthographic camera. No
-// perspective — the visible world is `size` units tall (10 by default). Same methods as
-// camera(); zoom() adjusts size.
-static int gfx_camera_ortho(CallCtx& ctx) {
-    Value cam = Value::make_map();
-    cam.set_class(camera_class());
-    camera_fill(cam, ctx.args, ctx.argc, "gfx.cameraOrtho", 10.0);
-    cam.map_set(Value(std::string("ortho")), Value((int64_t)1));
-    return ctx.ret(cam);
-}
-
-// Instanced and lit 3D batcher.
-// begin3d opens the collection; cube/sphere/… PUSH an instance {transform, tint} into the
-// bucket of their (mesh, texture); end3d resolves each bucket into ONE custom
-// DrawMeshInstanced (transform + colour PER INSTANCE, through two instance VBOs) with the
-// Blinn-Phong shader. N shapes sharing a (mesh, texture) therefore cost one draw call.
-
-enum Shape3D { SH_CUBE = 0, SH_SPHERE = 1, SH_CYLINDER = 2, SH_PLANE = 3, SH_CONE = 4, SH_TORUS = 5, SH_COUNT = 6 };
-
-struct Bucket3D {
-    unsigned int vaoId;          // the mesh key: it identifies the GPU mesh, a primitive OR an external model
-    Mesh mesh;                   // the mesh to draw: a unit primitive, or one of a model's meshes
-    unsigned int texId;
-    bool flip_v;                // the texture's rows are bottom-up (painted by image.beginDraw)
-    std::vector<Matrix> xforms;
-    std::vector<float> colors;   // 4 floats (rgba 0..1) par instance
-    std::vector<float> tiles;    // 3 floats per instance (top/side/bottom, -1 = none)
-};
 static std::vector<Bucket3D> s_buckets;
-
-// External models, declared here because reset3d_graphics_state refers to them (definitions further down).
-struct PendingModel {
-    std::vector<unsigned char> bytes;
-    std::string ext;   // with the dot, e.g. ".obj"
-};
-static std::map<std::string, PendingModel> s_model_bytes;   // the preloaded bytes, by name
-static std::map<std::string, Model> s_model_cache;          // the models loaded into the GPU, lazily
-
-// BAKED instance groups (retained geometry).
-// beginChunk/endChunk record shapes ONCE into persistent VBOs; drawChunk redraws them
-// every frame in one call per kind of shape, so Ollin no longer has to re-emit each cube every frame
-// (per-chunk culling on the script side).
-static std::vector<Bucket3D> s_rec_opaque;
-static std::vector<Bucket3D> s_rec_alpha;   // the instances whose colour is transparent (alpha < 1, water for one)
-
-// An instanced draw repeats a single mesh: a chunk has as many parts as it holds kinds of shapes.
-struct InstPart {
-    Mesh mesh;
-    unsigned int vbo_x;   // the transforms VBO, persistent
-    unsigned int vbo_c;   // the colours VBO, persistent
-    unsigned int vbo_t;   // the tiles VBO, persistent, 3 floats per instance
-    int count;
-};
-struct InstGroup {
-    std::vector<InstPart> parts;   // empty in a free slot
-    // A gfx.heightfield patch (hf_cols > 0) has one part, whose mesh it owns; it draws the shared
-    // identity-instance buffers
-    // (s_hf_*, never unloaded per group) and had its instance attributes bound into the mesh's VAO once, at
-    // creation. The rest is what gfx.terrainHeight reads back: the patch's grid and heights.
-    int hf_cols;
-    int hf_rows;
-    double hf_x;
-    double hf_z;
-    double hf_cell;
-    std::vector<float> hf_heights;
-};
-static std::vector<InstGroup> s_groups;   // the baked groups (index+1 = id)
-// The ONE instance every heightfield patch draws (identity transform, white, no tile): its three
-// instance buffers are made once and shared by all patches, instead of three tiny buffers each.
-static unsigned int s_hf_vbo_x = 0, s_hf_vbo_c = 0, s_hf_vbo_t = 0;
-static std::vector<int> s_free_groups;    // freed slots, reusable, which bounds s_groups while streaming
-
-// Gives a group's GPU buffers back and forgets them. The heightfield patches' instance buffers are the
-// shared ones and stay; their mesh was built for the patch, so it goes with it (the unit cubes, shared,
-// never do).
-static void release_group_gpu(InstGroup& g) {
-    for (InstPart& part : g.parts) {
-        if (g.hf_cols > 0) {
-            UnloadMesh(part.mesh);
-        } else {
-            rlUnloadVertexBuffer(part.vbo_x);
-            rlUnloadVertexBuffer(part.vbo_c);
-            rlUnloadVertexBuffer(part.vbo_t);
-        }
-    }
-    g.parts.clear();
-}
 
 // Mesh cache keyed by (shape, segments): several resolutions coexist, so a
 // push→segments(8)→sphere→pop does not invalidate the 64-segment sphere of the same frame.
 static std::map<std::pair<int,int>, Mesh> s_shape_cache;
 
-void reset3d_shape_cache() {
+static void reset3d_shape_cache() {
     for (auto& kv : s_shape_cache)
         UnloadMesh(kv.second);
     s_shape_cache.clear();
 }
 
-static Mesh get_shape_mesh(int shape) {
+Mesh get_shape_mesh(int shape) {
     int seg = gfx_ctx.style.segments;
     auto key = std::make_pair(shape, seg);
     auto it = s_shape_cache.find(key);
@@ -481,21 +121,6 @@ static unsigned int white_tex_id() {
     return s_white_tex.id;
 }
 
-// Lighting: ambient plus one light. Opt-in: as long as no light
-// or ambient is set, the render is FLAT (white ambient, light off).
-struct Lighting {
-    bool used = false;
-    float ambient[4] = {0.15f, 0.15f, 0.15f, 1.0f};
-    bool on = false;                              // the light, the ambient aside
-    int type = 0;                                 // 0 = directional, 1 = point
-    Vector3 position = {0.0f, 0.0f, 0.0f};
-    Vector3 target = {0.0f, -1.0f, 0.0f};
-    float color[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-    float specular[2] = {0.3f, 16.0f};            // the highlight: how strong, and how narrow (the exponent of the cosine)
-    float bump[2] = {0.0f, 0.0f};                 // relief drawn from the texture: the height of a white texel, then of the grain
-};
-static Lighting s_light;
-
 // Instanced Blinn-Phong shader (per-instance transform and colour) plus a texture.
 struct LitShader {
     Shader shader{};
@@ -535,7 +160,7 @@ static void upload_instance_vbo(InstanceBuffer& b, const void* data, int bytes) 
     }
 }
 
-static void load_lit_shader() {
+void load_lit_shader() {
     if (s_lit.ready) {
         return;
     }
@@ -583,7 +208,7 @@ static Bucket3D& bucket_for(std::vector<Bucket3D>& list, const Mesh& mesh, unsig
 
 // Pushes an instance (its place, the current transform, its colour) into its (mesh, texId) bucket, or into the
 // chunk being recorded.
-static void push_instance(const Mesh& mesh, unsigned int texId, Vector3 pos, Vector3 size, Color col) {
+void push_instance(const Mesh& mesh, unsigned int texId, Vector3 pos, Vector3 size, Color col) {
     // Local placement (scale then translate) THEN the current transform, captured HERE, so
     // that each instance freezes its own. begin3d and beginChunk having opened the transform mode,
     // rlGetMatrixTransform() reflects translate/rotate/scale whether they are bracketed by
@@ -591,18 +216,18 @@ static void push_instance(const Mesh& mesh, unsigned int texId, Vector3 pos, Vec
     // immediate primitives.
     Matrix local = MatrixMultiply(MatrixScale(size.x, size.y, size.z), MatrixTranslate(pos.x, pos.y, pos.z));
     Matrix placed = MatrixMultiply(local, rlGetMatrixTransform());
-    std::vector<Bucket3D>& list = !gfx_ctx.view3d.recording ? s_buckets : col.a < 250 ? s_rec_alpha : s_rec_opaque;
+    std::vector<Bucket3D>& list = gfx_ctx.view3d.recording ? recorded_shapes(col.a < 250) : s_buckets;
     // A baked group ignores the texture: it is white, or the atlas, plus a per-instance colour.
     Bucket3D& b = bucket_for(list, mesh, gfx_ctx.view3d.recording ? 0 : texId);
     b.xforms.push_back(placed);
     push_color(b.colors, col);
-    b.tiles.insert(b.tiles.end(), s_tiles.current, s_tiles.current + 3);
+    b.tiles.insert(b.tiles.end(), gfx_atlas.current, gfx_atlas.current + 3);
 }
 
 // Activates the lit shader and sets the frame's uniforms (MVP = the view·proj frozen at
 // begin3d, camera position, lighting). Returns false if the shader is unavailable.
 // Shared by flush_bucket (collected instances) AND draw_group (a baked group).
-static bool lit_begin_draw() {
+bool lit_begin_draw() {
     load_lit_shader();
     if (s_lit.shader.id == 0) {
         return false;
@@ -621,35 +246,35 @@ static bool lit_begin_draw() {
     rlSetUniform(s_lit.view_pos, vp, RL_SHADER_UNIFORM_VEC3, 1);
     float amb[4] = {1.0f, 1.0f, 1.0f, 1.0f};
     int en = 0;
-    if (s_light.used) {
-        amb[0] = s_light.ambient[0];
-        amb[1] = s_light.ambient[1];
-        amb[2] = s_light.ambient[2];
-        amb[3] = s_light.ambient[3];
-        en = s_light.on ? 1 : 0;
+    if (gfx_lighting.used) {
+        amb[0] = gfx_lighting.ambient[0];
+        amb[1] = gfx_lighting.ambient[1];
+        amb[2] = gfx_lighting.ambient[2];
+        amb[3] = gfx_lighting.ambient[3];
+        en = gfx_lighting.on ? 1 : 0;
     }
     rlSetUniform(s_lit.ambient, amb, RL_SHADER_UNIFORM_VEC4, 1);
-    rlSetUniform(s_lit.specular, s_light.specular, RL_SHADER_UNIFORM_VEC2, 1);
-    rlSetUniform(s_lit.bump, s_light.bump, RL_SHADER_UNIFORM_VEC2, 1);
+    rlSetUniform(s_lit.specular, gfx_lighting.specular, RL_SHADER_UNIFORM_VEC2, 1);
+    rlSetUniform(s_lit.bump, gfx_lighting.bump, RL_SHADER_UNIFORM_VEC2, 1);
     rlSetUniform(s_lit.light_on, &en, RL_SHADER_UNIFORM_INT, 1);
-    rlSetUniform(s_lit.light_type, &s_light.type, RL_SHADER_UNIFORM_INT, 1);
-    float lp[3] = {s_light.position.x, s_light.position.y, s_light.position.z};
+    rlSetUniform(s_lit.light_type, &gfx_lighting.type, RL_SHADER_UNIFORM_INT, 1);
+    float lp[3] = {gfx_lighting.position.x, gfx_lighting.position.y, gfx_lighting.position.z};
     rlSetUniform(s_lit.light_pos, lp, RL_SHADER_UNIFORM_VEC3, 1);
-    float lt[3] = {s_light.target.x, s_light.target.y, s_light.target.z};
+    float lt[3] = {gfx_lighting.target.x, gfx_lighting.target.y, gfx_lighting.target.z};
     rlSetUniform(s_lit.light_target, lt, RL_SHADER_UNIFORM_VEC3, 1);
-    rlSetUniform(s_lit.light_color, s_light.color, RL_SHADER_UNIFORM_VEC4, 1);
+    rlSetUniform(s_lit.light_color, gfx_lighting.color, RL_SHADER_UNIFORM_VEC4, 1);
     if (s_lit.atlas_grid >= 0) {
-        rlSetUniform(s_lit.atlas_grid, s_tiles.grid, RL_SHADER_UNIFORM_VEC2, 1);
+        rlSetUniform(s_lit.atlas_grid, gfx_atlas.grid, RL_SHADER_UNIFORM_VEC2, 1);
     }
     if (s_lit.time >= 0) {
         float tm = (float)GetTime();
         rlSetUniform(s_lit.time, &tm, RL_SHADER_UNIFORM_FLOAT, 1);
     }
     if (s_lit.anim_tile >= 0) {
-        rlSetUniform(s_lit.anim_tile, &s_tiles.animated, RL_SHADER_UNIFORM_FLOAT, 1);
+        rlSetUniform(s_lit.anim_tile, &gfx_atlas.animated, RL_SHADER_UNIFORM_FLOAT, 1);
     }
     if (s_lit.anim_params >= 0) {
-        rlSetUniform(s_lit.anim_params, s_tiles.ripple, RL_SHADER_UNIFORM_VEC4, 1);
+        rlSetUniform(s_lit.anim_params, gfx_atlas.ripple, RL_SHADER_UNIFORM_VEC4, 1);
     }
     return true;
 }
@@ -680,7 +305,7 @@ static void bind_instance_vbos(unsigned int vbo_x, unsigned int vbo_c, unsigned 
 }
 
 // Same binding, but on the mesh's VAO, which it activates and releases itself.
-static void lit_bind_instances(unsigned int vaoId, unsigned int vbo_x, unsigned int vbo_c, unsigned int vbo_t) {
+void lit_bind_instances(unsigned int vaoId, unsigned int vbo_x, unsigned int vbo_c, unsigned int vbo_t) {
     rlEnableVertexArray(vaoId);
     bind_instance_vbos(vbo_x, vbo_c, vbo_t);
     rlDisableVertexBuffer();
@@ -688,7 +313,7 @@ static void lit_bind_instances(unsigned int vaoId, unsigned int vbo_x, unsigned 
 }
 
 // Instanced draw (shader and attributes already in place). Binds the texture, then draws.
-static void lit_draw_instanced(const Mesh& mesh, unsigned int texId, int n, bool flip_v) {
+void lit_draw_instanced(const Mesh& mesh, unsigned int texId, int n, bool flip_v) {
     rlActiveTextureSlot(0);
     rlEnableTexture(texId ? texId : white_tex_id());
     int slot = 0;
@@ -739,20 +364,6 @@ static void flush_bucket(const Bucket3D& b) {
     rlDisableShader();
 }
 
-// Gives back the transform that beginChunk set aside, and forgets what was recorded.
-static void close_recording() {
-    if (gfx_ctx.view3d.recording) {
-        gfx_close_level();
-    }
-    gfx_ctx.view3d.recording = false;
-    s_rec_opaque.clear();
-    s_rec_alpha.clear();
-}
-
-void reset3d_lighting_state() {
-    s_light = Lighting{};
-}
-
 // Frees ALL cached 3D GL resources (shader, unit meshes, white texture, instance VBOs)
 // and clears the caches. To be called by gfx_canvas BEFORE destroying the GL context
 // (CloseWindow): otherwise the GL ids would survive in the caches and point at objects of
@@ -766,28 +377,8 @@ void reset3d_graphics_state() {
         s_lit = LitShader{};
     }
     reset3d_shape_cache();
-    // Models loaded into the GPU: invalid once the context is destroyed, so we unload them
-    // and clear the cache (they are reloaded lazily from the bytes on next use).
-    for (auto& kv : s_model_cache) {
-        UnloadModel(kv.second);
-    }
-    s_model_cache.clear();
-    // Baked instance groups: their VBOs belong to the context, so we free and clear them
-    // (the script bakes them again in setup on the next run).
-    for (auto& g : s_groups) {
-        release_group_gpu(g);
-    }
-    if (s_hf_vbo_x) {
-        rlUnloadVertexBuffer(s_hf_vbo_x);
-        rlUnloadVertexBuffer(s_hf_vbo_c);
-        rlUnloadVertexBuffer(s_hf_vbo_t);
-        s_hf_vbo_x = 0;
-        s_hf_vbo_c = 0;
-        s_hf_vbo_t = 0;
-    }
-    s_groups.clear();
-    s_free_groups.clear();
-    close_recording();
+    reset3d_models();
+    reset3d_chunks();
     if (s_white_ready) {
         UnloadTexture(s_white_tex);
         s_white_tex = Texture2D{};
@@ -799,7 +390,7 @@ void reset3d_graphics_state() {
     s_buckets.clear();
     gfx_ctx.view3d.open = false;
     gfx_ctx.style.tex3d = 0;
-    s_tiles = Tiles{};
+    gfx_atlas = Tiles{};
 }
 
 void flush3d_buckets() {
@@ -820,13 +411,6 @@ void end3d_internal() {
     gfx_close_level();   // and the transform mode begin3d opened with it
     EndMode3D();
     gfx_ctx.view3d.open = false;
-}
-
-// Width over height of the drawing area.
-static double area_aspect() {
-    int width = gfx_ctx.width;
-    int height = gfx_ctx.height;
-    return (width > 0 && height > 0) ? (double)width / (double)height : 1.0;
 }
 
 void close3d() {
@@ -869,202 +453,6 @@ static int gfx_end3d(CallCtx& ctx) {
     return ctx.ret(Value{});
 }
 
-// gfx.ambient(v | colour): ambient light, which turns the lit mode on.
-static int gfx_ambient(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    if (is_color_arg(args, argc, 0)) {
-        color_to_floats(gfx_to_color(args[0]), s_light.ambient);
-        s_light.ambient[3] = 1.0f;
-    } else {
-        float v = argc > 0 ? (float)num_arg(args, argc, 0, "gfx.ambient") : 0.15f;
-        s_light.ambient[0] = v;
-        s_light.ambient[1] = v;
-        s_light.ambient[2] = v;
-        s_light.ambient[3] = 1.0f;
-    }
-    s_light.used = true;
-    return ctx.ret(Value{});
-}
-
-// gfx.specular([strength [, shininess]]): the highlight a light leaves on every lit surface. The
-// default is a soft, wide one; a strength of 0 leaves the diffuse light alone, and a larger shininess
-// narrows the spot. With no argument the defaults come back.
-static int gfx_specular(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    const Lighting unset;
-    double strength = argc > 0 ? num_arg(args, argc, 0, "gfx.specular") : unset.specular[0];
-    double shininess = argc > 1 ? num_arg(args, argc, 1, "gfx.specular") : unset.specular[1];
-    // Written as the negation of the valid range, so that NaN (which compares false to everything) is refused too.
-    if (!(strength >= 0.0)) {
-        throw std::runtime_error("gfx.specular: the strength must be 0 or more");
-    }
-    if (!(shininess >= 1.0)) {
-        throw std::runtime_error("gfx.specular: the shininess must be at least 1");
-    }
-    s_light.specular[0] = (float)strength;
-    s_light.specular[1] = (float)shininess;
-    return ctx.ret(Value{});
-}
-
-// gfx.bump([height [, grain]]): relief for the textured surfaces of the 3D block (one setting for the
-// whole block, like the light), read from the texture itself — the brighter a texel, the higher it stands, and the light then shades the slopes. Both
-// numbers are heights in scene units: how high a white texel stands above a black one, and how high the
-// grain is. The grain is fine noise that only shows where a texel is bigger than a screen pixel, to give
-// a surface seen close more to look at than the texture holds. Without argument, or with 0, the surface is flat.
-static int gfx_bump(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    double height = argc > 0 ? num_arg(args, argc, 0, "gfx.bump") : 0.0;
-    double grain = argc > 1 ? num_arg(args, argc, 1, "gfx.bump") : 0.0;
-    if (!(height >= 0.0)) {
-        throw std::runtime_error("gfx.bump: the height must be 0 or more");
-    }
-    if (!(grain >= 0.0)) {
-        throw std::runtime_error("gfx.bump: the grain must be 0 or more");
-    }
-    s_light.bump[0] = (float)height;
-    s_light.bump[1] = (float)grain;
-    return ctx.ret(Value{});
-}
-
-// Light class (native, like Camera and Color).
-// Phase 1: a single active light, directional or point. A Light object carries its own
-// configuration (type, direction or position, colour, enabled) and, on every mutation,
-// pushes it into the global lighting state (last written wins).
-
-static void refuse_null_direction(double x, double y, double z) {
-    if (is_null_direction(x, y, z))
-        throw std::runtime_error("gfx.light: a directional light needs a direction, and (0, 0, 0) is none");
-}
-
-static void apply_light_from_instance(const Value& self) {
-    int type = (int)map_number_or(self, "type", 0);
-    float x = (float)map_number_or(self, "dx", 0.0);
-    float y = (float)map_number_or(self, "dy", -1.0);
-    float z = (float)map_number_or(self, "dz", 0.0);
-    // A directional light with a NULL direction is refused: the shader would compute
-    // normalize(vec3(0)), which is undefined — measured as "the light contributes nothing" on one
-    // driver, but nothing guarantees that elsewhere. A meaningless argument is refused, never
-    // silently ignored. A point light has no such case: its position is a place, not a direction.
-    if (type == 0)
-        refuse_null_direction(x, y, z);
-    s_light.type = type;
-    if (type == 1) {
-        s_light.position = Vector3{x, y, z};
-        s_light.target = Vector3{0.0f, 0.0f, 0.0f};
-    } else {
-        s_light.position = Vector3{0.0f, 0.0f, 0.0f};
-        s_light.target = Vector3{x, y, z};
-    }
-    s_light.color[0] = (float)map_number_or(self, "r", 1.0);
-    s_light.color[1] = (float)map_number_or(self, "g", 1.0);
-    s_light.color[2] = (float)map_number_or(self, "b", 1.0);
-    s_light.color[3] = (float)map_number_or(self, "a", 1.0);
-    s_light.on = holds(self.map_get(Value(std::string("enabled"))));
-    s_light.used = true;
-}
-
-// light.setDir(x,y,z): aims a directional light (direction of propagation).
-static int light_set_dir(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    Value self = args[0];
-    double dx = num_arg(args, argc, 1, "Light.setDir");
-    double dy = num_arg(args, argc, 2, "Light.setDir");
-    double dz = num_arg(args, argc, 3, "Light.setDir");
-    refuse_null_direction(dx, dy, dz);   // before any write: a refused call leaves the light as it was
-    self.map_set(Value(std::string("type")), Value((int64_t)0));
-    self.map_set(Value(std::string("dx")), Value(dx));
-    self.map_set(Value(std::string("dy")), Value(dy));
-    self.map_set(Value(std::string("dz")), Value(dz));
-    apply_light_from_instance(self);
-    return ctx.ret(self);
-}
-
-static int light_set_pos(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    Value self = args[0];
-    self.map_set(Value(std::string("type")), Value((int64_t)1));
-    self.map_set(Value(std::string("dx")), Value(num_arg(args, argc, 1, "Light.setPos")));
-    self.map_set(Value(std::string("dy")), Value(num_arg(args, argc, 2, "Light.setPos")));
-    self.map_set(Value(std::string("dz")), Value(num_arg(args, argc, 3, "Light.setPos")));
-    apply_light_from_instance(self);
-    return ctx.ret(self);
-}
-
-// light.setColor(colour): the light's colour.
-static int light_set_color(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    Value self = args[0];
-    if (is_color_arg(args, argc, 1)) {
-        set_color_fields(self, gfx_to_color(args[1]));
-    }
-    apply_light_from_instance(self);
-    return ctx.ret(self);
-}
-
-// light.enable(bool): turns the light on or off (on by default).
-static int light_enable(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    Value self = args[0];
-    bool on = flag_arg(args, argc, 1, "Light.enable", true);
-    self.map_set(Value(std::string("enabled")), Value::make_bool(on));
-    apply_light_from_instance(self);
-    return ctx.ret(self);
-}
-
-// Fills a Light instance from ("dir"|"point", x,y,z [, colour]) and enables it: what gfx.light and the Light
-// constructor share, `who` naming the caller in an error. For "dir", (x,y,z) is the direction of propagation; for
-// "point", the position.
-static void light_fill(Value& inst, Value* args, int argc, const char* who) {
-    const std::string name(who);
-    // The kind is an IDENTIFIER: anything else used to become "dir" in silence, so a mistyped call
-    // lit the scene the wrong way with no word said.
-    if (argc > 0 && !args[0].is_string())
-        throw std::runtime_error(name + ": expected \"dir\" or \"point\"");
-    std::string type = argc > 0 ? args[0].as_string() : "dir";
-    if (type != "dir" && type != "point")
-        throw std::runtime_error(name + ": unknown kind '" + type + "' — expected \"dir\" or \"point\"");
-    float x = (float)num_arg(args, argc, 1, who);
-    float y = (float)num_arg(args, argc, 2, who);
-    float z = (float)num_arg(args, argc, 3, who);
-    Color c = color_arg_or_white(args, argc, 4);
-    inst.map_set(Value(std::string("type")), Value((int64_t)(type == "point" ? 1 : 0)));
-    inst.map_set(Value(std::string("dx")), Value((double)x));
-    inst.map_set(Value(std::string("dy")), Value((double)y));
-    inst.map_set(Value(std::string("dz")), Value((double)z));
-    set_color_fields(inst, c);
-    inst.map_set(Value(std::string("enabled")), Value::make_bool(true));
-    apply_light_from_instance(inst);
-}
-
-// Light(kind, x,y,z [, colour]): the constructor, the same as gfx.light.
-static int light_init(CallCtx& ctx) {
-    light_fill(ctx.args[0], ctx.args + 1, ctx.argc - 1, "Light");
-    return ctx.ret(Value{});
-}
-
-static Value make_light_class() {
-    return MapBuilder(Value::make_class("Light"))
-        .fn("init", light_init)
-        .fn("setDir", light_set_dir)
-        .fn("setPos", light_set_pos)
-        .fn("setColor", light_set_color)
-        .fn("enable", light_enable)
-        .done();
-}
-
-Value light_class() {
-    static Value cls = make_light_class();
-    return cls;
-}
-
-// gfx.light("dir"|"point", x,y,z [, colour]): creates a Light object and enables it.
-static int gfx_light(CallCtx& ctx) {
-    Value inst = Value::make_map();
-    inst.set_class(light_class());
-    light_fill(inst, ctx.args, ctx.argc, "gfx.light");
-    return ctx.ret(inst);
-}
-
 // gfx.grid(slices, spacing): a ground grid (XZ plane) centred on the origin. Its
 // grey is raylib's own and fixed (it uses neither fill nor stroke).
 static int gfx_grid(CallCtx& ctx) {
@@ -1099,15 +487,15 @@ static int gfx_tileset(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     if (argc > 0 && args[0].is_map()) {
         Value idv = args[0].map_get(Value(std::string("id")));
-        s_tiles.atlas = idv.is_integer() ? image_gl_texid((int)idv.as_int()) : 0;
-        s_tiles.flipped = image_gl_flipped(s_tiles.atlas);
+        gfx_atlas.atlas = idv.is_integer() ? image_gl_texid((int)idv.as_int()) : 0;
+        gfx_atlas.flipped = image_gl_flipped(gfx_atlas.atlas);
     }
-    s_tiles.grid[0] = argc > 1 ? (float)num_arg(args, argc, 1, "gfx.tileset") : 1.0f;
-    s_tiles.grid[1] = argc > 2 ? (float)num_arg(args, argc, 2, "gfx.tileset") : 1.0f;
-    if (s_tiles.atlas != 0) {
+    gfx_atlas.grid[0] = argc > 1 ? (float)num_arg(args, argc, 1, "gfx.tileset") : 1.0f;
+    gfx_atlas.grid[1] = argc > 2 ? (float)num_arg(args, argc, 2, "gfx.tileset") : 1.0f;
+    if (gfx_atlas.atlas != 0) {
         // Crisp pixels (the voxel look): NEAREST filtering, no mipmap.
-        rlTextureParameters(s_tiles.atlas, RL_TEXTURE_MAG_FILTER, RL_TEXTURE_FILTER_NEAREST);
-        rlTextureParameters(s_tiles.atlas, RL_TEXTURE_MIN_FILTER, RL_TEXTURE_FILTER_NEAREST);
+        rlTextureParameters(gfx_atlas.atlas, RL_TEXTURE_MAG_FILTER, RL_TEXTURE_FILTER_NEAREST);
+        rlTextureParameters(gfx_atlas.atlas, RL_TEXTURE_MIN_FILTER, RL_TEXTURE_FILTER_NEAREST);
     }
     return ctx.ret(Value{});
 }
@@ -1115,9 +503,9 @@ static int gfx_tileset(CallCtx& ctx) {
 // gfx.tiles(top, side, bottom): tiles of the next cube (state, like fill).
 static int gfx_tiles(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
-    s_tiles.current[0] = argc > 0 ? (float)num_arg(args, argc, 0, "gfx.tiles") : -1.0f;
-    s_tiles.current[1] = argc > 1 ? (float)num_arg(args, argc, 1, "gfx.tiles") : s_tiles.current[0];
-    s_tiles.current[2] = argc > 2 ? (float)num_arg(args, argc, 2, "gfx.tiles") : s_tiles.current[1];
+    gfx_atlas.current[0] = argc > 0 ? (float)num_arg(args, argc, 0, "gfx.tiles") : -1.0f;
+    gfx_atlas.current[1] = argc > 1 ? (float)num_arg(args, argc, 1, "gfx.tiles") : gfx_atlas.current[0];
+    gfx_atlas.current[2] = argc > 2 ? (float)num_arg(args, argc, 2, "gfx.tiles") : gfx_atlas.current[1];
     return ctx.ret(Value{});
 }
 
@@ -1125,9 +513,9 @@ static int gfx_tiles(CallCtx& ctx) {
 static int gfx_tile(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     float t = argc > 0 ? (float)num_arg(args, argc, 0, "gfx.tile") : -1.0f;
-    s_tiles.current[0] = t;
-    s_tiles.current[1] = t;
-    s_tiles.current[2] = t;
+    gfx_atlas.current[0] = t;
+    gfx_atlas.current[1] = t;
+    gfx_atlas.current[2] = t;
     return ctx.ret(Value{});
 }
 
@@ -1136,18 +524,18 @@ static int gfx_tile(CallCtx& ctx) {
 // (defaults give a water look); the spatial phase is in world coordinates.
 static int gfx_tile_anim(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
-    s_tiles.animated = argc > 0 ? (float)num_arg(args, argc, 0, "gfx.tileAnim") : -1.0f;
+    gfx_atlas.animated = argc > 0 ? (float)num_arg(args, argc, 0, "gfx.tileAnim") : -1.0f;
     if (argc > 1) {
-        s_tiles.ripple[0] = (float)num_arg(args, argc, 1, "gfx.tileAnim");
+        gfx_atlas.ripple[0] = (float)num_arg(args, argc, 1, "gfx.tileAnim");
     }
     if (argc > 2) {
-        s_tiles.ripple[1] = (float)num_arg(args, argc, 2, "gfx.tileAnim");
+        gfx_atlas.ripple[1] = (float)num_arg(args, argc, 2, "gfx.tileAnim");
     }
     if (argc > 3) {
-        s_tiles.ripple[2] = (float)num_arg(args, argc, 3, "gfx.tileAnim");
+        gfx_atlas.ripple[2] = (float)num_arg(args, argc, 3, "gfx.tileAnim");
     }
     if (argc > 4) {
-        s_tiles.ripple[3] = (float)num_arg(args, argc, 4, "gfx.tileAnim");
+        gfx_atlas.ripple[3] = (float)num_arg(args, argc, 4, "gfx.tileAnim");
     }
     return ctx.ret(Value{});
 }
@@ -1279,701 +667,27 @@ static int gfx_rotate_quat(CallCtx& ctx) {
     return ctx.ret(Value{});
 }
 
-// External models (OBJ, GLTF…).
-// raylib has no LoadModel from memory, so we store the preloaded BYTES by name and, on
-// first use (once the GL context is ready), write them to the FS and call LoadModel.
-// The GPU load is LAZY (after gfx.canvas, hence after InitWindow) and cached. The
-// rendering reuses the batcher: draw_model pushes the model's meshes as instances, so
-// they get the same lighting, fill and instancing as the primitives.
-// (PendingModel, s_model_bytes and s_model_cache are declared above, because
-// reset3d_graphics_state refers to them.)
-
-// Preloading from JS or native code: keeps the raw bytes, the GPU load being deferred.
-void model_preload_bytes(const std::string& name, std::vector<unsigned char> bytes, const std::string& ext) {
-    s_model_bytes[name] = PendingModel{std::move(bytes), ext};
-}
-
-void model_preload_reset() {
-    s_model_bytes.clear();
-}
-
-// Fetches the model `name`, loading it into the GPU on demand. It looks in the cache,
-// then in the preloaded bytes (write to the FS, then LoadModel), then as a direct file
-// path (native, or an asset written into MEMFS). Returns nullptr if not found or unreadable.
-static Model* model_get(const std::string& name) {
-    auto c = s_model_cache.find(name);
-    if (c != s_model_cache.end()) {
-        return &c->second;
-    }
-    Model m{};
-    auto p = s_model_bytes.find(name);
-    if (p != s_model_bytes.end()) {
-        // raylib's LoadModel reads a FILE, so we write the bytes into the FS (MEMFS on WASM),
-        // load them, then clean up the working file.
-        std::string path = std::string("ollin_model") + p->second.ext;
-        FILE* f = fopen(path.c_str(), "wb");
-        if (!f) {
-            return nullptr;
-        }
-        fwrite(p->second.bytes.data(), 1, p->second.bytes.size(), f);
-        fclose(f);
-        m = LoadModel(path.c_str());
-        remove(path.c_str());
-    } else {
-        // Straight from a path (native, or an asset in MEMFS), searched where asset_candidates
-        // says. The file is PROBED before being loaded: a failed LoadModel still allocates a
-        // default material to undo, and writes a warning of its own.
-        for (const std::string& path : asset_candidates(name)) {
-            if (!FileExists(path.c_str()))
-                continue;
-            m = LoadModel(path.c_str());
-            if (m.meshCount > 0)
-                break;
-            UnloadModel(m);   // the file exists but does not load: try the next place
-            m = Model{};
-        }
-    }
-    if (m.meshCount <= 0) {
-        UnloadModel(m);
-        return nullptr;
-    }
-    s_model_cache[name] = m;
-    return &s_model_cache[name];
-}
-
-// gfx.model(name): returns a handle {name} to a preloaded model (or a loadable path).
-// It triggers the load, and raises an error if the model cannot be found.
-static int gfx_model(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    if (argc < 1 || !args[0].is_string()) {
-        throw std::runtime_error("gfx.model: expected a model name (string)");
-    }
-    const std::string& name = args[0].as_string();
-    if (!model_get(name)) {
-        throw std::runtime_error("gfx.model: model not found or unreadable: " + name);
-    }
-    Value h = Value::make_map();
-    h.map_set(Value(std::string("name")), Value(name));
-    return ctx.ret(h);
-}
-
-// gfx.drawModel(handle [, x, y, z [, scale]]): inside a begin3d block, pushes the
-// model's meshes as instances (current transform · translate · scale, tint = fill), hence
-// the batcher's lighting and instancing.
-static int gfx_draw_model(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    if (argc < 1 || !args[0].is_map()) {
-        throw std::runtime_error("gfx.drawModel: expected a model handle (gfx.model)");
-    }
-    Value name_v = args[0].map_get(Value(std::string("name")));
-    if (!name_v.is_string()) {
-        throw std::runtime_error("gfx.drawModel: invalid model handle");
-    }
-    Model* mdl = model_get(name_v.as_string());
-    if (!mdl) {
-        throw std::runtime_error("gfx.drawModel: model not found: " + name_v.as_string());
-    }
-    float x = argc > 1 ? (float)num_arg(args, argc, 1, "gfx.drawModel") : 0.0f;
-    float y = argc > 2 ? (float)num_arg(args, argc, 2, "gfx.drawModel") : 0.0f;
-    float z = argc > 3 ? (float)num_arg(args, argc, 3, "gfx.drawModel") : 0.0f;
-    float s = argc > 4 ? (float)num_arg(args, argc, 4, "gfx.drawModel") : 1.0f;
-    Vector3 pos{x, y, z};
-    Vector3 size{s, s, s};
-    // fill is a GLOBAL tint (a multiplier): a white fill leaves the model its own colours and
-    // textures, a coloured fill tints it.
-    Color fill = gfx_ctx.style.has_fill ? gfx_ctx.style.fill : WHITE;
-    for (int i = 0; i < mdl->meshCount; i++) {
-        // The mesh's material (GLB/GLTF): diffuse texture plus base colour.
-        unsigned int texId = gfx_ctx.style.tex3d;   // by default the current 3D texture, or white
-        Color base = WHITE;
-        int mi = mdl->meshMaterial ? mdl->meshMaterial[i] : 0;
-        if (mdl->materials && mi >= 0 && mi < mdl->materialCount) {
-            const MaterialMap& diff = mdl->materials[mi].maps[MATERIAL_MAP_DIFFUSE];
-            if (diff.texture.id != 0) {
-                texId = diff.texture.id;   // the material's texture, which wins
-            }
-            base = diff.color;             // baseColorFactor (glTF); white by default, as for OBJ
-        }
-        // tint = the material's base colour times fill, component by component.
-        Color tint{(unsigned char)(base.r * fill.r / 255), (unsigned char)(base.g * fill.g / 255),
-                   (unsigned char)(base.b * fill.b / 255), (unsigned char)(base.a * fill.a / 255)};
-        push_instance(mdl->meshes[i], texId, pos, size, tint);
-    }
-    return ctx.ret(Value{});
-}
-
-// gfx.modelSize(handle): the model's dimensions (its bounding box), as a map
-// { w, h, d, cx, cy, cz, radius }, radius being that of the bounding sphere (half the
-// diagonal). To be called ONCE: walking the vertices is not free.
-static int gfx_model_size(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    if (argc < 1 || !args[0].is_map()) {
-        throw std::runtime_error("gfx.modelSize: expected a model handle (gfx.model)");
-    }
-    Value name_v = args[0].map_get(Value(std::string("name")));
-    if (!name_v.is_string()) {
-        throw std::runtime_error("gfx.modelSize: invalid model handle");
-    }
-    Model* mdl = model_get(name_v.as_string());
-    if (!mdl) {
-        throw std::runtime_error("gfx.modelSize: model not found: " + name_v.as_string());
-    }
-    BoundingBox bb = GetModelBoundingBox(*mdl);
-    float w = bb.max.x - bb.min.x;
-    float h = bb.max.y - bb.min.y;
-    float d = bb.max.z - bb.min.z;
-    Value r = Value::make_map();
-    r.map_set(Value(std::string("w")), Value((double)w));
-    r.map_set(Value(std::string("h")), Value((double)h));
-    r.map_set(Value(std::string("d")), Value((double)d));
-    r.map_set(Value(std::string("cx")), Value((double)((bb.min.x + bb.max.x) * 0.5f)));
-    r.map_set(Value(std::string("cy")), Value((double)((bb.min.y + bb.max.y) * 0.5f)));
-    r.map_set(Value(std::string("cz")), Value((double)((bb.min.z + bb.max.z) * 0.5f)));
-    r.map_set(Value(std::string("radius")), Value((double)(0.5f * std::sqrt(w * w + h * h + d * d))));
-    return ctx.ret(r);
-}
-
-// gfx.fitFov(across [, fovy [, most]]): the vertical field of view of a camera that has to show at least
-// `across` degrees from side to side. It is `fovy` (45 by default) on an area wide enough for it, and opens as the
-// area narrows — a phone held upright — up to `most` (75 by default), past which the picture is bent too much. The
-// angles are in degrees.
-static int gfx_fit_fov(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    double across = num_arg(args, argc, 0, "gfx.fitFov");
-    double fovy = argc > 1 ? num_arg(args, argc, 1, "gfx.fitFov") : 45.0;
-    double most = argc > 2 ? num_arg(args, argc, 2, "gfx.fitFov") : 75.0;
-    // Written as the negation of the valid range, so that NaN is refused too.
-    if (!(across > 0.0 && across < 180.0 && fovy > 0.0 && fovy < 180.0 && most > 0.0 && most < 180.0)) {
-        throw std::runtime_error("gfx.fitFov: an angle must be between 0 and 180 degrees");
-    }
-    double needed = 2.0 * std::atan(std::tan(across * DEG2RAD * 0.5) / area_aspect()) * RAD2DEG;
-    return ctx.ret(Value(std::max(fovy, std::min(needed, most))));
-}
-
-// gfx.fitDistance(radius [, fovy]): the camera distance at which a sphere of radius
-// `radius` fits ENTIRELY in the view, given the current screen RATIO (portrait or
-// landscape) and the vertical field of view `fovy` (in degrees, 45 by default). In
-// landscape the constraint is vertical, in portrait horizontal, so we take the smaller
-// half-angle. Cheap enough to call every frame, which follows screen rotations.
-static int gfx_fit_distance(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    double radius = num_arg(args, argc, 0, "gfx.fitDistance");
-    double fovy = argc > 1 ? num_arg(args, argc, 1, "gfx.fitDistance") : 45.0;
-    double aspect = area_aspect();
-    double half_v = fovy * DEG2RAD * 0.5;
-    double half_h = std::atan(std::tan(half_v) * aspect);
-    double half = half_v < half_h ? half_v : half_h;
-    double s = std::sin(half);
-    return ctx.ret(Value((s > 1e-4) ? radius / s : radius * 10.0));
-}
-
-// gfx.project(camera, x, y, z): where the point (x, y, z) of the scene lands on the screen, seen by
-// `camera`: the pixel (x, y) in the drawing area, and the depth, its distance in front of the camera. A
-// point behind the camera, or asked before the drawing area exists, has no place on the screen: x and y
-// are then nil, and the test to write is on the depth (`depth > 0`). The pixel is raylib's
-// own (GetWorldToScreenEx, the projection begin3d gives the solids), taken from the camera given and not
-// from the last begin3d, so it answers at any time of the frame and for any camera — which is what lets a
-// script draw in 2D what belongs to the 3D scene.
-static int gfx_project(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    Camera3D camera = camera_from_map(argc > 0 ? args[0] : Value(), "gfx.project");
-    float x = (float)num_arg(args, argc, 1, "gfx.project");
-    float y = (float)num_arg(args, argc, 2, "gfx.project");
-    float z = (float)num_arg(args, argc, 3, "gfx.project");
-    Vector3 p = Vector3{x, y, z};
-    double depth = Vector3DotProduct(Vector3Subtract(p, camera.position), camera_forward(camera));
-    Value sx;
-    Value sy;
-    // The drawing area in LOGICAL units, the space W and H name: GetScreenWidth() would be in physical pixels.
-    // Before gfx.canvas there is none (0 by 0, hence a NaN aspect): no place on the screen either.
-    int width = gfx_ctx.width;
-    int height = gfx_ctx.height;
-    if ((depth > 0.0 || camera.projection == CAMERA_ORTHOGRAPHIC) && width > 0 && height > 0) {
-        Vector2 pixel = GetWorldToScreenEx(p, camera, width, height);
-        sx = Value((double)pixel.x);
-        sy = Value((double)pixel.y);
-    }
-    ctx.set_result(0, sx);
-    ctx.set_result(1, sy);
-    ctx.set_result(2, Value(depth));
-    return 3;
-}
-
-// gfx.inFrustum(x, y, z [, radius]): is the sphere (centre, radius) at least partly
-// INSIDE the current camera's field of view? It answers true (visible) or false (off
-// screen), which serves per-chunk culling: only the visible part is drawn. To be called
-// INSIDE a begin3d/end3d block, where the frame's view and projection are set. The test
-// is exact: the six frustum planes are extracted from view·projection.
-static int gfx_in_frustum(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    float x = (float)num_arg(args, argc, 0, "gfx.inFrustum");
-    float y = (float)num_arg(args, argc, 1, "gfx.inFrustum");
-    float z = (float)num_arg(args, argc, 2, "gfx.inFrustum");
-    float r = argc > 3 ? (float)num_arg(args, argc, 3, "gfx.inFrustum") : 0.0f;
-    if (!gfx_ctx.view3d.frustum_ready) {
-        // Uses the projection FROZEN at begin3d (gfx_ctx.view3d.projection), not rlGetMatrixProjection() live:
-        // per-chunk culling happens BEFORE begin3d, where the current projection is the 2D ortho
-        // restored by the previous end3d, giving a wrong frustum (distant chunks wrongly culled;
-        // they "appear" as one draws near).
-        Matrix vp = MatrixMultiply(gfx_ctx.view3d.view, gfx_ctx.view3d.projection);
-        // Rows of VP (clip.x/y/z/w = row · (x,y,z,1)), in raylib's column-major layout.
-        float rows[4][4] = {
-            {vp.m0, vp.m4, vp.m8, vp.m12},   // clip.x
-            {vp.m1, vp.m5, vp.m9, vp.m13},   // clip.y
-            {vp.m2, vp.m6, vp.m10, vp.m14},  // clip.z
-            {vp.m3, vp.m7, vp.m11, vp.m15},  // clip.w
-        };
-        // Six planes = row_w ± row_i (left/right, bottom/top, near/far).
-        for (int i = 0; i < 3; i++) {
-            for (int sgn = 0; sgn < 2; sgn++) {
-                float* pl = gfx_ctx.view3d.frustum[i * 2 + sgn];
-                for (int k = 0; k < 4; k++) {
-                    pl[k] = rows[3][k] + (sgn ? -rows[i][k] : rows[i][k]);
-                }
-                // A degenerate plane is zeroed: 0 < -r is false for any radius, so it never culls.
-                float len = std::sqrt(pl[0] * pl[0] + pl[1] * pl[1] + pl[2] * pl[2]);
-                for (int k = 0; k < 4; k++) {
-                    pl[k] = len >= 1e-6f ? pl[k] / len : 0.0f;
-                }
-            }
-        }
-        gfx_ctx.view3d.frustum_ready = true;
-    }
-    for (int i = 0; i < 6; i++) {
-        const float* pl = gfx_ctx.view3d.frustum[i];
-        if (pl[0] * x + pl[1] * y + pl[2] * z + pl[3] < -r) {
-            return ctx.ret(Value::make_bool(false));   // entirely on the wrong side of a plane, hence off screen
-        }
-    }
-    return ctx.ret(Value::make_bool(true));
-}
-
-// gfx.beginChunk(): starts recording a group of shapes. The gfx.cube(...) calls
-// that follow are BAKED, not drawn. To be called in setup, the GL context having to be
-// ready, hence after gfx.canvas.
-static int gfx_begin_chunk(CallCtx& ctx) {
-    // As in begin3d, the push opens rlgl's transform mode. The chunk starts from the identity whatever the
-    // transform around it: it is drawn in the scene's coordinates, on frames that know nothing of that one.
-    close_recording();
-    gfx_need_level("gfx.beginChunk");
-    gfx_open_level();
-    rlLoadIdentity();
-    gfx_ctx.view3d.recording = true;
-    return ctx.ret(Value{});
-}
-
-// Builds an InstGroup (persistent VBOs) from what was recorded.
-static InstGroup build_group(const std::vector<Bucket3D>& recorded) {
-    InstGroup g{};
-    for (const Bucket3D& r : recorded) {
-        int count = (int)r.xforms.size();
-        std::vector<float16> xf(count);
-        for (int i = 0; i < count; i++) {
-            xf[i] = MatrixToFloatV(r.xforms[i]);
-        }
-        InstPart part{};
-        part.mesh = r.mesh;
-        part.count = count;
-        part.vbo_x = rlLoadVertexBuffer(xf.data(), count * (int)sizeof(float16), false);
-        part.vbo_c = rlLoadVertexBuffer(r.colors.data(), count * 4 * (int)sizeof(float), false);
-        part.vbo_t = rlLoadVertexBuffer(r.tiles.data(), count * 3 * (int)sizeof(float), false);
-        g.parts.push_back(part);
-    }
-    return g;
-}
-
-static int group_count(const InstGroup& g) {
-    int count = 0;
-    for (const InstPart& part : g.parts) {
-        count += part.count;
-    }
-    return count;
-}
-
-// Stores a baked group in s_groups, reusing a freed slot when one is available, which
-// bounds the growth under endless streaming; otherwise it grows. Returns the 1-based id.
-static int place_group(const InstGroup& g) {
-    if (!s_free_groups.empty()) {
-        int idx = s_free_groups.back();
-        s_free_groups.pop_back();
-        s_groups[idx] = g;
-        return idx + 1;
-    }
-    s_groups.push_back(g);
-    return (int)s_groups.size();
-}
-
-// gfx.endChunk(): bakes the recorded shapes into persistent VBOs and returns a handle
-// { id, idw, count, wcount }. `id` is the OPAQUE group, `idw` the TRANSPARENT one (water,
-// idw = 0 if there is none). It is redrawn every frame: drawChunk (opaque), then, after
-// ALL the opaque, drawChunkAlpha (water).
-// The handle a script holds for a baked group: the slot ids drawChunk, drawChunkAlpha and freeChunk
-// read (the opaque group, the transparent one, 0 for none), and how many instances each holds.
-static Value make_chunk_handle(int id, int id_alpha, int count, int count_alpha) {
-    Value h = Value::make_map();
-    h.map_set(Value(std::string("id")), Value((int64_t)id));
-    h.map_set(Value(std::string("idw")), Value((int64_t)id_alpha));
-    h.map_set(Value(std::string("count")), Value((int64_t)count));
-    h.map_set(Value(std::string("wcount")), Value((int64_t)count_alpha));
-    return h;
-}
-
-static int gfx_end_chunk(CallCtx& ctx) {
-    InstGroup g = build_group(s_rec_opaque);
-    InstGroup w = build_group(s_rec_alpha);
-    close_recording();
-    int count = group_count(g);
-    int count_alpha = group_count(w);
-    // No slot for an empty group: freeChunk gives back only the ones that hold something.
-    int id_o = count > 0 ? place_group(g) : 0;
-    int id_w = count_alpha > 0 ? place_group(w) : 0;
-    return ctx.ret(make_chunk_handle(id_o, id_w, count, count_alpha));
-}
-
-// gfx.heightfield({cols, rows, x, z, cell, heights, [slopesX, slopesZ, colors]}): a retained
-// terrain patch, ONE mesh with four vertices per cell shared with its neighbours, instead of one
-// cube per cell (24 vertices, of which only the top four are ever seen). (cols+1)*(rows+1) vertices,
-// row by row along x then z, the first at world (x, z) and `cell` apart; `heights`, the optional
-// `slopesX`/`slopesZ` (dh/dx, dh/dz per world unit — the vertex normal is (-sx, 1, -sz), so patches
-// that hand the same slopes to a shared edge are lit as one surface) and the optional `colors`
-// (Color instances, interpolated across the triangles) are flat arrays of that many values. Without
-// slopes they are taken from the heights by central differences, which is only seamless inside one
-// patch. Each cell is two triangles split on the diagonal from its (-x,-z) corner to its (+x,+z)
-// corner — the top face of the unit cube, so a height read back from the same corners (bilinear
-// across that triangulation) is exactly what is drawn. The result is a chunk handle: drawChunk,
-// freeChunk and inFrustum work on it, and it carries its bounding sphere as x, y, z, r.
-static int gfx_heightfield(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    const char* fn = "gfx.heightfield";
-    if (argc < 1 || !args[0].is_map()) {
-        throw std::runtime_error("gfx.heightfield: expected a map {cols, rows, x, z, cell, heights, ...}");
-    }
-    const Value& o = args[0];
-    auto num = [&](const char* k) -> double {
-        Value v = o.map_get(Value(std::string(k)));
-        if (!v.is_number()) {
-            throw std::runtime_error(std::string(fn) + ": '" + k + "' must be a number");
-        }
-        return v.as_num();
-    };
-    auto arr = [&](const char* k, bool required) -> Value {
-        Value v = o.map_get(Value(std::string(k)));
-        if (v.is_nil() && !required) {
-            return v;
-        }
-        if (!v.is_array()) {
-            throw std::runtime_error(std::string(fn) + ": '" + k + "' must be an array");
-        }
-        return v;
-    };
-    double cols_d = num("cols");
-    double rows_d = num("rows");
-    double ox = num("x");
-    double oz = num("z");
-    double cell = num("cell");
-    // Range-checked as doubles first: casting an absurd value to int is undefined.
-    if (!(cols_d >= 1.0 && cols_d <= 65535.0) || !(rows_d >= 1.0 && rows_d <= 65535.0) || !(cell > 0.0)) {
-        throw std::runtime_error(
-            "gfx.heightfield: cols and rows must be between 1 and 65535 and cell positive");
-    }
-    int cols = (int)cols_d;
-    int rows = (int)rows_d;
-    int64_t nv = (int64_t)(cols + 1) * (rows + 1);
-    if (nv > 65535) {
-        throw std::runtime_error("gfx.heightfield: at most 65535 vertices per patch (a mesh indexes with 16 bits), got " +
-                                 std::to_string(nv));
-    }
-    Value heights = arr("heights", true);
-    Value sx = arr("slopesX", false);
-    Value sz = arr("slopesZ", false);
-    Value cols_v = arr("colors", false);
-    auto check = [&](const Value& v, const char* k) {
-        if (!v.is_nil() && v.array_size() != nv) {
-            throw std::runtime_error(std::string(fn) + ": '" + k + "' needs " + std::to_string(nv) + " values, got " +
-                                     std::to_string(v.array_size()));
-        }
-    };
-    check(heights, "heights");
-    check(sx, "slopesX");
-    check(sz, "slopesZ");
-    check(cols_v, "colors");
-    if (sx.is_nil() != sz.is_nil()) {
-        throw std::runtime_error("gfx.heightfield: give both slopesX and slopesZ, or neither");
-    }
-
-    int stride = cols + 1;
-    // Everything a script can get wrong is read and checked BEFORE the mesh arrays are allocated: a
-    // throw afterwards would leak them.
-    auto floats = [&](const Value& v, const char* k) {
-        std::vector<float> out;
-        if (v.is_nil()) {
-            return out;
-        }
-        out.resize((size_t)nv);
-        for (int64_t i = 0; i < nv; i++) {
-            Value e = v.array_get(i + 1);
-            if (!e.is_number()) {
-                throw std::runtime_error(std::string(fn) + ": '" + k + "' must hold numbers only");
-            }
-            out[(size_t)i] = (float)e.as_num();
-        }
-        return out;
-    };
-    std::vector<float> h = floats(heights, "heights");
-    std::vector<float> slope_x = floats(sx, "slopesX");
-    std::vector<float> slope_z = floats(sz, "slopesZ");
-    auto height_at = [&](int i, int j) { return h[(size_t)(j * stride + i)]; };
-    std::vector<Color> tints;
-    if (!cols_v.is_nil()) {
-        tints.resize((size_t)nv);
-        for (int64_t i = 0; i < nv; i++) {
-            Value c = cols_v.array_get(i + 1);
-            if (!is_color_arg(&c, 1, 0)) {
-                throw std::runtime_error("gfx.heightfield: 'colors' must hold Color objects only");
-            }
-            tints[(size_t)i] = gfx_to_color(c);
-        }
-    }
-
-    Mesh mesh{};
-    mesh.vertexCount = (int)nv;
-    mesh.triangleCount = cols * rows * 2;
-    mesh.vertices = (float*)RL_MALLOC((size_t)nv * 3 * sizeof(float));
-    mesh.normals = (float*)RL_MALLOC((size_t)nv * 3 * sizeof(float));
-    mesh.texcoords = (float*)RL_CALLOC((size_t)nv * 2, sizeof(float));
-    mesh.colors = (unsigned char*)RL_MALLOC((size_t)nv * 4);
-    mesh.indices = (unsigned short*)RL_MALLOC((size_t)mesh.triangleCount * 3 * sizeof(unsigned short));
-    float y_min = h[0];
-    float y_max = h[0];
-    for (int j = 0; j <= rows; j++) {
-        for (int i = 0; i <= cols; i++) {
-            int64_t k = (int64_t)j * stride + i;
-            float y = h[(size_t)k];
-            y_min = std::min(y_min, y);
-            y_max = std::max(y_max, y);
-            mesh.vertices[k * 3] = (float)(ox + i * cell);
-            mesh.vertices[k * 3 + 1] = y;
-            mesh.vertices[k * 3 + 2] = (float)(oz + j * cell);
-            float dx;
-            float dz;
-            if (!slope_x.empty()) {
-                dx = slope_x[(size_t)k];
-                dz = slope_z[(size_t)k];
-            } else {
-                int il = std::max(i - 1, 0);
-                int ir = std::min(i + 1, cols);
-                int jl = std::max(j - 1, 0);
-                int jr = std::min(j + 1, rows);
-                dx = (height_at(ir, j) - height_at(il, j)) / (float)((ir - il) * cell);
-                dz = (height_at(i, jr) - height_at(i, jl)) / (float)((jr - jl) * cell);
-            }
-            Vector3 n = Vector3Normalize(Vector3{-dx, 1.0f, -dz});
-            mesh.normals[k * 3] = n.x;
-            mesh.normals[k * 3 + 1] = n.y;
-            mesh.normals[k * 3 + 2] = n.z;
-            Color c = tints.empty() ? WHITE : tints[(size_t)k];
-            mesh.colors[k * 4] = c.r;
-            mesh.colors[k * 4 + 1] = c.g;
-            mesh.colors[k * 4 + 2] = c.b;
-            mesh.colors[k * 4 + 3] = c.a;
-        }
-    }
-    size_t t = 0;
-    for (int j = 0; j < rows; j++) {
-        for (int i = 0; i < cols; i++) {
-            unsigned short sw = (unsigned short)(j * stride + i);
-            unsigned short se = (unsigned short)(sw + 1);
-            unsigned short nw = (unsigned short)(sw + stride);
-            unsigned short ne = (unsigned short)(nw + 1);
-            mesh.indices[t++] = sw;
-            mesh.indices[t++] = nw;
-            mesh.indices[t++] = ne;
-            mesh.indices[t++] = sw;
-            mesh.indices[t++] = ne;
-            mesh.indices[t++] = se;
-        }
-    }
-    UploadMesh(&mesh, false);
-
-    // One instance at the identity, the same for every patch (they already hold world positions):
-    // its buffers are shared, and bound into this mesh's VAO ONCE here instead of at every draw.
-    if (s_hf_vbo_x == 0) {
-        float16 identity = MatrixToFloatV(MatrixIdentity());
-        float white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-        float no_tile[3] = {-1.0f, -1.0f, -1.0f};
-        s_hf_vbo_x = rlLoadVertexBuffer(&identity, (int)sizeof(float16), false);
-        s_hf_vbo_c = rlLoadVertexBuffer(white, (int)sizeof(white), false);
-        s_hf_vbo_t = rlLoadVertexBuffer(no_tile, (int)sizeof(no_tile), false);
-    }
-    load_lit_shader();
-    InstGroup g{};
-    g.parts.push_back(InstPart{mesh, s_hf_vbo_x, s_hf_vbo_c, s_hf_vbo_t, 1});
-    lit_bind_instances(mesh.vaoId, s_hf_vbo_x, s_hf_vbo_c, s_hf_vbo_t);
-    g.hf_cols = cols;
-    g.hf_rows = rows;
-    g.hf_x = ox;
-    g.hf_z = oz;
-    g.hf_cell = cell;
-    g.hf_heights = h;
-    int id = place_group(g);
-
-    double half_x = cols * cell / 2.0;
-    double half_z = rows * cell / 2.0;
-    double half_y = (y_max - y_min) / 2.0;
-    Value hd = make_chunk_handle(id, 0, 1, 0);
-    hd.map_set(Value(std::string("x")), Value(ox + half_x));
-    hd.map_set(Value(std::string("y")), Value((double)(y_min + y_max) / 2.0));
-    hd.map_set(Value(std::string("z")), Value(oz + half_z));
-    hd.map_set(Value(std::string("r")), Value(std::sqrt(half_x * half_x + half_z * half_z + half_y * half_y)));
-    return ctx.ret(hd);
-}
-
-// gfx.terrainHeight(x, z): the height of the heightfield patches at (x, z), read from the very
-// triangles that are drawn — a cell is two triangles split on the diagonal from its (-x,-z) corner to
-// its (+x,+z) corner, so the height is linear inside each of them. nil when no live patch covers the
-// point. A script that stands something on the ground asks this instead of reproducing the
-// triangulation: the two can never disagree.
-static int gfx_terrain_height(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    double x = num_arg(args, argc, 0, "gfx.terrainHeight");
-    double z = num_arg(args, argc, 1, "gfx.terrainHeight");
-    for (const InstGroup& g : s_groups) {
-        if (g.hf_cols <= 0) {
-            continue;
-        }
-        double u = (x - g.hf_x) / g.hf_cell;
-        double v = (z - g.hf_z) / g.hf_cell;
-        if (!(u >= 0.0 && v >= 0.0 && u <= g.hf_cols && v <= g.hf_rows)) {
-            continue;
-        }
-        int i = std::min((int)u, g.hf_cols - 1);
-        int j = std::min((int)v, g.hf_rows - 1);
-        double fu = u - i;
-        double fv = v - j;
-        int stride = g.hf_cols + 1;
-        double sw = g.hf_heights[(size_t)(j * stride + i)];
-        double se = g.hf_heights[(size_t)(j * stride + i + 1)];
-        double nw = g.hf_heights[(size_t)((j + 1) * stride + i)];
-        double ne = g.hf_heights[(size_t)((j + 1) * stride + i + 1)];
-        double y = fv >= fu ? sw + fu * (ne - nw) + fv * (nw - sw) : sw + fu * (se - sw) + fv * (ne - se);
-        return ctx.ret(Value(y));
-    }
-    return ctx.ret(Value{});
-}
-
-// Draws the baked group of this id, one instanced, lit call per part; nothing for an id that has been freed.
-static void draw_group(int id) {
-    if (id < 1 || id > (int)s_groups.size() || s_groups[id - 1].parts.empty() || !lit_begin_draw()) {
-        return;
-    }
-    const InstGroup& g = s_groups[id - 1];
-    for (const InstPart& part : g.parts) {
-        if (g.hf_cols <= 0) {
-            lit_bind_instances(part.mesh.vaoId, part.vbo_x, part.vbo_c, part.vbo_t);
-        }
-        // The atlas is bound if declared (tiles >= 0 sample it), otherwise white (plain colour).
-        // CONTRACT: with a tileset active, give a tile to EVERY cube of the chunk — a cube with
-        // tile -1 would sample the atlas at fragTexCoord (tile 0) instead of a plain colour.
-        lit_draw_instanced(part.mesh, s_tiles.atlas, part.count, s_tiles.flipped);
-    }
-    rlDisableShader();
-}
-
-// gfx.drawChunk(handle): redraws a baked group. To be
-// called INSIDE a begin3d block. It re-emits NO cube from Ollin.
-static int gfx_draw_chunk(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    if (argc < 1 || !args[0].is_map()) {
-        throw std::runtime_error("gfx.drawChunk: expected a chunk handle (gfx.endChunk)");
-    }
-    Value idv = args[0].map_get(Value(std::string("id")));
-    if (!idv.is_integer()) {
-        throw std::runtime_error("gfx.drawChunk: invalid chunk handle");
-    }
-    draw_group((int)idv.as_int());
-    return ctx.ret(Value{});
-}
-
-// gfx.drawChunkAlpha(handle): draws the chunk's TRANSPARENT group (water) in alpha
-// blending, so the opaque background already drawn shows through. Depth test and write
-// are kept, so the water surface occludes itself cleanly, with no accumulation between
-// layers. To be called INSIDE begin3d AFTER drawing ALL the chunks' opaque parts.
-static int gfx_draw_chunk_alpha(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    if (argc < 1 || !args[0].is_map()) {
-        return ctx.ret(Value{});
-    }
-    Value idv = args[0].map_get(Value(std::string("idw")));
-    if (!idv.is_integer()) {
-        return ctx.ret(Value{});
-    }
-    BeginBlendMode(BLEND_ALPHA);
-    draw_group((int)idv.as_int());
-    gfx_apply_blend_mode();
-    return ctx.ret(Value{});
-}
-
-// gfx.freeChunk(handle): frees a baked group's VBOs (an unloaded distant chunk),
-// reclaiming GPU memory. The handle becomes a no-op when drawn. This is what makes an
-// ENDLESS world possible: the chunks around the player are baked, the others freed.
-static void free_group_by_id(Value& handle, const char* key) {
-    Value idv = handle.map_get(Value(std::string(key)));
-    if (!idv.is_integer()) {
-        return;
-    }
-    int id = (int)idv.as_int();
-    if (id < 1 || id > (int)s_groups.size()) {
-        return;
-    }
-    InstGroup& g = s_groups[id - 1];
-    // An empty slot is in the pool already: freeing a handle twice must not put it there twice.
-    if (g.parts.empty()) {
-        return;
-    }
-    release_group_gpu(g);
-    g = InstGroup{};
-    s_free_groups.push_back(id - 1);
-}
-
-static int gfx_free_chunk(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    if (argc < 1 || !args[0].is_map()) {
-        return ctx.ret(Value{});
-    }
-    free_group_by_id(args[0], "id");    // the opaque group
-    free_group_by_id(args[0], "idw");   // the transparent group (water)
-    return ctx.ret(Value{});
-}
-
 // Called every frame by reset_styles, on the 2D side.
 void reset3d_frame_state() {
     // Once per FRAME, not per chunk drawn: the two chunk draws asked per call and
     // image_gl_flipped scans every image, which is a hundred scans a frame for one texture. Asked
     // here and not only at tileset() time, because a script may paint the atlas by RENDERING into
     // it after declaring it, which changes the answer.
-    if (s_tiles.atlas != 0)
-        s_tiles.flipped = image_gl_flipped(s_tiles.atlas);
-    s_tiles.no_tile();
+    if (gfx_atlas.atlas != 0)
+        gfx_atlas.flipped = image_gl_flipped(gfx_atlas.atlas);
+    gfx_atlas.no_tile();
 }
 
 // Registers the 3D builtins in the graphics module (called by make_graphics_module).
 void register3d_graphics(Value& m) {
-    m.map_set(Value(std::string("camera")), Value::make_builtin(gfx_camera));
-    m.map_set(Value(std::string("cameraOrtho")), Value::make_builtin(gfx_camera_ortho));
     m.map_set(Value(std::string("begin3d")), Value::make_builtin(with_area<gfx_begin3d>));
     m.map_set(Value(std::string("end3d")), Value::make_builtin(with_area<gfx_end3d>));
-    m.map_set(Value(std::string("ambient")), Value::make_builtin(gfx_ambient));
-    m.map_set(Value(std::string("specular")), Value::make_builtin(gfx_specular));
-    m.map_set(Value(std::string("bump")), Value::make_builtin(gfx_bump));
-    m.map_set(Value(std::string("light")), Value::make_builtin(gfx_light));
     m.map_set(Value(std::string("texture")), Value::make_builtin(gfx_texture));
     m.map_set(Value(std::string("noTexture")), Value::make_builtin(gfx_no_texture));
     m.map_set(Value(std::string("tileset")), Value::make_builtin(with_area<gfx_tileset>));
     m.map_set(Value(std::string("tiles")), Value::make_builtin(gfx_tiles));
     m.map_set(Value(std::string("tile")), Value::make_builtin(gfx_tile));
     m.map_set(Value(std::string("tileAnim")), Value::make_builtin(gfx_tile_anim));
-    m.map_set(Value(std::string("heightfield")), Value::make_builtin(with_area<gfx_heightfield>));
-    m.map_set(Value(std::string("terrainHeight")), Value::make_builtin(gfx_terrain_height));
     m.map_set(Value(std::string("grid")), Value::make_builtin(with_area<gfx_grid>));
     m.map_set(Value(std::string("cube")), Value::make_builtin(with_area<gfx_cube>));
     m.map_set(Value(std::string("sphere")), Value::make_builtin(with_area<gfx_sphere>));
@@ -1981,20 +695,12 @@ void register3d_graphics(Value& m) {
     m.map_set(Value(std::string("cone")), Value::make_builtin(with_area<gfx_cone>));
     m.map_set(Value(std::string("torus")), Value::make_builtin(with_area<gfx_torus>));
     m.map_set(Value(std::string("plane")), Value::make_builtin(with_area<gfx_plane>));
-    m.map_set(Value(std::string("model")), Value::make_builtin(with_area<gfx_model>));
-    m.map_set(Value(std::string("drawModel")), Value::make_builtin(with_area<gfx_draw_model>));
-    m.map_set(Value(std::string("modelSize")), Value::make_builtin(with_area<gfx_model_size>));
-    m.map_set(Value(std::string("fitDistance")), Value::make_builtin(gfx_fit_distance));
-    m.map_set(Value(std::string("fitFov")), Value::make_builtin(gfx_fit_fov));
-    m.map_set(Value(std::string("project")), Value::make_builtin(gfx_project));
-    m.map_set(Value(std::string("inFrustum")), Value::make_builtin(with_area<gfx_in_frustum>));
-    m.map_set(Value(std::string("beginChunk")), Value::make_builtin(with_area<gfx_begin_chunk>));
-    m.map_set(Value(std::string("endChunk")), Value::make_builtin(with_area<gfx_end_chunk>));
-    m.map_set(Value(std::string("drawChunk")), Value::make_builtin(with_area<gfx_draw_chunk>));
-    m.map_set(Value(std::string("drawChunkAlpha")), Value::make_builtin(with_area<gfx_draw_chunk_alpha>));
-    m.map_set(Value(std::string("freeChunk")), Value::make_builtin(with_area<gfx_free_chunk>));
     m.map_set(Value(std::string("line3d")), Value::make_builtin(with_area<gfx_line3d>));
     m.map_set(Value(std::string("point3d")), Value::make_builtin(with_area<gfx_point3d>));
     m.map_set(Value(std::string("rotateQuat")), Value::make_builtin(with_matrix<gfx_rotate_quat>));
+    register_camera(m);
+    register_light(m);
+    register_models(m);
+    register_chunks(m);
     register_quat(m);   // quat / quatAxis / quatEuler (the Quat class, graphics_quat.cpp)
 }

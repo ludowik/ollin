@@ -27,7 +27,8 @@ cd "$root" || exit 2
 python3 - <<'PYEOF'
 import collections, glob, os, re, sys
 
-EXCLUDE = {"graphics_module", "graphics_context", "graphics3d", "graphics_quat", "image_module", "webcam_module",
+EXCLUDE = {"graphics_module", "graphics_context", "graphics_style", "graphics_shapes",
+           "graphics3d", "graphics_camera", "graphics_light", "graphics_models", "graphics_chunks", "graphics_quat", "image_module", "webcam_module",
            "keyboard_module", "mouse_module"}
 PATTERNS = [
     r'\.(?:fn|static_fn)\("([A-Za-z_]\w*)"',

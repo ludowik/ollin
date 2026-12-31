@@ -1,6 +1,5 @@
 // The drawing contexts: one for the screen, and one more for each image being drawn into (image.beginDraw), the last
-// one opened
-// being the one drawn with. raylib knows a single surface at a time, and one matrix stack for all of them.
+// one opened being the one drawn with. raylib knows a single surface at a time, and one matrix stack for all of them.
 #include "graphics_internal.h"
 #include <rlgl.h>
 #include <stdexcept>
@@ -24,8 +23,7 @@ bool gfx_is_drawn_into(const RenderTexture2D& target) {
 }
 
 // rlgl's stack holds RL_MAX_MATRIX_STACK_SIZE matrices and writes past its end without a check. One is kept for a push
-// that
-// lives inside a single call (gfx.clear), and a level takes two: begin3d puts the projection there as well.
+// that lives inside a single call (gfx.clear), and a level takes two: begin3d puts the projection there as well.
 static int s_slots = 0;
 static constexpr int k_level_slots = 2;
 static constexpr int k_most_slots = RL_MAX_MATRIX_STACK_SIZE - 1;
@@ -124,8 +122,7 @@ void gfx_end_target() {
     rlSetMatrixProjection(gfx_ctx.projection);
     rlSetMatrixModelview(gfx_ctx.modelview);
     // Both of those point rlgl's current matrix back at the modelview: under a push it is the transform that translate
-    // and pop
-    // work on. A push and a pop put the pointer where it belongs, and change nothing else.
+    // and pop work on. A push and a pop put the pointer where it belongs, and change nothing else.
     if (s_slots > 0) {
         rlPushMatrix();
         rlPopMatrix();

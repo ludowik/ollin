@@ -178,8 +178,11 @@ Chacun a coûté un bug réel. `/code-review` vérifie cette liste.
 - **Audio** : aucun code Ollin, allocation ni verrou dans le rappel audio.
 - **Tactile** : un identifiant de contact peut valoir 0. Le navigateur prouve un LEVER, il n'autorise pas une pose. Un
   pincement émule aussi la souris.
+- **État du dessin** : un réglage nouveau va dans `Style` ou `DrawContext` (`graphics_state.h`), jamais dans une statique. Une
+  surface s'ouvre par `gfx_begin_target` et une matrice par `gfx_matrix_push` ou `gfx_open_level` : raylib n'imbrique pas
+  `BeginTextureMode`, et `rlPushMatrix` écrit hors de son tableau au-delà de 32.
 - **Capture et lecture de pixels** : vider d'abord le lot rlgl, lire à la taille PHYSIQUE, et rendre la cible de l'image
-  courante (`BeginTextureMode` ne s'imbrique pas).
+  courante (`KeepTarget`).
 - **Texte** : toujours par `engine_draw_text`, jamais `DrawTextEx` (les polices sont des champs de distance).
 - **Texture peinte par rendu** : ses lignes sont inversées (`gpu_flipped`) ; toute écriture CPU passe par `upload_cpu`.
 - **Interruption de la boucle** : elle se DÉCLARE (`gfx_clock_break`, `resumeLoop` côté web), sinon les animations sautent.

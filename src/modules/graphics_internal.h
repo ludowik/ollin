@@ -1,9 +1,11 @@
 #pragma once
-// Internal boundary between the two translation units of the graphics module:
-//   graphics_module.cpp  2D, window and render loop, styles, transforms, registry
-//   graphics3d.cpp       3D: camera, lighting, instanced batcher, 3D primitives
-// What they share is the state of the drawing (graphics_state.h) and the few functions below; the rest is private to
-// each.
+// Internal boundary of the graphics module:
+//   graphics_module.cpp   the drawing area, the frame loop, the captures, the registry
+//   graphics_context.cpp  the surfaces drawn into and their matrices
+//   graphics_style.cpp    the style, the text, the transforms
+//   graphics_shapes.cpp   the 2D shapes
+//   graphics3d.cpp        the 3D, with the files around it (graphics3d_internal.h)
+// What they share is the state of the drawing (graphics_state.h) and the functions below; the rest is private to each.
 #include "engine_font.h"
 #include "graphics_state.h"
 #include "value.h"
@@ -42,8 +44,7 @@ void gfx_show_unfinished_frame();
 // Declares that the render loop stopped, so the next frame's wall gap is an interruption and counts
 // as zero elapsed time. The host calls it around the playground's pause; the engine calls it itself
 // when the window comes back. `seconds` is what it counts instead of zero: for a debugger, which may stop in every
-// frame,
-// and under which a program would otherwise not move.
+// frame, and under which a program would otherwise not move.
 void gfx_clock_break(double seconds = 0.0);
 // The host says that the program goes out of sight (window.hidden); `last` when it is not coming back.
 void gfx_program_hidden(bool last);
@@ -67,8 +68,6 @@ int gfx_logical_height();
 // With no viewport the coordinates pass through unchanged and false is returned, which lets a
 // caller keep whatever type it had — a mapped position is fractional, an unmapped one need not be.
 bool gfx_view_map(float* x, float* y);
-// Strip taken at the top by the FPS overlay, composed ON TOP OF the render texture: a module
-// drawing at the top of the area must leave it free.
 
 // A drawing call needs a drawing AREA. With no window there is no GL context, and raylib's draw
 // and state calls dereference it: `gfx.line(0, 0, 10, 10)` as a whole program used to take the
@@ -77,7 +76,7 @@ bool gfx_view_map(float* x, float* y);
 // registration table (with_area<F>), which is the one place a primitive is named: a new one is
 // therefore protected unless somebody deliberately exempts it. The exemptions are the calls that
 // must work before a window exists — gfx.canvas, which opens it, and the pure style state.
-// image_module.cpp uses this too, which is why the header serves three units and not two.
+// image_module.cpp uses this too.
 void gfx_need_area();
 
 
@@ -112,8 +111,7 @@ template <int (*F)(CallCtx&)> int with_matrix(CallCtx& ctx) {
 }
 
 // Drawing into an image (image.beginDraw): a context over the one in force, starting from its style and from no
-// transform. Its
-// end gives back the one below exactly as it was; an end too many changes nothing.
+// transform. Its end gives back the one below exactly as it was; an end too many changes nothing.
 void gfx_begin_target(const RenderTexture2D& target);
 void gfx_end_target();
 bool gfx_is_drawn_into(const RenderTexture2D& target);
@@ -123,8 +121,8 @@ DrawContext& gfx_screen_ctx();   // the first one, whatever is drawn into
 void gfx_matrix_push(const char* fn);
 void gfx_matrix_pop();
 // A block with a matrix of its own (begin3d, beginChunk): closing it undoes the pushes left open inside, and a pop
-// inside
-// does not reach the ones around. gfx_need_level throws when there is no room for one, before anything is changed.
+// inside does not reach the ones around. gfx_need_level throws when there is no room for one, before anything is
+// changed.
 void gfx_need_level(const char* fn);
 void gfx_open_level();
 void gfx_close_level();
@@ -136,20 +134,22 @@ void gfx_close_open_blocks();
 // which must not touch the depth of a 2D drawing (see gfx_scale).
 bool gfx_in_3d();
 
+void reset_styles();           // the start of a frame: the default style, no transform, nothing left open
 void gfx_apply_blend_mode();   // the script's, after a drawing that needed another
 void draw_round_rect_stroke(Rectangle rec, float r, float thick, Color color, int segs);
 
-// Invalidation of the 3D mesh cache, defined in graphics3d.cpp.
-void reset3d_shape_cache();
-
-// Bridges from 2D to 3D, defined in graphics3d.cpp.
+// The 3D, for the 2D side and the frame.
 void flush3d_buckets();         // draws the solids collected so far
 void end3d_internal();          // flushes the buckets, then EndMode3D (a no-op outside a 3D block)
 void close3d();                 // the same, and drops the chunk being recorded
 void reset3d_lighting_state();   // resets the 3D lighting to its default state
 void reset3d_graphics_state();   // frees the 3D GL resources, before the context is destroyed
 void reset3d_frame_state();      // resets the tile of the 3D shapes; called every frame by reset_styles
-void register3d_graphics(Value& m);   // registers the 3D builtins in the graphics module
+
+// Each adds its builtins to the graphics module.
+void register_style(Value& m);
+void register_shapes(Value& m);
+void register3d_graphics(Value& m);
 
 // External models: the bytes are preloaded, the GPU load deferred.
 #include <vector>
