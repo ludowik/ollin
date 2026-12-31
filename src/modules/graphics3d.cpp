@@ -1666,8 +1666,9 @@ static int gfx_end_chunk(CallCtx& ctx) {
     s_rec_alpha.clear();
     int count = group_count(g);
     int count_alpha = group_count(w);
-    int id_o = place_group(g);
-    int id_w = count_alpha > 0 ? place_group(w) : 0;   // no slot without water, which avoids an empty group
+    // No slot for an empty group: freeChunk gives back only the ones that hold something.
+    int id_o = count > 0 ? place_group(g) : 0;
+    int id_w = count_alpha > 0 ? place_group(w) : 0;
     return ctx.ret(make_chunk_handle(id_o, id_w, count, count_alpha));
 }
 
@@ -1950,7 +1951,7 @@ static int gfx_draw_chunk_alpha(CallCtx& ctx) {
     }
     BeginBlendMode(BLEND_ALPHA);
     draw_group((int)idv.as_int());
-    EndBlendMode();
+    gfx_apply_blend_mode();
     return ctx.ret(Value{});
 }
 
@@ -2027,7 +2028,7 @@ void register3d_graphics(Value& m) {
     m.map_set(Value(std::string("tiles")), Value::make_builtin(gfx_tiles));
     m.map_set(Value(std::string("tile")), Value::make_builtin(gfx_tile));
     m.map_set(Value(std::string("tileAnim")), Value::make_builtin(gfx_tile_anim));
-    m.map_set(Value(std::string("heightfield")), Value::make_builtin(gfx_heightfield));
+    m.map_set(Value(std::string("heightfield")), Value::make_builtin(with_area<gfx_heightfield>));
     m.map_set(Value(std::string("terrainHeight")), Value::make_builtin(gfx_terrain_height));
     m.map_set(Value(std::string("grid")), Value::make_builtin(with_area<gfx_grid>));
     m.map_set(Value(std::string("cube")), Value::make_builtin(with_area<gfx_cube>));
@@ -2043,7 +2044,7 @@ void register3d_graphics(Value& m) {
     m.map_set(Value(std::string("fitFov")), Value::make_builtin(gfx_fit_fov));
     m.map_set(Value(std::string("project")), Value::make_builtin(gfx_project));
     m.map_set(Value(std::string("inFrustum")), Value::make_builtin(with_area<gfx_in_frustum>));
-    m.map_set(Value(std::string("beginChunk")), Value::make_builtin(gfx_begin_chunk));
+    m.map_set(Value(std::string("beginChunk")), Value::make_builtin(with_area<gfx_begin_chunk>));
     m.map_set(Value(std::string("endChunk")), Value::make_builtin(with_area<gfx_end_chunk>));
     m.map_set(Value(std::string("drawChunk")), Value::make_builtin(with_area<gfx_draw_chunk>));
     m.map_set(Value(std::string("drawChunkAlpha")), Value::make_builtin(with_area<gfx_draw_chunk_alpha>));

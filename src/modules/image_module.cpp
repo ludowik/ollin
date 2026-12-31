@@ -7,6 +7,7 @@
 #include <cstring>
 #include <memory>
 #include <raylib.h>
+#include <raymath.h>
 #include <rlgl.h>
 #include <stdexcept>
 #include <string>
@@ -533,6 +534,7 @@ static int img_from_pattern(CallCtx& ctx) {
 
 static bool s_resume_frame = false;
 static Matrix s_frame_modelview;
+static bool s_transform_aside = false;   // the transform of a gfx.push around the block is set aside
 
 static int img_begin(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
@@ -551,6 +553,14 @@ static int img_begin(CallCtx& ctx) {
     if (s_resume_frame)
         s_frame_modelview = rlGetMatrixModelview();
     BeginTextureMode(h.rtt);
+    // That resets the modelview, and not the transform a gfx.push opened: the drawing would land beside the image.
+    const Matrix around = rlGetMatrixTransform();
+    const Matrix identity = MatrixIdentity();
+    s_transform_aside = std::memcmp(&around, &identity, sizeof(Matrix)) != 0;
+    if (s_transform_aside) {
+        rlPushMatrix();
+        rlLoadIdentity();
+    }
     return ctx.ret(Value{});
 }
 
@@ -559,6 +569,10 @@ static int img_end(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     (void)args;
     (void)argc;
+    if (s_transform_aside) {
+        s_transform_aside = false;
+        rlPopMatrix();
+    }
     EndTextureMode();
     if (s_resume_frame) {
         s_resume_frame = false;

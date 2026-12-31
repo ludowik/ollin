@@ -9,6 +9,8 @@ const SHOT_C = "/tmp/ollin_gfx_graphics_c.png"
 const SHOT_D = "/tmp/ollin_gfx_graphics_d.png"
 const SHOT_E = "/tmp/ollin_gfx_graphics_e.png"
 const SHOT_G = "/tmp/ollin_gfx_graphics_g.png"
+const SHOT_H = "/tmp/ollin_gfx_graphics_h.png"
+const SHOT_I = "/tmp/ollin_gfx_graphics_i.png"
 const SHOT_F = "/tmp/ollin_gfx_graphics_f.png"
 
 global frames = 0
@@ -494,6 +496,43 @@ func check_g()
     image.free(s)
 end
 
+## ── scene H: what a push left open must not do ─
+func scene_h()
+    gfx.clear(0, 0, 0)
+    gfx.noStroke()
+    dotAt(1, 0, 0)
+    gfx.push()
+    gfx.translate(30, 30)
+    dotAt(0, 1, 0)                                ## at 30, 30, and never a pop
+    gfx.push()
+    gfx.screenshot(SHOT_H)
+end
+
+func scene_i()
+    gfx.clear(0, 0, 0)
+    gfx.noStroke()
+    dotAt(0, 0, 1)
+    gfx.push()
+    gfx.translate(20, 0)
+    dotAt(1, 1, 1)
+    gfx.pop()
+    gfx.begin3d(gfx.camera(0, 0, 10, 0, 0, 0))
+    gfx.translate(40, 0, 0)
+    gfx.push()                                    ## forgotten in a 3D block, which leaves the move behind
+    gfx.end3d()
+    gfx.screenshot(SHOT_I)
+end
+
+## The frame that forgot a push is whole, and so are the ones after it.
+func check_open_push(file, colour)
+    var s = image.load(file)
+    assert(is(s, 3, 3, colour[1], colour[2], colour[3]), "{file}: the origin")
+    var x = if file == SHOT_H then 33 else 23
+    var y = if file == SHOT_H then 33 else 3
+    assert(not is(s, x, y, 0, 0, 0) and is(s, 50, 50, 0, 0, 0), "{file}: the moved one")
+    image.free(s)
+end
+
 ## ── the viewport variables ────────────────────────────────────────────────
 func check_viewport()
     gfx.viewport(50, 40)
@@ -532,6 +571,15 @@ func draw()
         scene_g()
     elseif frames == 10 then
         check_g()
+        scene_h()
+    elseif frames == 11 then
+        check_open_push(SHOT_H, [1, 0, 0])
+        scene_i()
+    elseif frames == 12 then
+        check_open_push(SHOT_I, [0, 0, 1])
+        scene_i()
+    elseif frames == 13 then
+        check_open_push(SHOT_I, [0, 0, 1])
         assert(updates >= 5 and lastDt >= 0)
         var gone = image.fromPattern(["#"])
         image.free(gone)

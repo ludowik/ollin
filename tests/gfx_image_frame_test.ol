@@ -38,9 +38,14 @@ func draw()
     gfx.translate(40, 30)
     image.beginDraw(rt)
     gfx.clear(1, 1, 0)
+    gfx.noStroke()
+    gfx.fill(0, 0, 1)
+    gfx.rect(4, 4, 4, 4)                    ## the transform around the block is not the image's
     image.endDraw()
     var yr, yg, yb, ya = image.getPixel(rt, 1, 1)   ## and again under a transform: the read must give back the frame target AND its matrix
     assert(near(yr, 1) and near(yg, 1) and near(yb, 0), "the second read sees the new clear")
+    var br, bg, bb, ba = image.getPixel(rt, 6, 6)
+    assert(near(br, 0) and near(bb, 1), "what is drawn in an image inside a push lands in it")
     gfx.fill(1, 1, 1)
     gfx.rect(0, 0, 6, 6)                    ## white, with the translation still in force: at 40, 30
     gfx.pop()

@@ -592,11 +592,15 @@ static int gfx_clear(CallCtx& ctx) {
         rlPopMatrix();
         rlSetMatrixModelview(modelview);
         gfx_matrix_changed(MatrixIdentity());
-        BeginBlendMode(s_blend_mode);
+        gfx_apply_blend_mode();
     } else {
         ClearBackground(c);   // opaque → effacement net (glClear)
     }
     return ctx.ret(Value{});
+}
+
+void gfx_apply_blend_mode() {
+    BeginBlendMode(s_blend_mode);
 }
 
 // Blend mode for the drawing that follows. Accepts a string ("alpha", "add", "multiply", "subtract",
@@ -850,6 +854,21 @@ static void restore_style(const StyleState& s) {
     s_segments = s.segments;
 }
 
+// Undoes every push still open. rlgl does not say how many there are, and a pop too many changes nothing. A push
+// forgotten inside begin3d leaves the matrices one step off, so the transform is not to be trusted at the bottom of the
+// stack: it is made the identity, and rlMatrixMode has the last pop write into the modelview instead of over it.
+static void empty_matrix_stack() {
+    const Matrix modelview = rlGetMatrixModelview();
+    for (int i = 0; i < RL_MAX_MATRIX_STACK_SIZE; i++) {
+        rlPopMatrix();
+    }
+    rlPushMatrix();
+    rlLoadIdentity();
+    rlMatrixMode(RL_MODELVIEW);
+    rlPopMatrix();
+    rlSetMatrixModelview(modelview);
+}
+
 static void reset_styles() {
     apply_stroke_size(2.0f);
     apply_font_size(18.0f);   // the most common size, so it need not be written out
@@ -866,6 +885,7 @@ static void reset_styles() {
     reset3d_frame_state();                          // the 3D texture returns to "none", hence white, every frame
     s_style_stack.clear();                        // the style stack starts afresh every frame; push and pop are balanced within draw
     BeginBlendMode(BLEND_ALPHA);
+    empty_matrix_stack();                         // likewise for the matrices: the last frame may have failed inside a push
     rlLoadIdentity();
 }
 
@@ -1824,6 +1844,7 @@ static void run_user_callbacks(const Value& draw_fn) {
     if (draw_now)
         VM::current()->call_value(const_cast<Value&>(draw_fn));
     end3d_internal();   // a no-op outside 3D; otherwise it flushes and closes, should draw() have forgotten end3d
+    empty_matrix_stack();   // a push left open would move the composition that follows
     engine_text_run_end();   // likewise for the text shader: the composition and the overlay must not read through it
 }
 

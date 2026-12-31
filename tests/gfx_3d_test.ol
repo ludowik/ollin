@@ -47,6 +47,11 @@ func count(img, x0, y0, x1, y1, r, g, b)
     return n
 end
 
+## Asked before the canvas exists: refused, and not a crash.
+for early in [func() gfx.beginChunk() end, func() gfx.heightfield({cols: 1, rows: 1, x: 0, z: 0, cell: 1, heights: [0, 0, 0, 0]}) end] do
+    expect(refusal(early), "gfx: no drawing area — call gfx.canvas(w, h) first, or define draw() and the engine opens one")
+end
+
 func setup()
     gfx.canvas(120, 90, "3d test")
     gfx.antialias(false)
@@ -631,6 +636,28 @@ func scene_h(baked)
         turnedGlass()
         gfx.end3d()
     end
+    ## A chunk's transparent part, empty or not, gives the script's blending back.
+    gfx.beginChunk()
+    gfx.fill(1, 1, 1, 0.5)
+    gfx.cube(0, 0, 500, 1, 1, 1)                  ## behind the camera
+    var unseen = gfx.endChunk()
+    gfx.beginChunk()
+    var nothing = gfx.endChunk()
+    assert(unseen.id == 0 and nothing.id == 0 and nothing.idw == 0)      ## no slot for what is empty
+    for i, c in [unseen, nothing] do
+        gfx.blendMode("add")
+        gfx.fill(1, 0, 0)
+        gfx.rect(90 + 10 * i, 0, 5, 5)
+        if baked then
+            gfx.begin3d(cam)
+            gfx.drawChunkAlpha(c)
+            gfx.end3d()
+        end
+        gfx.fill(0, 0, 1)
+        gfx.rect(90 + 10 * i, 0, 5, 5)
+        gfx.blendMode("alpha")
+        gfx.freeChunk(c)
+    end
     gfx.screenshot(SHOT + (if baked then "h2.png" else "h1.png"))
 end
 
@@ -649,6 +676,8 @@ func check_h()
     end
     assert(drawn > 1500, "{drawn} pixels drawn")
     assert(apart == 0, "{apart} pixels differ between the shapes and their chunk")
+    var mr, mg, mb = image.getPixel(b, 102, 2)
+    assert(mr == 1 and mb == 1)                   ## red and blue added
     image.free(a)
     image.free(b)
 end
