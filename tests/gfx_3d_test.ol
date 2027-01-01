@@ -61,7 +61,6 @@ func setup()
 end
 
 ## ── cameras, lights and what is refused ───────────────────────────────────
-## Solids are drawn at the end of their scene: what is asked after one must not reach it, nor be covered by it.
 ## The outline of a cone stands as its solid does: wide at the bottom.
 func check_cone_outline()
     var scene = image.create(80, 80)
@@ -88,6 +87,31 @@ func check_cone_outline()
     image.free(scene)
 end
 
+## A new image needs no gfx.clear to hold solids, and making it inside a scene changes nothing of that scene.
+func check_new_image()
+    var solid_in = func(img, inside)
+        image.beginDraw(img)
+        gfx.noStroke()
+        gfx.fill(1, 1, 1)
+        gfx.begin3d(gfx.camera(0, 0, 5, 0, 0, 0))
+        gfx.cube(0, 0, 0, 1.5, 1.5, 1.5)
+        inside()
+        gfx.end3d()
+        image.endDraw()
+        var r, g, b, a = image.getPixel(img, 10, 10)
+        assert(r == 1 and a == 1, "no solid: {r} {a}")
+        r, g, b, a = image.getPixel(img, 0, 0)
+        assert(r == 0 and a == 0, "around the solid: {r} {a}")
+    end
+    var second = nil
+    var first = image.create(20, 20)
+    solid_in(first, func() second = image.create(20, 20) end)
+    solid_in(second, func() end)
+    image.free(first)
+    image.free(second)
+end
+
+## Solids are drawn at the end of their scene: what is asked after one must not reach it, nor be covered by it.
 func check_solids_in_order()
     var scene = image.create(40, 40)
     var skin = image.fromPattern(["##", "##"], {"#": Color(0, 1, 0)})
@@ -842,6 +866,7 @@ func draw()
         scene_h(true)
     elseif frames == 18 then
         check_h()
+        check_new_image()
         check_solids_in_order()
         check_cone_outline()
         check_state()                                  ## last: creating a light turns the lighting on for good

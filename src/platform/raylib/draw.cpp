@@ -38,6 +38,10 @@ GpuSurface surface_create(int width, int height) {
     const RenderTexture2D made = LoadRenderTexture(width, height);
     if (made.id == 0 || made.texture.id == 0)
         return {};
+    // Left as it is, its depth is whatever the card had there, which may hide everything drawn in space.
+    rlEnableFramebuffer(made.id);
+    rlClearColor(0, 0, 0, 0);
+    rlClearScreenBuffers();
     return GpuSurface{made.id, texture_from(made.texture)};
 }
 

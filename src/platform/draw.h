@@ -10,7 +10,7 @@ struct GpuSurface {
     unsigned int id = 0;   // 0 for the screen, or for one the graphics card refused
     GpuTexture texture;
 };
-// Its content is unknown until it is written. Both may be called while drawing anywhere.
+// It starts transparent, with nothing in its depth. Both may be called while drawing anywhere.
 GpuSurface surface_create(int width, int height);
 void surface_free(const GpuSurface& surface);
 
