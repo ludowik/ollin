@@ -1,6 +1,5 @@
 #pragma once
 // The mouse module: pointer input (mouse, or a touch tap) for graphical programs.
-// Implementation in mouse_module.cpp, which requires raylib.
 
 // Called once per frame from the render loop (graphics_module.cpp): detects pointer actions and
 // calls mouse.pressed(x,y) and the others when they exist.

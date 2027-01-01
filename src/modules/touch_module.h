@@ -3,10 +3,10 @@
 
 // The `touch` module: MULTITOUCH — several fingers tracked at once, each by a stable identifier.
 //
-// raylib gives a SNAPSHOT of the contacts each frame — how many, where, which identifiers — but no
+// the input layer gives a SNAPSHOT of the contacts each frame — how many, where, which identifiers — but no
 // events: the engine compares this frame's list with the previous one to deduce that a finger
 // landed, moved or lifted. That tracking is what was missing, and without it `mouse` can report
-// only one point, since raylib emulates the mouse only while exactly one finger touches the
+// only one point, since the system emulates the mouse only while exactly one finger touches the
 // screen.
 //
 // The script assigns whichever functions it wants and the engine calls those that exist:
@@ -28,6 +28,9 @@ Value make_touch_module();
 // Samples this frame's contacts. To be called BEFORE every other input callback, since a
 // `mouse` callback reading touch.count() must see THIS frame's fingers.
 void touch_begin_frame();
+
+// Whether a finger is down in this frame's sample.
+bool touch_any();
 
 // Compares the sample with the previous frame's and calls pressed, moved and released.
 void touch_poll();

@@ -112,6 +112,8 @@ set(OLLIN_SCREEN_SOURCES
 # The layers of src/platform, as raylib provides them. It is the only code that names raylib.
 set(OLLIN_RAYLIB_SOURCES
     src/platform/raylib/audio_out.cpp
+    src/platform/raylib/input.cpp
+    src/platform/raylib/window.cpp
 )
 
 set(OLLIN_WEB_SOURCES

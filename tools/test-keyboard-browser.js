@@ -103,10 +103,15 @@ global keyLog = ""
 func keyboard.typed(text)
     typedLog += "[" + text + "]"
 end
+global held = 0
+func keyboard.released(key)
+    held -= 1
+end
 func keyboard.pressed(key)
+    held += 1
     keyLog += key + ","
     if key == "f1" then
-        assert(false, "TYPED=" + typedLog + " KEYS=" + keyLog)
+        assert(false, "TYPED=" + typedLog + " KEYS=" + keyLog + " HELD={held}")
     end
 end
 func draw()
@@ -148,11 +153,17 @@ server.listen(0, '127.0.0.1', async () => {
     await press('y')
     await setBlocked(false)
     await press('q')
+    // Down and up between two frames, as the keyboard of a phone does: the release is told all the same.
+    await page.evaluate(() => {
+      for (const type of ['keydown', 'keyup'])
+        document.body.dispatchEvent(new KeyboardEvent(type, { key: 'b', code: 'KeyB', keyCode: 66, bubbles: true }))
+    })
+    await page.waitForTimeout(150)
     await press('F1')
     await page.waitForTimeout(300)
 
     const message = await page.evaluate(() => window.__message)
-    const expected = 'TYPED=[a][A][1][-][\'][ ][é][ç][œ][€][q] KEYS=a,shift,a,1,space,return,tab,backspace,q,f1,'
+    const expected = 'TYPED=[a][A][1][-][\'][ ][é][ç][œ][€][q] KEYS=a,shift,a,1,space,return,tab,backspace,q,b,f1, HELD=1'
     const ok = typeof message === 'string' && message.endsWith(expected)
     console.log(ok ? 'OK   keyboard.typed' : `FAIL keyboard.typed\n  got      ${message}\n  expected ...${expected}`)
     failed = !ok

@@ -3,47 +3,16 @@
 #include "module_utils.h"
 #include "value.h"
 #include "vm.h"
-#include <raylib.h>
+#include "platform/input.h"
 #include <cmath>
 #include <string>
-#ifdef __EMSCRIPTEN__
-#include <emscripten.h>
-#endif
 
-// Multitouch, build WITH raylib.
+// Multitouch.
 //
-// All the work is a DIFF: raylib exposes the current state (GetTouchPointCount, GetTouchPointId,
-// GetTouchPosition) and nothing else. We therefore keep the previous frame's list and compare, which
-// yields the three events the script expects.
-//
-// BUT that list LIES in two cases, and the module cannot copy it as is:
-//
-// 1. Two fingers lifted in the SAME event. emscripten passes the UNION of the fingers still down
-//    (e.touches) and those that have just lifted (e.changedTouches), and raylib, which removes only
-//    one per event — it leaves its loop at the first — keeps the other in its list until the next
-//    touch event, sometimes forever. This case is covered by CONSTRUCTION (the lifted identifier is
-//    remembered) and NOT by measurement: the test harness, with its synthetic events, does not
-//    reproduce it.
-// 2. Focus loss (tab switched, application left): the browser sends NO touchend at all, so every
-//    finger stays "down" indefinitely. IsWindowFocused() is not enough — MEASURED: with only that
-//    focus test, a held note kept sounding after a blur.
-//
-// In both cases the script would see a phantom contact, and a note held by that contact would never
-// stop. So we listen to the browser — but ONLY to remove.
-//
-// DIRECTION OF THE FILTER, never to be inverted: the browser is proof of a LIFT, never permission to
-// press. Taking its list of pressed fingers as the truth and accepting only what it contains was
-// tried, and lost contacts that were still pressed on a real phone: everything that list ignores — a
-// missed event, an identifier renumbered by the graphics layer, a focus wrongly reported for as long
-// as an address bar is up — became a cancellation. A doubt must leave the finger alive; only a
-// touchend, a touchcancel or a focus loss kills it. The absence of regression is MEASURED: a contact
-// the browser no longer mentions in any list stays alive.
+// All the work is a DIFF: the input layer gives the fingers that are down and nothing else. We therefore keep the previous
+// frame's list and compare, which yields the three events the script expects.
 
 namespace {
-
-// raylib tracks up to MAX_TOUCH_POINTS contacts, 8 by default. The table has a fixed size, and one
-// finger more is simply ignored, exactly as raylib itself ignores it.
-constexpr int k_max_points = 8;
 
 struct Point {
     int id = -1;
@@ -56,109 +25,8 @@ struct Point {
     float raw_y = 0.0f;
 };
 
-Point s_prev[k_max_points];
+Point s_prev[k_max_fingers];
 int s_prev_count = 0;
-
-#ifdef __EMSCRIPTEN__
-// Listening in CAPTURE on window: nothing is intercepted from raylib, which keeps its own listeners
-// and its mouse emulation. Two sets, with clearly distinct roles:
-//   __ollinTouchHeld — a mirror of e.touches, whose ONLY purpose is to feed the second one on blur;
-//   __ollinTouchGone — the identifiers whose lift we have SEEN, the only set the filter reads.
-// An identifier leaves Gone as soon as a finger presses again with that number: the browser recycles
-// them, and without this the next finger would be born already dead.
-void install_dom_watch() {
-    static bool installed = false;
-    if (installed)
-        return;
-    installed = true;
-    EM_ASM({
-        window.__ollinTouchGone = new Set();
-        window.__ollinTouchHeld = new Set();
-        var held = function(e) {
-            var s = new Set();
-            for (var i = 0; i < e.touches.length; i++) {
-                s.add(e.touches[i].identifier);
-                window.__ollinTouchGone.delete(e.touches[i].identifier);
-            }
-            window.__ollinTouchHeld = s;
-        };
-        var lifted = function(e) {
-            for (var i = 0; i < e.changedTouches.length; i++)
-                window.__ollinTouchGone.add(e.changedTouches[i].identifier);
-            held(e);
-        };
-        // No array or object literal here: EM_ASM is a MACRO, and a comma outside parentheses
-        // separates its arguments, at which point the block no longer compiles.
-        var opt = { capture: true };
-        opt.passive = true;
-        var bind = function(names, fn) {
-            var list = names.split(' ');
-            for (var i = 0; i < list.length; i++)
-                window.addEventListener(list[i], fn, opt);
-        };
-        bind('touchstart touchmove', held);
-        bind('touchend touchcancel', lifted);
-        // Focus loss: no touchend arrives, so we declare lifted every finger we knew was down. That
-        // is the only reason __ollinTouchHeld exists.
-        var dropAll = function() {
-            window.__ollinTouchHeld.forEach(function(id) { window.__ollinTouchGone.add(id); });
-            window.__ollinTouchHeld = new Set();
-        };
-        window.addEventListener('blur', dropAll);
-        document.addEventListener('visibilitychange', function() {
-            if (document.hidden)
-                dropAll();
-        });
-    });
-}
-
-// ONE crossing of the JavaScript boundary per frame: we pass the identifiers raylib reports and get
-// back, as a bit mask, those whose lift has been seen. Querying the set contact by contact cost one
-// round trip per finger.
-//
-// The same pass FORGETS the lifted identifiers raylib no longer reports: there is then no phantom
-// left to filter, and without that forgetting the set would grow for the whole session, since the
-// browser does not necessarily recycle its identifiers.
-int lifted_mask(const int* ids, int n) {
-    return EM_ASM_INT({
-        var gone = window.__ollinTouchGone;
-        if (!gone)
-            return 0;
-        var mask = 0;
-        var seen = new Set();
-        for (var i = 0; i < $1; i++) {
-            var id = HEAP32[($0 >> 2) + i];
-            seen.add(id);
-            if (gone.has(id))
-                mask |= 1 << i;
-        }
-        gone.forEach(function(id) {
-            if (!seen.has(id))
-                gone.delete(id);
-        });
-        return mask;
-    }, ids, n);
-}
-
-void forget_all_lifted() {
-    EM_ASM({
-        if (window.__ollinTouchGone)
-            window.__ollinTouchGone.clear();
-    });
-}
-#else
-void install_dom_watch() {
-}
-
-// Outside the browser raylib's list is the only source, and simultaneous lifts do not arise: the
-// desktop reports no touch contacts at all.
-int lifted_mask(const int*, int) {
-    return 0;
-}
-
-void forget_all_lifted() {
-}
-#endif
 
 int index_of(const Point* list, int n, int id) {
     for (int i = 0; i < n; i++) {
@@ -170,41 +38,20 @@ int index_of(const Point* list, int n, int id) {
 
 // Filtered sample of the current frame, taken ONCE by touch_begin_frame: the state count and points
 // read is exactly the one the callbacks saw.
-Point s_cur[k_max_points];
+Point s_cur[k_max_fingers];
 int s_cur_count = 0;
 
 void sample_contacts() {
-    // No focus test here: IsWindowFocused() answers false on a real phone as soon as a browser
-    // ornament takes over, and it then cut off fingers that were still down.
-    int raw = GetTouchPointCount();
-    if (raw > k_max_points)
-        raw = k_max_points;
-    // No contact reported means no phantom is possible, so there is nothing to filter and the set of
-    // lifted identifiers is of no further use. We cross the boundary only at the TRANSITION, since
-    // otherwise a frame without a single finger — nearly all of a program — would pay a round trip to
-    // receive an empty mask.
-    if (raw == 0) {
-        s_cur_count = 0;
-        if (s_prev_count > 0)
-            forget_all_lifted();
-        return;
-    }
-    int ids[k_max_points];
-    for (int i = 0; i < raw; i++)
-        ids[i] = GetTouchPointId(i);
-    int lifted = lifted_mask(ids, raw);
-    s_cur_count = 0;
-    for (int i = 0; i < raw; i++) {
-        if (lifted & (1 << i))
-            continue;
-        Vector2 p = GetTouchPosition(i);
-        s_cur[s_cur_count].raw_x = p.x;
-        s_cur[s_cur_count].raw_y = p.y;
-        gfx_view_map(&p.x, &p.y);   // a contact arrives in the space the script draws in
-        s_cur[s_cur_count].id = ids[i];
-        s_cur[s_cur_count].x = p.x;
-        s_cur[s_cur_count].y = p.y;
-        s_cur_count++;
+    Finger fingers[k_max_fingers];
+    s_cur_count = input_fingers(fingers, k_max_fingers);
+    for (int i = 0; i < s_cur_count; i++) {
+        Vec2 at = fingers[i].at;
+        s_cur[i].raw_x = at.x;
+        s_cur[i].raw_y = at.y;
+        gfx_view_map(&at.x, &at.y);   // a contact arrives in the space the script draws in
+        s_cur[i].id = fingers[i].id;
+        s_cur[i].x = at.x;
+        s_cur[i].y = at.y;
     }
 }
 
@@ -213,8 +60,8 @@ void sample_contacts() {
 // re-armed whenever that pair changes, and the degenerate case of two fingers on the same point
 // kept out of a division. Written once here, the gesture behaves the same in every example.
 //
-// The gesture's identity is the SORTED pair of identifiers, not the order raylib reports: the
-// graphics layer may swap its two entries between frames, which would otherwise re-arm the
+// The gesture's identity is the SORTED pair of identifiers, not the order they come in: the
+// input layer may swap its two entries between frames, which would otherwise re-arm the
 // reference on every frame and yield a scale of 1 for ever.
 int s_pinch_a = -1, s_pinch_b = -1;
 float s_pinch_dist = 0.0f;
@@ -303,8 +150,11 @@ int touch_points(CallCtx& ctx) {
 // one frame behind — a finger already down was seen as "no contact", and the mouse emulation claimed
 // the gesture. Observed: the bow in sound_demo no longer followed the finger.
 void touch_begin_frame() {
-    install_dom_watch();
     sample_contacts();
+}
+
+bool touch_any() {
+    return s_cur_count > 0;
 }
 
 void touch_poll() {
@@ -332,7 +182,7 @@ void touch_poll() {
     }
 
     // Lifts: an identifier from the previous frame that has vanished. We report its LAST known
-    // position, the one at lift-off no longer being readable since raylib removed the point.
+    // position, the one at lift-off no longer being readable.
     for (int i = 0; i < s_prev_count; i++) {
         if (index_of(s_cur, s_cur_count, s_prev[i].id) >= 0)
             continue;

@@ -1,6 +1,5 @@
 #pragma once
 // The keyboard module: keyboard capture for graphical programs.
-// Implementation in keyboard_module.cpp, which requires raylib.
 
 // Called once per frame from the render loop (graphics_module.cpp):
 // pumps the keys and calls keyboard.pressed(key) and the others when they exist. /
@@ -8,8 +7,7 @@
 void keyboard_poll();
 
 // True when keyboard_poll saw at least one press during the current frame. Needed
-// because raylib's press queue is CONSUMED by keyboard_poll, so reading it again
-// so reading it anywhere else would give nothing.
+// because the queue of presses is CONSUMED by keyboard_poll: reading it again would give nothing.
 bool keyboard_pressed_any();
 
 // Resets the held-key state. Called at the start of every gfx_run, since s_down is static and

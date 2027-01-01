@@ -3,7 +3,8 @@
 #include "module_utils.h"
 #include "value.h"
 #include "vm.h"
-#include <raylib.h>
+#include "platform/input.h"
+#include "platform/window.h"
 #include <stdexcept>
 #include <string>
 #include <cmath>
@@ -39,8 +40,8 @@ static bool s_down = false;
 // A viewport makes the coordinates fractional; without one they stay INTEGERS, as every existing
 // script has always received them — a neutral conversion must be neutral down to the type.
 static void mouse_view_pos(Value* x, Value* y) {
-    float fx = (float)GetMouseX();
-    float fy = (float)GetMouseY();
+    float fx = input_mouse().x;
+    float fy = input_mouse().y;
     if (gfx_view_map(&fx, &fy)) {
         *x = Value((double)fx);
         *y = Value((double)fy);
@@ -66,8 +67,8 @@ void mouse_poll(bool click_taken) {
     // The raw position serves the double-click test, whose threshold is in REAL pixels: under a
     // viewport the same eight virtual pixels would be a different distance on screen. What the
     // script receives, on the other hand, is mapped into the space it draws in.
-    int mx = GetMouseX();
-    int my = GetMouseY();
+    const int mx = (int)input_mouse().x;
+    const int my = (int)input_mouse().y;
     Value x, y;
     mouse_view_pos(&x, &y);
 
@@ -75,8 +76,8 @@ void mouse_poll(bool click_taken) {
     // otherwise an interface button would also fire mouse.released.
     if (click_taken)
         pressed = released = double_clicked = Value{};
-    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-        float now = GetTime();
+    if (input_mouse_pressed(Button::LEFT)) {
+        float now = window_time();
         bool dbl = double_clicked.is_callable()
             && (now - s_last_click_time) < DBLCLICK_DELAY
             && std::abs(mx - s_last_click_x) < DBLCLICK_DIST
@@ -95,25 +96,24 @@ void mouse_poll(bool click_taken) {
         // release either — both callbacks are already cleared above.
         s_down = !click_taken;
     }
-    // The release is derived from the button's STATE, not from the IsMouseButtonReleased event:
-    // that event NEVER arrives when mouse emulation stops mid-press, which is what the browser
-    // does as soon as a second finger lands (rcore_web.c only copies the position
-    // `if (pointCount == 1)`). A press was then left without its release, and any script holding
+    // The release is derived from the button's STATE, not from an event: none
+    // arrives when mouse emulation stops mid-press, which is what the browser does as soon as a second
+    // finger lands (raylib's rcore_web.c only copies the position `if (pointCount == 1)`). A press was then left without its release, and any script holding
     // a "button down" state — drag and drop, freehand drawing, a held note — kept it forever.
     // Reading the state also covers focus loss and any other missed event, without having to
     // enumerate the causes.
-    if (s_down && !IsMouseButtonDown(MOUSE_BUTTON_LEFT)) {
+    if (s_down && !input_mouse_down(Button::LEFT)) {
         s_down = false;
         if (released.is_callable())
             vm->call_value(released, x, y);
     }
     if (moved.is_callable()) {
-        Vector2 d = GetMouseDelta();
+        const Vec2 d = input_mouse_move();
         if (d.x != 0.0f || d.y != 0.0f)
             vm->call_value(moved, x, y);
     }
     if (scrolled.is_callable()) {
-        Vector2 w = GetMouseWheelMoveV();
+        const Vec2 w = input_mouse_wheel();
         if (w.x != 0.0f || w.y != 0.0f) {
             Value dx = Value((double)w.x);
             Value dy = Value((double)w.y);
@@ -132,11 +132,11 @@ static int mouse_position(CallCtx& ctx) {
 
 // The names are spelled ONCE, here, and mode_arg writes both refusals from this very list.
 static const char* const BUTTON_NAMES[] = {"left", "right", "middle"};
-static const int BUTTONS[] = {MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE};
+static const Button BUTTONS[] = {Button::LEFT, Button::RIGHT, Button::MIDDLE};
 
 static int mouse_is_down(CallCtx& ctx) {
     int idx = mode_arg(ctx, 0, "mouse.isDown", BUTTON_NAMES, 0);
-    return ctx.ret(Value::make_bool(IsMouseButtonDown(BUTTONS[idx])));
+    return ctx.ret(Value::make_bool(input_mouse_down(BUTTONS[idx])));
 }
 
 // A new program must not inherit a button left "down" by the previous one, and the

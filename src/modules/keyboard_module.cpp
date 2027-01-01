@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <cctype>
 #include <iterator>
-#include <raylib.h>
+#include "platform/input.h"
 #include <string>
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
@@ -46,73 +46,47 @@ static bool query_blocked() {
 // While a ui text field is edited it takes the text and the control keys instead (ui_editing, ui_module.h), and neither
 // typed nor keyboard.pressed is called.
 // On a phone the text comes from an invisible element of the page that holds the focus (docs/lib/pg-text-input.js): the
-// reasons, and what a browser accepts, are written there. On a computer it comes from raylib's character queue.
+// reasons, and what a browser accepts, are written there. On a computer it comes from the input layer's queue.
 //
 // Detection happens in keyboard_poll(), called once per frame by the render loop
 // (graphics_module.cpp), so the keyboard only works during a gfx.run(...) — or through the
 // automatically called draw function.
 
-// Readable name of a raylib key; "" when unhandled, and then ignored.
-static std::string key_name(int key) {
-    if (key >= KEY_A && key <= KEY_Z)
-        return std::string(1, (char)('a' + (key - KEY_A)));
-    if (key >= KEY_ZERO && key <= KEY_NINE)
-        return std::string(1, (char)('0' + (key - KEY_ZERO)));
-    if (key >= KEY_F1 && key <= KEY_F12)
-        return "f" + std::to_string(key - KEY_F1 + 1);
-    switch (key) {
-        case KEY_SPACE:                     return "space";
-        case KEY_ENTER: case KEY_KP_ENTER:  return "return";
-        case KEY_ESCAPE:                    return "escape";
-        case KEY_BACKSPACE:                 return "backspace";
-        case KEY_TAB:                       return "tab";
-        case KEY_DELETE:                    return "delete";
-        case KEY_LEFT:                      return "left";
-        case KEY_RIGHT:                     return "right";
-        case KEY_UP:                        return "up";
-        case KEY_DOWN:                      return "down";
-        case KEY_LEFT_SHIFT: case KEY_RIGHT_SHIFT:     return "shift";
-        case KEY_LEFT_CONTROL: case KEY_RIGHT_CONTROL: return "ctrl";
-        case KEY_LEFT_ALT: case KEY_RIGHT_ALT:         return "alt";
-        default:                            return "";
-    }
-}
+struct KeyName {
+    Key key;
+    const char* name;
+};
 
-// A key name to a raylib keycode, the inverse of key_name; -1 when unknown.
-static int key_code(std::string name) {
-    for (char& c : name)
-        c = (char)std::tolower((unsigned char)c);
-    if (name.size() == 1) {
-        char c = name[0];
-        if (c >= 'a' && c <= 'z')
-            return KEY_A + (c - 'a');
-        if (c >= '0' && c <= '9')
-            return KEY_ZERO + (c - '0');
-        return -1;
+static const KeyName KEY_NAMES[] = {
+    {Key::SPACE, "space"},         {Key::ENTER, "return"},        {Key::KEYPAD_ENTER, "return"},
+    {Key::ESCAPE, "escape"},       {Key::BACKSPACE, "backspace"}, {Key::TAB, "tab"},
+    {Key::DEL, "delete"},          {Key::LEFT, "left"},           {Key::RIGHT, "right"},
+    {Key::UP, "up"},               {Key::DOWN, "down"},
+    {Key::LEFT_SHIFT, "shift"},    {Key::RIGHT_SHIFT, "shift"},   {Key::LEFT_CTRL, "ctrl"},
+    {Key::RIGHT_CTRL, "ctrl"},     {Key::LEFT_ALT, "alt"},        {Key::RIGHT_ALT, "alt"},
+};
+
+// "" for a key that has no name, which is ignored.
+static std::string key_name(Key key) {
+    if (key >= Key::A && key <= Key::Z)
+        return std::string(1, (char)('a' + ((int)key - (int)Key::A)));
+    if (key >= Key::ZERO && key <= Key::NINE)
+        return std::string(1, (char)('0' + ((int)key - (int)Key::ZERO)));
+    if (key >= Key::F1 && key <= Key::F12)
+        return "f" + std::to_string((int)key - (int)Key::F1 + 1);
+    for (const KeyName& k : KEY_NAMES) {
+        if (k.key == key)
+            return k.name;
     }
-    for (int n = 1; n <= 12; n++) {
-        if (name == "f" + std::to_string(n))
-            return KEY_F1 + (n - 1);
-    }
-    if (name == "space")     return KEY_SPACE;
-    if (name == "return" || name == "enter") return KEY_ENTER;
-    if (name == "escape")    return KEY_ESCAPE;
-    if (name == "backspace") return KEY_BACKSPACE;
-    if (name == "tab")       return KEY_TAB;
-    if (name == "delete")    return KEY_DELETE;
-    if (name == "left")      return KEY_LEFT;
-    if (name == "right")     return KEY_RIGHT;
-    if (name == "up")        return KEY_UP;
-    if (name == "down")      return KEY_DOWN;
-    return -1;
+    return "";
 }
 
 // The keys whose press reached the program this frame. A keyboard may send the press and the release together (the one of a
 // phone does), and the key is then up again before any frame could see it down: it counts as down for the frame of its press.
-static bool s_pressed_now[512];
+static bool s_pressed_now[(int)Key::COUNT];
 
-static bool key_down(int code) {
-    return IsKeyDown(code) || s_pressed_now[code];
+static bool key_down(Key key) {
+    return input_key_down(key) || s_pressed_now[(int)key];
 }
 
 // keyboard.isDown(key): is the key down right now? shift, ctrl and alt test both sides of the
@@ -127,43 +101,42 @@ static int kbd_is_down(CallCtx& ctx) {
     for (char& c : name)
         c = (char)std::tolower((unsigned char)c);
     bool down = false;
-    if (name == "shift")
-        down = IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT);
-    else if (name == "ctrl")
-        down = IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL);
-    else if (name == "alt")
-        down = IsKeyDown(KEY_LEFT_ALT) || IsKeyDown(KEY_RIGHT_ALT);
-    else {
-        int code = key_code(name);
-        if (code >= 0)
-            down = key_down(code) || (code == KEY_ENTER && key_down(KEY_KP_ENTER));
+    if (name.size() == 1 && name[0] >= 'a' && name[0] <= 'z') {
+        down = key_down((Key)((int)Key::A + name[0] - 'a'));
+    } else if (name.size() == 1 && name[0] >= '0' && name[0] <= '9') {
+        down = key_down((Key)((int)Key::ZERO + name[0] - '0'));
+    } else {
+        if (name == "enter")
+            name = "return";
+        for (const KeyName& k : KEY_NAMES)
+            down = down || (name == k.name && key_down(k.key));
+        for (int k = (int)Key::F1; k <= (int)Key::F12; k++)
+            down = down || (name == key_name((Key)k) && key_down((Key)k));
     }
     return ctx.ret(Value::make_bool(down));
 }
 
-// Keys currently held, so that keyboard.released can be emitted. Indexed by raylib keycode (< 512), and
-// zero-initialized by static lifetime.
-static bool s_down[512];
-// Was any key pressed during THIS frame? raylib's queue is drained right here, so another module
+// Keys currently held, so that keyboard.released can be emitted. Zero-initialized by static lifetime.
+static bool s_down[(int)Key::COUNT];
+// Was any key pressed during THIS frame? The input layer's queue is drained right here, so another module
 // cannot read it again and asks for this flag instead — sound opens on the user's first gesture,
 // see audio_wake.
 static bool s_pressed_any = false;
 
-// The text the frame's character queue holds, in UTF-8, without the control characters: raylib reports the characters
-// the system produced, and some platforms include the ones that keys such as return or backspace make.
+// The text the frame's character queue holds, in UTF-8, without the control characters that some systems put there.
 static std::string take_typed() {
     std::string text;
-    int codepoint;
-    while ((codepoint = GetCharPressed()) != 0) {
+    uint32_t codepoint;
+    while ((codepoint = input_next_char()) != 0) {
         if (codepoint < 32 || codepoint == 127)
             continue;
-        utf8_encode((uint32_t)codepoint, text);
+        utf8_encode(codepoint, text);
     }
     return text;
 }
 
 // What the page's invisible text element handed over this frame. `active` is false when the element is not the source of
-// text (no phone, no tap yet, or a build outside the browser): the engine then reads raylib's own queue.
+// text (no phone, no tap yet, or a build outside the browser): the engine then reads the input layer's queue.
 struct HostText {
     bool active = false;
     std::string text;
@@ -318,7 +291,7 @@ static int kbd_hide(CallCtx& ctx) {
 // s_down is static and would otherwise survive from one run to the next, so a key held across a
 // reset would produce a keyboard.released with no keyboard.pressed.
 void keyboard_reset() {
-    for (int i = 0; i < 512; i++)
+    for (int i = 0; i < (int)Key::COUNT; i++)
         s_down[i] = s_pressed_now[i] = false;
 #ifdef __EMSCRIPTEN__
     EM_ASM({
@@ -353,23 +326,23 @@ void keyboard_poll() {
         // The editor has focus, so the game no longer receives the keyboard. We RELEASE the keys
         // still tracked (keyboard.released, then clear) so none stays stuck, and drain the press queue so
         // they are not replayed when input is unblocked.
-        for (int k = 0; k < 512; k++) {
+        for (int k = 0; k < (int)Key::COUNT; k++) {
             if (!s_down[k])
                 continue;
             s_down[k] = false;
             if (want_release) {
-                std::string name = key_name(k);
+                std::string name = key_name((Key)k);
                 if (!name.empty())
                     vm->call_value(released, Value(name));
             }
         }
-        while (GetKeyPressed() != 0) {
+        while (input_next_key() != Key::NONE) {
         }
         take_typed();
         return;
     }
 
-    // The text of the frame. raylib's queue is drained even without a callback, so that it does not hold what was typed
+    // The text of the frame. The input layer's queue is drained even without a callback, so that it does not hold what was typed
     // before the script asked, and even when the page's element is the source: both see the same keys, and reading both
     // would give every character twice.
     std::string text = take_typed();
@@ -382,8 +355,8 @@ void keyboard_poll() {
 
     // This frame's presses, taken from the key queue, which is robust to timing. We drain it and
     // track the held state even without a keyboard.pressed callback, for keyboard.released's sake.
-    int key;
-    while ((key = GetKeyPressed()) != 0) {
+    Key key;
+    while ((key = input_next_key()) != Key::NONE) {
         s_pressed_any = true;
         std::string name = key_name(key);
         if (name.empty())
@@ -391,8 +364,7 @@ void keyboard_poll() {
         // A ui text field takes the keys while it is edited: the program sees neither the press nor, later, a release.
         if (ui_edit_key(name))
             continue;
-        if (key >= 0 && key < 512)
-            s_down[key] = s_pressed_now[key] = true;
+        s_down[(int)key] = s_pressed_now[(int)key] = true;
         if (want_press)
             vm->call_value(pressed, Value(name));
     }
@@ -401,14 +373,15 @@ void keyboard_poll() {
     if (!text.empty() && typed.is_callable())
         vm->call_value(typed, Value(text));
 
-    // Releases: walk the keys tracked as held.
-    for (int k = 0; k < 512; k++) {
+    // Releases: a key tracked as held that is no longer down. The state and not an event, which never comes for a key pressed
+    // and released between two frames.
+    for (int k = 0; k < (int)Key::COUNT; k++) {
         if (!s_down[k])
             continue;
-        if (IsKeyReleased(k)) {
+        if (!input_key_down((Key)k)) {
             s_down[k] = false;
             if (want_release) {
-                std::string name = key_name(k);
+                std::string name = key_name((Key)k);
                 if (!name.empty())
                     vm->call_value(released, Value(name));
             }

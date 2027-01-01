@@ -1,6 +1,8 @@
 #include "ui_module.h"
 #include "graphics_internal.h"
 #include "keyboard_module.h"
+#include "platform/input.h"
+#include "platform/window.h"
 #include "module_utils.h"
 #include "ui_text_edit.h"
 #include "vm.h"
@@ -443,7 +445,7 @@ void begin_edit(int slot) {
     s_edit = slot;
     s_edit_gen = gen;
     s_edit_text = text;
-    s_edit_blink = GetTime();
+    s_edit_blink = window_time();
     keyboard_show();
 }
 
@@ -849,7 +851,7 @@ void ui_draw() {
     }
     Metrics m = metrics();
     layout(m, rows);
-    Vector2 mouse = {(float)GetMouseX(), (float)GetMouseY()};
+    Vector2 mouse = {input_mouse().x, input_mouse().y};
     draw_row(s_head_box, CheckCollisionPointRec(mouse, s_head_box));
     draw_handle(s_head_box, m);
     if (s_open && !s_nodes[current_menu()].label.empty()) {
@@ -916,7 +918,7 @@ void ui_draw() {
             draw_text_at(shown, right_edge - vw, rect, m, placeheld ? STYLE.text_dim : STYLE.text);
             if (editing) {
                 draw_outline(rect, STYLE.border_thick * 2.0f, STYLE.accent);
-                if (std::fmod(GetTime() - s_edit_blink, 1.0) < 0.6) {
+                if (std::fmod(window_time() - s_edit_blink, 1.0) < 0.6) {
                     float ch = m.font * 1.1f;
                     DrawRectangleRec({right_edge + m.pad * 0.25f, rect.y + (rect.height - ch) * 0.5f, cursor_w, ch}, STYLE.text);
                 }
@@ -1008,13 +1010,13 @@ void open_list(int slot) {
 bool poll_drag() {
     if (s_drag < 0)
         return false;
-    if (!node_alive(s_drag, s_drag_gen) || !IsMouseButtonDown(MOUSE_BUTTON_LEFT)) {
+    if (!node_alive(s_drag, s_drag_gen) || !input_mouse_down(Button::LEFT)) {
         s_drag = -1;
         return false;
     }
     int slot = s_drag;
     Metrics m = metrics();
-    double wanted = slider_value_at(slot, (float)GetMouseX(), m);
+    double wanted = slider_value_at(slot, input_mouse().x, m);
     Value target = s_nodes[slot].target;
     Value on_change = s_nodes[slot].on_change;
     bool integral = s_nodes[slot].integral;
@@ -1031,9 +1033,9 @@ bool ui_poll() {
         commit_edit();   // the keyboard of a phone was closed by its user ("done"): the edit ends, validated
     if (poll_drag())
         return true;
-    if (!IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
+    if (!input_mouse_pressed(Button::LEFT))
         return false;
-    Vector2 p = {(float)GetMouseX(), (float)GetMouseY()};
+    Vector2 p = {input_mouse().x, input_mouse().y};
     if (ui_editing()) {
         // A click on the field being edited goes on editing; anywhere else it validates. Either way it is consumed,
         // or ending an edit would also press whatever lies under the finger.
@@ -1113,7 +1115,7 @@ bool ui_edit_text(const std::string& text) {
     if (!ui_editing())
         return false;
     if (text_edit_append(s_edit_text, text, s_nodes[s_edit].max_chars))
-        s_edit_blink = GetTime();
+        s_edit_blink = window_time();
     return true;
 }
 
@@ -1126,7 +1128,7 @@ bool ui_edit_key(const std::string& name) {
         end_edit();
     } else if (name == "backspace") {
         if (text_edit_erase_last(s_edit_text))
-            s_edit_blink = GetTime();
+            s_edit_blink = window_time();
     }
     return true;
 }

@@ -8,8 +8,7 @@ cd "$(dirname "$0")/.." || exit 2
 pending="
 engine_font.h graphics3d.cpp graphics3d_internal.h graphics_camera.cpp graphics_chunks.cpp graphics_context.cpp
 graphics_internal.h graphics_module.cpp graphics_quat.cpp graphics_quat.h graphics_shapes.cpp graphics_state.h
-graphics_style.cpp image_module.cpp keyboard_module.cpp motion_module.cpp mouse_module.cpp touch_module.cpp
-ui_module.cpp wasm_main.cpp
+graphics_style.cpp image_module.cpp motion_module.cpp ui_module.cpp wasm_main.cpp
 "
 bad=0
 found=$(grep -rlE '#include [<"](raylib|rlgl|raymath)\.h' src | grep -v '^src/platform/raylib/' | xargs -n1 basename | sort)

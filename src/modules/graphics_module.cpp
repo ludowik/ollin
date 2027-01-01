@@ -14,6 +14,8 @@
 #include "value.h"
 #include "vm.h"
 #include "keyboard_module.h"
+#include "platform/input.h"
+#include "platform/window.h"
 #include "mouse_module.h"
 #include "shader_sources.h"
 #include <raylib.h>
@@ -907,9 +909,8 @@ static void run_user_callbacks(const Value& draw_fn) {
     touch_poll();
     // Sound opens on the first gesture: the browser refuses to sound before an interaction, so the
     // script has nothing to write for its beeps to come out. The keyboard goes through its own module,
-    // because keyboard_poll has already CONSUMED raylib's queue and GetKeyPressed would return nothing
-    // here.
-    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || GetTouchPointCount() > 0 || keyboard_pressed_any())
+    // because keyboard_poll has already CONSUMED the queue of the presses.
+    if (input_mouse_pressed(Button::LEFT) || touch_any() || keyboard_pressed_any())
         audio_wake();
     audio_update();
     sound_update();
