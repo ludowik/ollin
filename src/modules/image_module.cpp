@@ -7,6 +7,7 @@
 #include "platform/window.h"
 #include <cstdint>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <memory>
@@ -144,6 +145,12 @@ void image_preload_reset() {
     s_preloaded.clear();
 }
 
+// The solids of a scene are drawn at its end: those asked so far are drawn now, with the texture as it is.
+static void solids_before_change() {
+    if (gfx_in_3d())
+        flush3d_buckets();
+}
+
 static void unload_handle(const TexHandle& h) {
     if (h.surface.id != 0) {
         surface_free(h.surface);
@@ -226,6 +233,7 @@ static void pixels_open(TexHandle& h) {
 // The ONLY place pixels written by the CPU reach the texture. `bottom_up` stores the rows the way rendering does, for a
 // target about to be drawn into: the pixels would end up upside down under the drawing otherwise.
 static void upload_cpu(TexHandle& h, bool bottom_up = false) {
+    solids_before_change();
     if (bottom_up) {
         Picture rows = h.cpu;
         rows.flip_rows();
@@ -295,6 +303,9 @@ static std::vector<uint8_t> file_bytes(const std::string& url) {
 }
 #else
 static std::vector<uint8_t> file_bytes(const std::string& path) {
+    std::error_code none;
+    if (!std::filesystem::is_regular_file(path, none))
+        return {};   // a folder opens like a file, and fails when it is read
     std::ifstream in(path, std::ios::binary);
     return std::vector<uint8_t>(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 }
@@ -314,15 +325,17 @@ static int img_load(CallCtx& ctx) {
     } else {
         // Nothing was uploaded: the file is searched where asset_candidates says — beside the
         // program first, then the name as written.
+        bool found = false;
         for (const std::string& cand : asset_candidates(path)) {
             const std::vector<uint8_t> bytes = file_bytes(cand);
+            found = found || !bytes.empty();
             if (!bytes.empty())
-                h.tex = load_from_memory(bytes, ext_of(path));
+                h.tex = texture_read(bytes, ext_of(path));
             if (h.tex.id != 0)
                 break;
         }
         if (h.tex.id == 0)
-            throw std::runtime_error("image.load: cannot open '" + path + "'");
+            throw std::runtime_error(std::string("image.load: cannot ") + (found ? "decode" : "open") + " '" + path + "'");
     }
     int id = s_next_id++;
     h.id = id;
@@ -377,8 +390,13 @@ static TexHandle& new_render_handle(int w, int h, int* id_out) {
 static int img_create(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     static constexpr const char* FN = "image.create";
-    int w = (int)num_arg(args, argc, 0, FN);
-    int h = (int)num_arg(args, argc, 1, FN);
+    const double wide = num_arg(args, argc, 0, FN);
+    const double high = num_arg(args, argc, 1, FN);
+    // No graphics card takes more. Written as the negation of the valid range, so that NaN is refused too.
+    if (!(wide >= 1 && wide <= 16384 && high >= 1 && high <= 16384))
+        throw std::runtime_error(std::string(FN) + ": the width and the height must be between 1 and 16384");
+    const int w = (int)wide;
+    const int h = (int)high;
     int id = 0;
     TexHandle& hnd = new_render_handle(w, h, &id);
     upload_cpu(hnd);   // the initial texture is transparent
@@ -530,6 +548,7 @@ static int img_free(CallCtx& ctx) {
         return ctx.ret(Value{});
     refuse_drawn_into(h, "image.free");
     args[0].mptr->userdata = nullptr;
+    solids_before_change();
     unload_handle(h);
     s_images.erase(it);
     return ctx.ret(Value{});

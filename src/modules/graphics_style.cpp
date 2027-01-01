@@ -36,14 +36,21 @@ static int gfx_clear(CallCtx& ctx) {
         ColorRGBA k = parse_color(args, argc, "clear");
         c = rgba_color(k.r, k.g, k.b, k.a);
     }
+    const View3D& scene = gfx_ctx.view3d;
+    if (scene.open)
+        flush3d_buckets();   // the solids wait for the end of the block, and would come over the clear
     if (c.a < 255) {
         // A semi-transparent colour means a FADE, as in p5.js background(r,g,b,a<255), and NOT a clean
         // erase: we paint a translucent full-screen rectangle in ALPHA blending, which fades the
         // persistent content towards `c`. Ideal for trails. Like the erase, it covers the whole surface whatever the
         // transform, and mixes the same whatever gfx.blendMode set.
+        if (scene.open)
+            draw_flat();
         draw_blend(Blend::ALPHA);
         draw_placed(Mat4{});
         draw_rect({0.0f, 0.0f, (float)gfx_ctx.width, (float)gfx_ctx.height}, c);
+        if (scene.open)
+            draw_scene(scene.view, scene.projection);
         draw_placed(gfx_ctx.transform);
         gfx_apply_blend_mode();
     } else {

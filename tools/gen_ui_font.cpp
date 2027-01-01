@@ -1,4 +1,4 @@
-// Generates an embedded font atlas: `src/modules/font_<name>.h`.
+// Generates an embedded font atlas: `src/platform/raylib/font_<name>.h`.
 //
 // A development tool, run BY HAND when the font or the character set changes — it is NOT
 // compiled by the engine's build. It relies on ExportFontAsCode (raylib), which writes the
@@ -62,7 +62,7 @@ int main(int argc, char** argv) {
         CloseWindow();
         return 1;
     }
-    ExportFontAsCode(font, TextFormat("src/modules/font_%s.h", name));
+    ExportFontAsCode(font, TextFormat("src/platform/raylib/font_%s.h", name));
     printf("SDF font %s at %d px: %d glyphs, atlas %dx%d\n", path, size, font.glyphCount,
            font.texture.width, font.texture.height);
     UnloadFont(font);

@@ -4,6 +4,9 @@ GpuTexture texture_read(const std::vector<uint8_t>& bytes, const std::string& ex
     Image image = LoadImageFromMemory(extension.c_str(), bytes.data(), (int)bytes.size());
     if (image.data == nullptr)
         return {};
+    // raylib works out a grey again from the three components and truncates it: texture_update would darken some of them.
+    if (image.format == PIXELFORMAT_UNCOMPRESSED_GRAYSCALE || image.format == PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA)
+        ImageFormat(&image, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
     const GpuTexture out = texture_from(LoadTextureFromImage(image));
     UnloadImage(image);
     return out;

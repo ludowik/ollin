@@ -275,9 +275,14 @@ static void lock_orientation(bool lock) {
 }
 
 void gfx_program_reset() {
-    if (window_is_open())
+    const bool open = window_is_open();
+    if (open)
         gfx_close_open_blocks();   // a program that failed left its own open
     gfx_ctx = DrawContext{};
+    if (open) {   // the layer outlives the program, and its setup() may draw into an image
+        gfx_transform_reset();
+        gfx_apply_blend_mode();
+    }
     s_area.follow_host = false;
     s_loop.draws = true;
     s_loop.draw_owed = true;
@@ -594,8 +599,11 @@ static void flush_pending_screenshot() {
     const std::vector<uint8_t> png = picture_to_png(picture);
     if (s_capture.to_host)
         s_capture.b64 = image_b64_encode(png.data(), png.size());
-    if (s_capture.to_file)
-        std::ofstream(s_capture.path, std::ios::binary).write((const char*)png.data(), (std::streamsize)png.size());
+    if (s_capture.to_file && !png.empty()) {
+        std::ofstream file(s_capture.path, std::ios::binary);
+        if (!file.write((const char*)png.data(), (std::streamsize)png.size()))
+            std::fprintf(stderr, "gfx.screenshot: cannot write '%s'\n", s_capture.path.c_str());
+    }
     s_capture.to_host = false;
     s_capture.to_file = false;
 }

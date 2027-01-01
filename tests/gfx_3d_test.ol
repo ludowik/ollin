@@ -61,6 +61,63 @@ func setup()
 end
 
 ## ── cameras, lights and what is refused ───────────────────────────────────
+## Solids are drawn at the end of their scene: what is asked after one must not reach it, nor be covered by it.
+func check_solids_in_order()
+    var scene = image.create(40, 40)
+    var skin = image.fromPattern(["##", "##"], {"#": Color(0, 1, 0)})
+    var front = gfx.camera(0, 0, 10, 0, 0, 0)
+    var pixel = func(x, y)
+        var r, g, b, a = image.getPixel(scene, x, y)
+        return "{r:.1f} {g:.1f} {b:.1f}"
+    end
+    var draw = func(f)
+        image.beginDraw(scene)
+        gfx.noStroke()
+        gfx.fill(1, 1, 1)
+        gfx.clear(0, 0, 0)
+        gfx.begin3d(front)
+        f()
+        gfx.end3d()
+        image.endDraw()
+    end
+    draw(func()
+        gfx.cube(0, 0, 0, 3, 3, 3)
+        gfx.clear(0, 0, 1)
+    end)
+    expect(pixel(20, 20), "0.0 0.0 1.0")
+    draw(func()
+        gfx.cube(0, 0, 0, 3, 3, 3)
+        gfx.clear(0, 0, 0, 0.5)
+        gfx.cube(3, 0, 0, 2, 2, 2)                ## still in the scene after the fade
+    end)
+    expect(pixel(20, 20), "0.5 0.5 0.5")
+    expect(pixel(34, 20), "1.0 1.0 1.0")
+    draw(func()
+        gfx.clear(1, 1, 1)
+        gfx.clear(0, 0, 0, 0.5)
+    end)
+    for corner in [[1, 1], [38, 1], [1, 38], [38, 38]] do
+        expect(pixel(corner[1], corner[2]), "0.5 0.5 0.5")
+    end
+    draw(func()
+        gfx.texture(skin)
+        gfx.cube(-3, 0, 0, 2, 2, 2)
+        image.beginPixels(skin)
+        for y = 0, 1 do
+            for x = 0, 1 do
+                image.setPixel(skin, x, y, Color(1, 0, 0))
+            end
+        end
+        image.endPixels(skin)
+        gfx.cube(3, 0, 0, 2, 2, 2)
+        image.free(skin)
+        gfx.noTexture()
+    end)
+    expect(pixel(6, 20), "0.0 1.0 0.0")
+    expect(pixel(34, 20), "1.0 0.0 0.0")
+    image.free(scene)
+end
+
 func check_state()
     var c = gfx.camera(0, 0, 10, 0, 0, 0)
     assert(c.px == 0 and c.pz == 10 and c.fovy == 45)
@@ -731,6 +788,7 @@ func draw()
         scene_h(true)
     elseif frames == 18 then
         check_h()
+        check_solids_in_order()
         check_state()                                  ## last: creating a light turns the lighting on for good
         gfx.quit()
     end

@@ -3,6 +3,8 @@
 ## `image` (nil).
 
 const PNG_2X2 = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAE0lEQVR4nGP4z8DwHwyBNAgwAABIyQj4ccUx4AAAAABJRU5ErkJggg=="
+## One row of 256 pixels, every grey from black to white, one byte for each.
+const PNG_GREYS = "iVBORw0KGgoAAAANSUhEUgAAAQAAAAABCAAAAAAUMi+rAAAADUlEQVR42mNkYBzZAACBggEBldWUnAAAAABJRU5ErkJggg=="
 const Q = string.fromCode(34)   ## a double quote: a string has no escape for it
 const SHOT = "/tmp/ollin_gfx_image_test.png"
 
@@ -130,6 +132,9 @@ func check_pixels()
     assert(refusal(func() image.beginPixels() end) == "image.beginPixels: expected image handle")
     assert(refusal(func() image.endPixels() end) == "image.endPixels: expected image handle")
     assert(refusal(func() image.create(4) end) <> "")
+    for size in [[0, 4], [4, -5], [1e9, 4], [math.sqrt(-1), 4]] do
+        assert(refusal(func() image.create(size[1], size[2]) end) == "image.create: the width and the height must be between 1 and 16384")
+    end
     var loaded = image.loadData("png", PNG_2X2)
     assert(refusal(func() image.beginDraw(loaded) end) == "image.beginDraw: not a render texture — use image.create()")
     ## Writing into a loaded image: its pixels are read back from the GPU first, then the write is kept.
@@ -138,6 +143,23 @@ func check_pixels()
     assert(pixel_is(loaded, 0, 0, 0, 0, 0, 1))
     assert(pixel_is(loaded, 1, 0, 0, 1, 0, 1))
     image.free(loaded)
+    ## The pixels that nobody wrote keep their grey, on the graphics card too.
+    var greys = image.loadData("png", PNG_GREYS)
+    image.setPixel(greys, 0, 0, Color(1, 0, 0))
+    image.endPixels(greys)
+    var seen = image.create(256, 1)
+    image.beginDraw(seen)
+    image.draw(greys, 0, 0)
+    image.endDraw()
+    assert(pixel_is(seen, 0, 0, 1, 0, 0, 1))
+    for x = 1, 255 do
+        var r, g, b, a = image.getPixel(seen, x, 0)
+        assert(math.round(r * 255) == x, "grey {x}")
+    end
+    image.free(greys)
+    image.free(seen)
+    assert(refusal(func() image.load("tests") end) == "image.load: cannot open 'tests'")          ## a folder
+    assert(refusal(func() image.load("tests/run.sh") end) == "image.load: cannot decode 'tests/run.sh'")
 end
 
 ## ── every pixel at once ───────────────────────────────────────────────────
