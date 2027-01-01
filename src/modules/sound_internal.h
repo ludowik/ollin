@@ -5,12 +5,9 @@
 #include <cstdint>
 #include <vector>
 
-// Boundary between the `sound` module's API and its OUTPUT.
-//
-// The voice state and all the API logic live in sound_module.cpp, which is compiled in EVERY
-// build: that is what makes oscillators testable without a device, in the integration container
-// that has none. Only the output changes — sound_output.cpp with raylib (a stream and a mixer),
-// sound_output_stub.cpp without (nothing at all).
+// Boundary between the `sound` module's API (sound_module.cpp) and its mixer (sound_output.cpp). Both are compiled in
+// EVERY build, and the mixer never starts on a machine with no device: that is what makes oscillators testable in the
+// integration container, which has none.
 //
 // The mixer reads this table from the AUDIO THREAD while the script writes it, so every parameter
 // is atomic and the table has a FIXED size: a growing vector would move the voices out from under

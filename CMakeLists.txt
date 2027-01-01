@@ -82,9 +82,44 @@ set(OLLIN_SOURCES
     src/modules/sound_module.cpp
     src/modules/sound_stream.cpp
     src/modules/sound_stream_api.cpp
+    src/modules/audio_module.cpp
+    src/modules/sound_output.cpp
     src/modules/json_module.cpp
     src/modules/file_module.cpp
     src/modules/https_module.cpp
+)
+
+# What needs a screen, in the browser and on a computer alike.
+set(OLLIN_SCREEN_SOURCES
+    src/modules/graphics_module.cpp
+    src/modules/graphics_context.cpp
+    src/modules/graphics_style.cpp
+    src/modules/graphics_shapes.cpp
+    src/modules/graphics3d.cpp
+    src/modules/graphics_camera.cpp
+    src/modules/graphics_light.cpp
+    src/modules/graphics_models.cpp
+    src/modules/graphics_chunks.cpp
+    src/modules/graphics_quat.cpp
+    src/modules/keyboard_module.cpp
+    src/modules/mouse_module.cpp
+    src/modules/image_module.cpp
+    src/modules/ui_module.cpp
+    src/modules/engine_font.cpp
+    src/modules/touch_module.cpp
+)
+
+# The layers of src/platform, as raylib provides them. It is the only code that names raylib.
+set(OLLIN_RAYLIB_SOURCES
+    src/platform/raylib/audio_out.cpp
+)
+
+set(OLLIN_WEB_SOURCES
+    src/wasm_main.cpp
+    src/modules/window_module.cpp
+    src/modules/webcam_module.cpp
+    src/modules/motion_module.cpp
+    src/modules/https_engine_web.cpp
 )
 
 if(EMSCRIPTEN)
@@ -112,7 +147,7 @@ if(EMSCRIPTEN)
     endif()
 
     function(add_web_engine target output)
-        add_executable(${target} src/wasm_main.cpp ${OLLIN_SOURCES} ${ARGN} src/modules/graphics_module.cpp src/modules/graphics_context.cpp src/modules/graphics_style.cpp src/modules/graphics_shapes.cpp src/modules/graphics3d.cpp src/modules/graphics_camera.cpp src/modules/graphics_light.cpp src/modules/graphics_models.cpp src/modules/graphics_chunks.cpp src/modules/graphics_quat.cpp src/modules/keyboard_module.cpp src/modules/mouse_module.cpp src/modules/window_module.cpp src/modules/image_module.cpp src/modules/ui_module.cpp src/modules/engine_font.cpp src/modules/webcam_module.cpp src/modules/audio_module.cpp src/modules/sound_output.cpp src/modules/touch_module.cpp src/modules/motion_module.cpp src/modules/https_engine_web.cpp)
+        add_executable(${target} ${OLLIN_WEB_SOURCES} ${OLLIN_SOURCES} ${ARGN} ${OLLIN_SCREEN_SOURCES} ${OLLIN_RAYLIB_SOURCES})
         target_include_directories(${target} PRIVATE src libs)
         target_compile_options(${target} PRIVATE -Wall -Wextra -fexceptions)
         set_target_properties(${target} PROPERTIES OUTPUT_NAME "${output}" SUFFIX ".js")
@@ -180,7 +215,8 @@ else()
         if(TARGET raylib)
             target_compile_definitions(raylib PRIVATE SUPPORT_FILEFORMAT_JPG=1)
         endif()
-        set(OLLIN_GRAPHICS_SOURCE src/modules/graphics_module.cpp src/modules/graphics_context.cpp src/modules/graphics_style.cpp src/modules/graphics_shapes.cpp src/modules/graphics3d.cpp src/modules/graphics_camera.cpp src/modules/graphics_light.cpp src/modules/graphics_models.cpp src/modules/graphics_chunks.cpp src/modules/graphics_quat.cpp src/modules/keyboard_module.cpp src/modules/mouse_module.cpp src/modules/image_module.cpp src/modules/ui_module.cpp src/modules/engine_font.cpp src/modules/webcam_stub.cpp src/modules/audio_module.cpp src/modules/sound_output.cpp src/modules/touch_module.cpp src/modules/motion_stub.cpp src/modules/https_engine_stub.cpp)
+        set(OLLIN_GRAPHICS_SOURCE ${OLLIN_SCREEN_SOURCES} ${OLLIN_RAYLIB_SOURCES}
+            src/modules/webcam_stub.cpp src/modules/motion_stub.cpp src/modules/https_engine_stub.cpp)
         set(OLLIN_GRAPHICS_LIB raylib)
         set(OLLIN_GRAPHICS_DEFINES OLLIN_HAS_RAYLIB)
         if(OLLIN_GLES)
@@ -190,7 +226,15 @@ else()
         endif()
     else()
         message(STATUS "Native build with graphics stub (no window). Set -DOLLIN_NATIVE_RAYLIB=ON for raylib.")
-        set(OLLIN_GRAPHICS_SOURCE src/modules/graphics_stub.cpp src/modules/image_stub.cpp src/modules/ui_stub.cpp src/modules/webcam_stub.cpp src/modules/audio_stub.cpp src/modules/sound_output_stub.cpp src/modules/touch_stub.cpp src/modules/motion_stub.cpp src/modules/https_engine_stub.cpp)
+        set(OLLIN_GRAPHICS_SOURCE
+            src/modules/graphics_stub.cpp
+            src/modules/image_stub.cpp
+            src/modules/ui_stub.cpp
+            src/modules/webcam_stub.cpp
+            src/modules/touch_stub.cpp
+            src/modules/motion_stub.cpp
+            src/modules/https_engine_stub.cpp
+            src/platform/none/audio_out.cpp)
         set(OLLIN_GRAPHICS_LIB "")
         set(OLLIN_GRAPHICS_DEFINES "")
     endif()
@@ -240,7 +284,7 @@ else()
 
     find_program(EMCC emcc)
     if(EMCC)
-        set(WASM_SOURCES ${OLLIN_SOURCES} src/wasm_main.cpp src/debugger.cpp src/debug_expression.cpp src/modules/graphics_module.cpp src/modules/graphics_context.cpp src/modules/graphics_style.cpp src/modules/graphics_shapes.cpp src/modules/graphics3d.cpp src/modules/graphics_camera.cpp src/modules/graphics_light.cpp src/modules/graphics_models.cpp src/modules/graphics_chunks.cpp src/modules/graphics_quat.cpp src/modules/keyboard_module.cpp src/modules/mouse_module.cpp src/modules/window_module.cpp src/modules/image_module.cpp src/modules/ui_module.cpp src/modules/engine_font.cpp src/modules/audio_module.cpp src/modules/sound_output.cpp src/modules/touch_module.cpp src/modules/motion_module.cpp src/modules/https_engine_web.cpp)
+        set(WASM_SOURCES ${OLLIN_SOURCES} ${OLLIN_WEB_SOURCES} ${OLLIN_SCREEN_SOURCES} ${OLLIN_RAYLIB_SOURCES} src/debugger.cpp src/debug_expression.cpp)
         # The HEADERS too: the engine's types and its instruction format live there, so a change
         # confined to them left the SERVED artefact built from the previous sources — silently,
         # since the target reported itself up to date. Globbed, and at configure time only: the

@@ -73,6 +73,7 @@ exclut MSVC) ; le WASM passe par Clang et exécute la même VM. Cibles : Windows
 | `src/vm.*` | `run_goto`, convention d'appel (`push_frame`), cache de `GET_INDEX` |
 | `src/debugger.*`, `docs/lib/pg-debug.js` | le débogueur : un SECOND moteur (`ollin_debug`, `docs/wasm/ollin-debug.*`, macro `OLLIN_DEBUGGER`), pour que le normal n'en porte rien |
 | `src/paths.*` | la seule règle de résolution d'un chemin (imports, ressources) |
+| `src/platform/` | les couches : ce que le moteur demande à la machine, dans ses propres termes. Seul `raylib/` nomme raylib (`tests/check_layers.sh`) |
 | `src/modules/` | modules natifs ; ceux qui exigent un écran ont un `*_stub.cpp`. `graphics_*` = module `gfx` |
 | `src/shaders/` | GLSL embarqué à la configuration CMake |
 | `docs/app.js`, `docs/views/`, `docs/lib/` | routeur, vues (`init(ctx)` → `cleanup()`), modules partagés |

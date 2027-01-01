@@ -1,16 +1,12 @@
 #include "sound_internal.h"
 #include "sound_wave.h"
 #include "audio_module.h"
-#include "raylib.h"
+#include "platform/audio_out.h"
 #include <atomic>
 #include <cmath>
 
-// Sound output, build WITH raylib: ONE stream for every voice, mixed here.
-//
-// One stream per voice would be impossible without duplication: raylib's callback carries no user
-// data — its signature has only the buffer and the frame count — so it would take as many distinct
-// functions as voices. A single mixer is also the natural home for the global pause and for
-// triggered buffers.
+// The mixer: ONE stream for every voice, mixed here, which is also the natural home for the global
+// pause and for triggered buffers.
 //
 // EVERYTHING in this file below the callback runs on the audio thread (native) or inside the Web
 // Audio callback (browser), under a deadline of a few milliseconds: no allocation, no lock, no call
@@ -18,8 +14,7 @@
 
 namespace {
 
-AudioStream s_stream{};
-bool s_stream_ready = false;
+bool s_started = false;
 std::atomic<uint64_t> s_mix_epoch{0};
 
 // Mixes the triggered BUFFERS. The samples are read only while `playing` is true — the invariant
@@ -67,8 +62,7 @@ void mix_buffers(float* out, unsigned int frames) {
     }
 }
 
-void mix_callback(void* buffer, unsigned int frames) {
-    float* out = (float*)buffer;
+void mix(float* out, unsigned int frames) {
     for (unsigned int i = 0; i < frames * 2; i++)
         out[i] = 0.0f;
     // While paused: silence, and NOTHING advances — neither the phases, nor the read positions, nor
@@ -153,26 +147,14 @@ void mix_callback(void* buffer, unsigned int frames) {
 } // namespace
 
 void sound_output_ensure() {
-    if (s_stream_ready || !IsAudioDeviceReady())
+    if (s_started || !audio_out_is_open())
         return;
-    // About 23 ms at 44.1 kHz: short enough for the sound to follow the click, long enough to
-    // survive a heavy frame. In a browser the mixing shares the VM's thread — the backend goes
-    // through a ScriptProcessorNode — so a smaller buffer would crackle on the first heavy
-    // computation.
-    SetAudioStreamBufferSizeDefault(1024);
-    s_stream = LoadAudioStream(k_audio_sample_rate, 32, 2);
-    // Compensates raylib's pan law, which is NOT unity at the centre: its mixer applies
-    // volume * 0.5 * c * (3 - c²) per channel, that is 0.6875 for a centred stream (c = 0.5).
-    // Without this correction a volume asked at 1 came out at 0.687 — measured in the browser with
-    // an analyser on the output, then found again in raudio.c.
-    SetAudioStreamVolume(s_stream, 1.0f / 0.6875f);
-    SetAudioStreamCallback(s_stream, mix_callback);
-    PlayAudioStream(s_stream);
-    s_stream_ready = true;
+    audio_out_start(mix, k_audio_sample_rate);
+    s_started = true;
 }
 
 bool sound_output_running() {
-    return s_stream_ready;
+    return s_started;
 }
 
 uint64_t sound_mix_epoch() {

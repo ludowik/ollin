@@ -9,8 +9,8 @@
 #include <string>
 #include <vector>
 
-// The `sound` module: its API and state, in EVERY build. The output, by contrast, depends on
-// raylib (sound_output.cpp / sound_output_stub.cpp) — see sound_internal.h.
+// The `sound` module: its API and state, in EVERY build. The mixer is in sound_output.cpp: see
+// sound_internal.h.
 //
 // An oscillator is a VOICE in a fixed table. The script only ever handles a {slot, gen} handle and
 // never a pointer: `gen` detects a stale handle instead of silently addressing whichever voice

@@ -37,6 +37,7 @@ fi
 checks=(
     "error suite|tests/test_errors.sh"
     "guard: API naming|tests/check_naming.sh"
+    "guard: layers|tests/check_layers.sh"
     "guard: grammar coverage|tests/check_grammar_coverage.sh"
     "guard: API coverage|tests/check_api_coverage.sh"
     "guard: markup nesting|tests/check_html.sh"
