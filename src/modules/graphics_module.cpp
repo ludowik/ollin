@@ -274,7 +274,18 @@ static void hide_output() {
 #endif
 }
 
+// What a program set, and a new canvas drops too. Not in gfx_run, which comes after setup() and would wipe what it set.
+static void forget_settings() {
+    s_capture = Capture{};
+    reset3d_settings();
+    s_antialias = Antialias{};
+    s_stats.program = true;   // the HOST's switch (s_stats.host) is left alone
+    s_area.view_w = 0;
+    s_area.view_h = 0;
+}
+
 void gfx_program_reset() {
+    forget_settings();   // setup() may draw into an image before there is a canvas
     const bool open = window_is_open();
     if (open)
         gfx_close_open_blocks();   // a program that failed left its own open
@@ -416,12 +427,7 @@ static int gfx_canvas(CallCtx& ctx) {
         throw std::runtime_error("gfx.canvas: the title must be a string");
     std::string title = argc > 2 ? args[2].as_string() : std::string("Ollin");
     release_gl_resources();
-    s_capture = Capture{};
-    // The 3D lighting is reset HERE, before setup() or the top level set ambient and light — and not
-    // in gfx_run, which runs AFTER and would wipe the configuration.
-    reset3d_lighting_state();
-    s_antialias = Antialias{};
-    s_stats.program = true;  // gfx.stats likewise; the HOST's switch (s_stats.host) is left alone
+    forget_settings();
     s_loop.started = false;   // a new program, hence ONE gfx.run allowed again
     hide_output();
     window_open(w, h, title);
@@ -430,9 +436,6 @@ static int gfx_canvas(CallCtx& ctx) {
     // Repositions the engine globals on the canvas's real size: W and H to the logical dimensions, CX
     // and CY to the centre as floats. gfx.canvas(w, h) therefore recomputes them even when w and h
     // differ from the initial window values.
-    // A new canvas drops any viewport: it belongs to the program that asked for it.
-    s_area.view_w = 0;
-    s_area.view_h = 0;
     publish_draw_size();
     create_render_target();
     publish_window_size(w, h);

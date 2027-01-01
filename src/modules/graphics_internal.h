@@ -115,12 +115,12 @@ void gfx_apply_blend_mode();   // the script's, after a drawing that needed anot
 void draw_round_rect_stroke(const Rect& rec, float r, float thick, Rgba color, int segs);
 
 // The 3D, for the 2D side and the frame.
-// The solids of a scene wait for its end. Whatever changes the surface or a texture under them draws them first; nothing
-// waits outside a scene.
+// The solids of a scene wait for its end. Whatever reads or changes the surface, or changes a texture, draws them first;
+// nothing waits outside a scene.
 void flush3d_buckets();
 void end3d_internal();          // flushes the buckets, then back to the flat drawing (a no-op outside a 3D block)
 void close_recording();         // drops the chunk being recorded (a no-op when there is none)
-void reset3d_lighting_state();   // resets the 3D lighting to its default state
+void reset3d_settings();         // the light and the tiles, back to their defaults
 void reset3d_graphics_state();   // frees what the 3D has on the graphics card, before the window closes
 void reset3d_frame_state();      // resets the tile of the 3D shapes; called every frame by reset_styles
 

@@ -114,6 +114,24 @@ func check_solids_in_order()
         image.endDraw()
     end)
     expect(pixel(20, 20), "0.0 0.0 0.0")
+    ## Read before the scene ends, the picture has what was asked so far.
+    draw(func()
+        expect(pixel(20, 20), "0.0 0.0 0.0")
+        gfx.cube(0, 0, 0, 3, 3, 3)
+        expect(pixel(20, 20), "1.0 1.0 1.0")
+    end)
+    ## A solid keeps the filter its texture had: two texels have a hard edge between them, then a soft one.
+    var halves = image.fromPattern(["#o"], {"#": Color(1, 0, 0), "o": Color(0, 0, 1)})
+    draw(func()
+        gfx.texture(halves)
+        gfx.cube(0, 0, 0, 6, 6, 6)
+        image.filter(halves, "linear")
+        gfx.noTexture()
+    end)
+    for x = 2, 37 do
+        assert(pixel(x, 20) == "1.0 0.0 0.0" or pixel(x, 20) == "0.0 0.0 1.0", "{x}: {pixel(x, 20)}")
+    end
+    image.free(halves)
     draw(func()
         gfx.cube(0, 0, 0, 3, 3, 3)
         gfx.clear(0, 0, 1)
@@ -234,6 +252,8 @@ func check_state()
     assert(l.dz == 1)
     ## A direction too small for a float is no direction either, and the light still keeps its old one.
     expect(refusal(func() l.setDir(1e-46, 0, 0) end), "gfx.light: a directional light needs a direction, and (0, 0, 0) is none")
+    expect(refusal(func() l.setPos("a", "b", "c") end), "Light.setPos: argument 2 expected number, got string")     ## the first wrong one, and the light as it was
+    expect(refusal(func() gfx.rotate("a", "b", "c", "d") end), "gfx.rotate: argument 1 expected number, got string")
     assert(l.dz == 1 and l.dx == 0)
     l.enable(true)
     gfx.light("point", 1, 2, 3, Color(0, 1, 0))

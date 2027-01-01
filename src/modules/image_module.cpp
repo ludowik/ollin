@@ -209,6 +209,7 @@ static void pixels_open(TexHandle& h) {
         return;
     if (h.surface.id != 0) {
         if (h.gpu_dirty) {
+            flush3d_buckets();   // it may be the surface of the scene that is open
             Picture fresh = texture_pixels(h.tex);
             if (!fresh.empty()) {
                 if (h.gpu_flipped)
@@ -500,6 +501,7 @@ static int img_filter(CallCtx& ctx) {
     static const char* const MODES[] = {"nearest", "linear", "mipmap"};
     const Sampling sampling = (Sampling)mode_arg(ctx, 1, FN, MODES, (int)Sampling::NEAREST);   // in the order of the enum
     h.mipmapped = sampling == Sampling::MIPMAP;
+    flush3d_buckets();
     texture_sampling(h.tex, sampling);
     return ctx.ret(Value{});
 }

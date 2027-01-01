@@ -1,5 +1,5 @@
 // Fragment stage of the lit, instanced 3D shader. The "#version" line is NOT here: it depends on
-// the target (300 es under emscripten, 330 elsewhere) and is prepended by load_lit_shader.
+// the target (300 es under emscripten, 330 elsewhere) and is prepended by load_shader.
 
 in vec3 fragPosition;
 in vec2 fragTexCoord;

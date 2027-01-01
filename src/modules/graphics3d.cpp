@@ -121,7 +121,6 @@ void reset3d_graphics_state() {
     reset3d_models();
     reset3d_chunks();
     gfx_ctx.style.tex3d = 0;
-    gfx_atlas = Tiles{};
 }
 
 void flush3d_buckets() {
@@ -204,8 +203,10 @@ static int gfx_tileset(CallCtx& ctx) {
         Value idv = args[0].map_get(Value(std::string("id")));
         gfx_atlas.atlas = idv.is_integer() ? (int)idv.as_int() : 0;
         const GpuTexture atlas = image_texture(gfx_atlas.atlas);
-        if (atlas.id != 0)
+        if (atlas.id != 0) {
+            flush3d_buckets();
             texture_sampling(atlas, Sampling::NEAREST);   // crisp pixels, the voxel look
+        }
     }
     gfx_atlas.sheet.grid[0] = argc > 1 ? (float)num_arg(args, argc, 1, "gfx.tileset") : 1.0f;
     gfx_atlas.sheet.grid[1] = argc > 2 ? (float)num_arg(args, argc, 2, "gfx.tileset") : 1.0f;

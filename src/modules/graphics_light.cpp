@@ -20,8 +20,9 @@ static void set_place(Value& light, int type, double x, double y, double z) {
     light.map_set(Value(std::string("dz")), Value(z));
 }
 
-void reset3d_lighting_state() {
+void reset3d_settings() {
     gfx_lighting = Lighting{};
+    gfx_atlas = Tiles{};
 }
 
 // gfx.ambient(v | colour): ambient light, which turns the lit mode on.
@@ -134,8 +135,11 @@ static int light_set_dir(CallCtx& ctx) {
 static int light_set_pos(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     Value self = args[0];
-    set_place(self, 1, num_arg(args, argc, 1, "Light.setPos"), num_arg(args, argc, 2, "Light.setPos"),
-              num_arg(args, argc, 3, "Light.setPos"));
+    // One at a time, in order: an error names the first wrong one, which the order of the arguments of a call would not.
+    double x = num_arg(args, argc, 1, "Light.setPos");
+    double y = num_arg(args, argc, 2, "Light.setPos");
+    double z = num_arg(args, argc, 3, "Light.setPos");
+    set_place(self, 1, x, y, z);
     apply_light_from_instance(self);
     return ctx.ret(self);
 }

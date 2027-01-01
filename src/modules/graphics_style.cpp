@@ -383,7 +383,8 @@ static int gfx_rotate(CallCtx& ctx) {
     if (argc == 1) {
         rotate_axis(args, argc, 0.0f, 0.0f, 1.0f, "gfx.rotate");   // the Z axis by default
     } else if (argc >= 4) {
-        rotate_about((float)num_arg(args, argc, 0, "gfx.rotate"), vec3_arg(args, argc, 1, "gfx.rotate"));
+        const float degrees = (float)num_arg(args, argc, 0, "gfx.rotate");
+        rotate_about(degrees, vec3_arg(args, argc, 1, "gfx.rotate"));
     } else {
         throw std::runtime_error("gfx.rotate: expected deg [, ax, ay, az] (a whole axis, or none)");
     }
