@@ -35,8 +35,6 @@
 struct Area {
     int width = 0;    // in logical units, as set by gfx.canvas
     int height = 0;
-    int phys_w = 0;   // in the device's pixels
-    int phys_h = 0;
     // The viewport: a fixed drawing space, scaled and centred in the area. 0 means none, and then every
     // coordinate is the area's own.
     int view_w = 0;
@@ -103,7 +101,7 @@ static Capture s_capture;
 
 // The frame loop, and the time it counts.
 //
-// The frame delta is measured BY US: a wall clock (GetTime()) read at a SINGLE point per frame, on
+// The frame delta is measured BY US: a wall clock (window_time()) read at a SINGLE point per frame, on
 // entry to render_frame. raylib's GetFrameTime() and GetFPS() are NOT used: in our web loop — one
 // requestAnimationFrame per frame, drawing into a persistent RenderTexture — their notion of a frame,
 // update plus draw, leaves out the rAF wait BETWEEN two frames, so dt comes out too small. The
@@ -120,7 +118,7 @@ static Capture s_capture;
 struct Loop {
     // ONE gfx.run per program. The engine (run_entry_hooks) calls gfx.run(draw) automatically
     // when a draw() exists; if the script ALSO calls it explicitly we would get two loops, hence a double
-    // CloseWindow (a native crash) or a double emscripten_set_main_loop on WASM. This guard ignores the
+    // closing (a native crash) or a double window_run in a page. This guard ignores the
     // second call, and is reset to false in gfx_canvas — the start of a program — so a playground re-run
     // works.
     bool started = false;
@@ -138,13 +136,8 @@ struct Loop {
     double last_frame = -1.0;     // the previous frame's timestamp
     double break_seconds = -1.0;  // what the next gap counts when it covers an interruption, else negative
     Value update;
-#ifdef __EMSCRIPTEN__
     Value draw;
-#else
-    bool quit = false;            // the native loop only (WASM: emscripten_cancel_main_loop)
-    bool window_active = true;
     bool window_minimized = false;
-#endif
 };
 static Loop s_loop;
 
@@ -198,42 +191,10 @@ static int gfx_antialias(CallCtx& ctx) {
 static void flush_pending_screenshot();
 
 void gfx_need_area() {
-    if (!IsWindowReady())
+    if (!window_is_open())
         throw std::runtime_error("gfx: no drawing area — call gfx.canvas(w, h) first, or "
                                  "define draw() and the engine opens one");
 }
-
-// The physical resolution of a w x h area: the logical size times the device's pixel ratio in the
-// browser, the size itself natively.
-static void set_phys_size(int w, int h) {
-#ifdef __EMSCRIPTEN__
-    double dpr = EM_ASM_DOUBLE({ return window.devicePixelRatio || 1.0; });
-    s_area.phys_w = (int)(w * dpr + 0.5);
-    s_area.phys_h = (int)(h * dpr + 0.5);
-#else
-    s_area.phys_w = w;
-    s_area.phys_h = h;
-#endif
-}
-
-#ifdef __EMSCRIPTEN__
-// Override the canvas bitmap to the physical resolution and its CSS display to the logical size;
-// rlViewport in emscripten_frame renders to the full physical bitmap.
-static void size_canvas_element(int w, int h) {
-    EM_ASM(
-        {
-            var c = document.getElementById('canvas');
-            if (c) {
-                c.width = $0;
-                c.height = $1;
-                c.style.width = $2 + 'px';
-                c.style.height = $3 + 'px';
-                c.style.display = 'block';
-            }
-        },
-        s_area.phys_w, s_area.phys_h, w, h);
-}
-#endif
 
 static void unload_frame_target() {
     if (s_frame.ready)
@@ -251,8 +212,9 @@ static void unload_frame_target() {
 // for more than the GPU allows.
 static void create_render_target() {
     const int MAX_RT = 4096;   // a safe bound, at most GL_MAX_TEXTURE_SIZE on most GPUs
-    s_frame.width = s_area.phys_w;
-    s_frame.height = s_area.phys_h;
+    const PixelSize pixels = window_pixels();
+    s_frame.width = pixels.width;
+    s_frame.height = pixels.height;
     if (s_frame.width > MAX_RT) {
         s_frame.width = MAX_RT;
     }
@@ -346,7 +308,7 @@ static void lock_orientation(bool lock) {
 }
 
 void gfx_program_reset() {
-    if (IsWindowReady())
+    if (window_is_open())
         gfx_close_open_blocks();   // a program that failed left its own open
     gfx_ctx = DrawContext{};
     s_area.follow_host = false;
@@ -361,9 +323,7 @@ void gfx_program_reset() {
 // thing that must be rebuilt, and render_frame calls this BEFORE binding it.
 static void resize_area(int w, int h) {
     unload_frame_target();
-    set_phys_size(w, h);
-    SetWindowSize(w, h);
-    size_canvas_element(w, h);
+    window_resize(w, h);
     s_area.width = w;
     s_area.height = h;
     publish_draw_size();
@@ -407,7 +367,7 @@ static void follow_area() {
 #ifdef __EMSCRIPTEN__
     static int s_area_seen_w = 0;   // the host's size as the previous frame saw it
     static int s_area_seen_h = 0;
-    if (!s_area.follow_host || !IsWindowReady())
+    if (!s_area.follow_host || !window_is_open())
         return;
     int w = 0;
     int h = 0;
@@ -429,7 +389,7 @@ static void follow_area() {
 // gfx.fitArea([enabled]): with no argument, turns it on.
 static int gfx_fit_area(CallCtx& ctx) {
     s_area.follow_host = flag_arg(ctx.args, ctx.argc, 0, "gfx.fitArea", true);
-    if (IsWindowReady())   // before the canvas exists, gfx.canvas decides
+    if (window_is_open())   // before the canvas exists, gfx.canvas decides
         lock_orientation(!s_area.follow_host);
     return ctx.ret(Value{});
 }
@@ -453,24 +413,6 @@ static int gfx_redraw(CallCtx& ctx) {
     return ctx.ret(Value{});
 }
 
-#ifdef __EMSCRIPTEN__
-// GLFW listens to the keyboard of the whole WINDOW for as long as the page lives, and takes Backspace and Tab from the browser
-// on every key press: they no longer did anything in the editor, in a field or on another view once a program had opened a
-// canvas. They are the program's only while it runs, and while one is not typing in the page.
-static void give_page_its_keys() {
-    EM_ASM({
-        window.removeEventListener('keydown', GLFW.onKeydown, true);
-        GLFW.onKeydown = function(event) {
-            GLFW.onKeyChanged(event.keyCode, 1);
-            var typing = window.__ollinKbdBlocked || event.target.closest('input, textarea');
-            if ((event.key == 'Backspace' || event.key == 'Tab') && MainLoop.scheduler && !typing)
-                event.preventDefault();
-        };
-        window.addEventListener('keydown', GLFW.onKeydown, true);
-    });
-}
-#endif
-
 // What this module keeps in the GL context, freed before the context goes or serves another program.
 static void release_gl_resources() {
     unload_frame_target();
@@ -480,12 +422,12 @@ static void release_gl_resources() {
 
 // A later gfx.canvas opens a window with a new context, where the ids of this one mean nothing.
 static void close_window() {
-    if (IsWindowReady()) {
+    if (window_is_open()) {
         gfx_close_open_blocks();
         release_gl_resources();
         engine_font_reset();
     }
-    CloseWindow();
+    window_close();
 }
 
 static int gfx_canvas(CallCtx& ctx) {
@@ -493,7 +435,7 @@ static int gfx_canvas(CallCtx& ctx) {
     // The size is CHECKED, as gfx.viewport's is: a window of zero pixels is a mistake, and so
     // is a non-number, which the permissive conversion used to turn into 0 in silence — the third
     // behaviour this engine does not keep, next to converting and refusing. The consequences ran
-    // deep: InitWindow(0, 0), a render texture of nothing, and W and H published as 0 to the script.
+    // deep: a window of 0 by 0, a render texture of nothing, and W and H published as 0 to the script.
     int w = argc > 0 ? (int)num_arg(args, argc, 0, "gfx.canvas") : 800;
     int h = argc > 1 ? (int)num_arg(args, argc, 1, "gfx.canvas") : 600;
     if (w <= 0 || h <= 0)
@@ -504,7 +446,7 @@ static int gfx_canvas(CallCtx& ctx) {
     if (argc > 2 && !args[2].is_string())
         throw std::runtime_error("gfx.canvas: the title must be a string");
     std::string title = argc > 2 ? args[2].as_string() : std::string("Ollin");
-    if (IsWindowReady())
+    if (window_is_open())
         gfx_close_open_blocks();
     s_capture = Capture{};
     // The 3D lighting is reset HERE, before setup() or the top level set ambient and light — and not
@@ -514,43 +456,11 @@ static int gfx_canvas(CallCtx& ctx) {
     s_fxaa.span = 8.0f;
     s_stats.program = true;  // gfx.stats likewise; the HOST's switch (s_stats.host) is left alone
     s_loop.started = false;   // a new program, hence ONE gfx.run allowed again
-#ifdef __EMSCRIPTEN__
-    // REUSE the WebGL context between two playground runs instead of CloseWindow followed by
-    // InitWindow. Every InitWindow (re)creates a WebGL context on the same canvas and recompiles
-    // raylib's default shader; with enough churn iOS LOSES the contexts and loading that shader fails
-    // from the very next run on ("detachShader must be an instance of WebGLProgram", even in 2D — it
-    // is the default shader, not ours). So we keep ONE context for the whole session and merely
-    // resize it.
-    bool reuse = IsWindowReady();
-    if (reuse)
-        release_gl_resources();   // the context is reused, so the ids are valid
-    set_phys_size(w, h);
-    // InitWindow with logical dimensions — sets projection [0,w]×[0,h]
-    EM_ASM({
-        var o = document.getElementById('output');
-        if (o)
-            o.style.display = 'none';
-    });
-    if (reuse) {
-        SetWindowSize(w, h);                   // the same WebGL context, a new logical size
-        SetWindowTitle(title.c_str());
-    } else {
-        SetConfigFlags(FLAG_MSAA_4X_HINT);
-        InitWindow(w, h, title.c_str());
-        SetTargetFPS(0);
-        give_page_its_keys();
-    }
-    size_canvas_element(w, h);
-#else
-    if (IsWindowReady()) {
+    if (window_is_open()) {
         release_gl_resources();
-        engine_font_reset();   // InitWindow below makes a new context: the font atlases and their shader are gone
+        engine_font_reset();
     }
-    set_phys_size(w, h);
-    SetConfigFlags(FLAG_MSAA_4X_HINT);
-    InitWindow(w, h, title.c_str());
-    SetTargetFPS(60);
-#endif
+    window_open(w, h, title);
     s_area.width = w;
     s_area.height = h;
     // Repositions the engine globals on the canvas's real size: W and H to the logical dimensions, CX
@@ -572,19 +482,22 @@ static int gfx_is_open(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     (void)args;
     (void)argc;
-#ifdef __EMSCRIPTEN__
-    // raylib's answer sleeps, which a page cannot do: the engine would abort. A page has no window to close either.
-    return ctx.ret(Value::make_bool(IsWindowReady()));
-#else
-    return ctx.ret(Value::make_bool(!WindowShouldClose()));
-#endif
+    return ctx.ret(Value::make_bool(!window_closing()));
+}
+
+// Smoothed, to avoid flicker.
+static void feed_rate(double dt) {
+    if (dt <= 0.0)
+        return;
+    const double inst = 1.0 / dt;
+    s_stats.fps = s_stats.fps <= 0.0 ? inst : s_stats.fps * 0.9 + inst * 0.1;
 }
 
 static int gfx_begin_draw(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     (void)args;
     (void)argc;
-    BeginDrawing();
+    window_begin_frame();
     return ctx.ret(Value{});
 }
 
@@ -593,7 +506,11 @@ static int gfx_end_draw(CallCtx& ctx) {
     (void)args;
     (void)argc;
     flush_pending_screenshot();   // the manual beginDraw/endDraw path: the capture happens here
-    EndDrawing();
+    window_end_frame();
+    const double now = window_time();
+    if (s_loop.last_frame >= 0.0)
+        feed_rate(now - s_loop.last_frame);
+    s_loop.last_frame = now;
     return ctx.ret(Value{});
 }
 int gfx_logical_width() {
@@ -672,7 +589,7 @@ static int gfx_fps(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     (void)args;
     (void)argc;
-    return ctx.ret(Value((int64_t)GetFPS()));
+    return ctx.ret(Value((int64_t)(s_stats.fps + 0.5)));
 }
 
 // Captures the DISPLAYED framebuffer into a PNG. Since draw() renders into the persistent
@@ -715,7 +632,8 @@ static void flush_pending_screenshot() {
     // Read at the PHYSICAL size of the canvas: LoadImageFromScreen and TakeScreenshot use raylib's render
     // size, which is the logical one, so on a dense screen (devicePixelRatio 2 or 3) they returned only the
     // bottom-left 1/4 or 1/9 of the picture.
-    Image img = {rlReadScreenPixels(s_area.phys_w, s_area.phys_h), s_area.phys_w, s_area.phys_h, 1, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};
+    const PixelSize size_px = window_pixels();
+    Image img = {rlReadScreenPixels(size_px.width, size_px.height), size_px.width, size_px.height, 1, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};
     int size = 0;
     unsigned char* png = ExportImageToMemory(img, ".png", &size);
     UnloadImage(img);
@@ -745,53 +663,16 @@ void gfx_clock_break(double seconds) {
     s_loop.break_seconds = std::max(s_loop.break_seconds, seconds);
 }
 
-#ifndef __EMSCRIPTEN__
-// Desktop: losing focus or being minimised may stop the loop, depending on the platform and the
-// window manager. The transition is what matters — coming BACK is where a gap would otherwise be
-// credited — so one frame is written off at that point. When the loop kept running throughout, that
-// costs one frame's worth of time, which no animation can show.
 static void check_window_activity() {
-    bool minimized = IsWindowMinimized();
+    const bool minimized = window_is_minimized();
     if (minimized && !s_loop.window_minimized)
         call_hidden_if_any();
     s_loop.window_minimized = minimized;
-    bool active = IsWindowFocused() && !minimized;
-    if (active && !s_loop.window_active)
-        gfx_clock_break();
-    s_loop.window_active = active;
-}
-#else
-// The web signals it properly: the browser stops calling requestAnimationFrame for a hidden tab and
-// fires visibilitychange, blur and focus. The listeners are installed ONCE and only raise a flag,
-// which the frame reads — a call back into C would mean an export to keep in step with this file.
-static void install_clock_watch() {
-    static bool installed = false;
-    if (installed)
-        return;
-    installed = true;
-    EM_ASM({
-        if (window.__ollinClockWatch)
-            return;
-        window.__ollinClockWatch = 1;
-        window.__ollinClockBreak = 0;
-        var mark = function() { window.__ollinClockBreak = 1; };
-        document.addEventListener('visibilitychange', mark);
-        window.addEventListener('focus', mark);
-        window.addEventListener('blur', mark);
-        window.addEventListener('pageshow', mark);
-    });
-}
-
-static void check_window_activity() {
-    install_clock_watch();
-    if (EM_ASM_INT({
-            var b = window.__ollinClockBreak;
-            window.__ollinClockBreak = 0;
-            return b ? 1 : 0;
-        }))
+    // The transition is what matters — coming BACK is where a gap would otherwise be credited — so one frame is written off
+    // at that point. When the loop kept running throughout, that costs one frame's worth of time, which no animation can show.
+    if (window_came_back())
         gfx_clock_break();
 }
-#endif
 
 // Memory and FPS overlay drawn by the engine after each frame, in the BOTTOM right corner — the top is
 // left to the `ui` interface. A bright colour plus a drop shadow keeps it readable whatever the scene's
@@ -811,11 +692,9 @@ static int gfx_stats(CallCtx& ctx) {
 }
 
 static void draw_fps_overlay() {
-    // FPS computed from OUR delta, which is reliable, and smoothed to avoid flicker. Kept up to date
-    // even while the readout is hidden, so it does not start from a stale value when it comes back.
+    // Kept up to date even while the readout is hidden, so it does not start from a stale value when it comes back.
+    feed_rate(s_loop.dt);
     if (s_loop.dt > 0.0) {
-        double inst = 1.0 / s_loop.dt;
-        s_stats.fps = (s_stats.fps <= 0.0) ? inst : (s_stats.fps * 0.9 + inst * 0.1);
         s_stats.rate.feed(s_loop.dt);
         if (s_stats.memory.sample_due(s_loop.dt))
             s_stats.memory.sample((double)ollin_heap_bytes());
@@ -831,7 +710,7 @@ static void draw_fps_overlay() {
 #ifdef __EMSCRIPTEN__
         double target = display_rate_from_best(s_stats.rate.best());
 #else
-        int monitor_rate = GetMonitorRefreshRate(GetCurrentMonitor());
+        int monitor_rate = window_refresh_rate();
         double target = (monitor_rate > 0 && monitor_rate < 60) ? monitor_rate : 60.0;
 #endif
         slow = fps_below_target(s_stats.fps, target);
@@ -856,11 +735,7 @@ static int gfx_quit(CallCtx& ctx) {
     (void)args;
     (void)argc;
     s_loop.alive = false;
-#ifdef __EMSCRIPTEN__
-    emscripten_cancel_main_loop();
-#else
-    s_loop.quit = true;
-#endif
+    window_stop();
     return ctx.ret(Value{});
 }
 
@@ -977,7 +852,7 @@ static void render_frame(const Value& draw_fn, bool* tex, bool* drawing) {
     *drawing = false;
     // Frame delta: the wall gap since the previous frame's entry, which includes the rAF wait, unlike
     // GetFrameTime. On the first frame dt is 0.
-    double now = GetTime();
+    double now = window_time();
     follow_area();   // before the render target is bound: a new size replaces it
     check_window_activity();
     if (s_loop.break_seconds >= 0.0)
@@ -995,10 +870,8 @@ static void render_frame(const Value& draw_fn, bool* tex, bool* drawing) {
         gfx_ctx.target = {};
         EndTextureMode();
 
-        BeginDrawing();
+        window_begin_frame();
         *drawing = true;
-        if (s_area.phys_w != GetScreenWidth() || s_area.phys_h != GetScreenHeight())
-            rlViewport(0, 0, s_area.phys_w, s_area.phys_h);
         // OPAQUE composition (src=ONE, dst=ZERO): the RT's RGB is copied as is, ignoring ITS alpha
         // channel — otherwise an RT with low alpha, after a clear(...,a) fade or translucent drawing,
         // would look ghostly. It is also essential not to inherit the blend mode draw() left behind
@@ -1043,26 +916,24 @@ static void render_frame(const Value& draw_fn, bool* tex, bool* drawing) {
         flush_pending_screenshot();      // captures the composed screen, before the FPS overlay
         draw_fps_overlay();
         *drawing = false;
-        EndDrawing();
+        window_end_frame();
     } else {
         // Fallback: no persistent canvas configured, so render directly, as the engine used to.
-        BeginDrawing();
+        window_begin_frame();
         *drawing = true;
-        if (s_area.phys_w != GetScreenWidth() || s_area.phys_h != GetScreenHeight())
-            rlViewport(0, 0, s_area.phys_w, s_area.phys_h);
         run_user_callbacks(draw_fn);
         draw_interface();                // no composition here, so the interface follows the scene
         flush_pending_screenshot();      // captures the screen, before the FPS overlay
         draw_fps_overlay();
         *drawing = false;
-        EndDrawing();
+        window_end_frame();
     }
 }
 
 #ifdef __EMSCRIPTEN__
 static void stop_on_error(const std::exception& e) {
     s_loop.alive = false;
-    emscripten_cancel_main_loop();
+    window_stop();
     EM_ASM({
         if (typeof window !== 'undefined' && window.__ollinFrameError)
             window.__ollinFrameError(UTF8ToString($0));
@@ -1089,7 +960,7 @@ void gfx_show_unfinished_frame() {
 }
 #endif
 
-static void emscripten_frame() {
+static void next_frame() {
 #ifdef OLLIN_DEBUGGER
     debugger().breathed();
 #endif
@@ -1107,11 +978,19 @@ static void emscripten_frame() {
         if (tex)                   // close the blocks left open, without ending twice
             EndTextureMode();
         if (drawing)
-            EndDrawing();
+            window_end_frame();
         stop_on_error(e);
     }
 }
 
+#else
+static void next_frame() {
+    bool tex = false, drawing = false;
+    render_frame(s_loop.draw, &tex, &drawing);
+}
+#endif
+
+#ifdef __EMSCRIPTEN__
 // Between two frames: the browser's events do not interrupt one.
 void gfx_program_hidden(bool last) {
     try {
@@ -1140,19 +1019,13 @@ static int gfx_run(CallCtx& ctx) {
     s_stats.memory.reset();
     keyboard_reset();            // a fresh keyboard state: the static s_down survives between WASM runs
     s_loop.update = VM::current()->get_global("update");
-#ifdef __EMSCRIPTEN__
     s_loop.draw = fn;
-    emscripten_set_main_loop(emscripten_frame, 0, 0);
-#else
-    s_loop.quit = false;
-    while (!WindowShouldClose() && !s_loop.quit) {
-        bool tex = false, drawing = false;
-        render_frame(fn, &tex, &drawing);
-    }
+    if (!window_run(next_frame))
+        return ctx.ret(Value{});
     call_hidden_if_any();        // the window was closed; nothing after gfx.quit
     s_loop.alive = false;
+    s_loop.draw = Value{};
     close_window();
-#endif
     return ctx.ret(Value{});
 }
 

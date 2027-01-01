@@ -3,6 +3,7 @@
 #include "../paths.h"
 #include "../vm.h"
 #include "modules/module_utils.h"
+#include "platform/window.h"
 #include <cstdint>
 #include <cstring>
 #include <memory>
@@ -179,7 +180,7 @@ static void unload_handle(TexHandle& h) {
 }
 
 void image_reset() {
-    bool gl = IsWindowReady();
+    bool gl = window_is_open();
     for (auto& [id, h] : s_images) {
         if (gl)
             unload_handle(*h);

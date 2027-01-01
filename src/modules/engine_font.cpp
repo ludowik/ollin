@@ -1,6 +1,7 @@
 #include "engine_font.h"
 #include "font_mono.h"
 #include "font_sans.h"
+#include "platform/window.h"
 #include "shader_sources.h"
 #include <cstring>
 #include <string>
@@ -78,7 +79,7 @@ Font engine_font(int idx) {
     Entry& e = entry_for(idx);
     if (e.load == nullptr)
         return GetFontDefault();
-    if (!e.ready && IsWindowReady()) {
+    if (!e.ready && window_is_open()) {
         e.font = e.load();
         if (e.font.texture.id != 0) {
             // Bilinear: a distance field is only a distance once it is interpolated, and a bitmap atlas
@@ -126,7 +127,7 @@ void engine_draw_text(int idx, const char* text, Vector2 pos, float size, Color 
 void engine_font_reset() {
     // A frame that failed halfway (a throw the frame's own handler does not see) leaves the shader bound, and
     // in the browser the context outlives the program; a second canvas() reaches here too.
-    if (IsWindowReady())
+    if (window_is_open())
         engine_text_run_end();
     s_text_run_open = false;
     for (int i = 0; i < FONT_COUNT; ++i)

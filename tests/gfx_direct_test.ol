@@ -24,6 +24,7 @@ for i = 1, 3 do
     if i == 2 then gfx.screenshot("{SHOT}hand.png") end
     gfx.endDraw()
 end
+assert(gfx.fps() > 0, "the rate is counted without gfx.run too")
 var hand = image.load("{SHOT}hand.png")
 var across = 0
 var down = 0

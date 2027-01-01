@@ -1,5 +1,6 @@
 // The 3D: the begin3d block, the solids collected by mesh and drawn by the lit shader, the textures and the tiles.
 #include "graphics3d_internal.h"
+#include "platform/window.h"
 #include "shader_sources.h"
 #include "graphics_quat.h"
 #include "image_module.h"
@@ -267,7 +268,7 @@ bool lit_begin_draw() {
         rlSetUniform(s_lit.atlas_grid, gfx_atlas.grid, RL_SHADER_UNIFORM_VEC2, 1);
     }
     if (s_lit.time >= 0) {
-        float tm = (float)GetTime();
+        float tm = (float)window_time();
         rlSetUniform(s_lit.time, &tm, RL_SHADER_UNIFORM_FLOAT, 1);
     }
     if (s_lit.anim_tile >= 0) {

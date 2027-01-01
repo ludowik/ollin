@@ -7,12 +7,12 @@
 #include "modules/image_module.h"
 #include "modules/modules.h"
 #include "parser.h"
+#include "platform/window.h"
 #include "paths.h"
 #include "source_registry.h"
 #include "vm.h"
 #ifdef OLLIN_DEBUGGER
 #include "debugger.h"
-#include <raylib.h>
 #endif
 #include <emscripten.h>
 #include <emscripten/bind.h>
@@ -51,7 +51,6 @@ static void debugger_attach(Compiler& compiler, const Chunk& chunk) {
     };
     d.stopped = gfx_show_unfinished_frame;
     d.breathe = [] { return taken(debug_breathe_js()); };
-    SetTraceLogLevel(LOG_WARNING); // the output is shown here, and raylib's start says forty lines
     d.load(compiler.take_debug_info(), chunk, 0);
 }
 
@@ -64,7 +63,7 @@ static std::string ollin_run(const std::string& source, const std::string& filen
     modules_reset();   // each module forgets what it kept for the previous program (k_modules, modules.cpp)
     engine_font_reset();   // the atlases belonged to the previous GL context
     // Stop any running graphics loop before destroying the old VM.
-    emscripten_cancel_main_loop();
+    window_stop();
     s_vm = std::make_unique<VM>();
 
     const std::string fname = filename.empty() ? "<playground>" : filename;
