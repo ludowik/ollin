@@ -24,7 +24,7 @@ end
 global cam = gfx.camera(0, 0, 10,  0, 0, 0)
 ## The CONTROL camera, for debugging: a view from above looking down, oriented like the player's
 ## camera, so as to CHECK from the outside that only the visible chunks — those in the player
-## camera's frustum — are drawn. The "C" key toggles it.
+## camera's frustum, and around the player when the shadows are on — are drawn. The "C" key toggles it.
 global ctrlCam = gfx.camera(0, 0, 10,  0, 0, 0)
 global debugCam = false
 global BTN = 46             ## the side of the buttons at the top left: C toggles the control camera, S the shadows

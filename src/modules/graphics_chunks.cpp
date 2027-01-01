@@ -327,14 +327,18 @@ static void draw_group(int id, bool alpha) {
     // CONTRACT: with a tileset active, give a tile to EVERY cube of the chunk — a cube with
     // tile -1 would sample the atlas at its own texture coordinates (tile 0) instead of a plain colour.
     const SolidTexture atlas = image_solid_texture(gfx_atlas.atlas);
-    const WaitingGroup group{id, alpha, gfx_lighting, gfx_atlas.sheet, atlas};
+    const WaitingGroup group{id, alpha, gfx_lighting, gfx_atlas.sheet, atlas, alpha ? Blend::ALPHA : gfx_ctx.style.blend};
     if (gfx_has_shadows() && gfx_ctx.view3d.open) {
         gfx_wait_for_shadows(group);
         return;
     }
+    if (alpha)
+        draw_blend(Blend::ALPHA);
     gfx_solids_begin();
     draw_group_parts(group);
     solids_end();
+    if (alpha)
+        gfx_apply_blend_mode();
 }
 
 void draw_group_parts(const WaitingGroup& group) {
@@ -376,9 +380,7 @@ static int gfx_draw_chunk_alpha(CallCtx& ctx) {
     if (!idv.is_integer()) {
         return ctx.ret(Value{});
     }
-    draw_blend(Blend::ALPHA);
     draw_group((int)idv.as_int(), true);
-    gfx_apply_blend_mode();
     return ctx.ret(Value{});
 }
 
@@ -394,12 +396,12 @@ static void free_group_by_id(Value& handle, const char* key) {
     if (id < 1 || id > (int)s_groups.size()) {
         return;
     }
-    flush3d_buckets();   // it may be waiting
     InstGroup& g = s_groups[id - 1];
     // An empty slot is in the pool already: freeing a handle twice must not put it there twice.
     if (g.parts.empty()) {
         return;
     }
+    gfx_draw_waiting_group(id);
     release_group_gpu(g);
     g = InstGroup{};
     s_free_groups.push_back(id - 1);

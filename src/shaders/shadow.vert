@@ -17,7 +17,8 @@ void main() {
     fragTexCoord = vertexTexCoord;
     fragTile = up > 0.5 ? instanceTile.x : up < -0.5 ? instanceTile.z : instanceTile.y;
     gl_Position = mvp * instanceTransform * vec4(vertexPosition, 1.0);
-    // What stands between the lamp and the field is pressed against its edge, and still throws its shadow.
+    // What stands before even that is pressed against the edge, and still throws its shadow. Each corner is pressed by
+    // itself, which would bend a solid that has others inside: lamp_view leaves room for the large ones.
     gl_Position.z = max(gl_Position.z, -1.0);
     // What lets the light through throws none.
     if (instanceColor.a * vertexColor.a < 0.98)

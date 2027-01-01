@@ -26,15 +26,18 @@ inline bool gfx_has_shadows() {
 }
 
 // A baked group is drawn at once. With shadows it waits for the end of the scene, as the solids do: everything that throws
-// one must be known before anything is drawn. It keeps the light and the tiles it was asked with.
+// one must be known before anything is drawn. It keeps the light, the tiles and the blend mode it was asked with.
 struct WaitingGroup {
     int id;
     bool alpha;   // the transparent part of a chunk
     Lighting lighting;
     TileSheet sheet;
     SolidTexture atlas;
+    Blend blend;
 };
 void gfx_wait_for_shadows(const WaitingGroup& group);
+// Draws what waits if this group is part of it. Not otherwise: the solids drawn apart throw no shadow on each other.
+void gfx_draw_waiting_group(int id);
 void draw_group_parts(const WaitingGroup& group);   // between solids_begin and solids_end
 
 // The solids are collected by mesh and texture, and drawn in one call for each (end3d). push_instance puts one in the bucket

@@ -117,6 +117,15 @@ void gfx_wait_for_shadows(const WaitingGroup& group) {
     s_waiting_groups.push_back(group);
 }
 
+void gfx_draw_waiting_group(int id) {
+    for (const WaitingGroup& g : s_waiting_groups) {
+        if (g.id == id) {
+            flush3d_buckets();
+            return;
+        }
+    }
+}
+
 void gfx_solids_begin() {
     const View3D& v = gfx_ctx.view3d;
     solids_begin(v.seen, v.eye, gfx_lighting, gfx_atlas.sheet, v.time);
@@ -157,7 +166,8 @@ static Mat4 lamp_view(float* side) {
     const float y = std::floor((view.m[1] * center.x + view.m[5] * center.y + view.m[9] * center.z) / texel) * texel;
     const float z = -(view.m[2] * center.x + view.m[6] * center.y + view.m[10] * center.z);
     *side = 2.0f * radius;
-    return mat_combined(view, mat_ortho(x - radius, x + radius, y - radius, y + radius, z - radius, z + radius));
+    // Seen from far before the field: a solid much wider than it, lit aslant, must be whole there (see shadow.vert).
+    return mat_combined(view, mat_ortho(x - radius, x + radius, y - radius, y + radius, z - 256.0f * radius, z + radius));
 }
 
 static void draw_buckets() {
@@ -188,14 +198,12 @@ void flush3d_buckets() {
     const bool shadows = draw_shadow_map();
     const View3D& v = gfx_ctx.view3d;
     for (const WaitingGroup& g : s_waiting_groups) {
-        if (g.alpha)
-            draw_blend(Blend::ALPHA);
+        draw_blend(g.blend);
         solids_begin(v.seen, v.eye, g.lighting, g.sheet, v.time, shadows);
         draw_group_parts(g);
         solids_end();
-        if (g.alpha)
-            gfx_apply_blend_mode();
     }
+    gfx_apply_blend_mode();
     if (!s_buckets.empty()) {
         solids_begin(v.seen, v.eye, gfx_lighting, gfx_atlas.sheet, v.time, shadows);
         draw_buckets();

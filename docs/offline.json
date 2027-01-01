@@ -997,7 +997,7 @@
 "samples/vectrex/vectrex.ol": "f9b8aa4d9906",
 "samples/voxel_world/terrain.ol": "a3f157fba2c4",
 "samples/voxel_world/view_distance.ol": "cb7cd4c8be8a",
-"samples/voxel_world/voxel_world.ol": "fddfebdcf824",
+"samples/voxel_world/voxel_world.ol": "6e9cfc25b3a0",
 "samples/weather/forecast.ol": "883bfdfcd760",
 "samples/weather/icons.ol": "ec3fcc5579d5",
 "samples/weather/pager.ol": "f2d8d93825a5",
@@ -1041,10 +1041,10 @@
 "views/playground.js": "1f30fd32e57e",
 "views/run.html": "5804348248f1",
 "views/run.js": "df6842a331c4",
-"views/tutorial.html": "c367ef43f91d",
+"views/tutorial.html": "feb523370bfa",
 "views/tutorial.js": "d3ecfb73f1e3",
-"wasm/ollin-debug.js": "b771e23cc3ee",
-"wasm/ollin-debug.wasm": "7f972da83f27",
-"wasm/ollin.js": "6df2ca7c3285",
-"wasm/ollin.wasm": "8fcd93b22296"
+"wasm/ollin-debug.js": "7ce280881036",
+"wasm/ollin-debug.wasm": "3b80299cbfb1",
+"wasm/ollin.js": "6a6c3ef25ab2",
+"wasm/ollin.wasm": "af23443e8edc"
 }
