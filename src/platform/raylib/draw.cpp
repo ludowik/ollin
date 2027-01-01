@@ -104,12 +104,12 @@ void draw_on(const GpuSurface& surface, int width, int height) {
     s_place = Mat4{};
     if (surface.id != 0) {
         BeginTextureMode(target_of(surface));
+        s_port = PixelSize{surface.texture.width, surface.texture.height};
     } else {
         EndTextureMode();
-        const PixelSize pixels = window_pixels();   // raylib's own size of the screen is in logical units
-        rlViewport(0, 0, pixels.width, pixels.height);
+        s_port = window_pixels();   // raylib's own size of the screen is in logical units
+        port_back();
     }
-    s_port = surface.id != 0 ? PixelSize{surface.texture.width, surface.texture.height} : window_pixels();
     rlDisableDepthTest();
     // The DEPTH window is deliberately wide, and raylib's own is not. rlgl gives every flat vertex the batch's layering
     // depth, which starts at -1, and raylib's near and far of 0 and 1 put the drawing against the far wall of a window ONE

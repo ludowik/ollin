@@ -38,6 +38,14 @@ struct Vec3 {
     float z = 0.0f;
 };
 
+inline Vec3 operator+(Vec3 a, Vec3 b) {
+    return {a.x + b.x, a.y + b.y, a.z + b.z};
+}
+
+inline Vec3 operator*(Vec3 v, float k) {
+    return {v.x * k, v.y * k, v.z * k};
+}
+
 inline Vec3 operator-(Vec3 a, Vec3 b) {
     return {a.x - b.x, a.y - b.y, a.z - b.z};
 }
@@ -55,8 +63,7 @@ inline Vec3 normalized(Vec3 v) {
     const float length = std::sqrt(dot(v, v));
     if (length == 0.0f)
         return v;
-    const float k = 1.0f / length;
-    return {v.x * k, v.y * k, v.z * k};
+    return v * (1.0f / length);
 }
 
 // A transform. Column by column, as the graphics card reads it: the translation is in m[12], m[13] and m[14].

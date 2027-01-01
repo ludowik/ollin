@@ -20,11 +20,6 @@ static void set_place(Value& light, int type, double x, double y, double z) {
     light.map_set(Value(std::string("dz")), Value(z));
 }
 
-void reset3d_settings() {
-    gfx_lighting = Lighting{};
-    gfx_atlas = Tiles{};
-}
-
 // gfx.ambient(v | colour): ambient light, which turns the lit mode on.
 static int gfx_ambient(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;

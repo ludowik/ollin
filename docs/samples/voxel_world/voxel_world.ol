@@ -27,10 +27,8 @@ global cam = gfx.camera(0, 0, 10,  0, 0, 0)
 ## camera's frustum, and around the player when the shadows are on — are drawn. The "C" key toggles it.
 global ctrlCam = gfx.camera(0, 0, 10,  0, 0, 0)
 global debugCam = false
-global BTN = 46             ## the side of the buttons at the top left: C toggles the control camera, S the shadows
-global BTN_Y = 36
-global CAM_X = 12
-global SHADOW_X = CAM_X + BTN + 10
+global CAM_BTN = rectOf(12, 36, 46, 46)     ## C toggles the control camera, S the shadows
+global SHADOW_BTN = rectOf(68, 36, 46, 46)
 global SHADOW_REACH = 60    ## how far the shadows show, in blocks
 global shadows = true
 
@@ -286,34 +284,17 @@ func setup()
     streaming = true
 end
 
-func buttonHit(left, x, y)
-    return x >= left and x <= left + BTN and y >= BTN_Y and y <= BTN_Y + BTN
-end
-
 func setShadows(on)
     shadows = on
     gfx.shadows(if on then SHADOW_REACH else 0)
 end
 
-func drawButton(left, letter, lit)
-    gfx.noStroke()
-    gfx.fill(Color(0, 0, 0, 0.38))
-    gfx.rect(left, BTN_Y, BTN, BTN)
-    if lit then
-        gfx.fill(Color(0.30, 0.70, 1.00, 0.55))
-        gfx.rect(left, BTN_Y, BTN, BTN)
-    end
-    gfx.stroke(palette.WHITE)
-    gfx.fontSize(28)
-    gfx.text(letter, left + BTN / 2 - 8, BTN_Y + BTN / 2 - 15)
-end
-
 func mouse.pressed(x, y)
-    if buttonHit(CAM_X, x, y) then
+    if inRect(x, y, CAM_BTN) then
         debugCam = not debugCam
         return
     end
-    if buttonHit(SHADOW_X, x, y) then
+    if inRect(x, y, SHADOW_BTN) then
         setShadows(not shadows)
         return
     end
@@ -558,8 +539,8 @@ func draw()
 
     pad.draw()
     vd.draw()
-    drawButton(CAM_X, "C", debugCam)
-    drawButton(SHADOW_X, "S", shadows)
+    drawSquareButton(CAM_BTN, "C", debugCam)
+    drawSquareButton(SHADOW_BTN, "S", shadows)
     var camlbl = "player"
     if debugCam then camlbl = "control" end
     gfx.stroke(palette.WHITE)

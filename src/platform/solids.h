@@ -6,6 +6,7 @@
 
 struct GpuMesh {
     unsigned int id = 0;
+    float radius = 0.0f;   // how far from its origin it goes
 };
 GpuMesh mesh_create(const MeshData& data);
 // The cube of side 1, the sphere of diameter 1 and the square plane of side 1 are centred on the origin; the cylinder and
@@ -59,17 +60,16 @@ struct SolidTexture {
 };
 
 // The solids are drawn between solids_begin and solids_end, with nothing else in between. `seen` is view · projection,
-// `eye` where the scene is looked at from, `time` what moves the animated tile.
-void solids_begin(const Mat4& seen, Vec3 eye, const Lighting& lighting, const TileSheet& sheet, float time,
-                  bool shadows = false);
-void solids_draw(GpuMesh mesh, SolidTexture texture, const Copies& copies);
+// `eye` where the scene is looked at from, `time` what moves the animated tile; `shadows` shows those of the last shadows_begin.
+void solids_begin(const Mat4& seen, Vec3 eye, const Lighting& lighting, const TileSheet& sheet, float time, bool shadows);
+void solids_load(const Copies& copies);   // to the graphics card, until the next ones
+void solids_draw(GpuMesh mesh, SolidTexture texture, int first, int count);   // with a part of the loaded copies
 void solids_draw(GpuMesh mesh, SolidTexture texture, const GpuCopies& copies);
 void solids_draw(GpuMesh mesh, SolidTexture texture);   // the mesh itself, where it is
 void solids_end();
 
-// The shadows of a directional lamp. The solids are drawn a first time between shadows_begin and shadows_end, as the lamp
-// sees them: `seen` is its view · projection, over a square field of that `side`. They then show in what solids_begin opens
-// with `shadows`, up to `reach` from the eye. False, and nothing to end, when the graphics card cannot.
-bool shadows_begin(const Mat4& seen, float side, float reach, const TileSheet& sheet);
+// The shadows of a directional lamp, up to `lighting.shadows` from the eye. The solids are drawn a first time between
+// shadows_begin and shadows_end, as the lamp sees them. False, and nothing to end, when the graphics card cannot.
+bool shadows_begin(const Mat4& view, const Mat4& projection, Vec3 eye, const Lighting& lighting, const TileSheet& sheet);
+bool shadows_take(Vec3 center, float radius);   // whether what is in that sphere may throw one that shows
 void shadows_end();
-inline constexpr int k_shadow_pixels = 2048;   // a side of what it sees

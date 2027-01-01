@@ -29,6 +29,8 @@
 ##   ##   if ev == 1 then streaming = true elseif ev == -1 then streamUnload(pcx, pcz, 0) end
 ##   ##   ... vd.draw()  (the buttons)  ...  vd.mode() → "auto"/"manual"
 
+import "../lib/area.ol"
+
 class ViewDistance
     func init(start, lo, hi, fps = 60)
         self.radius = start
@@ -188,56 +190,45 @@ class ViewDistance
     end
 
     ## The buttons line up from right to left: 0 is +, 1 is -, 2 is A.
-    func btnX(i)   return W - self.BTN_MARGIN - self.BTN - i * (self.BTN + self.GAP) end
+    func button(i)
+        return rectOf(W - self.BTN_MARGIN - self.BTN - i * (self.BTN + self.GAP), self.BTN_Y, self.BTN, self.BTN)
+    end
 
     ## Handles a press: + and - switch to manual and adjust the radius, within bounds; A switches
     ## back to self-adaptation. It returns 1 when the radius grew, -1 when it shrank, 2 for a button
     ## consumed with no change of radius, and 0 when no button was hit, to be handled elsewhere.
     func hit(x, y)
-        if y < self.BTN_Y or y > self.BTN_Y + self.BTN then
-            return 0
-        end
-        var xp = self.btnX(0)
-        if x >= xp and x <= xp + self.BTN then
-            self.manual = true
-            if self.radius < self.hi then
-                self.radius = self.radius + 1
-                return 1
-            end
-            return 2
-        end
-        var xm = self.btnX(1)
-        if x >= xm and x <= xm + self.BTN then
-            self.manual = true
-            if self.radius > self.lo then
-                self.radius = self.radius - 1
-                return -1
-            end
-            return 2
-        end
-        var xa = self.btnX(2)
-        if x >= xa and x <= xa + self.BTN then
+        if inRect(x, y, self.button(2)) then
             self.manual = false
             return 2
+        end
+        for i, step in [1, -1] do
+            if inRect(x, y, self.button(i - 1)) then
+                var wanted = math.clamp(self.radius + step, self.lo, self.hi)
+                var ev = if wanted == self.radius then 2 else step
+                self.manual = true
+                self.radius = wanted
+                return ev
+            end
         end
         return 0
     end
 
     func draw()
-        ## [the button index, its label, the glyph's X nudge] — the "-" is narrower
-        var btns = [[0, "+", -9], [1, "-", -6], [2, "A", -9]]
-        var ty = self.BTN_Y + self.BTN / 2 - 16
-        gfx.noStroke()
-        for b in btns do
-            var x = self.btnX(b[1])
-            gfx.fill(Color(0, 0, 0, 0.38))
-            if b[2] == "A" and not self.manual then
-                gfx.fill(Color(0.30, 0.70, 1.00, 0.55))   ## a lit A means self-adaptation is on
-            end
-            gfx.rect(x, self.BTN_Y, self.BTN, self.BTN)
-            gfx.stroke(palette.WHITE)
-            gfx.fontSize(30)
-            gfx.text(b[2], x + self.BTN / 2 + b[3], ty)
+        for i, letter in ["+", "-", "A"] do
+            drawSquareButton(self.button(i - 1), letter, letter == "A" and not self.manual)   ## a lit A means self-adaptation is on
         end
     end
+end
+
+func drawSquareButton(r, letter, lit)
+    gfx.push()
+    gfx.noStroke()
+    gfx.fill(if lit then Color(0.30, 0.70, 1.00, 0.55) else Color(0, 0, 0, 0.38))
+    gfx.rect(r.x, r.y, r.w, r.h)
+    gfx.stroke(palette.WHITE)
+    gfx.fontSize(r.h * 0.57)
+    gfx.textMode("center", "center")
+    gfx.text(letter, r.x + r.w / 2, r.y + r.h / 2)
+    gfx.pop()
 end

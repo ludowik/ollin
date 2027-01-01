@@ -3,6 +3,7 @@
 #include "image_module.h"
 #include "module_utils.h"
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 #include <algorithm>
 #include <string>
@@ -19,6 +20,8 @@ struct InstPart {
 };
 struct InstGroup {
     std::vector<InstPart> parts;   // empty in a free slot
+    Vec3 center;                   // of a sphere that holds it all
+    float radius;
     // A gfx.heightfield patch (hf_cols > 0) has one part, whose mesh it owns and which has no copies: it is drawn where it
     // is. The rest is what gfx.terrainHeight reads back: the patch's grid and heights.
     int hf_cols;
@@ -66,8 +69,23 @@ static int gfx_begin_chunk(CallCtx& ctx) {
 
 static InstGroup build_group(const std::vector<Bucket3D>& recorded) {
     InstGroup g{};
-    for (const Bucket3D& r : recorded)
+    constexpr float most = std::numeric_limits<float>::max();
+    Vec3 low{most, most, most};
+    Vec3 high{-most, -most, -most};
+    for (const Bucket3D& r : recorded) {
         g.parts.push_back(InstPart{r.mesh, copies_create(r.copies)});
+        for (const Mat4& place : r.copies.places) {
+            const float* m = place.m;
+            // No transform stretches anything by more than the square root of the sum of its squares.
+            const float stretch = std::sqrt(dot({m[0], m[1], m[2]}, {m[0], m[1], m[2]}) + dot({m[4], m[5], m[6]}, {m[4], m[5], m[6]}) +
+                                            dot({m[8], m[9], m[10]}, {m[8], m[9], m[10]}));
+            const float reach = r.mesh.radius * stretch;
+            low = {std::min(low.x, m[12] - reach), std::min(low.y, m[13] - reach), std::min(low.z, m[14] - reach)};
+            high = {std::max(high.x, m[12] + reach), std::max(high.y, m[13] + reach), std::max(high.z, m[14] + reach)};
+        }
+    }
+    g.center = (low + high) * 0.5f;
+    g.radius = std::sqrt(dot(high - low, high - low)) * 0.5f;
     return g;
 }
 
@@ -273,16 +291,19 @@ static int gfx_heightfield(CallCtx& ctx) {
     g.hf_z = oz;
     g.hf_cell = cell;
     g.hf_heights = std::move(h);
+    const double half_x = cols * cell / 2.0;
+    const double half_z = rows * cell / 2.0;
+    const double half_y = (y_max - y_min) / 2.0;
+    const double radius = std::sqrt(half_x * half_x + half_z * half_z + half_y * half_y);
+    g.center = {(float)(ox + half_x), (y_min + y_max) / 2.0f, (float)(oz + half_z)};
+    g.radius = (float)radius;
     int id = place_group(std::move(g));
 
-    double half_x = cols * cell / 2.0;
-    double half_z = rows * cell / 2.0;
-    double half_y = (y_max - y_min) / 2.0;
     Value hd = make_chunk_handle(id, 0, 1, 0);
     hd.map_set(Value(std::string("x")), Value(ox + half_x));
     hd.map_set(Value(std::string("y")), Value((double)(y_min + y_max) / 2.0));
     hd.map_set(Value(std::string("z")), Value(oz + half_z));
-    hd.map_set(Value(std::string("r")), Value(std::sqrt(half_x * half_x + half_z * half_z + half_y * half_y)));
+    hd.map_set(Value(std::string("r")), Value(radius));
     return ctx.ret(hd);
 }
 
@@ -327,21 +348,15 @@ static void draw_group(int id, bool alpha) {
     // CONTRACT: with a tileset active, give a tile to EVERY cube of the chunk — a cube with
     // tile -1 would sample the atlas at its own texture coordinates (tile 0) instead of a plain colour.
     const SolidTexture atlas = image_solid_texture(gfx_atlas.atlas);
-    const WaitingGroup group{id, alpha, gfx_lighting, gfx_atlas.sheet, atlas, alpha ? Blend::ALPHA : gfx_ctx.style.blend};
-    if (gfx_has_shadows() && gfx_ctx.view3d.open) {
-        gfx_wait_for_shadows(group);
-        return;
-    }
-    if (alpha)
-        draw_blend(Blend::ALPHA);
-    gfx_solids_begin();
-    draw_group_parts(group);
-    solids_end();
-    if (alpha)
-        gfx_apply_blend_mode();
+    gfx_draw_group({id, alpha, gfx_lighting, gfx_atlas.sheet, atlas, alpha ? Blend::ALPHA : gfx_ctx.style.blend});
 }
 
-void draw_group_parts(const WaitingGroup& group) {
+bool group_throws(const BakedGroup& group) {
+    const InstGroup& g = s_groups[group.id - 1];
+    return shadows_take(g.center, g.radius);
+}
+
+void draw_group_parts(const BakedGroup& group) {
     const InstGroup& g = s_groups[group.id - 1];
     for (const InstPart& part : g.parts) {
         if (g.hf_cols > 0) {

@@ -6,7 +6,6 @@
 #include "module_utils.h"
 #include "value.h"
 #include <algorithm>
-#include <cmath>
 #include <map>
 #include <stdexcept>
 #include <string>
@@ -65,7 +64,7 @@ bool is_null_direction(double x, double y, double z) {
     return (float)x == 0.0f && (float)y == 0.0f && (float)z == 0.0f;
 }
 static std::vector<Bucket3D> s_buckets;
-static std::vector<WaitingGroup> s_waiting_groups;
+static std::vector<BakedGroup> s_waiting_groups;
 
 // Mesh cache keyed by (shape, segments): several resolutions coexist, so a
 // push→segments(8)→sphere→pop does not invalidate the 64-segment sphere of the same frame.
@@ -92,7 +91,7 @@ static Bucket3D& bucket_for(std::vector<Bucket3D>& list, GpuMesh mesh, SolidText
         if (b.mesh.id == mesh.id && b.texture.id == texture.id)
             return b;
     }
-    list.push_back(Bucket3D{mesh, texture, {}});
+    list.push_back(Bucket3D{mesh, texture, {}, false});
     return list.back();
 }
 
@@ -101,34 +100,51 @@ void push_instance(GpuMesh mesh, SolidTexture texture, Vec3 pos, Vec3 size, Rgba
         return;
     // Its own size and place, THEN the transform in force, captured here: each instance freezes its own.
     const Mat4 local = mat_combined(mat_scaling(size.x, size.y, size.z), mat_translation(pos.x, pos.y, pos.z));
-    std::vector<Bucket3D>& list = !gfx_ctx.chunk.open ? s_buckets : color.a < 250 ? gfx_ctx.chunk.alpha : gfx_ctx.chunk.opaque;
+    const bool opaque = color.a >= 250;
+    std::vector<Bucket3D>& list = !gfx_ctx.chunk.open ? s_buckets : opaque ? gfx_ctx.chunk.opaque : gfx_ctx.chunk.alpha;
     // A baked group ignores the texture: it is white, or the atlas, plus a per-instance colour.
     Bucket3D& b = bucket_for(list, mesh, gfx_ctx.chunk.open ? SolidTexture{} : texture);
     b.copies.places.push_back(mat_combined(local, gfx_ctx.transform));
     push_color(b.copies.colors, color);
     b.copies.tiles.insert(b.copies.tiles.end(), gfx_atlas.current, gfx_atlas.current + 3);
+    b.throws = b.throws || opaque;
 }
 
 static void push_solid(Solid shape, Vec3 pos, Vec3 size, Rgba color) {
     push_instance(get_shape_mesh(shape), image_solid_texture(gfx_ctx.style.tex3d), pos, size, color);
 }
 
-void gfx_wait_for_shadows(const WaitingGroup& group) {
-    s_waiting_groups.push_back(group);
+static bool has_shadows() {
+    return gfx_lighting.shadows > 0.0f && gfx_lighting.used && gfx_lighting.on && gfx_lighting.type == 0;
+}
+
+static void draw_group_now(const BakedGroup& g, bool shadows) {
+    const View3D& v = gfx_ctx.view3d;
+    draw_blend(g.blend);
+    solids_begin(v.seen, v.eye, g.lighting, g.sheet, v.time, shadows);
+    draw_group_parts(g);
+    solids_end();
+}
+
+void gfx_draw_group(const BakedGroup& group) {
+    if (has_shadows() && gfx_ctx.view3d.open) {
+        s_waiting_groups.push_back(group);
+        return;
+    }
+    draw_group_now(group, false);
+    gfx_apply_blend_mode();
+}
+
+void gfx_texture_changes(unsigned int texture) {
+    const bool waited = std::any_of(s_buckets.begin(), s_buckets.end(), [&](const Bucket3D& b) { return b.texture.id == texture; }) ||
+                        std::any_of(s_waiting_groups.begin(), s_waiting_groups.end(), [&](const BakedGroup& g) { return g.atlas.id == texture; });
+    if (waited)
+        flush3d_buckets();
 }
 
 void gfx_draw_waiting_group(int id) {
-    for (const WaitingGroup& g : s_waiting_groups) {
-        if (g.id == id) {
-            flush3d_buckets();
-            return;
-        }
-    }
-}
-
-void gfx_solids_begin() {
-    const View3D& v = gfx_ctx.view3d;
-    solids_begin(v.seen, v.eye, gfx_lighting, gfx_atlas.sheet, v.time);
+    if (std::any_of(s_waiting_groups.begin(), s_waiting_groups.end(), [&](const BakedGroup& g) { return g.id == id; }))
+        flush3d_buckets();
 }
 
 // Before the window closes or serves another program, whose own would take the numbers of these.
@@ -139,55 +155,47 @@ void reset3d_graphics_state() {
     gfx_ctx.style.tex3d = 0;
 }
 
-// What the lamp must see, for the shadows of what the camera sees as far as they show: a square field around that part of the view.
-static Mat4 lamp_view(float* side) {
-    const View3D& v = gfx_ctx.view3d;
-    const Vec3 ahead{-v.view.m[2], -v.view.m[6], -v.view.m[10]};
-    const float reach = gfx_lighting.shadows;
-    const float across = 1.0f / v.projection.m[0];
-    const float up = 1.0f / v.projection.m[5];
-    const float spread = across * across + up * up;
-    float middle;
-    float radius;
-    if (v.projection.m[15] == 1.0f) {   // an orthographic camera
-        middle = reach * 0.5f;
-        radius = std::sqrt(spread + middle * middle);
-    } else {   // the sphere through the eye and the far corners, or around these when they are wide apart
-        middle = std::min(reach * (1.0f + spread) * 0.5f, reach);
-        radius = spread < 1.0f ? middle : reach * std::sqrt(spread);
-    }
-    const Vec3 center{v.eye.x + ahead.x * middle, v.eye.y + ahead.y * middle, v.eye.z + ahead.z * middle};
-    const Vec3 along = normalized(gfx_lighting.target - gfx_lighting.position);
-    const Vec3 upwards = std::fabs(along.y) > 0.99f ? Vec3{0.0f, 0.0f, 1.0f} : Vec3{0.0f, 1.0f, 0.0f};
-    const Mat4 view = mat_view(Vec3{}, along, upwards);
-    // Moved by whole texels only, or the edges would crawl as the camera goes.
-    const float texel = 2.0f * radius / (float)k_shadow_pixels;
-    const float x = std::floor((view.m[0] * center.x + view.m[4] * center.y + view.m[8] * center.z) / texel) * texel;
-    const float y = std::floor((view.m[1] * center.x + view.m[5] * center.y + view.m[9] * center.z) / texel) * texel;
-    const float z = -(view.m[2] * center.x + view.m[6] * center.y + view.m[10] * center.z);
-    *side = 2.0f * radius;
-    // Seen from far before the field: a solid much wider than it, lit aslant, must be whole there (see shadow.vert).
-    return mat_combined(view, mat_ortho(x - radius, x + radius, y - radius, y + radius, z - 256.0f * radius, z + radius));
+void reset3d_settings() {
+    gfx_lighting = Lighting{};
+    gfx_atlas = Tiles{};
 }
 
-static void draw_buckets() {
-    for (const Bucket3D& b : s_buckets)
-        solids_draw(b.mesh, b.texture, b.copies);
+// Of the copies that were loaded, bucket after bucket.
+static void draw_buckets(bool all) {
+    int first = 0;
+    for (const Bucket3D& b : s_buckets) {
+        const int count = (int)b.copies.places.size();
+        if (all || b.throws)
+            solids_draw(b.mesh, b.texture, first, count);
+        first += count;
+    }
+}
+
+static void load_buckets() {
+    static Copies all;   // it keeps its room from a frame to the next
+    all.places.clear();
+    all.colors.clear();
+    all.tiles.clear();
+    for (const Bucket3D& b : s_buckets) {
+        all.places.insert(all.places.end(), b.copies.places.begin(), b.copies.places.end());
+        all.colors.insert(all.colors.end(), b.copies.colors.begin(), b.copies.colors.end());
+        all.tiles.insert(all.tiles.end(), b.copies.tiles.begin(), b.copies.tiles.end());
+    }
+    solids_load(all);
 }
 
 // What waits, as the lamp sees it. False when no shadow is to be shown.
 static bool draw_shadow_map() {
-    float side = 0.0f;
-    if (!gfx_has_shadows())
+    const View3D& v = gfx_ctx.view3d;
+    const bool thrown = std::any_of(s_buckets.begin(), s_buckets.end(), [](const Bucket3D& b) { return b.throws; }) ||
+                        std::any_of(s_waiting_groups.begin(), s_waiting_groups.end(), [](const BakedGroup& g) { return !g.alpha; });
+    if (!thrown || !has_shadows() || !shadows_begin(v.view, v.projection, v.eye, gfx_lighting, gfx_atlas.sheet))
         return false;
-    const Mat4 lamp = lamp_view(&side);
-    if (!shadows_begin(lamp, side, gfx_lighting.shadows, gfx_atlas.sheet))
-        return false;
-    for (const WaitingGroup& g : s_waiting_groups) {
-        if (!g.alpha)
+    for (const BakedGroup& g : s_waiting_groups) {
+        if (!g.alpha && group_throws(g))
             draw_group_parts(g);
     }
-    draw_buckets();
+    draw_buckets(false);
     shadows_end();
     return true;
 }
@@ -195,18 +203,16 @@ static bool draw_shadow_map() {
 void flush3d_buckets() {
     if (s_buckets.empty() && s_waiting_groups.empty())
         return;
+    if (!s_buckets.empty())
+        load_buckets();
     const bool shadows = draw_shadow_map();
-    const View3D& v = gfx_ctx.view3d;
-    for (const WaitingGroup& g : s_waiting_groups) {
-        draw_blend(g.blend);
-        solids_begin(v.seen, v.eye, g.lighting, g.sheet, v.time, shadows);
-        draw_group_parts(g);
-        solids_end();
-    }
+    for (const BakedGroup& g : s_waiting_groups)
+        draw_group_now(g, shadows);
     gfx_apply_blend_mode();
     if (!s_buckets.empty()) {
+        const View3D& v = gfx_ctx.view3d;
         solids_begin(v.seen, v.eye, gfx_lighting, gfx_atlas.sheet, v.time, shadows);
-        draw_buckets();
+        draw_buckets(true);
         solids_end();
     }
     s_waiting_groups.clear();

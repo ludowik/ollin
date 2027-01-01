@@ -21,13 +21,9 @@ inline Tiles gfx_atlas;
 
 inline Lighting gfx_lighting;
 
-inline bool gfx_has_shadows() {
-    return gfx_lighting.shadows > 0.0f && gfx_lighting.used && gfx_lighting.on && gfx_lighting.type == 0;
-}
-
-// A baked group is drawn at once. With shadows it waits for the end of the scene, as the solids do: everything that throws
-// one must be known before anything is drawn. It keeps the light, the tiles and the blend mode it was asked with.
-struct WaitingGroup {
+// A baked group as it was asked: with the light, the tiles and the blend mode in force then. It is drawn at once; with
+// shadows it waits for the end of the scene, as the solids do: everything that throws one must be known before anything is drawn.
+struct BakedGroup {
     int id;
     bool alpha;   // the transparent part of a chunk
     Lighting lighting;
@@ -35,15 +31,15 @@ struct WaitingGroup {
     SolidTexture atlas;
     Blend blend;
 };
-void gfx_wait_for_shadows(const WaitingGroup& group);
+void gfx_draw_group(const BakedGroup& group);
 // Draws what waits if this group is part of it. Not otherwise: the solids drawn apart throw no shadow on each other.
 void gfx_draw_waiting_group(int id);
-void draw_group_parts(const WaitingGroup& group);   // between solids_begin and solids_end
+void draw_group_parts(const BakedGroup& group);   // between solids_begin and solids_end, or as the lamp sees them
+bool group_throws(const BakedGroup& group);       // a shadow that shows, from where it is
 
 // The solids are collected by mesh and texture, and drawn in one call for each (end3d). push_instance puts one in the bucket
 // of its mesh and texture, or in the chunk being recorded; outside both, nothing is drawn.
 void push_instance(GpuMesh mesh, SolidTexture texture, Vec3 pos, Vec3 size, Rgba color);
-void gfx_solids_begin();   // solids_begin, with the camera and the light in force
 
 void reset3d_chunks();
 void reset3d_models();

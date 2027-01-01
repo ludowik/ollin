@@ -44,7 +44,7 @@ endif()
 # CMAKE_CONFIGURE_DEPENDS re-runs the configuration when a .glsl changes, so editing a shader and
 # rebuilding is enough — no explicit cmake call.
 # One variable per shader, named after its file (lit.vert -> OLLIN_LIT_VERT), read by shader_sources.h.in.
-foreach(shader lit.vert lit.frag shadow.vert shadow.frag fxaa.frag sdf.frag)
+foreach(shader solid.vert tiles.glsl lit.vert lit.frag shadow.vert shadow.frag fxaa.frag sdf.frag)
     string(TOUPPER "${shader}" shader_var)
     string(REPLACE "." "_" shader_var "${shader_var}")
     file(READ "${CMAKE_CURRENT_SOURCE_DIR}/src/shaders/${shader}" OLLIN_${shader_var})

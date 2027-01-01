@@ -15,18 +15,23 @@ inline const char* const k_shader_header = "#version 330\n";
 #endif
 
 inline const char* const k_lit_vertex_src = R"GLSL(
+@OLLIN_SOLID_VERT@
 @OLLIN_LIT_VERT@
 )GLSL";
 
 inline const char* const k_lit_fragment_src = R"GLSL(
+@OLLIN_TILES_GLSL@
 @OLLIN_LIT_FRAG@
 )GLSL";
 
 inline const char* const k_shadow_vertex_src = R"GLSL(
+@OLLIN_SOLID_VERT@
+@OLLIN_TILES_GLSL@
 @OLLIN_SHADOW_VERT@
 )GLSL";
 
 inline const char* const k_shadow_fragment_src = R"GLSL(
+@OLLIN_TILES_GLSL@
 @OLLIN_SHADOW_FRAG@
 )GLSL";
 

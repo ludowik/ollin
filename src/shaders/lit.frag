@@ -25,7 +25,7 @@ out vec4 finalColor;
 #ifdef SHADOWS
 uniform highp sampler2DShadow shadowMap;
 uniform mat4 shadowSeen;   // what the lamp sees
-uniform vec3 shadowInfo;   // how far from the eye they show, the size of a texel in the scene, and on the map
+uniform vec2 shadowInfo;   // how far from the eye they show, and the size of a texel of the map in the scene
 
 // How much of the lamp reaches the point, whose surface faces `n`.
 float lamp_reaches(vec3 n, float ndl) {
@@ -35,7 +35,7 @@ float lamp_reaches(vec3 n, float ndl) {
     vec3 p = fragPosition + n * shadowInfo.y * (1.0 + 2.0 * (1.0 - ndl));
     vec3 at = (shadowSeen * vec4(p, 1.0)).xyz * 0.5 + 0.5;
     if (at.z >= 1.0) return 1.0;
-    float t = shadowInfo.z * 0.75;
+    float t = 0.75 / float(textureSize(shadowMap, 0).x);
     float sum = texture(shadowMap, at + vec3(-t, -t, 0.0)) + texture(shadowMap, at + vec3(t, -t, 0.0))
               + texture(shadowMap, at + vec3(-t, t, 0.0)) + texture(shadowMap, at + vec3(t, t, 0.0));
     return mix(sum * 0.25, 1.0, smoothstep(0.85, 1.0, far / shadowInfo.x));
@@ -70,11 +70,7 @@ vec3 bent_normal(vec3 n, float h) {
 void main() {
     vec4 texel;
     if (fragTile.x >= 0.0) {                          // an atlas cube: the tile follows the face, from the normal
-        float t = fragTile.y;                         //   the side face by default
-        if (fragNormal.y > 0.5) t = fragTile.x;       //   the top face
-        else if (fragNormal.y < -0.5) t = fragTile.z; //   the bottom face
-        float cols = atlasGrid.x;
-        vec2 cell = vec2(mod(t, cols), floor(t / cols));
+        float t = tile_of(fragTile, fragNormal.y);
         vec2 uv = fract(fragTexCoord);
         // The animated tile, water: scrolling plus a sine ripple. sc is the scroll, ws the wave
         // speed, wf the spatial frequency and wa the amplitude. The phase is taken in WORLD
@@ -85,8 +81,7 @@ void main() {
             uv = fract(uv + vec2(uTime * sc + sin(uTime * ws + fragPosition.z * wf) * wa,
                                  uTime * sc * 0.66 + cos(uTime * ws * 0.8 + fragPosition.x * wf) * wa));
         }
-        uv = clamp(uv, 0.002, 0.998);   // a slight inset, which avoids bleeding between tiles
-        vec2 auv = (cell + uv) / atlasGrid;
+        vec2 auv = tile_at(t, uv, atlasGrid);
         auv.y = abs(uFlipV - auv.y);    // the WHOLE atlas is flipped, so the cell moves with it
         texel = texture(texture0, auv);
         // Alpha test (pierced foliage): a hole in the TILE pierces the cube. Sharp rather than
@@ -99,7 +94,8 @@ void main() {
 
     vec4 tint = fragColor;
     vec3 base = (texel * tint).rgb;
-    vec3 normal = normalize(fragNormal);
+    vec3 facing = normalize(fragNormal);
+    vec3 normal = facing;
     if (fragTile.x < 0.0 && (bump.x > 0.0 || bump.y > 0.0)) {
         vec2 texture_size = vec2(textureSize(texture0, 0));
         // The blank 1x1 texture of an untextured surface has no relief to read: the grain would be laid on it all the same.
@@ -125,10 +121,10 @@ void main() {
         float ndl = max(dot(normal, l), 0.0);
         float lamp = 1.0;
 #ifdef SHADOWS
-        if (light0.type == 0 && ndl > 0.0) lamp = lamp_reaches(normalize(fragNormal), ndl);
+        if (ndl > 0.0) lamp = lamp_reaches(facing, ndl);
 #endif
         result += base * light0.color.rgb * ndl * lamp;
-        if (ndl > 0.0) {
+        if (ndl > 0.0 && lamp > 0.0) {
             vec3 viewD = normalize(viewPos - fragPosition);
             float spec = pow(max(dot(viewD, reflect(-l, normal)), 0.0), specular.y);
             result += light0.color.rgb * spec * specular.x * lamp;

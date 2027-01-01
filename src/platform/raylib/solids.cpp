@@ -2,9 +2,11 @@
 #include "draw_state.h"
 #include "raylib_types.h"
 #include "shader_sources.h"
+#include <algorithm>
+#include <cmath>
 #include <cstring>
-#include <string>
 #include <map>
+#include <string>
 #if defined(__EMSCRIPTEN__) || defined(OLLIN_GLES)
 #include <GLES3/gl3.h>
 #else
@@ -20,8 +22,7 @@ struct Told {
     float time;
 };
 
-// The uniforms of a shader of the solids. Its attributes are at the same places in all of them (src/shaders), so that what
-// is bound into a mesh for one serves the others.
+// The uniforms of a shader of the solids.
 struct SolidShader {
     Shader shader{};
     int view_pos = -1, ambient = -1, specular = -1, bump = -1, flip_v = -1;
@@ -35,11 +36,20 @@ struct SolidShader {
 static SolidShader s_lit, s_lit_shadows, s_depth;
 static SolidShader* s_now = &s_lit;   // the one in force
 
-static constexpr int k_place = 9, k_inst_color = 13, k_inst_tile = 14;   // attributes
+static constexpr int k_place = 9, k_inst_color = 13, k_inst_tile = 14;   // the attributes of the copies (solid.vert)
 static constexpr int k_shadow_unit = 1;   // never that of the other texture: WebGL refuses two kinds of sampler on one
+static constexpr int k_shadow_pixels = 2048;   // a side of the map
 
-static void load_solid_shader(SolidShader& s, const char* vertex, const char* fragment) {
+// A mesh WITHOUT colours leaves that attribute unfed, and OpenGL then serves (0, 0, 0, 1): every model would come out
+// black. A mesh that has them overrides this from its own vertex array.
+static void white_by_default() {
+    const float white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+    rlSetVertexAttributeDefault(RL_DEFAULT_SHADER_ATTRIB_LOCATION_COLOR, white, SHADER_ATTRIB_VEC4, 4);
+}
+
+static void use_solid_shader(SolidShader& s, const char* vertex, const char* fragment) {
     s_now = &s;
+    white_by_default();
     if (s.shader.id != 0) {
         rlEnableShader(s.shader.id);
         return;
@@ -76,7 +86,18 @@ static std::map<unsigned int, StoredMesh> s_meshes;   // by the number of their 
 
 static GpuMesh store(const Mesh& mesh) {
     s_meshes[mesh.vaoId] = StoredMesh{mesh};
-    return GpuMesh{mesh.vaoId};
+    rlEnableVertexArray(mesh.vaoId);
+    for (int place : {k_place, k_place + 1, k_place + 2, k_place + 3, k_inst_color, k_inst_tile}) {
+        rlEnableVertexAttribute(place);
+        rlSetVertexAttributeDivisor(place, 1);
+    }
+    rlDisableVertexArray();
+    float farthest = 0.0f;
+    for (int i = 0; i < mesh.vertexCount; i++) {
+        const Vec3 v{mesh.vertices[3 * i], mesh.vertices[3 * i + 1], mesh.vertices[3 * i + 2]};
+        farthest = std::max(farthest, dot(v, v));
+    }
+    return GpuMesh{mesh.vaoId, std::sqrt(farthest)};
 }
 
 template <class To, class From> static To* lent(const std::vector<From>& from) {
@@ -93,11 +114,13 @@ GpuMesh mesh_create(const MeshData& data) {
     mesh.colors = lent<unsigned char>(data.colors);
     mesh.indices = lent<unsigned short>(data.indices);
     UploadMesh(&mesh, false);
+    const GpuMesh stored = store(mesh);
     // The arrays belong to `data`; what is drawn is on the graphics card.
-    mesh.vertices = mesh.normals = mesh.texcoords = nullptr;
-    mesh.colors = nullptr;
-    mesh.indices = nullptr;
-    return store(mesh);
+    Mesh& kept = s_meshes[stored.id].mesh;
+    kept.vertices = kept.normals = kept.texcoords = nullptr;
+    kept.colors = nullptr;
+    kept.indices = nullptr;
+    return stored;
 }
 
 GpuMesh mesh_solid(Solid solid, int segments) {
@@ -181,8 +204,10 @@ struct ShadowMap {
     unsigned int surface = 0;
     unsigned int depth = 0;
     bool refused = false;   // by the graphics card
-    Mat4 seen;
-    float info[3] = {0.0f, 0.0f, 0.0f};   // shadowInfo, in lit.frag
+    Mat4 seen;              // view · projection of the lamp
+    float info[2] = {0.0f, 0.0f};   // shadowInfo, in lit.frag
+    float half = 1.0f;      // half a side of the field
+    bool told = false;      // to the shader that shows them
     unsigned int target = 0;   // where the scene is being drawn
 };
 static ShadowMap s_map;
@@ -196,28 +221,23 @@ static bool told_already(const Told& now) {
     return false;
 }
 
-// A mesh WITHOUT colours leaves that attribute unfed, and OpenGL then serves (0, 0, 0, 1): every model would come out
-// black. A mesh that has them overrides this from its own vertex array.
-static void white_by_default() {
-    const float white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-    rlSetVertexAttributeDefault(RL_DEFAULT_SHADER_ATTRIB_LOCATION_COLOR, white, SHADER_ATTRIB_VEC4, 4);
-}
-
 void solids_begin(const Mat4& seen, Vec3 eye, const Lighting& lighting, const TileSheet& sheet, float time, bool shadows) {
     text_run_end();
     batch_flush();   // the lines drawn before the solids
     if (shadows) {
         static const std::string fragment = std::string("#define SHADOWS\n") + k_lit_fragment_src;
-        load_solid_shader(s_lit_shadows, k_lit_vertex_src, fragment.c_str());
-        rlSetUniformMatrix(s_now->shadow_seen, matrix_of(s_map.seen));
-        set_floats(s_now->shadow_info, s_map.info, RL_SHADER_UNIFORM_VEC3);
-        rlActiveTextureSlot(k_shadow_unit);
-        rlEnableTexture(s_map.depth);
-        rlActiveTextureSlot(0);
+        use_solid_shader(s_lit_shadows, k_lit_vertex_src, fragment.c_str());
+        if (!s_map.told) {
+            rlSetUniformMatrix(s_now->shadow_seen, matrix_of(s_map.seen));
+            set_floats(s_now->shadow_info, s_map.info, RL_SHADER_UNIFORM_VEC2);
+            rlActiveTextureSlot(k_shadow_unit);
+            rlEnableTexture(s_map.depth);
+            rlActiveTextureSlot(0);
+            s_map.told = true;
+        }
     } else {
-        load_solid_shader(s_lit, k_lit_vertex_src, k_lit_fragment_src);
+        use_solid_shader(s_lit, k_lit_vertex_src, k_lit_fragment_src);
     }
-    white_by_default();
     if (told_already(Told{seen, eye, lighting, sheet, time}))
         return;
     const SolidShader& s = *s_now;
@@ -241,21 +261,15 @@ void solids_begin(const Mat4& seen, Vec3 eye, const Lighting& lighting, const Ti
     rlSetUniform(s.shader.locs[SHADER_LOC_MAP_DIFFUSE], &slot, RL_SHADER_UNIFORM_INT, 1);
 }
 
-static void bind_floats(int location, int count, int stride, int offset) {
-    rlEnableVertexAttribute(location);
-    rlSetVertexAttribute(location, count, RL_FLOAT, false, stride, offset);
-    rlSetVertexAttributeDivisor(location, 1);
-}
-
-// Into the vertex array in force.
-static void bind_copies(unsigned int places, unsigned int colors, unsigned int tiles) {
+// Into the vertex array in force, from the copy `first` on.
+static void bind_copies(unsigned int places, unsigned int colors, unsigned int tiles, int first) {
     rlEnableVertexBuffer(places);
     for (int i = 0; i < 4; i++)
-        bind_floats(k_place + i, 4, sizeof(Mat4), i * 4 * (int)sizeof(float));
+        rlSetVertexAttribute(k_place + i, 4, RL_FLOAT, false, sizeof(Mat4), first * (int)sizeof(Mat4) + i * 4 * (int)sizeof(float));
     rlEnableVertexBuffer(colors);
-    bind_floats(k_inst_color, 4, 0, 0);
+    rlSetVertexAttribute(k_inst_color, 4, RL_FLOAT, false, 0, first * 4 * (int)sizeof(float));
     rlEnableVertexBuffer(tiles);
-    bind_floats(k_inst_tile, 3, 0, 0);
+    rlSetVertexAttribute(k_inst_tile, 3, RL_FLOAT, false, 0, first * 3 * (int)sizeof(float));
     rlDisableVertexBuffer();
 }
 
@@ -282,24 +296,28 @@ static StoredMesh* mesh_in_force(GpuMesh mesh) {
     return &it->second;
 }
 
-void solids_draw(GpuMesh mesh, SolidTexture texture, const Copies& copies) {
+void solids_load(const Copies& copies) {
     const int n = (int)copies.places.size();
-    StoredMesh* stored = n > 0 ? mesh_in_force(mesh) : nullptr;
-    if (stored == nullptr)
-        return;
     fill_buffer(s_places, copies.places.data(), n * (int)sizeof(Mat4));
     fill_buffer(s_colors, copies.colors.data(), n * 4 * (int)sizeof(float));
     fill_buffer(s_tiles, copies.tiles.data(), n * 3 * (int)sizeof(float));
-    bind_copies(s_places.vbo, s_colors.vbo, s_tiles.vbo);
+    rlDisableVertexBuffer();
+}
+
+void solids_draw(GpuMesh mesh, SolidTexture texture, int first, int count) {
+    StoredMesh* stored = mesh_in_force(mesh);
+    if (stored == nullptr)
+        return;
+    bind_copies(s_places.vbo, s_colors.vbo, s_tiles.vbo, first);
     stored->alone = false;
-    draw_copies(stored->mesh, texture, n);
+    draw_copies(stored->mesh, texture, count);
 }
 
 void solids_draw(GpuMesh mesh, SolidTexture texture, const GpuCopies& copies) {
     StoredMesh* stored = mesh_in_force(mesh);
     if (stored == nullptr)
         return;
-    bind_copies(copies.places, copies.colors, copies.tiles);
+    bind_copies(copies.places, copies.colors, copies.tiles, 0);
     stored->alone = false;
     draw_copies(stored->mesh, texture, copies.count);
 }
@@ -311,7 +329,7 @@ void solids_draw(GpuMesh mesh, SolidTexture texture) {
     if (stored == nullptr)
         return;
     if (!stored->alone)
-        bind_copies(s_alone.places, s_alone.colors, s_alone.tiles);
+        bind_copies(s_alone.places, s_alone.colors, s_alone.tiles, 0);
     stored->alone = true;
     draw_copies(stored->mesh, texture, 1);
 }
@@ -324,6 +342,7 @@ void solids_end() {
 static bool make_shadow_map() {
     if (s_map.surface != 0 || s_map.refused)
         return !s_map.refused;
+    KeepTarget target;
     glGenTextures(1, &s_map.depth);
     glBindTexture(GL_TEXTURE_2D, s_map.depth);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, k_shadow_pixels, k_shadow_pixels, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, nullptr);
@@ -344,27 +363,61 @@ static bool make_shadow_map() {
     return !s_map.refused;
 }
 
-bool shadows_begin(const Mat4& seen, float side, float reach, const TileSheet& sheet) {
+// What the lamp must see, for the shadows of what the camera sees as far as they show: a square field around that part of the view.
+static void aim_lamp(const Mat4& view, const Mat4& projection, Vec3 eye, const Lighting& lighting) {
+    const Vec3 ahead{-view.m[2], -view.m[6], -view.m[10]};
+    const float reach = lighting.shadows;
+    const float across = 1.0f / projection.m[0];
+    const float up = 1.0f / projection.m[5];
+    const float spread = across * across + up * up;
+    float middle;
+    float radius;
+    if (projection.m[15] == 1.0f) {   // an orthographic camera
+        middle = reach * 0.5f;
+        radius = std::sqrt(spread + middle * middle);
+    } else {   // the sphere through the eye and the far corners, or around these when they are wide apart
+        middle = std::min(reach * (1.0f + spread) * 0.5f, reach);
+        radius = spread < 1.0f ? middle : reach * std::sqrt(spread);
+    }
+    const Vec3 center = eye + ahead * middle;
+    const Vec3 along = normalized(lighting.target - lighting.position);
+    const Vec3 upwards = std::fabs(along.y) > 0.99f ? Vec3{0.0f, 0.0f, 1.0f} : Vec3{0.0f, 1.0f, 0.0f};
+    const Mat4 lamp = mat_view(Vec3{}, along, upwards);
+    // Moved by whole texels only, or the edges would crawl as the camera goes.
+    const float texel = 2.0f * radius / (float)k_shadow_pixels;
+    const Vec2 at = mat_projected(lamp, center);
+    const float x = std::floor(at.x / texel) * texel;
+    const float y = std::floor(at.y / texel) * texel;
+    const float z = dot(along, center);
+    // Seen from far before the field: a solid much wider than it, lit aslant, must be whole there (see shadow.vert).
+    s_map.seen = mat_combined(lamp, mat_ortho(x - radius, x + radius, y - radius, y + radius, z - 256.0f * radius, z + radius));
+    s_map.half = radius;
+    s_map.info[0] = reach;
+    s_map.info[1] = texel;
+    s_map.told = false;
+}
+
+bool shadows_take(Vec3 center, float radius) {
+    const Vec2 at = mat_projected(s_map.seen, center);
+    const float edge = 1.0f + radius / s_map.half;
+    return std::fabs(at.x) <= edge && std::fabs(at.y) <= edge;
+}
+
+bool shadows_begin(const Mat4& view, const Mat4& projection, Vec3 eye, const Lighting& lighting, const TileSheet& sheet) {
     text_run_end();
     batch_flush();
-    s_map.target = rlGetActiveFramebuffer();
-    if (!make_shadow_map()) {
-        rlEnableFramebuffer(s_map.target);
+    if (!make_shadow_map())
         return false;
-    }
-    s_map.seen = seen;
-    s_map.info[0] = reach;
-    s_map.info[1] = side / (float)k_shadow_pixels;
-    s_map.info[2] = 1.0f / (float)k_shadow_pixels;
+    aim_lamp(view, projection, eye, lighting);
+    s_map.target = rlGetActiveFramebuffer();
     rlActiveTextureSlot(k_shadow_unit);
     rlDisableTexture();   // the map cannot be read while it is written
     rlActiveTextureSlot(0);
     rlEnableFramebuffer(s_map.surface);
     rlViewport(0, 0, k_shadow_pixels, k_shadow_pixels);
     glClear(GL_DEPTH_BUFFER_BIT);
-    load_solid_shader(s_depth, k_shadow_vertex_src, k_shadow_fragment_src);
-    white_by_default();
-    rlSetUniformMatrix(s_now->shader.locs[SHADER_LOC_MATRIX_MVP], matrix_of(seen));
+    use_solid_shader(s_depth, k_shadow_vertex_src, k_shadow_fragment_src);
+    rlSetUniformMatrix(s_now->shader.locs[SHADER_LOC_MATRIX_MVP], matrix_of(s_map.seen));
     set_floats(s_now->atlas_grid, sheet.grid, RL_SHADER_UNIFORM_VEC2);
     return true;
 }

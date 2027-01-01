@@ -140,7 +140,7 @@ void image_preload_reset() {
 }
 
 static void unload_handle(const TexHandle& h) {
-    flush3d_buckets();
+    gfx_texture_changes(h.tex.id);
     if (h.surface.id != 0) {
         surface_free(h.surface);
     } else {
@@ -209,7 +209,8 @@ static void pixels_open(TexHandle& h) {
         return;
     if (h.surface.id != 0) {
         if (h.gpu_dirty) {
-            flush3d_buckets();   // it may be the surface of the scene that is open
+            if (is_drawn_into(h))
+                flush3d_buckets();
             Picture fresh = texture_pixels(h.tex);
             if (!fresh.empty()) {
                 if (h.gpu_flipped)
@@ -231,7 +232,7 @@ static void pixels_open(TexHandle& h) {
 // The ONLY place pixels written by the CPU reach the texture. `bottom_up` stores the rows the way rendering does, for a
 // target about to be drawn into: the pixels would end up upside down under the drawing otherwise.
 static void upload_cpu(TexHandle& h, bool bottom_up = false) {
-    flush3d_buckets();
+    gfx_texture_changes(h.tex.id);
     if (bottom_up) {
         Picture rows = h.cpu;
         rows.flip_rows();
@@ -501,7 +502,7 @@ static int img_filter(CallCtx& ctx) {
     static const char* const MODES[] = {"nearest", "linear", "mipmap"};
     const Sampling sampling = (Sampling)mode_arg(ctx, 1, FN, MODES, (int)Sampling::NEAREST);   // in the order of the enum
     h.mipmapped = sampling == Sampling::MIPMAP;
-    flush3d_buckets();
+    gfx_texture_changes(h.tex.id);
     texture_sampling(h.tex, sampling);
     return ctx.ret(Value{});
 }
