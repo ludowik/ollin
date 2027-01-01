@@ -1042,10 +1042,10 @@
 "views/playground.js": "1f30fd32e57e",
 "views/run.html": "5804348248f1",
 "views/run.js": "df6842a331c4",
-"views/tutorial.html": "367dc5a7fde6",
+"views/tutorial.html": "f512696bc70e",
 "views/tutorial.js": "d3ecfb73f1e3",
 "wasm/ollin-debug.js": "8f95d9c00601",
-"wasm/ollin-debug.wasm": "a125221f0a69",
+"wasm/ollin-debug.wasm": "f3391eb08f9e",
 "wasm/ollin.js": "2e6955e78a32",
-"wasm/ollin.wasm": "fc1138a41cd9"
+"wasm/ollin.wasm": "2aac800de39e"
 }

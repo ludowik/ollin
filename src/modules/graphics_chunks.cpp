@@ -2,10 +2,10 @@
 #include "graphics3d_internal.h"
 #include "image_module.h"
 #include "module_utils.h"
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
-#include <algorithm>
 #include <string>
 
 // BAKED instance groups (retained geometry).
@@ -77,8 +77,9 @@ static InstGroup build_group(const std::vector<Bucket3D>& recorded) {
         for (const Mat4& place : r.copies.places) {
             const float* m = place.m;
             // No transform stretches anything by more than the square root of the sum of its squares.
-            const float stretch = std::sqrt(dot({m[0], m[1], m[2]}, {m[0], m[1], m[2]}) + dot({m[4], m[5], m[6]}, {m[4], m[5], m[6]}) +
-                                            dot({m[8], m[9], m[10]}, {m[8], m[9], m[10]}));
+            const float stretch =
+                std::sqrt(dot({m[0], m[1], m[2]}, {m[0], m[1], m[2]}) + dot({m[4], m[5], m[6]}, {m[4], m[5], m[6]}) +
+                          dot({m[8], m[9], m[10]}, {m[8], m[9], m[10]}));
             const float reach = r.mesh.radius * stretch;
             low = {std::min(low.x, m[12] - reach), std::min(low.y, m[13] - reach), std::min(low.z, m[14] - reach)};
             high = {std::max(high.x, m[12] + reach), std::max(high.y, m[13] + reach), std::max(high.z, m[14] + reach)};

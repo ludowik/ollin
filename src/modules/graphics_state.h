@@ -66,7 +66,7 @@ struct Bucket3D {
     GpuMesh mesh;            // a solid, or one of a model's meshes
     SolidTexture texture;
     Copies copies;
-    bool throws = false;     // a shadow: one of the copies at least is opaque
+    bool throws = false; // a shadow: one of the copies at least is opaque
 };
 
 // The chunk being recorded, between beginChunk and endChunk.

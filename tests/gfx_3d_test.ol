@@ -194,6 +194,13 @@ func check_shadows()
         gfx.cube(0, 2, 900, 1, 1, 1)
     end)
     assert(near(ground(func() gfx.drawChunk(long) end, 2, 0), 0.25), "a chunk is thought out of the field")
+    ## One height of a terrain that is no number spoils its own triangles, and not the shadow of the others.
+    var heights = [math.sqrt(-1)]
+    for i = 2, 25 do
+        heights.push(3)
+    end
+    var torn = gfx.heightfield({cols: 4, rows: 4, x: -2, z: -2, cell: 1, heights: heights})
+    assert(near(ground(func() gfx.drawChunk(torn) end, 4, 0), 0.25), "a terrain with a hole throws no shadow")
     ## A picture written in the middle of the scene, that nothing in it shows, parts nothing either.
     var aside = image.fromPattern(["#"])
     assert(near(ground(func()

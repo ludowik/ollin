@@ -1,9 +1,9 @@
 // The 3D: the begin3d block, the solids collected by mesh, the textures and the tiles.
 #include "graphics3d_internal.h"
-#include "platform/window.h"
 #include "graphics_quat.h"
 #include "image_module.h"
 #include "module_utils.h"
+#include "platform/window.h"
 #include "value.h"
 #include <algorithm>
 #include <map>
@@ -136,8 +136,10 @@ void gfx_draw_group(const BakedGroup& group) {
 }
 
 void gfx_texture_changes(unsigned int texture) {
-    const bool waited = std::any_of(s_buckets.begin(), s_buckets.end(), [&](const Bucket3D& b) { return b.texture.id == texture; }) ||
-                        std::any_of(s_waiting_groups.begin(), s_waiting_groups.end(), [&](const BakedGroup& g) { return g.atlas.id == texture; });
+    const bool waited =
+        std::any_of(s_buckets.begin(), s_buckets.end(), [&](const Bucket3D& b) { return b.texture.id == texture; }) ||
+        std::any_of(s_waiting_groups.begin(), s_waiting_groups.end(),
+                    [&](const BakedGroup& g) { return g.atlas.id == texture; });
     if (waited)
         flush3d_buckets();
 }
@@ -172,7 +174,7 @@ static void draw_buckets(bool all) {
 }
 
 static void load_buckets() {
-    static Copies all;   // it keeps its room from a frame to the next
+    static Copies all; // it keeps its room from a frame to the next
     all.places.clear();
     all.colors.clear();
     all.tiles.clear();
@@ -187,8 +189,9 @@ static void load_buckets() {
 // What waits, as the lamp sees it. False when no shadow is to be shown.
 static bool draw_shadow_map() {
     const View3D& v = gfx_ctx.view3d;
-    const bool thrown = std::any_of(s_buckets.begin(), s_buckets.end(), [](const Bucket3D& b) { return b.throws; }) ||
-                        std::any_of(s_waiting_groups.begin(), s_waiting_groups.end(), [](const BakedGroup& g) { return !g.alpha; });
+    const bool thrown =
+        std::any_of(s_buckets.begin(), s_buckets.end(), [](const Bucket3D& b) { return b.throws; }) ||
+        std::any_of(s_waiting_groups.begin(), s_waiting_groups.end(), [](const BakedGroup& g) { return !g.alpha; });
     if (!thrown || !has_shadows() || !shadows_begin(v.view, v.projection, v.eye, gfx_lighting, gfx_atlas.sheet))
         return false;
     for (const BakedGroup& g : s_waiting_groups) {

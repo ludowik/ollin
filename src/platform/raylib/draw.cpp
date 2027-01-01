@@ -107,7 +107,7 @@ void draw_on(const GpuSurface& surface, int width, int height) {
         s_port = PixelSize{surface.texture.width, surface.texture.height};
     } else {
         EndTextureMode();
-        s_port = window_pixels();   // raylib's own size of the screen is in logical units
+        s_port = window_pixels(); // raylib's own size of the screen is in logical units
         port_back();
     }
     rlDisableDepthTest();

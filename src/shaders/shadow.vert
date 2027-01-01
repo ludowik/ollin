@@ -15,6 +15,6 @@ void main() {
         fragTile = tile_of(instanceTile, normal_placed().y);
     gl_Position = mvp * (instanceTransform * vec4(vertexPosition, 1.0));
     // What stands before the field is pressed against its edge, and still throws its shadow. Each corner is pressed by itself,
-    // which would bend a solid that has others inside: lamp_view (raylib/solids.cpp) leaves room for the large ones.
+    // which would bend a solid that has others inside: aim_lamp (raylib/solids.cpp) leaves room for the large ones.
     gl_Position.z = max(gl_Position.z, -1.0);
 }

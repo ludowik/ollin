@@ -36,9 +36,9 @@ struct SolidShader {
 static SolidShader s_lit, s_lit_shadows, s_depth;
 static SolidShader* s_now = &s_lit;   // the one in force
 
-static constexpr int k_place = 9, k_inst_color = 13, k_inst_tile = 14;   // the attributes of the copies (solid.vert)
+static constexpr int k_place = 9, k_inst_color = 13, k_inst_tile = 14; // the attributes of the copies (solid.vert)
 static constexpr int k_shadow_unit = 1;   // never that of the other texture: WebGL refuses two kinds of sampler on one
-static constexpr int k_shadow_pixels = 2048;   // a side of the map
+static constexpr int k_shadow_pixels = 2048; // a side of the map
 
 // A mesh WITHOUT colours leaves that attribute unfed, and OpenGL then serves (0, 0, 0, 1): every model would come out
 // black. A mesh that has them overrides this from its own vertex array.
@@ -205,9 +205,9 @@ struct ShadowMap {
     unsigned int depth = 0;
     bool refused = false;   // by the graphics card
     Mat4 seen;              // view · projection of the lamp
-    float info[2] = {0.0f, 0.0f};   // shadowInfo, in lit.frag
-    float half = 1.0f;      // half a side of the field
-    bool told = false;      // to the shader that shows them
+    float info[2] = {0.0f, 0.0f}; // shadowInfo, in lit.frag
+    float half = 1.0f;            // half a side of the field
+    bool told = false;            // to the shader that shows them
     unsigned int target = 0;   // where the scene is being drawn
 };
 static ShadowMap s_map;
@@ -265,7 +265,8 @@ void solids_begin(const Mat4& seen, Vec3 eye, const Lighting& lighting, const Ti
 static void bind_copies(unsigned int places, unsigned int colors, unsigned int tiles, int first) {
     rlEnableVertexBuffer(places);
     for (int i = 0; i < 4; i++)
-        rlSetVertexAttribute(k_place + i, 4, RL_FLOAT, false, sizeof(Mat4), first * (int)sizeof(Mat4) + i * 4 * (int)sizeof(float));
+        rlSetVertexAttribute(k_place + i, 4, RL_FLOAT, false, sizeof(Mat4),
+                             first * (int)sizeof(Mat4) + i * 4 * (int)sizeof(float));
     rlEnableVertexBuffer(colors);
     rlSetVertexAttribute(k_inst_color, 4, RL_FLOAT, false, 0, first * 4 * (int)sizeof(float));
     rlEnableVertexBuffer(tiles);
@@ -363,7 +364,8 @@ static bool make_shadow_map() {
     return !s_map.refused;
 }
 
-// What the lamp must see, for the shadows of what the camera sees as far as they show: a square field around that part of the view.
+// What the lamp must see, for the shadows of what the camera sees as far as they show: a square field around that part
+// of the view.
 static void aim_lamp(const Mat4& view, const Mat4& projection, Vec3 eye, const Lighting& lighting) {
     const Vec3 ahead{-view.m[2], -view.m[6], -view.m[10]};
     const float reach = lighting.shadows;
@@ -372,10 +374,10 @@ static void aim_lamp(const Mat4& view, const Mat4& projection, Vec3 eye, const L
     const float spread = across * across + up * up;
     float middle;
     float radius;
-    if (projection.m[15] == 1.0f) {   // an orthographic camera
+    if (projection.m[15] == 1.0f) { // an orthographic camera
         middle = reach * 0.5f;
         radius = std::sqrt(spread + middle * middle);
-    } else {   // the sphere through the eye and the far corners, or around these when they are wide apart
+    } else { // the sphere through the eye and the far corners, or around these when they are wide apart
         middle = std::min(reach * (1.0f + spread) * 0.5f, reach);
         radius = spread < 1.0f ? middle : reach * std::sqrt(spread);
     }
@@ -390,7 +392,8 @@ static void aim_lamp(const Mat4& view, const Mat4& projection, Vec3 eye, const L
     const float y = std::floor(at.y / texel) * texel;
     const float z = dot(along, center);
     // Seen from far before the field: a solid much wider than it, lit aslant, must be whole there (see shadow.vert).
-    s_map.seen = mat_combined(lamp, mat_ortho(x - radius, x + radius, y - radius, y + radius, z - 256.0f * radius, z + radius));
+    s_map.seen =
+        mat_combined(lamp, mat_ortho(x - radius, x + radius, y - radius, y + radius, z - 256.0f * radius, z + radius));
     s_map.half = radius;
     s_map.info[0] = reach;
     s_map.info[1] = texel;
@@ -400,10 +403,11 @@ static void aim_lamp(const Mat4& view, const Mat4& projection, Vec3 eye, const L
 bool shadows_take(Vec3 center, float radius) {
     const Vec2 at = mat_projected(s_map.seen, center);
     const float edge = 1.0f + radius / s_map.half;
-    return std::fabs(at.x) <= edge && std::fabs(at.y) <= edge;
+    return !(std::fabs(at.x) > edge || std::fabs(at.y) > edge); // so that what has no known place (NaN) is taken
 }
 
-bool shadows_begin(const Mat4& view, const Mat4& projection, Vec3 eye, const Lighting& lighting, const TileSheet& sheet) {
+bool shadows_begin(const Mat4& view, const Mat4& projection, Vec3 eye, const Lighting& lighting,
+                   const TileSheet& sheet) {
     text_run_end();
     batch_flush();
     if (!make_shadow_map())
