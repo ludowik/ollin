@@ -1,11 +1,14 @@
 #include "image_module.h"
-#include "graphics_internal.h"   // with_area: a drawing call needs a window
+#include "graphics3d_internal.h"
 #include "../paths.h"
 #include "../vm.h"
 #include "modules/module_utils.h"
+#include "platform/texture.h"
 #include "platform/window.h"
 #include <cstdint>
 #include <cstring>
+#include <fstream>
+#include <iterator>
 #include <memory>
 #include <raylib.h>
 #include <rlgl.h>
@@ -33,7 +36,6 @@ static Rectangle sprite_dest(float x, float y, float dw, float dh) {
 struct TexHandle {
     int id = 0;
     bool is_render = false;
-    bool is_streaming = false; // a texture fed by image_push_pixels (the webcam), so the CPU shadow is kept up to date
     bool pixels_open = false;
     bool gpu_dirty = false;   // the GPU was drawn into (beginDraw), so the CPU is resynced on the next pixel access
     // The texture's rows are in OpenGL bottom-up order, which is the case only for content written
@@ -42,13 +44,14 @@ struct TexHandle {
     // turned every pattern upside down.
     bool gpu_flipped = false;
     bool mipmapped = false;   // image.filter(img, "mipmap"): the mipmaps are redone whenever the pixels are uploaded
-    Texture2D tex = {};
+    GpuTexture tex;
     RenderTexture2D rtt = {};
-    Image cpu = {};
+    Picture cpu;   // empty until the pixels are asked for
     // The texture this handle draws with: the render target's when there is one. Written out by
     // hand at five sites, which is exactly one place too many for a choice this easy to get wrong.
-    const Texture2D& gpu_tex() const {
-        return is_render ? rtt.texture : tex;
+    GpuTexture gpu_tex() const {
+        const Texture2D& t = rtt.texture;
+        return is_render ? GpuTexture{t.id, t.width, t.height, t.format} : tex;
     }
     unsigned int gl_id() const {
         return gpu_tex().id;
@@ -169,23 +172,19 @@ struct KeepTarget {
 // The batch goes first: what was drawn with the texture still waits for it.
 static void unload_handle(TexHandle& h) {
     rlDrawRenderBatchActive();
-    if (h.cpu.data)
-        UnloadImage(h.cpu);
     if (h.is_render) {
         KeepTarget target;
         UnloadRenderTexture(h.rtt);
     } else {
-        UnloadTexture(h.tex);
+        texture_free(h.tex);
     }
 }
 
 void image_reset() {
     bool gl = window_is_open();
     for (auto& [id, h] : s_images) {
-        if (gl)
+        if (gl)   // else the GPU side went with the window
             unload_handle(*h);
-        else if (h->cpu.data)
-            UnloadImage(h->cpu);   // the GPU side went with the window
     }
     s_images.clear();
     s_next_id = 1;
@@ -208,7 +207,7 @@ static TexHandle& handle_ptr(const Value& v, const char* fn) {
     return *(TexHandle*)v.mptr->userdata;
 }
 
-static Color to_color(const Value& v) {
+static Rgba to_color(const Value& v) {
     static const Value K_R(std::string("r")), K_G(std::string("g")), K_B(std::string("b")), K_A(std::string("a"));
     if (!v.is_map())
         throw std::runtime_error("image: expected Color object");
@@ -217,12 +216,6 @@ static Color to_color(const Value& v) {
         return f.is_number() ? (uint8_t)(f.as_num() * 255.0 + 0.5) : (uint8_t)(def * 255.0);
     };
     return {gc(K_R, 1), gc(K_G, 1), gc(K_B, 1), gc(K_A, 1)};
-}
-
-static Image read_texture_pixels(const Texture2D& tex) {
-    KeepTarget target;
-    rlDrawRenderBatchActive();   // the texture may be the very one being drawn into
-    return LoadImageFromTexture(tex);
 }
 
 static bool is_drawn_into(const TexHandle& h) {
@@ -240,51 +233,36 @@ static void pixels_open(TexHandle& h) {
         return;
     if (h.is_render) {
         if (h.gpu_dirty) {
-            Image fresh = read_texture_pixels(h.rtt.texture);
-            if (fresh.data) {
+            Picture fresh = texture_pixels(h.gpu_tex());
+            if (!fresh.empty()) {
                 if (h.gpu_flipped)
-                    ImageFlipVertical(&fresh);   // read back in GL order, stored top-down
-                if (h.cpu.data) UnloadImage(h.cpu);
-                h.cpu = fresh;
+                    fresh.flip_rows();   // read back in GL order, stored top-down
+                h.cpu = std::move(fresh);
             }
             h.gpu_dirty = false;
         }
-        if (!h.cpu.data)
-            h.cpu = GenImageColor(h.rtt.texture.width, h.rtt.texture.height, BLANK);
-    } else if (h.is_streaming) {
-        // Webcam: the CPU shadow is kept up to date by image_push_pixels.
-        if (!h.cpu.data)
-            h.cpu = GenImageColor(h.tex.width, h.tex.height, BLANK);
-    } else {
-        // A loaded image (image.load): read the real pixels back from the GPU instead of
-        // generating BLANK, otherwise getPixel returns transparent and endPixels erases the
+    } else if (h.cpu.empty()) {
+        // A loaded image (image.load): its real pixels, otherwise getPixel returns transparent and endPixels erases the
         // image.
-        if (!h.cpu.data) {
-            Image fresh = read_texture_pixels(h.tex);
-            if (!fresh.data)
-                throw std::runtime_error("image: pixel access failed (texture not readable)");
-            h.cpu = fresh;
-        }
+        h.cpu = texture_pixels(h.tex);
+        if (h.cpu.empty())
+            throw std::runtime_error("image: pixel access failed (texture not readable)");
     }
     h.pixels_open = true;
 }
 
-// The ONLY place pixels written by the CPU reach the texture. The batch is flushed first: what this frame already drew
-// in 2D with the texture must keep the pixels it had. `bottom_up` stores the rows the way rendering does, for a target
-// about to be drawn into: the pixels would end up upside down under the drawing otherwise.
+// The ONLY place pixels written by the CPU reach the texture. `bottom_up` stores the rows the way rendering does, for a
+// target about to be drawn into: the pixels would end up upside down under the drawing otherwise.
 static void upload_cpu(TexHandle& h, bool bottom_up = false) {
-    Texture2D tex = h.gpu_tex();
-    rlDrawRenderBatchActive();
     if (bottom_up) {
-        Image rows = ImageCopy(h.cpu);
-        ImageFlipVertical(&rows);
-        UpdateTexture(tex, rows.data);
-        UnloadImage(rows);
+        Picture rows = h.cpu;
+        rows.flip_rows();
+        texture_update(h.gpu_tex(), rows);
     } else {
-        UpdateTexture(tex, h.cpu.data);
+        texture_update(h.gpu_tex(), h.cpu);
     }
     if (h.mipmapped)
-        GenTextureMipmaps(&tex);   // the smaller levels would keep showing the old pixels
+        texture_sampling(h.gpu_tex(), Sampling::MIPMAP);   // the smaller levels would keep showing the old pixels
     h.gpu_flipped = bottom_up;
 }
 
@@ -295,13 +273,11 @@ static void pixels_close(TexHandle& h) {
     h.pixels_open = false;
 }
 
-static Texture2D load_from_memory(const std::vector<uint8_t>& bytes, const std::string& ext) {
-    Image img = LoadImageFromMemory(ext.c_str(), bytes.data(), (int)bytes.size());
-    if (!img.data)
+static GpuTexture load_from_memory(const std::vector<uint8_t>& bytes, const std::string& ext) {
+    const GpuTexture texture = texture_read(bytes, ext);
+    if (texture.id == 0)
         throw std::runtime_error("image: failed to decode image (ext: " + ext + ")");
-    Texture2D tex = LoadTextureFromImage(img);
-    UnloadImage(img);
-    return tex;
+    return texture;
 }
 
 // Extension, dot included, taken from the path; ".png" by default.
@@ -314,7 +290,7 @@ static std::string ext_of(const std::string& path) {
 // Fetches a served, same-origin resource SYNCHRONOUSLY, to keep image.load() synchronous. A
 // synchronous XHR on the main thread does not allow responseType 'arraybuffer', so responseText is
 // read as binary through x-user-defined.
-static std::vector<uint8_t> fetch_bytes_sync(const std::string& url) {
+static std::vector<uint8_t> file_bytes(const std::string& url) {
     int len = 0;
     char* data = (char*)EM_ASM_INT(
         {
@@ -345,6 +321,11 @@ static std::vector<uint8_t> fetch_bytes_sync(const std::string& url) {
     }
     return out;
 }
+#else
+static std::vector<uint8_t> file_bytes(const std::string& path) {
+    std::ifstream in(path, std::ios::binary);
+    return std::vector<uint8_t>(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+}
 #endif
 
 
@@ -362,16 +343,9 @@ static int img_load(CallCtx& ctx) {
         // Nothing was uploaded: the file is searched where asset_candidates says — beside the
         // program first, then the name as written.
         for (const std::string& cand : asset_candidates(path)) {
-#ifdef __EMSCRIPTEN__
-            // Served, same-origin resource relative to the page: image.load("logo.png") reads
-            // <base>/logo.png.
-            std::vector<uint8_t> bytes = fetch_bytes_sync(cand);
+            const std::vector<uint8_t> bytes = file_bytes(cand);
             if (!bytes.empty())
                 h.tex = load_from_memory(bytes, ext_of(path));
-#else
-            if (FileExists(cand.c_str()))
-                h.tex = LoadTexture(cand.c_str());
-#endif
             if (h.tex.id != 0)
                 break;
         }
@@ -425,7 +399,7 @@ static TexHandle& new_render_handle(int w, int h, int* id_out) {
     hnd.is_render = true;
     // A PERSISTENT CPU shadow (RGBA8), the source of truth for the pixels: reading them back from the GPU
     // stalls it.
-    hnd.cpu = GenImageColor(w, h, BLANK);
+    hnd.cpu = Picture(w, h);
     int id = s_next_id++;
     hnd.id = id;
     *id_out = id;
@@ -484,13 +458,13 @@ static int img_from_pattern(CallCtx& ctx) {
     // and validating afterwards leaked it on the error path — and, called from inside draw(), the
     // creation unbinds the frame's target, so the rest of the drawing went nowhere (observed: a
     // wholly black frame). Validation before allocation is what keeps a refusal free of effect.
-    std::vector<Color> pixels((size_t)w * (size_t)h, BLANK);
+    Picture pixels(w, h);
     for (int y = 0; y < h; y++) {
         for (int x = 0; x < w; x++) {
             char ch = lines[(size_t)y][(size_t)x];
             if (ch == '.' || ch == ' ')
                 continue;
-            Color c = WHITE;
+            Rgba c{255, 255, 255, 255};
             if (argc >= 2 && args[1].is_map()) {
                 Value entry = args[1].map_get(Value(std::string(1, ch)));
                 if (entry.is_nil())
@@ -499,14 +473,12 @@ static int img_from_pattern(CallCtx& ctx) {
                                              std::to_string(x + 1) + " is not in the palette");
                 c = to_color(entry);
             }
-            pixels[(size_t)y * (size_t)w + (size_t)x] = c;
+            pixels.at(x, y) = c;
         }
     }
     int id = 0;
     TexHandle& hnd = new_render_handle(w, h, &id);
-    // The CPU shadow is RGBA8 and contiguous, exactly the layout `pixels` was built in: one copy,
-    // rather than a second pass of per-pixel calls that would blend what is already final.
-    std::memcpy(hnd.cpu.data, pixels.data(), (size_t)w * (size_t)h * 4);
+    hnd.cpu = std::move(pixels);
     upload_cpu(hnd);
     return ctx.ret(make_handle(id, w, h, &hnd));
 }
@@ -534,6 +506,11 @@ static int img_end(CallCtx& ctx) {
 }
 
 
+static Texture2D drawn(const TexHandle& h) {
+    const GpuTexture t = h.gpu_tex();
+    return Texture2D{t.id, t.width, t.height, 1, t.format};
+}
+
 static int img_draw(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     static constexpr const char* FN = "image.draw";
@@ -542,13 +519,17 @@ static int img_draw(CallCtx& ctx) {
     TexHandle& h = handle_ptr(args[0], FN);
     pixels_close(h);
 
-    Texture2D tex = h.gpu_tex();
+    const Texture2D tex = drawn(h);
     float x = (float)num_arg(args, 1, FN);
     float y = (float)num_arg(args, 2, FN);
     float dw = argc > 3 ? (float)num_arg(args, 3, FN) : (float)tex.width;
     float dh = argc > 4 ? (float)num_arg(args, 4, FN) : (float)tex.height;
     // the tint: an explicit argument wins, otherwise the global one (gfx.tint)
-    Color tint = (argc > 5 && args[5].is_map()) ? to_color(args[5]) : gfx_ctx.style.tint;
+    Color tint = gfx_ctx.style.tint;
+    if (argc > 5 && args[5].is_map()) {
+        const Rgba own = to_color(args[5]);
+        tint = Color{own.r, own.g, own.b, own.a};
+    }
 
     // A texture written by RENDERING holds its rows bottom-up (OpenGL) — negate src.height to
     // correct. One filled from the CPU shadow is already top-down and must NOT be flipped.
@@ -573,19 +554,9 @@ static int img_filter(CallCtx& ctx) {
         throw std::runtime_error(std::string(FN) + ": expected img, mode");
     TexHandle& h = handle_ptr(args[0], FN);
     static const char* const MODES[] = {"nearest", "linear", "mipmap"};
-    enum { FILTER_NEAREST, FILTER_LINEAR, FILTER_MIPMAP };
-    int mode = mode_arg(ctx, 1, FN, MODES, FILTER_NEAREST);
-    Texture2D tex = h.gpu_tex();
-    h.mipmapped = mode == FILTER_MIPMAP;
-    if (mode == FILTER_NEAREST) {
-        SetTextureFilter(tex, TEXTURE_FILTER_POINT);
-    } else if (mode == FILTER_LINEAR) {
-        SetTextureFilter(tex, TEXTURE_FILTER_BILINEAR);
-    } else {
-        GenTextureMipmaps(&tex);
-        SetTextureFilter(tex, TEXTURE_FILTER_TRILINEAR);
-        SetTextureFilter(tex, TEXTURE_FILTER_ANISOTROPIC_8X);   // a surface seen at a slant would blur to the smallest copy otherwise
-    }
+    const Sampling sampling = (Sampling)mode_arg(ctx, 1, FN, MODES, (int)Sampling::NEAREST);   // in the order of the enum
+    h.mipmapped = sampling == Sampling::MIPMAP;
+    texture_sampling(h.gpu_tex(), sampling);
     return ctx.ret(Value{});
 }
 
@@ -646,15 +617,7 @@ static int img_get_pixel(CallCtx& ctx) {
         h.pixels_open = false;
         h.gpu_dirty = true;
     }
-    Color c;
-    if (x < 0 || y < 0 || x >= h.cpu.width || y >= h.cpu.height) {
-        c = BLANK; // outside the image is transparent; x and y are clamped, or the fast path would read out of bounds
-    } else if (h.cpu.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8A8) {
-        const uint8_t* px = (const uint8_t*)h.cpu.data + (y * h.cpu.width + x) * 4;
-        c = {px[0], px[1], px[2], px[3]};
-    } else {
-        c = GetImageColor(h.cpu, x, y);
-    }
+    const Rgba c = h.cpu.holds(x, y) ? h.cpu.at(x, y) : Rgba{};   // outside the image is transparent
     ctx.set_result(0, Value(c.r / 255.0));
     ctx.set_result(1, Value(c.g / 255.0));
     ctx.set_result(2, Value(c.b / 255.0));
@@ -673,24 +636,18 @@ static int img_set_pixel(CallCtx& ctx) {
     int x = (int)num_arg(args, 1, FN);
     int y = (int)num_arg(args, 2, FN);
     pixels_open(h);
-    if (x < 0 || y < 0 || x >= h.cpu.width || y >= h.cpu.height)
-        return ctx.ret(Value{}); // outside the image is ignored; x and y are clamped, or the fast path would write out of bounds
-    Color c = (argc >= 7) ? Color{
+    if (!h.cpu.holds(x, y))
+        return ctx.ret(Value{});   // outside the image is ignored
+    h.cpu.at(x, y) = (argc >= 7) ? Rgba{
         (uint8_t)(num_arg(args, 3, FN) * 255.0 + 0.5),
         (uint8_t)(num_arg(args, 4, FN) * 255.0 + 0.5),
         (uint8_t)(num_arg(args, 5, FN) * 255.0 + 0.5),
         (uint8_t)(num_arg(args, 6, FN) * 255.0 + 0.5),
     } : to_color(args[3]);
-    if (h.cpu.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8A8) {
-        uint8_t* px = (uint8_t*)h.cpu.data + (y * h.cpu.width + x) * 4;
-        px[0] = c.r; px[1] = c.g; px[2] = c.b; px[3] = c.a;
-    } else {
-        ImageDrawPixel(&h.cpu, x, y, c);
-    }
     return ctx.ret(Value{});
 }
 
-static bool pixel_from(const Value& v, Color* out) {
+static bool pixel_from(const Value& v, Rgba* out) {
     if (!v.is_map())
         return false;
     *out = to_color(v);
@@ -788,12 +745,12 @@ class RowColors {
     RowColors(const Value& rows, size_t w) : rows_(rows), w_(w) {
     }
 
-    void put(const int64_t* numbers, size_t count, Color* pixels) {
+    void put(const int64_t* numbers, size_t count, Rgba* pixels) {
         while (count > 0) {
             if (left_ == 0)
                 next_row();
             const size_t n = std::min(count, left_);
-            const Color* table = table_.data();
+            const Rgba* table = table_.data();
             const uint64_t size = table_.size();
             for (size_t i = 0; i < n; i++) {
                 const uint64_t at = (uint64_t)numbers[i] - 1;
@@ -814,7 +771,7 @@ class RowColors {
     size_t w_;
     size_t left_ = 0;
     int64_t row_ = 0;
-    std::vector<Color> table_;
+    std::vector<Rgba> table_;
     const std::vector<Value>* before_ = nullptr;
 
     void next_row() {
@@ -865,8 +822,8 @@ static int img_set_pixels(CallCtx& ctx) {
     const bool by_row = argc >= 5 && !args[4].is_nil();
     if (by_row && !args[4].is_array())
         throw std::runtime_error(std::string(FN) + ": the colors of the rows must be an array of arrays of Colors");
-    const std::unique_ptr<Color[]> pixels(new Color[room]);   // not cleared: only what is given is read back
-    Color* next = pixels.get();
+    const std::unique_ptr<Rgba[]> pixels(new Rgba[room]);   // not cleared: only what is given is read back
+    Rgba* next = pixels.get();
     size_t total;
     if (by_row) {
         RowColors colors(args[4], w);
@@ -876,7 +833,7 @@ static int img_set_pixels(CallCtx& ctx) {
                                       next += count;
                                   });
     } else {
-        total = each_run<Color>(values, palette, room, "Color", [&](const Color* run, size_t count) {
+        total = each_run<Rgba>(values, palette, room, "Color", [&](const Rgba* run, size_t count) {
             next = std::copy(run, run + count, next);
         });
     }
@@ -889,12 +846,7 @@ static int img_set_pixels(CallCtx& ctx) {
         h.gpu_dirty = false; // what was drawn there is replaced: nothing to read back
     bool was_open = h.pixels_open;
     pixels_open(h);
-    if (h.cpu.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8A8) {
-        std::memcpy((Color*)h.cpu.data + first * w, pixels.get(), total * sizeof(Color));
-    } else {
-        for (size_t i = 0; i < total; i++)
-            ImageDrawPixel(&h.cpu, (int)(i % w), (int)(first + i / w), pixels[i]);
-    }
+    std::copy(pixels.get(), next, h.cpu.pixels.begin() + (ptrdiff_t)(first * w));
     if (!was_open)
         pixels_close(h);
     return ctx.ret(Value{});
@@ -921,13 +873,7 @@ static int img_map_pixel(CallCtx& ctx) {
         for (int y = 0; y < hgt; ++y) {
             for (int x = 0; x < w; ++x) {
                 // read from the current CPU shadow: the callback may have mutated it last turn
-                Color c;
-                if (h.cpu.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8A8 && x < h.cpu.width && y < h.cpu.height) {
-                    const uint8_t* px = (const uint8_t*)h.cpu.data + (y * h.cpu.width + x) * 4;
-                    c = {px[0], px[1], px[2], px[3]};
-                } else {
-                    c = GetImageColor(h.cpu, x, y);
-                }
+                const Rgba c = h.cpu.holds(x, y) ? h.cpu.at(x, y) : Rgba{};
                 Value in[6] = {Value((int64_t)x),   Value((int64_t)y),   Value(c.r / 255.0),
                                Value(c.g / 255.0), Value(c.b / 255.0), Value(c.a / 255.0)};
                 Value out[4];
@@ -936,14 +882,8 @@ static int img_map_pixel(CallCtx& ctx) {
                 for (int i = 0; i < n; ++i)
                     if (out[i].is_number())
                         ch[i] = (uint8_t)(out[i].as_num() * 255.0 + 0.5);
-                Color nc = {ch[0], ch[1], ch[2], ch[3]};
-                // recompute the write target: the callback may have reallocated or resized h.cpu
-                if (h.cpu.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8A8 && x < h.cpu.width && y < h.cpu.height) {
-                    uint8_t* px = (uint8_t*)h.cpu.data + (y * h.cpu.width + x) * 4;
-                    px[0] = nc.r; px[1] = nc.g; px[2] = nc.b; px[3] = nc.a;
-                } else {
-                    ImageDrawPixel(&h.cpu, x, y, nc);
-                }
+                if (h.cpu.holds(x, y))   // the callback may have replaced the picture
+                    h.cpu.at(x, y) = Rgba{ch[0], ch[1], ch[2], ch[3]};
             }
         }
     } catch (...) {
@@ -961,7 +901,7 @@ void image_draw_sprite(int id, float x, float y, float dw, float dh) {
         return;
     const TexHandle& h = *it->second;
 
-    Texture2D tex = h.gpu_tex();
+    const Texture2D tex = drawn(h);
     if (dw == 0.0f)
         dw = (float)tex.width;
     if (dh == 0.0f)
@@ -977,14 +917,9 @@ void image_draw_sprite(int id, float x, float y, float dw, float dh) {
 
 
 Value image_alloc_tex(int w, int h, int* id_out) {
-    Image blank = GenImageColor(w, h, BLANK);
-    Texture2D tex = LoadTextureFromImage(blank);
-    UnloadImage(blank);
     TexHandle hnd;
-    hnd.tex = tex;
-    hnd.is_render = false;
-    hnd.is_streaming = true;
-    hnd.cpu = GenImageColor(w, h, BLANK);
+    hnd.cpu = Picture(w, h);
+    hnd.tex = texture_create(hnd.cpu);
     int id = s_next_id++;
     hnd.id = id;
     *id_out = id;
@@ -999,7 +934,7 @@ void image_push_pixels(int id, const uint8_t* rgba) {
     if (it == s_images.end())
         return;
     TexHandle& h = *it->second;
-    memcpy(h.cpu.data, rgba, (size_t)h.tex.width * (size_t)h.tex.height * 4);
+    std::memcpy(h.cpu.pixels.data(), rgba, h.cpu.pixels.size() * sizeof(Rgba));
     upload_cpu(h);
 }
 

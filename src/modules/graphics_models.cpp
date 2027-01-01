@@ -2,8 +2,10 @@
 #include "graphics3d_internal.h"
 #include "module_utils.h"
 #include "../paths.h"
+#include "platform/model_file.h"
+#include <algorithm>
 #include <cmath>
-#include <cstdio>
+#include <fstream>
 #include <map>
 #include <stdexcept>
 #include <string>
@@ -13,14 +15,20 @@ struct PendingModel {
     std::string ext;   // with the dot, e.g. ".obj"
 };
 static std::map<std::string, PendingModel> s_model_bytes;   // the preloaded bytes, by name
-static std::map<std::string, Model> s_model_cache;          // the models loaded into the GPU, lazily
 
-// External models (OBJ, GLTF…).
-// raylib has no LoadModel from memory, so we store the preloaded BYTES by name and, on
-// first use (once the GL context is ready), write them to the FS and call LoadModel.
-// The GPU load is LAZY (after gfx.canvas, hence after InitWindow) and cached. The
-// rendering reuses the batcher: draw_model pushes the model's meshes as instances, so
-// they get the same lighting, fill and instancing as the primitives.
+// A model on the GPU, ready to be drawn.
+struct LoadedModel {
+    struct Part {
+        Mesh mesh;
+        unsigned int texId;   // 0 for none
+        Rgba color;
+    };
+    std::vector<Part> parts;
+    std::vector<GpuTexture> textures;
+    Vec3 low;    // the corners of the box around it
+    Vec3 high;
+};
+static std::map<std::string, LoadedModel> s_model_cache;   // loaded on the first use, once there is a drawing area
 
 // Preloading from JS or native code: keeps the raw bytes, the GPU load being deferred.
 void model_preload_bytes(const std::string& name, std::vector<unsigned char> bytes, const std::string& ext) {
@@ -31,48 +39,47 @@ void model_preload_reset() {
     s_model_bytes.clear();
 }
 
-// Fetches the model `name`, loading it into the GPU on demand. It looks in the cache,
-// then in the preloaded bytes (write to the FS, then LoadModel), then as a direct file
-// path (native, or an asset written into MEMFS). Returns nullptr if not found or unreadable.
-static Model* model_get(const std::string& name) {
-    auto c = s_model_cache.find(name);
-    if (c != s_model_cache.end()) {
-        return &c->second;
+static void grow_box(LoadedModel& model, const std::vector<float>& positions, bool first) {
+    for (size_t i = 0; i + 2 < positions.size(); i += 3) {
+        const Vec3 p{positions[i], positions[i + 1], positions[i + 2]};
+        if (first && i == 0) {
+            model.low = p;
+            model.high = p;
+        }
+        model.low = Vec3{std::min(model.low.x, p.x), std::min(model.low.y, p.y), std::min(model.low.z, p.z)};
+        model.high = Vec3{std::max(model.high.x, p.x), std::max(model.high.y, p.y), std::max(model.high.z, p.z)};
     }
-    Model m{};
+}
+
+static LoadedModel load_model(const ModelFile& file) {
+    LoadedModel out;
+    out.textures = file.textures;
+    for (const ModelPart& part : file.parts) {
+        grow_box(out, part.mesh.positions, out.parts.empty());
+        out.parts.push_back({mesh_from(part.mesh), part.texture.id, part.color});
+    }
+    return out;
+}
+
+// The model `name`: already loaded, or from the preloaded bytes, or from a file, searched where asset_candidates says.
+// nullptr when it is not found or not readable.
+static const LoadedModel* model_get(const std::string& name) {
+    auto c = s_model_cache.find(name);
+    if (c != s_model_cache.end())
+        return &c->second;
+    ModelFile file;
     auto p = s_model_bytes.find(name);
     if (p != s_model_bytes.end()) {
-        // raylib's LoadModel reads a FILE, so we write the bytes into the FS (MEMFS on WASM),
-        // load them, then clean up the working file.
-        std::string path = std::string("ollin_model") + p->second.ext;
-        FILE* f = fopen(path.c_str(), "wb");
-        if (!f) {
-            return nullptr;
-        }
-        fwrite(p->second.bytes.data(), 1, p->second.bytes.size(), f);
-        fclose(f);
-        m = LoadModel(path.c_str());
-        remove(path.c_str());
+        file = model_read(p->second.bytes, p->second.ext);
     } else {
-        // Straight from a path (native, or an asset in MEMFS), searched where asset_candidates
-        // says. The file is PROBED before being loaded: a failed LoadModel still allocates a
-        // default material to undo, and writes a warning of its own.
         for (const std::string& path : asset_candidates(name)) {
-            if (!FileExists(path.c_str()))
-                continue;
-            m = LoadModel(path.c_str());
-            if (m.meshCount > 0)
-                break;
-            UnloadModel(m);   // the file exists but does not load: try the next place
-            m = Model{};
+            if (file.parts.empty() && std::ifstream(path).good())
+                file = model_read(path);
         }
     }
-    if (m.meshCount <= 0) {
-        UnloadModel(m);
+    if (file.parts.empty())
         return nullptr;
-    }
-    s_model_cache[name] = m;
-    return &s_model_cache[name];
+    return &(s_model_cache[name] = load_model(file));
 }
 
 // gfx.model(name): returns a handle {name} to a preloaded model (or a loadable path).
@@ -103,7 +110,7 @@ static int gfx_draw_model(CallCtx& ctx) {
     if (!name_v.is_string()) {
         throw std::runtime_error("gfx.drawModel: invalid model handle");
     }
-    Model* mdl = model_get(name_v.as_string());
+    const LoadedModel* mdl = model_get(name_v.as_string());
     if (!mdl) {
         throw std::runtime_error("gfx.drawModel: model not found: " + name_v.as_string());
     }
@@ -116,29 +123,18 @@ static int gfx_draw_model(CallCtx& ctx) {
     // fill is a GLOBAL tint (a multiplier): a white fill leaves the model its own colours and
     // textures, a coloured fill tints it.
     Color fill = gfx_ctx.style.has_fill ? gfx_ctx.style.fill : WHITE;
-    for (int i = 0; i < mdl->meshCount; i++) {
-        // The mesh's material (GLB/GLTF): diffuse texture plus base colour.
-        unsigned int texId = gfx_ctx.style.tex3d;   // by default the current 3D texture, or white
-        Color base = WHITE;
-        int mi = mdl->meshMaterial ? mdl->meshMaterial[i] : 0;
-        if (mdl->materials && mi >= 0 && mi < mdl->materialCount) {
-            const MaterialMap& diff = mdl->materials[mi].maps[MATERIAL_MAP_DIFFUSE];
-            if (diff.texture.id != 0) {
-                texId = diff.texture.id;   // the material's texture, which wins
-            }
-            base = diff.color;             // baseColorFactor (glTF); white by default, as for OBJ
-        }
-        // tint = the material's base colour times fill, component by component.
+    for (const LoadedModel::Part& part : mdl->parts) {
+        const Rgba base = part.color;
         Color tint{(unsigned char)(base.r * fill.r / 255), (unsigned char)(base.g * fill.g / 255),
                    (unsigned char)(base.b * fill.b / 255), (unsigned char)(base.a * fill.a / 255)};
-        push_instance(mdl->meshes[i], texId, pos, size, tint);
+        push_instance(part.mesh, part.texId, pos, size, tint);
     }
     return ctx.ret(Value{});
 }
 
 // gfx.modelSize(handle): the model's dimensions (its bounding box), as a map
 // { w, h, d, cx, cy, cz, radius }, radius being that of the bounding sphere (half the
-// diagonal). To be called ONCE: walking the vertices is not free.
+// diagonal).
 static int gfx_model_size(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     if (argc < 1 || !args[0].is_map()) {
@@ -148,21 +144,20 @@ static int gfx_model_size(CallCtx& ctx) {
     if (!name_v.is_string()) {
         throw std::runtime_error("gfx.modelSize: invalid model handle");
     }
-    Model* mdl = model_get(name_v.as_string());
+    const LoadedModel* mdl = model_get(name_v.as_string());
     if (!mdl) {
         throw std::runtime_error("gfx.modelSize: model not found: " + name_v.as_string());
     }
-    BoundingBox bb = GetModelBoundingBox(*mdl);
-    float w = bb.max.x - bb.min.x;
-    float h = bb.max.y - bb.min.y;
-    float d = bb.max.z - bb.min.z;
+    float w = mdl->high.x - mdl->low.x;
+    float h = mdl->high.y - mdl->low.y;
+    float d = mdl->high.z - mdl->low.z;
     Value r = Value::make_map();
     r.map_set(Value(std::string("w")), Value((double)w));
     r.map_set(Value(std::string("h")), Value((double)h));
     r.map_set(Value(std::string("d")), Value((double)d));
-    r.map_set(Value(std::string("cx")), Value((double)((bb.min.x + bb.max.x) * 0.5f)));
-    r.map_set(Value(std::string("cy")), Value((double)((bb.min.y + bb.max.y) * 0.5f)));
-    r.map_set(Value(std::string("cz")), Value((double)((bb.min.z + bb.max.z) * 0.5f)));
+    r.map_set(Value(std::string("cx")), Value((double)((mdl->low.x + mdl->high.x) * 0.5f)));
+    r.map_set(Value(std::string("cy")), Value((double)((mdl->low.y + mdl->high.y) * 0.5f)));
+    r.map_set(Value(std::string("cz")), Value((double)((mdl->low.z + mdl->high.z) * 0.5f)));
     r.map_set(Value(std::string("radius")), Value((double)(0.5f * std::sqrt(w * w + h * h + d * d))));
     return ctx.ret(r);
 }
@@ -170,7 +165,10 @@ static int gfx_model_size(CallCtx& ctx) {
 // Before the GL context goes: they are loaded again from their bytes on the next use.
 void reset3d_models() {
     for (auto& kv : s_model_cache) {
-        UnloadModel(kv.second);
+        for (const LoadedModel::Part& part : kv.second.parts)
+            UnloadMesh(part.mesh);
+        for (const GpuTexture& texture : kv.second.textures)
+            texture_free(texture);
     }
     s_model_cache.clear();
 }

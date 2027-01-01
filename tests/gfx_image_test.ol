@@ -315,12 +315,31 @@ func draw_images()
     gfx.screenshot(SHOT)
 end
 
+## A photo is kept without an alpha channel: what is written there is drawn all the same.
+func check_photo()
+    var photo = image.load("docs/samples/gameboy/menu.jpg")
+    for y = 0, 9 do
+        for x = 0, photo.width - 1 do
+            image.setPixel(photo, x, y, 1, 0, 0, 1)
+        end
+    end
+    var copy = image.create(20, 20)
+    image.beginDraw(copy)
+    image.draw(photo, 0, 0)
+    image.endDraw(copy)
+    assert(pixel_is(copy, 5, 5, 1, 0, 0, 1) and pixel_is(copy, 19, 9, 1, 0, 0, 1))
+    assert(not pixel_is(copy, 5, 15, 1, 0, 0, 1))
+    image.free(copy)
+    image.free(photo)
+end
+
 func draw()
     frames += 1
     if frames == 1 then
         check_loading()
         check_pixels()
         check_set_pixels()
+        check_photo()
         repainted = image.create(1, 1)
         drawnOver = image.create(1, 2)
         check_patterns()

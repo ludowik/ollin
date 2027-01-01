@@ -2,6 +2,7 @@
 // What the 3D files share: graphics3d.cpp collects the solids and draws them, graphics_camera.cpp, graphics_light.cpp,
 // graphics_models.cpp and graphics_chunks.cpp are around it.
 #include "graphics_internal.h"
+#include "platform/model_file.h"
 #include <raylib.h>
 #include <vector>
 
@@ -51,6 +52,7 @@ inline Lighting gfx_lighting;
 
 // The solids. push_instance puts one in the bucket of its mesh and texture, or in the chunk being recorded.
 void push_instance(const Mesh& mesh, unsigned int texId, Vector3 pos, Vector3 size, Color col);
+Mesh mesh_from(const MeshData& data);
 Mesh get_shape_mesh(int shape);   // at the smoothness in force
 // Drawing with the lit shader: the uniforms of the frame (false when there is no shader), the instance buffers of a mesh, the call.
 void load_lit_shader();

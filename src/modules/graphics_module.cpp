@@ -15,11 +15,14 @@
 #include "vm.h"
 #include "keyboard_module.h"
 #include "platform/input.h"
+#include "platform/picture.h"
 #include "platform/window.h"
 #include "mouse_module.h"
 #include "shader_sources.h"
 #include <raylib.h>
 #include <rlgl.h>
+#include <cstring>
+#include <fstream>
 #include <stdexcept>
 #include <vector>
 #include <algorithm>
@@ -632,19 +635,16 @@ static void flush_pending_screenshot() {
     // Read at the PHYSICAL size of the canvas: LoadImageFromScreen and TakeScreenshot use raylib's render
     // size, which is the logical one, so on a dense screen (devicePixelRatio 2 or 3) they returned only the
     // bottom-left 1/4 or 1/9 of the picture.
-    const PixelSize size_px = window_pixels();
-    Image img = {rlReadScreenPixels(size_px.width, size_px.height), size_px.width, size_px.height, 1, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};
-    int size = 0;
-    unsigned char* png = ExportImageToMemory(img, ".png", &size);
-    UnloadImage(img);
-    if (png != nullptr && size > 0) {
-        if (s_capture.to_host)
-            s_capture.b64 = image_b64_encode(png, (size_t)size);
-        if (s_capture.to_file)
-            SaveFileData(s_capture.path.c_str(), png, size);
-    }
-    if (png != nullptr)
-        MemFree(png);
+    const PixelSize size = window_pixels();
+    Picture picture(size.width, size.height);
+    unsigned char* screen = rlReadScreenPixels(size.width, size.height);
+    std::memcpy(picture.pixels.data(), screen, picture.pixels.size() * sizeof(Rgba));
+    MemFree(screen);
+    const std::vector<uint8_t> png = picture_to_png(picture);
+    if (s_capture.to_host)
+        s_capture.b64 = image_b64_encode(png.data(), png.size());
+    if (s_capture.to_file)
+        std::ofstream(s_capture.path, std::ios::binary).write((const char*)png.data(), (std::streamsize)png.size());
     s_capture.to_host = false;
     s_capture.to_file = false;
 }

@@ -18,4 +18,5 @@ if [ $# -lt 1 ]; then
     exit 1
 fi
 
-exec xvfb-run -a -s "-screen 0 1280x800x24" "$BIN" "$@"
+# -noreset: the server would start again when a program closes its only window, and refuse the next one meanwhile.
+exec xvfb-run -a -s "-screen 0 1280x800x24 -noreset" "$BIN" "$@"

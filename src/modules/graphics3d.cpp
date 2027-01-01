@@ -76,6 +76,27 @@ static void reset3d_shape_cache() {
     s_shape_cache.clear();
 }
 
+template <class To, class From> static To* lent(const std::vector<From>& from) {
+    return from.empty() ? nullptr : reinterpret_cast<To*>(const_cast<From*>(from.data()));
+}
+
+Mesh mesh_from(const MeshData& data) {
+    Mesh mesh{};
+    mesh.vertexCount = (int)data.positions.size() / 3;
+    mesh.triangleCount = data.indices.empty() ? mesh.vertexCount / 3 : (int)data.indices.size() / 3;
+    mesh.vertices = lent<float>(data.positions);
+    mesh.normals = lent<float>(data.normals);
+    mesh.texcoords = lent<float>(data.texcoords);
+    mesh.colors = lent<unsigned char>(data.colors);
+    mesh.indices = lent<unsigned short>(data.indices);
+    UploadMesh(&mesh, false);
+    // The arrays belong to `data`; what is drawn is on the GPU.
+    mesh.vertices = mesh.normals = mesh.texcoords = nullptr;
+    mesh.colors = nullptr;
+    mesh.indices = nullptr;
+    return mesh;
+}
+
 Mesh get_shape_mesh(int shape) {
     int seg = gfx_ctx.style.segments;
     auto key = std::make_pair(shape, seg);
@@ -327,7 +348,7 @@ void lit_draw_instanced(const Mesh& mesh, unsigned int texId, int n, bool flip_v
         rlSetUniform(s_lit.flip_v, &fv, RL_SHADER_UNIFORM_FLOAT, 1);
     }
     rlEnableVertexArray(mesh.vaoId);
-    if (mesh.indices != nullptr) {
+    if (mesh.vboId[RL_DEFAULT_SHADER_ATTRIB_LOCATION_INDICES] != 0) {
         rlDrawVertexArrayElementsInstanced(0, mesh.triangleCount * 3, 0, n);
     } else {
         rlDrawVertexArrayInstanced(0, mesh.vertexCount, n);

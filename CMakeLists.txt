@@ -113,6 +113,9 @@ set(OLLIN_SCREEN_SOURCES
 set(OLLIN_RAYLIB_SOURCES
     src/platform/raylib/audio_out.cpp
     src/platform/raylib/input.cpp
+    src/platform/raylib/model_file.cpp
+    src/platform/raylib/picture.cpp
+    src/platform/raylib/texture.cpp
     src/platform/raylib/window.cpp
 )
 

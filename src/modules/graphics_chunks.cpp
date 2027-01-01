@@ -220,8 +220,6 @@ static int gfx_heightfield(CallCtx& ctx) {
     }
 
     int stride = cols + 1;
-    // Everything a script can get wrong is read and checked BEFORE the mesh arrays are allocated: a
-    // throw afterwards would leak them.
     auto floats = [&](const Value& v, const char* k) {
         std::vector<float> out;
         if (v.is_nil()) {
@@ -241,7 +239,7 @@ static int gfx_heightfield(CallCtx& ctx) {
     std::vector<float> slope_x = floats(sx, "slopesX");
     std::vector<float> slope_z = floats(sz, "slopesZ");
     auto height_at = [&](int i, int j) { return h[(size_t)(j * stride + i)]; };
-    std::vector<Color> tints;
+    std::vector<Rgba> tints;
     if (!cols_v.is_nil()) {
         tints.resize((size_t)nv);
         for (int64_t i = 0; i < nv; i++) {
@@ -249,18 +247,17 @@ static int gfx_heightfield(CallCtx& ctx) {
             if (!is_color_arg(&c, 1, 0)) {
                 throw std::runtime_error("gfx.heightfield: 'colors' must hold Color objects only");
             }
-            tints[(size_t)i] = gfx_to_color(c);
+            const Color tint = gfx_to_color(c);
+            tints[(size_t)i] = Rgba{tint.r, tint.g, tint.b, tint.a};
         }
     }
 
-    Mesh mesh{};
-    mesh.vertexCount = (int)nv;
-    mesh.triangleCount = cols * rows * 2;
-    mesh.vertices = (float*)RL_MALLOC((size_t)nv * 3 * sizeof(float));
-    mesh.normals = (float*)RL_MALLOC((size_t)nv * 3 * sizeof(float));
-    mesh.texcoords = (float*)RL_CALLOC((size_t)nv * 2, sizeof(float));
-    mesh.colors = (unsigned char*)RL_MALLOC((size_t)nv * 4);
-    mesh.indices = (unsigned short*)RL_MALLOC((size_t)mesh.triangleCount * 3 * sizeof(unsigned short));
+    MeshData mesh;
+    mesh.positions.reserve((size_t)nv * 3);
+    mesh.normals.reserve((size_t)nv * 3);
+    mesh.texcoords.resize((size_t)nv * 2);
+    mesh.colors = std::move(tints);
+    mesh.indices.reserve((size_t)cols * (size_t)rows * 6);
     float y_min = h[0];
     float y_max = h[0];
     for (int j = 0; j <= rows; j++) {
@@ -269,9 +266,7 @@ static int gfx_heightfield(CallCtx& ctx) {
             float y = h[(size_t)k];
             y_min = std::min(y_min, y);
             y_max = std::max(y_max, y);
-            mesh.vertices[k * 3] = (float)(ox + i * cell);
-            mesh.vertices[k * 3 + 1] = y;
-            mesh.vertices[k * 3 + 2] = (float)(oz + j * cell);
+            mesh.positions.insert(mesh.positions.end(), {(float)(ox + i * cell), y, (float)(oz + j * cell)});
             float dx;
             float dz;
             if (!slope_x.empty()) {
@@ -286,32 +281,19 @@ static int gfx_heightfield(CallCtx& ctx) {
                 dz = (height_at(i, jr) - height_at(i, jl)) / (float)((jr - jl) * cell);
             }
             Vector3 n = Vector3Normalize(Vector3{-dx, 1.0f, -dz});
-            mesh.normals[k * 3] = n.x;
-            mesh.normals[k * 3 + 1] = n.y;
-            mesh.normals[k * 3 + 2] = n.z;
-            Color c = tints.empty() ? WHITE : tints[(size_t)k];
-            mesh.colors[k * 4] = c.r;
-            mesh.colors[k * 4 + 1] = c.g;
-            mesh.colors[k * 4 + 2] = c.b;
-            mesh.colors[k * 4 + 3] = c.a;
+            mesh.normals.insert(mesh.normals.end(), {n.x, n.y, n.z});
         }
     }
-    size_t t = 0;
     for (int j = 0; j < rows; j++) {
         for (int i = 0; i < cols; i++) {
-            unsigned short sw = (unsigned short)(j * stride + i);
-            unsigned short se = (unsigned short)(sw + 1);
-            unsigned short nw = (unsigned short)(sw + stride);
-            unsigned short ne = (unsigned short)(nw + 1);
-            mesh.indices[t++] = sw;
-            mesh.indices[t++] = nw;
-            mesh.indices[t++] = ne;
-            mesh.indices[t++] = sw;
-            mesh.indices[t++] = ne;
-            mesh.indices[t++] = se;
+            const uint16_t sw = (uint16_t)(j * stride + i);
+            const uint16_t se = (uint16_t)(sw + 1);
+            const uint16_t nw = (uint16_t)(sw + stride);
+            const uint16_t ne = (uint16_t)(nw + 1);
+            mesh.indices.insert(mesh.indices.end(), {sw, nw, ne, sw, ne, se});
         }
     }
-    UploadMesh(&mesh, false);
+    const Mesh drawn = mesh_from(mesh);
 
     // One instance at the identity, the same for every patch (they already hold world positions):
     // its buffers are shared, and bound into this mesh's VAO ONCE here instead of at every draw.
@@ -325,8 +307,8 @@ static int gfx_heightfield(CallCtx& ctx) {
     }
     load_lit_shader();
     InstGroup g{};
-    g.parts.push_back(InstPart{mesh, s_hf_vbo_x, s_hf_vbo_c, s_hf_vbo_t, 1});
-    lit_bind_instances(mesh.vaoId, s_hf_vbo_x, s_hf_vbo_c, s_hf_vbo_t);
+    g.parts.push_back(InstPart{drawn, s_hf_vbo_x, s_hf_vbo_c, s_hf_vbo_t, 1});
+    lit_bind_instances(drawn.vaoId, s_hf_vbo_x, s_hf_vbo_c, s_hf_vbo_t);
     g.hf_cols = cols;
     g.hf_rows = rows;
     g.hf_x = ox;
