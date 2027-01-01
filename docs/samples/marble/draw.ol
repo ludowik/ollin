@@ -10,6 +10,7 @@ const FOV = 46
 const FOV_ACROSS = 44           ## the least that is seen across, which an upright phone would not have
 const FOV_MOST = 74
 
+const SHADOW_REACH = 16         ## short of the clouds, which the course would darken
 const DISC = 0.05               ## how thick the disc of a spring is
 
 global LOOKS = [
@@ -21,7 +22,6 @@ global PIECES = {goal: Color(0.42, 0.78, 0.40), check: Color(0.42, 0.66, 0.92), 
 global GOLD = Color(1.0, 0.80, 0.22)
 global RING_OFF = Color(0.20, 0.42, 0.78)
 global RING_ON = Color(0.45, 1.0, 0.85)
-global SHADOW = Color(0, 0, 0, 0.38)
 global WHITE = Color(1, 1, 1)
 global MUTED = Color(0.80, 0.84, 0.90)
 global STAR_OFF = Color(0.36, 0.41, 0.50)
@@ -43,7 +43,9 @@ global clouds = []
 func buildScene()
     cam = gfx.camera(0, 10, 10, 0, 0, 0, FOV)
     gfx.ambient(0.44)
-    gfx.light("dir", -0.35, -1, -0.45, Color(0.60, 0.59, 0.56))
+    ## From straight above: the shadow of the ball is where it is over, which is what a jump is aimed with.
+    gfx.light("dir", 0, -1, 0, Color(0.53, 0.52, 0.49))
+    gfx.shadows(SHADOW_REACH)
     gfx.specular(0.12)
     ballTurn = gfx.quat()
     ballSkin = image.fromPattern(["rwrw", "wrwr"], {r: Color(0.90, 0.20, 0.22), w: WHITE})
@@ -231,24 +233,6 @@ func drawBall()
     gfx.pop()
 end
 
-## Where the ball is over, which is what a jump is aimed with. Drawn last, being transparent.
-func drawShadow()
-    var ball = run.ball
-    var top, sx, sz = groundUnder(run.course, ball.x, ball.y, ball.z)
-    if top == nil then
-        return
-    end
-    var cell = cellUnder(run.course, ball.x, ball.z)
-    if cell and cell.kind == "spring" then
-        top += DISC
-    end
-    gfx.push()
-    layOn(ball.x, top + 0.012, ball.z, sx, sz)
-    gfx.fill(SHADOW)
-    gfx.cylinder(0, 0, 0, RADIUS * 0.95, 0.004)
-    gfx.pop()
-end
-
 func drawWorld()
     var look = LOOKS[lookOf(run.number)]
     bakeCourse()
@@ -269,7 +253,6 @@ func drawWorld()
     drawMovers()
     drawRings()
     drawBall()
-    drawShadow()
     gfx.end3d()
 end
 

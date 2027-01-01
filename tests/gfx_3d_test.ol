@@ -111,6 +111,80 @@ func check_new_image()
     image.free(second)
 end
 
+## gfx.shadows, seen from above with a slanted lamp: a white ground, and what stands on it. The ambient is 0.25, and a lit ground 1.
+func check_shadows()
+    gfx.ambient(0.25)
+    gfx.specular(0)
+    var lamp = gfx.light("dir", 1, -1, 0, Color(1, 1, 1))     ## 45 degrees: a shadow falls as far to the right as its solid is high
+    lamp.setColor(Color(1, 1, 1))
+    var scene = image.create(100, 100)
+    var above = gfx.cameraOrtho(0, 20, 0, 0, 0, 0, 10)
+    above.setUp(0, 0, -1)
+    ## The brightness at (x, z), of the 10 units that are seen, with `f` on the ground.
+    var ground = func(f, x, z)
+        image.beginDraw(scene)
+        gfx.clear(0, 0, 0)
+        gfx.noStroke()
+        gfx.begin3d(above)
+        gfx.fill(1, 1, 1)
+        gfx.plane(0, 0, 0, 9, 9)
+        f()
+        gfx.end3d()
+        gfx.fill(1, 1, 1)
+        gfx.rect(98, 98, 2, 2)        ## the surface and its size are back in place
+        image.endDraw()
+        var corner, g, b, a = image.getPixel(scene, 99, 99)
+        var beside, g2, b2, a2 = image.getPixel(scene, 97, 97)
+        assert(corner == 1 and beside == 0, "what follows a scene is out of place: {corner} {beside}")
+        var r, g3, b3, a3 = image.getPixel(scene, math.round(50 + x * 10), math.round(50 + z * 10))
+        return r
+    end
+    var lit = 0.25 + math.sin(math.PI / 4)
+    var box = func() gfx.cube(0, 2, 0, 1, 1, 1) end      ## its shadow is around x = 2
+    assert(near(ground(box, 2, 0), lit), "a shadow nobody asked for")
+    gfx.shadows(40)
+    assert(near(ground(box, 2, 0), 0.25), "no shadow: {ground(box, 2, 0)}")
+    assert(near(ground(box, 3.5, 0), lit) and near(ground(box, -2, 0), lit) and near(ground(box, 2, 1.5), lit), "a shadow too wide")
+    ## What lets the light through throws none.
+    assert(near(ground(func()
+        gfx.fill(1, 1, 1, 0.5)
+        box()
+    end, 2, 0), lit), "the shadow of a transparent solid")
+    ## A baked chunk throws one on the solids, whatever the order, and shows theirs.
+    gfx.beginChunk()
+    gfx.noStroke()
+    gfx.fill(1, 1, 1)
+    gfx.cube(0, 2, 0, 1, 1, 1)
+    gfx.cube(3, 0.05, 3, 2, 0.1, 2)
+    var baked = gfx.endChunk()
+    assert(near(ground(func() gfx.drawChunk(baked) end, 2, 0), 0.25), "no shadow from a chunk")
+    assert(near(ground(func()
+        gfx.drawChunk(baked)
+        gfx.cube(1, 2, 3, 1, 1, 1)
+    end, 3, 3), 0.25), "no shadow on a chunk")
+    ## Freed before the scene ends, it has been drawn.
+    assert(near(ground(func()
+        gfx.drawChunk(baked)
+        gfx.freeChunk(baked)
+    end, 2, 0), 0.25), "a freed chunk is lost")
+    ## Out of reach of the camera, 20 above.
+    gfx.shadows(10)
+    assert(near(ground(box, 2, 0), lit), "a shadow out of reach")
+    gfx.shadows(40)
+    ## Only a directional light throws them.
+    lamp.setPos(0, 1000, 0)
+    assert(near(ground(box, 0.9, 0), 1), "the shadow of a point light: {ground(box, 0.9, 0)}")
+    lamp.setDir(0, -1, 0)                 ## straight down, where a lamp has no up of its own
+    assert(near(ground(box, 0.9, 0), 1), "a vertical shadow beside its solid")
+    for wrong in [-1, 1000000000] do
+        expect(refusal(func() gfx.shadows(wrong) end), "gfx.shadows: the reach must be from 0 to 1000000")
+    end
+    gfx.shadows(0)
+    gfx.specular()
+    lamp.enable(false)
+    image.free(scene)
+end
+
 ## Solids are drawn at the end of their scene: what is asked after one must not reach it, nor be covered by it.
 func check_solids_in_order()
     var scene = image.create(40, 40)
@@ -868,6 +942,7 @@ func draw()
         check_h()
         check_new_image()
         check_solids_in_order()
+        check_shadows()
         check_cone_outline()
         check_state()                                  ## last: creating a light turns the lighting on for good
         gfx.quit()

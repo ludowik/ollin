@@ -9,5 +9,6 @@ void batch_flush();   // everything that waits is drawn now
 // it is. Whatever draws a texture with soft edges ends the run first, or they would be cut at one half.
 void text_run_end();
 
+void port_back();   // the whole of the surface being drawn into, after a drawing elsewhere
 void text_release();
 void solids_release();

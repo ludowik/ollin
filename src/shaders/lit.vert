@@ -1,13 +1,13 @@
 // Vertex stage of the lit, instanced 3D shader. The "#version" line is NOT here: it depends on
 // the target (300 es under emscripten, 330 elsewhere) and is prepended by load_shader.
 
-in vec3 vertexPosition;
-in vec2 vertexTexCoord;
-in vec3 vertexNormal;
-in vec4 vertexColor;
-in mat4 instanceTransform;
-in vec4 instanceColor;
-in vec3 instanceTile;
+layout(location = 0) in vec3 vertexPosition;
+layout(location = 1) in vec2 vertexTexCoord;
+layout(location = 2) in vec3 vertexNormal;
+layout(location = 3) in vec4 vertexColor;
+layout(location = 9) in mat4 instanceTransform;
+layout(location = 13) in vec4 instanceColor;
+layout(location = 14) in vec3 instanceTile;
 uniform mat4 mvp;
 out vec3 fragPosition;
 out vec2 fragTexCoord;

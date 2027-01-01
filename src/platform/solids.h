@@ -41,6 +41,7 @@ struct Lighting {
     Vec3 target{0.0f, -1.0f, 0.0f};
     float color[4] = {1.0f, 1.0f, 1.0f, 1.0f};
     float specular[2] = {0.3f, 16.0f};            // the highlight: how strong, and how narrow (the exponent of the cosine)
+    float shadows = 0.0f;                         // how far from the eye the lamp throws them if it is directional, 0 for none
     float bump[2] = {0.0f, 0.0f};                 // relief drawn from the texture: the height of a white texel, then of the grain
 };
 
@@ -59,8 +60,16 @@ struct SolidTexture {
 
 // The solids are drawn between solids_begin and solids_end, with nothing else in between. `seen` is view · projection,
 // `eye` where the scene is looked at from, `time` what moves the animated tile.
-void solids_begin(const Mat4& seen, Vec3 eye, const Lighting& lighting, const TileSheet& sheet, float time);
+void solids_begin(const Mat4& seen, Vec3 eye, const Lighting& lighting, const TileSheet& sheet, float time,
+                  bool shadows = false);
 void solids_draw(GpuMesh mesh, SolidTexture texture, const Copies& copies);
 void solids_draw(GpuMesh mesh, SolidTexture texture, const GpuCopies& copies);
 void solids_draw(GpuMesh mesh, SolidTexture texture);   // the mesh itself, where it is
 void solids_end();
+
+// The shadows of a directional lamp. The solids are drawn a first time between shadows_begin and shadows_end, as the lamp
+// sees them: `seen` is its view · projection, over a square field of that `side`. They then show in what solids_begin opens
+// with `shadows`, up to `reach` from the eye. False, and nothing to end, when the graphics card cannot.
+bool shadows_begin(const Mat4& seen, float side, float reach, const TileSheet& sheet);
+void shadows_end();
+inline constexpr int k_shadow_pixels = 2048;   // a side of what it sees

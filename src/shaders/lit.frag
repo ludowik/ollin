@@ -22,6 +22,25 @@ uniform vec3 viewPos;
 struct Light { int enabled; int type; vec3 position; vec3 target; vec4 color; };
 uniform Light light0;
 out vec4 finalColor;
+#ifdef SHADOWS
+uniform highp sampler2DShadow shadowMap;
+uniform mat4 shadowSeen;   // what the lamp sees
+uniform vec3 shadowInfo;   // how far from the eye they show, the size of a texel in the scene, and on the map
+
+// How much of the lamp reaches the point, whose surface faces `n`.
+float lamp_reaches(vec3 n, float ndl) {
+    float far = distance(viewPos, fragPosition);
+    if (far >= shadowInfo.x) return 1.0;
+    // Lifted off its own surface, by more where the light grazes it.
+    vec3 p = fragPosition + n * shadowInfo.y * (1.0 + 2.0 * (1.0 - ndl));
+    vec3 at = (shadowSeen * vec4(p, 1.0)).xyz * 0.5 + 0.5;
+    if (at.z >= 1.0) return 1.0;
+    float t = shadowInfo.z * 0.75;
+    float sum = texture(shadowMap, at + vec3(-t, -t, 0.0)) + texture(shadowMap, at + vec3(t, -t, 0.0))
+              + texture(shadowMap, at + vec3(-t, t, 0.0)) + texture(shadowMap, at + vec3(t, t, 0.0));
+    return mix(sum * 0.25, 1.0, smoothstep(0.85, 1.0, far / shadowInfo.x));
+}
+#endif
 
 // A value noise, smooth enough for its slope to be taken.
 float hash12(vec2 p) {
@@ -104,11 +123,15 @@ void main() {
         if (light0.type == 0) l = -normalize(light0.target - light0.position);
         else l = normalize(light0.position - fragPosition);
         float ndl = max(dot(normal, l), 0.0);
-        result += base * light0.color.rgb * ndl;
+        float lamp = 1.0;
+#ifdef SHADOWS
+        if (light0.type == 0 && ndl > 0.0) lamp = lamp_reaches(normalize(fragNormal), ndl);
+#endif
+        result += base * light0.color.rgb * ndl * lamp;
         if (ndl > 0.0) {
             vec3 viewD = normalize(viewPos - fragPosition);
             float spec = pow(max(dot(viewD, reflect(-l, normal)), 0.0), specular.y);
-            result += light0.color.rgb * spec * specular.x;
+            result += light0.color.rgb * spec * specular.x * lamp;
         }
     }
     finalColor = vec4(result, texel.a * tint.a);

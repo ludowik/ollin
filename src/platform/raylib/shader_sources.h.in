@@ -22,6 +22,14 @@ inline const char* const k_lit_fragment_src = R"GLSL(
 @OLLIN_LIT_FRAG@
 )GLSL";
 
+inline const char* const k_shadow_vertex_src = R"GLSL(
+@OLLIN_SHADOW_VERT@
+)GLSL";
+
+inline const char* const k_shadow_fragment_src = R"GLSL(
+@OLLIN_SHADOW_FRAG@
+)GLSL";
+
 inline const char* const k_fxaa_fragment_src = R"GLSL(
 @OLLIN_FXAA_FRAG@
 )GLSL";

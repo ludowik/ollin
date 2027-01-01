@@ -3,41 +3,69 @@
 #include "raylib_types.h"
 #include "shader_sources.h"
 #include <cstring>
+#include <string>
 #include <map>
+#if defined(__EMSCRIPTEN__) || defined(OLLIN_GLES)
+#include <GLES3/gl3.h>
+#else
+#include <external/glad.h>
+#endif
 
-// Blinn-Phong, with a texture, and the place and the colour of each copy.
-struct LitShader {
+// What a shader was last told, which it keeps: a world draws its chunks one by one, under the same camera and light.
+struct Told {
+    Mat4 seen;
+    Vec3 eye;
+    Lighting lighting;
+    TileSheet sheet;
+    float time;
+};
+
+// The uniforms of a shader of the solids. Its attributes are at the same places in all of them (src/shaders), so that what
+// is bound into a mesh for one serves the others.
+struct SolidShader {
     Shader shader{};
-    int place = -1, vert_color = -1, inst_color = -1, inst_tile = -1;   // attributes
-    int view_pos = -1, ambient = -1, specular = -1, bump = -1, flip_v = -1;   // uniforms, from here on
+    int view_pos = -1, ambient = -1, specular = -1, bump = -1, flip_v = -1;
     int atlas_grid = -1, time = -1, anim_tile = -1, anim_params = -1;
     int light_on = -1, light_type = -1, light_pos = -1, light_target = -1, light_color = -1;
+    int shadow_seen = -1, shadow_info = -1;
+    Told told;
+    bool told_any = false;
 };
-static LitShader s_lit;
+// Blinn-Phong with a texture; the same with shadows, apart so that a scene without any pays nothing; and the depth alone.
+static SolidShader s_lit, s_lit_shadows, s_depth;
+static SolidShader* s_now = &s_lit;   // the one in force
 
-static void load_lit_shader() {
-    if (s_lit.shader.id != 0)
+static constexpr int k_place = 9, k_inst_color = 13, k_inst_tile = 14;   // attributes
+static constexpr int k_shadow_unit = 1;   // never that of the other texture: WebGL refuses two kinds of sampler on one
+
+static void load_solid_shader(SolidShader& s, const char* vertex, const char* fragment) {
+    s_now = &s;
+    if (s.shader.id != 0) {
+        rlEnableShader(s.shader.id);
         return;
-    s_lit.shader = load_shader(k_lit_vertex_src, k_lit_fragment_src);
-    const Shader& sh = s_lit.shader;
-    s_lit.place = GetShaderLocationAttrib(sh, "instanceTransform");
-    s_lit.vert_color = GetShaderLocationAttrib(sh, "vertexColor");
-    s_lit.inst_color = GetShaderLocationAttrib(sh, "instanceColor");
-    s_lit.inst_tile = GetShaderLocationAttrib(sh, "instanceTile");
-    s_lit.atlas_grid = GetShaderLocation(sh, "atlasGrid");
-    s_lit.time = GetShaderLocation(sh, "uTime");
-    s_lit.anim_tile = GetShaderLocation(sh, "animTile");
-    s_lit.anim_params = GetShaderLocation(sh, "animParams");
-    s_lit.flip_v = GetShaderLocation(sh, "uFlipV");
-    s_lit.view_pos = GetShaderLocation(sh, "viewPos");
-    s_lit.ambient = GetShaderLocation(sh, "ambient");
-    s_lit.specular = GetShaderLocation(sh, "specular");
-    s_lit.bump = GetShaderLocation(sh, "bump");
-    s_lit.light_on = GetShaderLocation(sh, "light0.enabled");
-    s_lit.light_type = GetShaderLocation(sh, "light0.type");
-    s_lit.light_pos = GetShaderLocation(sh, "light0.position");
-    s_lit.light_target = GetShaderLocation(sh, "light0.target");
-    s_lit.light_color = GetShaderLocation(sh, "light0.color");
+    }
+    s.shader = load_shader(vertex, fragment);
+    const Shader& sh = s.shader;
+    s.atlas_grid = GetShaderLocation(sh, "atlasGrid");
+    s.time = GetShaderLocation(sh, "uTime");
+    s.anim_tile = GetShaderLocation(sh, "animTile");
+    s.anim_params = GetShaderLocation(sh, "animParams");
+    s.flip_v = GetShaderLocation(sh, "uFlipV");
+    s.view_pos = GetShaderLocation(sh, "viewPos");
+    s.ambient = GetShaderLocation(sh, "ambient");
+    s.specular = GetShaderLocation(sh, "specular");
+    s.bump = GetShaderLocation(sh, "bump");
+    s.light_on = GetShaderLocation(sh, "light0.enabled");
+    s.light_type = GetShaderLocation(sh, "light0.type");
+    s.light_pos = GetShaderLocation(sh, "light0.position");
+    s.light_target = GetShaderLocation(sh, "light0.target");
+    s.light_color = GetShaderLocation(sh, "light0.color");
+    s.shadow_seen = GetShaderLocation(sh, "shadowSeen");
+    s.shadow_info = GetShaderLocation(sh, "shadowInfo");
+    rlEnableShader(sh.id);
+    const int map = GetShaderLocation(sh, "shadowMap");
+    if (map >= 0)
+        rlSetUniform(map, &k_shadow_unit, RL_SHADER_UNIFORM_INT, 1);
 }
 
 struct StoredMesh {
@@ -148,62 +176,72 @@ static void set_vec3(int location, Vec3 v) {
     set_floats(location, values, RL_SHADER_UNIFORM_VEC3);
 }
 
-// What the shader was last told, which it keeps: a world draws its chunks one by one, under the same camera and light.
-struct Told {
+// The map of the shadows: how far the solids are from the lamp, over the field it lights.
+struct ShadowMap {
+    unsigned int surface = 0;
+    unsigned int depth = 0;
+    bool refused = false;   // by the graphics card
     Mat4 seen;
-    Vec3 eye;
-    Lighting lighting;
-    TileSheet sheet;
-    float time;
+    float info[3] = {0.0f, 0.0f, 0.0f};   // shadowInfo, in lit.frag
+    unsigned int target = 0;   // where the scene is being drawn
 };
-static Told s_told;
-static bool s_told_any = false;
+static ShadowMap s_map;
 
 // Compared as bytes: a difference that is none, in the padding, only tells it again.
 static bool told_already(const Told& now) {
-    if (s_told_any && std::memcmp(&s_told, &now, sizeof(Told)) == 0)
+    if (s_now->told_any && std::memcmp(&s_now->told, &now, sizeof(Told)) == 0)
         return true;
-    std::memcpy(&s_told, &now, sizeof(Told));
-    s_told_any = true;
+    std::memcpy(&s_now->told, &now, sizeof(Told));
+    s_now->told_any = true;
     return false;
 }
 
-void solids_begin(const Mat4& seen, Vec3 eye, const Lighting& lighting, const TileSheet& sheet, float time) {
+// A mesh WITHOUT colours leaves that attribute unfed, and OpenGL then serves (0, 0, 0, 1): every model would come out
+// black. A mesh that has them overrides this from its own vertex array.
+static void white_by_default() {
+    const float white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+    rlSetVertexAttributeDefault(RL_DEFAULT_SHADER_ATTRIB_LOCATION_COLOR, white, SHADER_ATTRIB_VEC4, 4);
+}
+
+void solids_begin(const Mat4& seen, Vec3 eye, const Lighting& lighting, const TileSheet& sheet, float time, bool shadows) {
     text_run_end();
     batch_flush();   // the lines drawn before the solids
-    load_lit_shader();
-    rlEnableShader(s_lit.shader.id);
-    // A mesh WITHOUT colours leaves that attribute unfed, and OpenGL then serves (0, 0, 0, 1): every model would come out
-    // black. A mesh that has them overrides this from its own vertex array.
-    if (s_lit.vert_color >= 0) {
-        const float white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-        rlSetVertexAttributeDefault(s_lit.vert_color, white, SHADER_ATTRIB_VEC4, 4);
+    if (shadows) {
+        static const std::string fragment = std::string("#define SHADOWS\n") + k_lit_fragment_src;
+        load_solid_shader(s_lit_shadows, k_lit_vertex_src, fragment.c_str());
+        rlSetUniformMatrix(s_now->shadow_seen, matrix_of(s_map.seen));
+        set_floats(s_now->shadow_info, s_map.info, RL_SHADER_UNIFORM_VEC3);
+        rlActiveTextureSlot(k_shadow_unit);
+        rlEnableTexture(s_map.depth);
+        rlActiveTextureSlot(0);
+    } else {
+        load_solid_shader(s_lit, k_lit_vertex_src, k_lit_fragment_src);
     }
+    white_by_default();
     if (told_already(Told{seen, eye, lighting, sheet, time}))
         return;
-    rlSetUniformMatrix(s_lit.shader.locs[SHADER_LOC_MATRIX_MVP], matrix_of(seen));
-    set_vec3(s_lit.view_pos, eye);
+    const SolidShader& s = *s_now;
+    rlSetUniformMatrix(s.shader.locs[SHADER_LOC_MATRIX_MVP], matrix_of(seen));
+    set_vec3(s.view_pos, eye);
     const float flat[4] = {1.0f, 1.0f, 1.0f, 1.0f};
     const int lamp = lighting.used && lighting.on ? 1 : 0;
-    set_floats(s_lit.ambient, lighting.used ? lighting.ambient : flat, RL_SHADER_UNIFORM_VEC4);
-    set_floats(s_lit.specular, lighting.specular, RL_SHADER_UNIFORM_VEC2);
-    set_floats(s_lit.bump, lighting.bump, RL_SHADER_UNIFORM_VEC2);
-    rlSetUniform(s_lit.light_on, &lamp, RL_SHADER_UNIFORM_INT, 1);
-    rlSetUniform(s_lit.light_type, &lighting.type, RL_SHADER_UNIFORM_INT, 1);
-    set_vec3(s_lit.light_pos, lighting.position);
-    set_vec3(s_lit.light_target, lighting.target);
-    set_floats(s_lit.light_color, lighting.color, RL_SHADER_UNIFORM_VEC4);
-    set_floats(s_lit.atlas_grid, sheet.grid, RL_SHADER_UNIFORM_VEC2);
-    set_floats(s_lit.time, &time, RL_SHADER_UNIFORM_FLOAT);
-    set_floats(s_lit.anim_tile, &sheet.animated, RL_SHADER_UNIFORM_FLOAT);
-    set_floats(s_lit.anim_params, sheet.ripple, RL_SHADER_UNIFORM_VEC4);
+    set_floats(s.ambient, lighting.used ? lighting.ambient : flat, RL_SHADER_UNIFORM_VEC4);
+    set_floats(s.specular, lighting.specular, RL_SHADER_UNIFORM_VEC2);
+    set_floats(s.bump, lighting.bump, RL_SHADER_UNIFORM_VEC2);
+    rlSetUniform(s.light_on, &lamp, RL_SHADER_UNIFORM_INT, 1);
+    rlSetUniform(s.light_type, &lighting.type, RL_SHADER_UNIFORM_INT, 1);
+    set_vec3(s.light_pos, lighting.position);
+    set_vec3(s.light_target, lighting.target);
+    set_floats(s.light_color, lighting.color, RL_SHADER_UNIFORM_VEC4);
+    set_floats(s.atlas_grid, sheet.grid, RL_SHADER_UNIFORM_VEC2);
+    set_floats(s.time, &time, RL_SHADER_UNIFORM_FLOAT);
+    set_floats(s.anim_tile, &sheet.animated, RL_SHADER_UNIFORM_FLOAT);
+    set_floats(s.anim_params, sheet.ripple, RL_SHADER_UNIFORM_VEC4);
     const int slot = 0;
-    rlSetUniform(s_lit.shader.locs[SHADER_LOC_MAP_DIFFUSE], &slot, RL_SHADER_UNIFORM_INT, 1);
+    rlSetUniform(s.shader.locs[SHADER_LOC_MAP_DIFFUSE], &slot, RL_SHADER_UNIFORM_INT, 1);
 }
 
 static void bind_floats(int location, int count, int stride, int offset) {
-    if (location < 0)
-        return;
     rlEnableVertexAttribute(location);
     rlSetVertexAttribute(location, count, RL_FLOAT, false, stride, offset);
     rlSetVertexAttributeDivisor(location, 1);
@@ -213,11 +251,11 @@ static void bind_floats(int location, int count, int stride, int offset) {
 static void bind_copies(unsigned int places, unsigned int colors, unsigned int tiles) {
     rlEnableVertexBuffer(places);
     for (int i = 0; i < 4; i++)
-        bind_floats(s_lit.place + i, 4, sizeof(Mat4), i * 4 * (int)sizeof(float));
+        bind_floats(k_place + i, 4, sizeof(Mat4), i * 4 * (int)sizeof(float));
     rlEnableVertexBuffer(colors);
-    bind_floats(s_lit.inst_color, 4, 0, 0);
+    bind_floats(k_inst_color, 4, 0, 0);
     rlEnableVertexBuffer(tiles);
-    bind_floats(s_lit.inst_tile, 3, 0, 0);
+    bind_floats(k_inst_tile, 3, 0, 0);
     rlDisableVertexBuffer();
 }
 
@@ -226,7 +264,7 @@ static void draw_copies(const Mesh& mesh, SolidTexture texture, int count) {
     rlActiveTextureSlot(0);
     rlEnableTexture(texture.id != 0 ? texture.id : rlGetTextureIdDefault());   // that one is a single white texel
     const float flip = texture.bottom_up ? 1.0f : 0.0f;
-    set_floats(s_lit.flip_v, &flip, RL_SHADER_UNIFORM_FLOAT);
+    set_floats(s_now->flip_v, &flip, RL_SHADER_UNIFORM_FLOAT);
     if (mesh.vboId[RL_DEFAULT_SHADER_ATTRIB_LOCATION_INDICES] != 0) {
         rlDrawVertexArrayElementsInstanced(0, mesh.triangleCount * 3, 0, count);
     } else {
@@ -282,12 +320,73 @@ void solids_end() {
     rlDisableShader();
 }
 
+// Written with OpenGL itself: raylib makes no texture that the card compares by itself, which smooths the edges for free.
+static bool make_shadow_map() {
+    if (s_map.surface != 0 || s_map.refused)
+        return !s_map.refused;
+    glGenTextures(1, &s_map.depth);
+    glBindTexture(GL_TEXTURE_2D, s_map.depth);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, k_shadow_pixels, k_shadow_pixels, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, nullptr);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glGenFramebuffers(1, &s_map.surface);
+    glBindFramebuffer(GL_FRAMEBUFFER, s_map.surface);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, s_map.depth, 0);
+    const GLenum none = GL_NONE;   // no colour
+    glDrawBuffers(1, &none);
+    glReadBuffer(GL_NONE);
+    s_map.refused = glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE;
+    return !s_map.refused;
+}
+
+bool shadows_begin(const Mat4& seen, float side, float reach, const TileSheet& sheet) {
+    text_run_end();
+    batch_flush();
+    s_map.target = rlGetActiveFramebuffer();
+    if (!make_shadow_map()) {
+        rlEnableFramebuffer(s_map.target);
+        return false;
+    }
+    s_map.seen = seen;
+    s_map.info[0] = reach;
+    s_map.info[1] = side / (float)k_shadow_pixels;
+    s_map.info[2] = 1.0f / (float)k_shadow_pixels;
+    rlActiveTextureSlot(k_shadow_unit);
+    rlDisableTexture();   // the map cannot be read while it is written
+    rlActiveTextureSlot(0);
+    rlEnableFramebuffer(s_map.surface);
+    rlViewport(0, 0, k_shadow_pixels, k_shadow_pixels);
+    glClear(GL_DEPTH_BUFFER_BIT);
+    load_solid_shader(s_depth, k_shadow_vertex_src, k_shadow_fragment_src);
+    white_by_default();
+    rlSetUniformMatrix(s_now->shader.locs[SHADER_LOC_MATRIX_MVP], matrix_of(seen));
+    set_floats(s_now->atlas_grid, sheet.grid, RL_SHADER_UNIFORM_VEC2);
+    return true;
+}
+
+void shadows_end() {
+    rlDisableShader();
+    rlEnableFramebuffer(s_map.target);
+    port_back();
+}
+
 // The meshes are freed before: what is bound into them is of the shader that goes here.
 void solids_release() {
-    if (s_lit.shader.id != 0)
-        UnloadShader(s_lit.shader);
-    s_lit = LitShader{};
-    s_told_any = false;
+    for (SolidShader* s : {&s_lit, &s_lit_shadows, &s_depth}) {
+        if (s->shader.id != 0)
+            UnloadShader(s->shader);
+        *s = SolidShader{};
+    }
+    if (s_map.surface != 0) {
+        glDeleteFramebuffers(1, &s_map.surface);
+        glDeleteTextures(1, &s_map.depth);
+    }
+    s_map = ShadowMap{};
     free_buffer(s_places);
     free_buffer(s_colors);
     free_buffer(s_tiles);

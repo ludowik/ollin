@@ -27,7 +27,12 @@ global cam = gfx.camera(0, 0, 10,  0, 0, 0)
 ## camera's frustum — are drawn. The "C" key toggles it.
 global ctrlCam = gfx.camera(0, 0, 10,  0, 0, 0)
 global debugCam = false
-global CAMBTN = 46          ## the "C" button, which toggles the control camera, in the top-left corner
+global BTN = 46             ## the side of the buttons at the top left: C toggles the control camera, S the shadows
+global BTN_Y = 36
+global CAM_X = 12
+global SHADOW_X = CAM_X + BTN + 10
+global SHADOW_REACH = 60    ## how far the shadows show, in blocks
+global shadows = false
 
 global EYE = 2.2
 global STEP = 1.2           ## the step one can climb; anything higher is a wall
@@ -280,27 +285,35 @@ func setup()
     streaming = true
 end
 
-## The camera button, a debug toggle: a square at the top left, below the HUD.
-func camBtnHit(x, y)
-    return x >= 12 and x <= 12 + CAMBTN and y >= 36 and y <= 36 + CAMBTN
+func buttonHit(left, x, y)
+    return x >= left and x <= left + BTN and y >= BTN_Y and y <= BTN_Y + BTN
 end
 
-func drawCamButton()
+func toggleShadows()
+    shadows = not shadows
+    gfx.shadows(if shadows then SHADOW_REACH else 0)
+end
+
+func drawButton(left, letter, lit)
     gfx.noStroke()
     gfx.fill(Color(0, 0, 0, 0.38))
-    gfx.rect(12, 36, CAMBTN, CAMBTN)
-    if debugCam then                   ## lit means the control camera is on
+    gfx.rect(left, BTN_Y, BTN, BTN)
+    if lit then
         gfx.fill(Color(0.30, 0.70, 1.00, 0.55))
-        gfx.rect(12, 36, CAMBTN, CAMBTN)
+        gfx.rect(left, BTN_Y, BTN, BTN)
     end
     gfx.stroke(palette.WHITE)
     gfx.fontSize(28)
-    gfx.text("C", 12 + CAMBTN / 2 - 8, 36 + CAMBTN / 2 - 15)
+    gfx.text(letter, left + BTN / 2 - 8, BTN_Y + BTN / 2 - 15)
 end
 
 func mouse.pressed(x, y)
-    if camBtnHit(x, y) then          ## the camera button toggles it, and is reachable by touch
+    if buttonHit(CAM_X, x, y) then
         debugCam = not debugCam
+        return
+    end
+    if buttonHit(SHADOW_X, x, y) then
+        toggleShadows()
         return
     end
     var ev = vd.hit(x, y)              ## the - and + buttons, handled by ViewDistance
@@ -319,6 +332,8 @@ end
 func keyboard.pressed(key)
     if string.upper(key) == "C" then
         debugCam = not debugCam
+    elseif string.upper(key) == "S" then
+        toggleShadows()
     end
 end
 func mouse.moved(x, y)
@@ -520,7 +535,9 @@ func draw()
 
     var vis = []
     for k, c in loaded do
-        if gfx.inFrustum(c.wx, SEA, c.wz, CS + 24) then
+        ## What stands behind the player is out of sight, and its shadow is not.
+        var beside = shadows and math.max(math.abs(c.wx - camX), math.abs(c.wz - camZ)) < CS * 1.5
+        if beside or gfx.inFrustum(c.wx, SEA, c.wz, CS + 24) then
             vis[#vis + 1] = c
         end
     end
@@ -540,7 +557,8 @@ func draw()
 
     pad.draw()
     vd.draw()
-    drawCamButton()
+    drawButton(CAM_X, "C", debugCam)
+    drawButton(SHADOW_X, "S", shadows)
     var camlbl = "player"
     if debugCam then camlbl = "control" end
     gfx.stroke(palette.WHITE)

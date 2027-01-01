@@ -21,6 +21,22 @@ inline Tiles gfx_atlas;
 
 inline Lighting gfx_lighting;
 
+inline bool gfx_has_shadows() {
+    return gfx_lighting.shadows > 0.0f && gfx_lighting.used && gfx_lighting.on && gfx_lighting.type == 0;
+}
+
+// A baked group is drawn at once. With shadows it waits for the end of the scene, as the solids do: everything that throws
+// one must be known before anything is drawn. It keeps the light and the tiles it was asked with.
+struct WaitingGroup {
+    int id;
+    bool alpha;   // the transparent part of a chunk
+    Lighting lighting;
+    TileSheet sheet;
+    SolidTexture atlas;
+};
+void gfx_wait_for_shadows(const WaitingGroup& group);
+void draw_group_parts(const WaitingGroup& group);   // between solids_begin and solids_end
+
 // The solids are collected by mesh and texture, and drawn in one call for each (end3d). push_instance puts one in the bucket
 // of its mesh and texture, or in the chunk being recorded; outside both, nothing is drawn.
 void push_instance(GpuMesh mesh, SolidTexture texture, Vec3 pos, Vec3 size, Rgba color);

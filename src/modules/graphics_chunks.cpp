@@ -320,23 +320,32 @@ static int gfx_terrain_height(CallCtx& ctx) {
 }
 
 // Draws the baked group of this id, one instanced, lit call per part; nothing for an id that has been freed.
-static void draw_group(int id) {
+static void draw_group(int id, bool alpha) {
     if (id < 1 || id > (int)s_groups.size() || s_groups[id - 1].parts.empty())
         return;
     // The atlas if there is one (tiles >= 0 sample it), otherwise plain colours.
     // CONTRACT: with a tileset active, give a tile to EVERY cube of the chunk — a cube with
     // tile -1 would sample the atlas at its own texture coordinates (tile 0) instead of a plain colour.
     const SolidTexture atlas = image_solid_texture(gfx_atlas.atlas);
-    const InstGroup& g = s_groups[id - 1];
+    const WaitingGroup group{id, alpha, gfx_lighting, gfx_atlas.sheet, atlas};
+    if (gfx_has_shadows() && gfx_ctx.view3d.open) {
+        gfx_wait_for_shadows(group);
+        return;
+    }
     gfx_solids_begin();
+    draw_group_parts(group);
+    solids_end();
+}
+
+void draw_group_parts(const WaitingGroup& group) {
+    const InstGroup& g = s_groups[group.id - 1];
     for (const InstPart& part : g.parts) {
         if (g.hf_cols > 0) {
-            solids_draw(part.mesh, atlas);
+            solids_draw(part.mesh, group.atlas);
         } else {
-            solids_draw(part.mesh, atlas, part.copies);
+            solids_draw(part.mesh, group.atlas, part.copies);
         }
     }
-    solids_end();
 }
 
 // gfx.drawChunk(handle): redraws a baked group. To be
@@ -350,7 +359,7 @@ static int gfx_draw_chunk(CallCtx& ctx) {
     if (!idv.is_integer()) {
         throw std::runtime_error("gfx.drawChunk: invalid chunk handle");
     }
-    draw_group((int)idv.as_int());
+    draw_group((int)idv.as_int(), false);
     return ctx.ret(Value{});
 }
 
@@ -368,7 +377,7 @@ static int gfx_draw_chunk_alpha(CallCtx& ctx) {
         return ctx.ret(Value{});
     }
     draw_blend(Blend::ALPHA);
-    draw_group((int)idv.as_int());
+    draw_group((int)idv.as_int(), true);
     gfx_apply_blend_mode();
     return ctx.ret(Value{});
 }
@@ -385,6 +394,7 @@ static void free_group_by_id(Value& handle, const char* key) {
     if (id < 1 || id > (int)s_groups.size()) {
         return;
     }
+    flush3d_buckets();   // it may be waiting
     InstGroup& g = s_groups[id - 1];
     // An empty slot is in the pool already: freeing a handle twice must not put it there twice.
     if (g.parts.empty()) {

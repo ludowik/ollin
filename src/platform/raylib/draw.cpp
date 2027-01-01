@@ -92,6 +92,11 @@ void batch_flush() {
 }
 
 static Matrix s_flat_projection;
+static PixelSize s_port;
+
+void port_back() {
+    rlViewport(0, 0, s_port.width, s_port.height);
+}
 
 void draw_on(const GpuSurface& surface, int width, int height) {
     text_run_end();
@@ -104,6 +109,7 @@ void draw_on(const GpuSurface& surface, int width, int height) {
         const PixelSize pixels = window_pixels();   // raylib's own size of the screen is in logical units
         rlViewport(0, 0, pixels.width, pixels.height);
     }
+    s_port = surface.id != 0 ? PixelSize{surface.texture.width, surface.texture.height} : window_pixels();
     rlDisableDepthTest();
     // The DEPTH window is deliberately wide, and raylib's own is not. rlgl gives every flat vertex the batch's layering
     // depth, which starts at -1, and raylib's near and far of 0 and 1 put the drawing against the far wall of a window ONE

@@ -62,6 +62,16 @@ static int gfx_specular(CallCtx& ctx) {
     return ctx.ret(Value{});
 }
 
+// gfx.shadows([reach]): the solids throw shadows under a directional light, and show those of the others up to `reach` from
+// the camera; 0 for none. The same number of texels covers that distance, so the further it is, the coarser they are.
+static int gfx_shadows(CallCtx& ctx) {
+    const double reach = ctx.argc > 0 ? num_arg(ctx.args, ctx.argc, 0, "gfx.shadows") : 30.0;
+    if (!(reach >= 0.0 && reach <= 1e6))
+        throw std::runtime_error("gfx.shadows: the reach must be from 0 to 1000000");
+    gfx_lighting.shadows = (float)reach;
+    return ctx.ret(Value{});
+}
+
 // gfx.bump([height [, grain]]): relief for the textured surfaces of the 3D block (one setting for the
 // whole block, like the light), read from the texture itself — the brighter a texel, the higher it stands, and the light then shades the slopes. Both
 // numbers are heights in scene units: how high a white texel stands above a black one, and how high the
@@ -218,5 +228,6 @@ void register_light(Value& m) {
     m.map_set(Value(std::string("ambient")), Value::make_builtin(gfx_ambient));
     m.map_set(Value(std::string("specular")), Value::make_builtin(gfx_specular));
     m.map_set(Value(std::string("bump")), Value::make_builtin(gfx_bump));
+    m.map_set(Value(std::string("shadows")), Value::make_builtin(gfx_shadows));
     m.map_set(Value(std::string("light")), Value::make_builtin(gfx_light));
 }

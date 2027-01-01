@@ -137,25 +137,6 @@ func placeMover(m, t, dt)
     m.z = z
 end
 
-## What is under a point no higher than `y`: the height of the top and its slopes, or nil over the void. A mover may be over a tile.
-func groundUnder(course, x, y, z)
-    var top, sx, sz = nil, 0, 0
-    var cell = cellUnder(course, x, z)
-    if cell and not cell.gone and topAt(cell, x, z) <= y then
-        top = topAt(cell, x, z)
-        sx = cell.sx
-        sz = cell.sz
-    end
-    for m in course.movers do
-        if math.abs(x - m.x) < m.w / 2 and math.abs(z - m.z) < m.d / 2 and m.y <= y and (top == nil or m.y > top) then
-            top = m.y
-            sx = 0
-            sz = 0
-        end
-    end
-    return top, sx, sz
-end
-
 func readCourse(level)
     var course = {rows: #level.map, cols: #level.map[1], cells: readCells(level.map), list: [], movers: []}
     for row in course.cells do
