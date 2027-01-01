@@ -32,7 +32,7 @@ global BTN_Y = 36
 global CAM_X = 12
 global SHADOW_X = CAM_X + BTN + 10
 global SHADOW_REACH = 60    ## how far the shadows show, in blocks
-global shadows = false
+global shadows = true
 
 global EYE = 2.2
 global STEP = 1.2           ## the step one can climb; anything higher is a wall
@@ -238,6 +238,7 @@ func setup()
     gfx.canvas(W, H, "Endless voxels")
     gfx.ambient(AMB)
     gfx.light("dir", -0.5, -1, -0.35)
+    setShadows(shadows)
     math.noiseSeed(7)
     buildAtlas()
     buildCloudTex()
@@ -289,9 +290,9 @@ func buttonHit(left, x, y)
     return x >= left and x <= left + BTN and y >= BTN_Y and y <= BTN_Y + BTN
 end
 
-func toggleShadows()
-    shadows = not shadows
-    gfx.shadows(if shadows then SHADOW_REACH else 0)
+func setShadows(on)
+    shadows = on
+    gfx.shadows(if on then SHADOW_REACH else 0)
 end
 
 func drawButton(left, letter, lit)
@@ -313,7 +314,7 @@ func mouse.pressed(x, y)
         return
     end
     if buttonHit(SHADOW_X, x, y) then
-        toggleShadows()
+        setShadows(not shadows)
         return
     end
     var ev = vd.hit(x, y)              ## the - and + buttons, handled by ViewDistance
@@ -333,7 +334,7 @@ func keyboard.pressed(key)
     if string.upper(key) == "C" then
         debugCam = not debugCam
     elseif string.upper(key) == "S" then
-        toggleShadows()
+        setShadows(not shadows)
     end
 end
 func mouse.moved(x, y)

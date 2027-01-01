@@ -109,7 +109,7 @@
     "controls": "Drag to turn the scene, wheel or pinch to zoom, double-click to reset." },
   { "group": "3D", "name": "Voxel world (Minecraft)", "file": "voxel_world/voxel_world.ol", "icon": "icons/voxel_world.png",
     "description": "An endless voxel world generated from Perlin noise as you move, with a view distance that adapts to the speed of the device.",
-    "controls": "Arrow keys or the touch joystick to move, C switches the camera, S turns the shadows on; the buttons at the top right set the view distance by hand." },
+    "controls": "Arrow keys or the touch joystick to move, C switches the camera, S turns the shadows off or on; the buttons at the top right set the view distance by hand." },
 
   { "group": "Interface, animation, sound", "name": "Interface (ui)", "file": "ui_demo.ol", "icon": "icons/ui_demo.png",
     "description": "The widgets the engine draws itself: menus, buttons, checkboxes, sliders and lists.",

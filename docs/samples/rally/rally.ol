@@ -27,6 +27,8 @@ global CHASE_HEIGHT_FAST = 4.2
 global SPEED_FEEL_RATE = 2.5
 global speedFeel = 0.0     ## |speed| / TOP_SPEED in [0; 1], eased so the camera does not jump on a gear change
 
+global SHADOW_REACH = 70.0  ## from the camera, which is 14 behind the car
+
 global cam = gfx.camera(0, 0, 10,  0, 0, 0)
 global ground = nil
 global carModel = nil
@@ -91,6 +93,7 @@ func setup()
     motion.enable()
     gfx.ambient(0.55)
     gfx.light("dir", -0.5, -1, -0.4)
+    gfx.shadows(SHADOW_REACH)
     carModel = gfx.model("stratos.glb")
     ground = bakeTerrain()
     bakePosts()

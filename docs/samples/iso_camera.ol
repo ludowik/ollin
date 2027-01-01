@@ -21,8 +21,9 @@ global drag = { active: false, x: 0 }
 
 func setup()
     gfx.canvas(W, H, "Isometric camera")
-    gfx.ambient(0.3)
-    gfx.light("dir", -1, -2, -0.5)
+    gfx.ambient(0.45)
+    gfx.light("dir", -1, -2, -0.5, Color(0.75, 0.75, 0.72))
+    gfx.shadows(36)        ## the camera is 23 away from the middle
 end
 
 func mouse.pressed(x, y)
@@ -112,10 +113,6 @@ func draw()
         var sy  = 4.5 + math.sin(elapsedTime * 2.0) * 0.4
         gfx.fill(Color(1.0, 0.95, 0.40))
         gfx.sphere(sx, sy, sz,  0.55)
-
-        ## A cast shadow, faked by a flat translucent disc
-        gfx.fill(Color(0.0, 0.0, 0.0, 0.30))
-        gfx.cylinder(sx, 0.01, sz,  0.45, 0.02)
 
     gfx.end3d()
 
