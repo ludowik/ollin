@@ -1041,10 +1041,10 @@
 "views/playground.js": "1f30fd32e57e",
 "views/run.html": "5804348248f1",
 "views/run.js": "df6842a331c4",
-"views/tutorial.html": "1feb1b898252",
+"views/tutorial.html": "0f22cb39721f",
 "views/tutorial.js": "d3ecfb73f1e3",
-"wasm/ollin-debug.js": "5a2e2b7a0177",
-"wasm/ollin-debug.wasm": "54f93d500a30",
-"wasm/ollin.js": "5b86057a42a5",
-"wasm/ollin.wasm": "863bb7845abb"
+"wasm/ollin-debug.js": "5bbaa2985e05",
+"wasm/ollin-debug.wasm": "b21b5a9a5e25",
+"wasm/ollin.js": "79e4615bd2b7",
+"wasm/ollin.wasm": "4968e7cdeffa"
 }

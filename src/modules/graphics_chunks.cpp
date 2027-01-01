@@ -280,7 +280,7 @@ static int gfx_heightfield(CallCtx& ctx) {
                 dx = (height_at(ir, j) - height_at(il, j)) / (float)((ir - il) * cell);
                 dz = (height_at(i, jr) - height_at(i, jl)) / (float)((jr - jl) * cell);
             }
-            Vector3 n = Vector3Normalize(Vector3{-dx, 1.0f, -dz});
+            const Vec3 n = normalized(Vec3{-dx, 1.0f, -dz});
             mesh.normals.insert(mesh.normals.end(), {n.x, n.y, n.z});
         }
     }

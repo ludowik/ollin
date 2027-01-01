@@ -96,11 +96,11 @@ static void apply_light_from_instance(const Value& self) {
         refuse_null_direction(x, y, z);
     gfx_lighting.type = type;
     if (type == 1) {
-        gfx_lighting.position = Vector3{x, y, z};
-        gfx_lighting.target = Vector3{0.0f, 0.0f, 0.0f};
+        gfx_lighting.position = Vec3{x, y, z};
+        gfx_lighting.target = Vec3{0.0f, 0.0f, 0.0f};
     } else {
-        gfx_lighting.position = Vector3{0.0f, 0.0f, 0.0f};
-        gfx_lighting.target = Vector3{x, y, z};
+        gfx_lighting.position = Vec3{0.0f, 0.0f, 0.0f};
+        gfx_lighting.target = Vec3{x, y, z};
     }
     gfx_lighting.color[0] = (float)map_number_or(self, "r", 1.0);
     gfx_lighting.color[1] = (float)map_number_or(self, "g", 1.0);

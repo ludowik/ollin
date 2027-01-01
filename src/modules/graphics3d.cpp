@@ -14,6 +14,11 @@
 #include <string>
 #include <vector>
 
+static Matrix raylib_matrix(const Mat4& a) {
+    const float* m = a.m;
+    return Matrix{m[0], m[4], m[8], m[12], m[1], m[5], m[9], m[13], m[2], m[6], m[10], m[14], m[3], m[7], m[11], m[15]};
+}
+
 bool gfx_in_3d() {
     return gfx_ctx.view3d.open;
 }
@@ -262,8 +267,8 @@ bool lit_begin_draw() {
         float white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
         rlSetVertexAttributeDefault(s_lit.vert_color, white, SHADER_ATTRIB_VEC4, 4);
     }
-    Matrix mvp = MatrixMultiply(gfx_ctx.view3d.view, rlGetMatrixProjection());
-    rlSetUniformMatrix(s_lit.shader.locs[SHADER_LOC_MATRIX_MVP], mvp);
+    const Mat4 mvp = mat_combined(gfx_ctx.view3d.view, gfx_ctx.view3d.projection);
+    rlSetUniformMatrix(s_lit.shader.locs[SHADER_LOC_MATRIX_MVP], raylib_matrix(mvp));
     float vp[3] = {gfx_ctx.view3d.camera.position.x, gfx_ctx.view3d.camera.position.y, gfx_ctx.view3d.camera.position.z};
     rlSetUniform(s_lit.view_pos, vp, RL_SHADER_UNIFORM_VEC3, 1);
     float amb[4] = {1.0f, 1.0f, 1.0f, 1.0f};
@@ -441,18 +446,16 @@ static int gfx_begin3d(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     if (argc < 1)
         throw std::runtime_error("gfx.begin3d: expected a camera (gfx.camera)");
-    const Camera3D camera = camera_from_map(args[0], "gfx.begin3d");
+    const Viewpoint camera = camera_from_map(args[0], "gfx.begin3d");
     gfx_need_level("gfx.begin3d");
     end3d_internal();
     gfx_ctx.view3d.camera = camera;
     s_buckets.clear();
-    BeginMode3D(camera);
-    // raylib takes the proportions of the render target, which are not those of the drawing space under a gfx.viewport.
-    Matrix projection = rlGetMatrixProjection();
-    projection.m0 *= (float)(GetRenderWidth() / (GetRenderHeight() * area_aspect()));
-    rlSetMatrixProjection(projection);
-    gfx_ctx.view3d.view = rlGetMatrixModelview();   // the view ALONE, before any transform the user applied
-    gfx_ctx.view3d.projection = rlGetMatrixProjection();  // the perspective projection is frozen, so inFrustum is right even outside the 3D block
+    gfx_ctx.view3d.view = camera_view(camera);
+    gfx_ctx.view3d.projection = camera_projection(camera, area_aspect());
+    BeginMode3D(Camera3D{});
+    rlSetMatrixProjection(raylib_matrix(gfx_ctx.view3d.projection));
+    rlSetMatrixModelview(raylib_matrix(gfx_ctx.view3d.view));
     gfx_ctx.view3d.frustum_ready = false;
     // Enters rlgl's "transform" mode for the WHOLE 3D block, so that translate/rotate/scale
     // — WITH OR WITHOUT push/pop — write into RLGL.State.transform (world space, read by
@@ -683,8 +686,7 @@ static int gfx_rotate_quat(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     if (argc < 1)
         throw std::runtime_error("gfx.rotateQuat: expected a Quat (gfx.quat…)");
-    Matrix m = QuaternionToMatrix(quat_from_instance(args[0], "gfx.rotateQuat"));
-    rlMultMatrixf(MatrixToFloatV(m).v);
+    rlMultMatrixf(mat_of(quat_from_instance(args[0], "gfx.rotateQuat")).m);
     return ctx.ret(Value{});
 }
 

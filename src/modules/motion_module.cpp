@@ -3,7 +3,6 @@
 #include "module_utils.h"
 #include "value.h"
 #include "vm.h"
-#include <raymath.h>
 #include <cmath>
 #include <emscripten.h>
 #include <string>
@@ -43,7 +42,7 @@ struct Reading {
     double pitch = 0.0;
     double gravity[3] = {0.0, 0.0, 0.0};
     double acceleration[3] = {0.0, 0.0, 0.0};
-    Quaternion attitude = {0.0f, 0.0f, 0.0f, 1.0f};
+    Quat attitude;
 };
 
 Reading s_cur;
@@ -252,12 +251,12 @@ void derive(Reading& r) {
     // angle first makes it the SCREEN frame, and a quarter turn about X makes the earth frame the
     // 3D world's (x east, y up, z south). The screen frame — x right, y up, z towards the viewer —
     // is already a camera's: looking along -z.
-    Quaternion q = QuaternionFromAxisAngle({1.0f, 0.0f, 0.0f}, (float)(-90.0 * k_rad));
-    q = QuaternionMultiply(q, QuaternionFromAxisAngle({0.0f, 0.0f, 1.0f}, (float)alpha));
-    q = QuaternionMultiply(q, QuaternionFromAxisAngle({1.0f, 0.0f, 0.0f}, (float)beta));
-    q = QuaternionMultiply(q, QuaternionFromAxisAngle({0.0f, 1.0f, 0.0f}, (float)gamma));
-    q = QuaternionMultiply(q, QuaternionFromAxisAngle({0.0f, 0.0f, 1.0f}, (float)-theta));
-    r.attitude = QuaternionNormalize(q);
+    Quat q = quat_about({1.0f, 0.0f, 0.0f}, (float)(-90.0 * k_rad));
+    q = q * quat_about({0.0f, 0.0f, 1.0f}, (float)alpha);
+    q = q * quat_about({1.0f, 0.0f, 0.0f}, (float)beta);
+    q = q * quat_about({0.0f, 1.0f, 0.0f}, (float)gamma);
+    q = q * quat_about({0.0f, 0.0f, 1.0f}, (float)-theta);
+    r.attitude = normalized(q);
 }
 
 int motion_state(CallCtx& ctx) {

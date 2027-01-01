@@ -42,8 +42,8 @@ struct Lighting {
     float ambient[4] = {0.15f, 0.15f, 0.15f, 1.0f};
     bool on = false;                              // the light, the ambient aside
     int type = 0;                                 // 0 = directional, 1 = point
-    Vector3 position = {0.0f, 0.0f, 0.0f};
-    Vector3 target = {0.0f, -1.0f, 0.0f};
+    Vec3 position;
+    Vec3 target{0.0f, -1.0f, 0.0f};
     float color[4] = {1.0f, 1.0f, 1.0f, 1.0f};
     float specular[2] = {0.3f, 16.0f};            // the highlight: how strong, and how narrow (the exponent of the cosine)
     float bump[2] = {0.0f, 0.0f};                 // relief drawn from the texture: the height of a white texel, then of the grain
@@ -63,7 +63,9 @@ void lit_draw_instanced(const Mesh& mesh, unsigned int texId, int n, bool flip_v
 void reset3d_chunks();
 void reset3d_models();
 
-Camera3D camera_from_map(const Value& v, const char* fn);   // refuses what is not a camera, in the name of `fn`
+Viewpoint camera_from_map(const Value& v, const char* fn);   // refuses what is not a camera, in the name of `fn`
+Mat4 camera_view(const Viewpoint& camera);
+Mat4 camera_projection(const Viewpoint& camera, double aspect);
 double area_aspect();   // width over height of the surface being drawn into
 
 // The arguments and the maps of the 3D classes.

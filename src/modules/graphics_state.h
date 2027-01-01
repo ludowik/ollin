@@ -2,6 +2,7 @@
 // What the graphics files share: the state of the drawing, by theme. A setting belongs to ONE structure, so that
 // saving it, giving it back and resetting it are copies of the whole, which cannot forget one.
 #include "engine_font.h"
+#include "platform/geometry.h"
 #include <raylib.h>
 #include <vector>
 
@@ -36,15 +37,22 @@ struct Style {
     unsigned int tex3d = 0;    // the GL texture of the 3D shapes, 0 for none
 };
 
-inline constexpr Matrix k_identity{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+// Where the scene is looked at from.
+struct Viewpoint {
+    Vec3 position;
+    Vec3 target;
+    Vec3 up;
+    float fovy = 0.0f;    // in degrees, or the height seen when `ortho`
+    bool ortho = false;   // no perspective
+};
 
 // The 3D block of a surface. What begin3d froze is read after end3d too: gfx.inFrustum answers between two blocks,
 // where the projection in force is the 2D one, by the last camera used, whatever the surface.
 struct View3D {
     bool open = false;
-    Camera3D camera{};
-    Matrix view = k_identity;   // the view alone, before any transform of the script
-    Matrix projection = k_identity;
+    Viewpoint camera;
+    Mat4 view;   // the view alone, before any transform of the script
+    Mat4 projection;
     // The six planes (unit normal x, y, z and offset) of view · projection, worked out on the first inFrustum of a
     // block instead of at every call: a script culls dozens of blocks a frame.
     float frustum[6][4];

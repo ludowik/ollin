@@ -1,34 +1,31 @@
 // The Camera class, and the framing: what a camera sees, and where on the surface.
 #include "graphics3d_internal.h"
 #include "module_utils.h"
-#include <raymath.h>
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <string>
-#include <rlgl.h>
 
-static Camera3D read_camera(const Value& v) {
+static Viewpoint read_camera(const Value& v) {
     auto get = [&](const char* k, double def) -> float { return (float)map_number_or(v, k, def); };
     bool ortho = map_flag(v, "ortho");
-    Camera3D cam{};
-    cam.position = Vector3{get("px", 0), get("py", 0), get("pz", 0)};
-    cam.target = Vector3{get("tx", 0), get("ty", 0), get("tz", 0)};
-    cam.up = Vector3{get("ux", 0), get("uy", 1), get("uz", 0)};
+    Viewpoint cam{};
+    cam.position = Vec3{get("px", 0), get("py", 0), get("pz", 0)};
+    cam.target = Vec3{get("tx", 0), get("ty", 0), get("tz", 0)};
+    cam.up = Vec3{get("ux", 0), get("uy", 1), get("uz", 0)};
     cam.fovy = get("fovy", ortho ? 10.0f : 45.0f);
-    cam.projection = ortho ? CAMERA_ORTHOGRAPHIC : CAMERA_PERSPECTIVE;
+    cam.ortho = ortho;
     return cam;
 }
 
-// Rebuilds a raylib Camera3D from the map handle (gfx.camera). Default up = +Y,
-// perspective projection, raylib's default near/far. Reading the camera out of its map is most of the cost
+// The camera of a map handle (gfx.camera). Default up = +Y, perspective projection. Reading it is most of the cost
 // of a call that projects a point, and a script projects a few thousand a frame through ONE camera: the
 // last one read is kept, as long as the map has not changed (a version of 0 is a map never written to,
 // which says nothing about what it held before).
-Camera3D camera_from_map(const Value& v, const char* fn) {
+Viewpoint camera_from_map(const Value& v, const char* fn) {
     static const Map* s_map = nullptr;
     static uint64_t s_version = 0;
-    static Camera3D s_camera{};
+    static Viewpoint s_camera{};
     if (!v.is_map())
         throw std::runtime_error(std::string(fn) + ": expected a camera (gfx.camera)");
     const Map* map = v.mptr;
@@ -38,6 +35,21 @@ Camera3D camera_from_map(const Value& v, const char* fn) {
         s_version = map->version;
     }
     return s_camera;
+}
+
+// Nothing nearer nor farther is drawn.
+static constexpr double k_nearest = 0.05;
+static constexpr double k_farthest = 4000.0;
+
+Mat4 camera_view(const Viewpoint& camera) {
+    return mat_view(camera.position, camera.target, camera.up);
+}
+
+Mat4 camera_projection(const Viewpoint& camera, double aspect) {
+    if (!camera.ortho)
+        return mat_perspective(camera.fovy * k_degree, aspect, k_nearest, k_farthest);
+    const double top = camera.fovy / 2.0;
+    return mat_ortho(-top * aspect, top * aspect, -top, top, k_nearest, k_farthest);
 }
 
 // Camera class (native, like Color).
@@ -149,8 +161,8 @@ static int cam_orbit(CallCtx& ctx) {
     return ctx.ret(self);
 }
 
-static Vector3 camera_forward(const Camera3D& camera) {
-    return Vector3Normalize(Vector3Subtract(camera.target, camera.position));
+static Vec3 camera_forward(const Viewpoint& camera) {
+    return normalized(camera.target - camera.position);
 }
 
 // The camera's own axes, unit vectors: where it looks (forward), what is to the right of the screen and what
@@ -158,21 +170,21 @@ static Vector3 camera_forward(const Camera3D& camera) {
 // the axis it implies, square to both. A target equal to the position, or an up along the view, leaves the
 // axes that cannot be worked out as null vectors.
 struct CameraAxes {
-    Vector3 forward;
-    Vector3 right;
-    Vector3 up;
+    Vec3 forward;
+    Vec3 right;
+    Vec3 up;
 };
 
 static CameraAxes camera_axes(const Value& self) {
-    Camera3D camera = camera_from_map(self, "Camera");
+    Viewpoint camera = camera_from_map(self, "Camera");
     CameraAxes axes;
     axes.forward = camera_forward(camera);
-    axes.right = Vector3Normalize(Vector3CrossProduct(axes.forward, camera.up));
-    axes.up = Vector3CrossProduct(axes.right, axes.forward);
+    axes.right = normalized(cross(axes.forward, camera.up));
+    axes.up = cross(axes.right, axes.forward);
     return axes;
 }
 
-static Value vector_map(Vector3 v) {
+static Value vector_map(Vec3 v) {
     Value out = Value::make_map();
     out.map_set(Value(std::string("x")), Value((double)v.x));
     out.map_set(Value(std::string("y")), Value((double)v.y));
@@ -272,7 +284,7 @@ static int gfx_fit_fov(CallCtx& ctx) {
     if (!(across > 0.0 && across < 180.0 && fovy > 0.0 && fovy < 180.0 && most > 0.0 && most < 180.0)) {
         throw std::runtime_error("gfx.fitFov: an angle must be between 0 and 180 degrees");
     }
-    double needed = 2.0 * std::atan(std::tan(across * DEG2RAD * 0.5) / area_aspect()) * RAD2DEG;
+    double needed = 2.0 * std::atan(std::tan(across * k_degree * 0.5) / area_aspect()) / k_degree;
     return ctx.ret(Value(std::max(fovy, std::min(needed, most))));
 }
 
@@ -286,7 +298,7 @@ static int gfx_fit_distance(CallCtx& ctx) {
     double radius = num_arg(args, argc, 0, "gfx.fitDistance");
     double fovy = argc > 1 ? num_arg(args, argc, 1, "gfx.fitDistance") : 45.0;
     double aspect = area_aspect();
-    double half_v = fovy * DEG2RAD * 0.5;
+    double half_v = fovy * k_degree * 0.5;
     double half_h = std::atan(std::tan(half_v) * aspect);
     double half = half_v < half_h ? half_v : half_h;
     double s = std::sin(half);
@@ -296,28 +308,28 @@ static int gfx_fit_distance(CallCtx& ctx) {
 // gfx.project(camera, x, y, z): where the point (x, y, z) of the scene lands on the screen, seen by
 // `camera`: the pixel (x, y) in the drawing area, and the depth, its distance in front of the camera. A
 // point behind the camera, or asked before the drawing area exists, has no place on the screen: x and y
-// are then nil, and the test to write is on the depth (`depth > 0`). The pixel is raylib's
-// own (GetWorldToScreenEx, the projection begin3d gives the solids), taken from the camera given and not
+// are then nil, and the test to write is on the depth (`depth > 0`). The pixel
+// is by the projection begin3d gives the solids, taken from the camera given and not
 // from the last begin3d, so it answers at any time of the frame and for any camera — which is what lets a
 // script draw in 2D what belongs to the 3D scene.
 static int gfx_project(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
-    Camera3D camera = camera_from_map(argc > 0 ? args[0] : Value(), "gfx.project");
+    Viewpoint camera = camera_from_map(argc > 0 ? args[0] : Value(), "gfx.project");
     float x = (float)num_arg(args, argc, 1, "gfx.project");
     float y = (float)num_arg(args, argc, 2, "gfx.project");
     float z = (float)num_arg(args, argc, 3, "gfx.project");
-    Vector3 p = Vector3{x, y, z};
-    double depth = Vector3DotProduct(Vector3Subtract(p, camera.position), camera_forward(camera));
+    Vec3 p = Vec3{x, y, z};
+    double depth = dot(p - camera.position, camera_forward(camera));
     Value sx;
     Value sy;
-    // The drawing area in LOGICAL units, the space W and H name: GetScreenWidth() would be in physical pixels.
+    // The drawing area in LOGICAL units, the space W and H name.
     // Before gfx.canvas there is none (0 by 0, hence a NaN aspect): no place on the screen either.
     int width = gfx_ctx.width;
     int height = gfx_ctx.height;
-    if ((depth > 0.0 || camera.projection == CAMERA_ORTHOGRAPHIC) && width > 0 && height > 0) {
-        Vector2 pixel = GetWorldToScreenEx(p, camera, width, height);
-        sx = Value((double)pixel.x);
-        sy = Value((double)pixel.y);
+    if ((depth > 0.0 || camera.ortho) && width > 0 && height > 0) {
+        const Vec2 at = mat_projected(mat_combined(camera_view(camera), camera_projection(camera, area_aspect())), p);
+        sx = Value((at.x + 1.0) / 2.0 * width);
+        sy = Value((1.0 - at.y) / 2.0 * height);
     }
     ctx.set_result(0, sx);
     ctx.set_result(1, sy);
@@ -337,24 +349,18 @@ static int gfx_in_frustum(CallCtx& ctx) {
     float z = (float)num_arg(args, argc, 2, "gfx.inFrustum");
     float r = argc > 3 ? (float)num_arg(args, argc, 3, "gfx.inFrustum") : 0.0f;
     if (!gfx_ctx.view3d.frustum_ready) {
-        // Uses the projection FROZEN at begin3d (gfx_ctx.view3d.projection), not rlGetMatrixProjection() live:
-        // per-chunk culling happens BEFORE begin3d, where the current projection is the 2D ortho
+        // The projection FROZEN at begin3d and not the one in force:
+        // per-chunk culling happens BEFORE begin3d, where that one is the 2D ortho
         // restored by the previous end3d, giving a wrong frustum (distant chunks wrongly culled;
         // they "appear" as one draws near).
-        Matrix vp = MatrixMultiply(gfx_ctx.view3d.view, gfx_ctx.view3d.projection);
-        // Rows of VP (clip.x/y/z/w = row · (x,y,z,1)), in raylib's column-major layout.
-        float rows[4][4] = {
-            {vp.m0, vp.m4, vp.m8, vp.m12},   // clip.x
-            {vp.m1, vp.m5, vp.m9, vp.m13},   // clip.y
-            {vp.m2, vp.m6, vp.m10, vp.m14},  // clip.z
-            {vp.m3, vp.m7, vp.m11, vp.m15},  // clip.w
-        };
+        const Mat4 vp = mat_combined(gfx_ctx.view3d.view, gfx_ctx.view3d.projection);
+        auto row = [&](int i, int k) { return vp.m[k * 4 + i]; };   // clip.x, y, z and w = row · (x, y, z, 1)
         // Six planes = row_w ± row_i (left/right, bottom/top, near/far).
         for (int i = 0; i < 3; i++) {
             for (int sgn = 0; sgn < 2; sgn++) {
                 float* pl = gfx_ctx.view3d.frustum[i * 2 + sgn];
                 for (int k = 0; k < 4; k++) {
-                    pl[k] = rows[3][k] + (sgn ? -rows[i][k] : rows[i][k]);
+                    pl[k] = row(3, k) + (sgn ? -row(i, k) : row(i, k));
                 }
                 // A degenerate plane is zeroed: 0 < -r is false for any radius, so it never culls.
                 float len = std::sqrt(pl[0] * pl[0] + pl[1] * pl[1] + pl[2] * pl[2]);
