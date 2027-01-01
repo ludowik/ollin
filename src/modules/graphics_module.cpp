@@ -274,7 +274,7 @@ static void hide_output() {
 #endif
 }
 
-// What a program set, and a new canvas drops too. Not in gfx_run, which comes after setup() and would wipe what it set.
+// What a program set, and a gfx.canvas it calls drops too. Not in gfx_run, which comes after setup() and would wipe what it set.
 static void forget_settings() {
     s_capture = Capture{};
     reset3d_settings();
@@ -426,8 +426,10 @@ static int gfx_canvas(CallCtx& ctx) {
     if (argc > 2 && !args[2].is_string())
         throw std::runtime_error("gfx.canvas: the title must be a string");
     std::string title = argc > 2 ? args[2].as_string() : std::string("Ollin");
+    VM* vm = VM::current();
     release_gl_resources();
-    forget_settings();
+    if (!vm || !vm->gfx_canvas_implicit())
+        forget_settings();
     s_loop.started = false;   // a new program, hence ONE gfx.run allowed again
     hide_output();
     window_open(w, h, title);
@@ -440,7 +442,7 @@ static int gfx_canvas(CallCtx& ctx) {
     create_render_target();
     publish_window_size(w, h);
     lock_orientation(!s_area.follow_host);
-    if (VM* vm = VM::current())
+    if (vm)
         vm->mark_gfx_canvas();   // an explicit canvas, so no implicit one (run_entry_hooks)
     return ctx.ret(Value{});
 }

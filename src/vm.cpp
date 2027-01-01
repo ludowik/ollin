@@ -658,6 +658,7 @@ void VM::run_entry_hooks() {
                 if (vh.is_number())
                     h = (int)vh.as_num();
             }
+            gfx_canvas_implicit_ = true;
             // If the size is still unusable, call canvas() with no argument and let gfx_canvas
             // apply its defaults (800×600), rather than a 0×0 canvas with no GL context, which
             // would crash.
@@ -668,6 +669,7 @@ void VM::run_entry_hooks() {
                 Value none[1] = {};
                 invoke_builtin(canvas_fn.as_builtin(), none, 0, 1);
             }
+            gfx_canvas_implicit_ = false;
         }
     }
 

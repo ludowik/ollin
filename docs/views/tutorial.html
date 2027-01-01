@@ -399,7 +399,7 @@ pre:hover .code-actions,
   <div class="logo">
     <h1>Ollin</h1>
     <p>Documentation</p>
-    <p style="font-size:0.72em;color:var(--muted);margin-top:4px">Version: <span data-build-date>2027-01-01 17:20</span></p>
+    <p style="font-size:0.72em;color:var(--muted);margin-top:4px">Version: <span data-build-date>2027-01-01 17:43</span></p>
   </div>
   <div class="section-label">Getting started</div>
   <a href="#intro">Introduction</a>
@@ -460,7 +460,7 @@ pre:hover .code-actions,
 <main>
 
 <div class="hero">
-  <h1>Ollin <span data-build-date style="font-size:0.34em;font-weight:600;color:var(--text-dim);letter-spacing:0;vertical-align:middle;margin-left:8px">2027-01-01 17:20</span></h1>
+  <h1>Ollin <span data-build-date style="font-size:0.34em;font-weight:600;color:var(--text-dim);letter-spacing:0;vertical-align:middle;margin-left:8px">2027-01-01 17:43</span></h1>
   <p class="subtitle">Minimal · Expressive · Dynamically typed · Compiled · Embeddable</p>
 
   <div class="badges">
@@ -2106,7 +2106,7 @@ print(v3)          ## Vec2(4,6)</code></pre>
     <tr><td><code>gfx.viewport(w, h)</code></td><td>Draw in a fixed <code>w × h</code> field, whatever the area's real size: the engine scales it up, centres it, and letterboxes what is left in black. <code>W</code>, <code>H</code>, <code>CX</code>, <code>CY</code> and <code>SIZE</code> become the <strong>virtual</strong> size, and <code>mouse</code> and <code>touch</code> deliver their positions in that same frame — so a script never inverts the transform itself. With no argument the viewport is dropped; <code>gfx.canvas</code> drops it too. The <code>ui</code> widgets stay <strong>independent</strong>, at their own size in the area's corner. It is a <strong>2D</strong> feature: 3D takes its aspect ratio from the window, not from the viewport. Outside the field the coordinates are negative or past the edges, which is the honest answer for a finger on a black band.</td></tr>
     <tr><td><code>gfx.blendMode(mode)</code></td><td>The blend mode for the drawings that follow: a string (<code>"alpha"</code>, <code>"add"</code>, <code>"multiply"</code>, <code>"subtract"</code>, <code>"add_colors"</code>, <code>"premultiply"</code>) or a constant of the <code>blend</code> module. An unknown name, or a value of another type, is an error rather than a silent fallback. Reset to <code>"alpha"</code> on every frame.</td></tr>
     <tr><td><code>gfx.stats([enabled])</code></td><td>Shows or hides the readout the engine draws in the bottom right corner of the area, the memory in use <strong>only when it has grown a lot</strong> (by more than half in ten seconds, and for as long as it stays high), and the frame rate <strong>only when it falls more than 5 % under what the screen gives</strong>; with neither, the readout is empty (on by default). With no argument, shows it. Back on at every program start.</td></tr>
-    <tr><td><code>gfx.antialias([enabled [, size]])</code></td><td>Smooths the edges of the composed frame (on by default). With no argument, turns it back on. <code>size</code> sets how far, in texels, the smoothing may reach along a detected edge (default 8) — a larger value can soften more but does not cost extra, a smaller one softens less. Reset to on/8 at every <code>gfx.canvas</code>.</td></tr>
+    <tr><td><code>gfx.antialias([enabled [, size]])</code></td><td>Smooths the edges of the composed frame (on by default). With no argument, turns it back on. <code>size</code> sets how far, in texels, the smoothing may reach along a detected edge (default 8) — a larger value can soften more but does not cost extra, a smaller one softens less. Reset to on/8 at every <code>gfx.canvas</code> the program calls.</td></tr>
     <tr><td><code>gfx.beginDraw()</code> / <code>gfx.endDraw()</code></td><td>Opens / closes a render frame by hand (an advanced use; the <code>draw</code>/<code>run</code> loop handles it otherwise)</td></tr>
     <tr><td><code>gfx.strokeSize(n)</code></td><td>The width of <strong>2D</strong> strokes (default 2, reset to 2 on every frame). It has <strong>no effect in 3D</strong>: the 3D wireframe stays 1&nbsp;px wide, a WebGL limit.</td></tr>
     <tr><td><code>gfx.rectMode(mode)</code></td><td>The anchor point of <code>gfx.rect</code>: <code>"corner"</code> (the default — <code>x, y</code> is the top-left corner) or <code>"center"</code> (<code>x, y</code> is the rectangle's centre). It affects <code>rect</code> only; reset to <code>"corner"</code> on every frame, and saved and restored by <code>push</code>/<code>pop</code>.</td></tr>

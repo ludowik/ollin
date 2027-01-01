@@ -111,12 +111,14 @@ class VM {
     void mark_gfx_canvas() {
         gfx_canvas_created_ = true;
     }
-    bool gfx_canvas_created() const {
-        return gfx_canvas_created_;
+    // The canvas being opened is that implicit one: it comes after setup(), whose settings it must keep.
+    bool gfx_canvas_implicit() const {
+        return gfx_canvas_implicit_;
     }
 
   private:
     bool gfx_canvas_created_ = false;
+    bool gfx_canvas_implicit_ = false;
     std::string err_line() const;     // "file:line" from current ip
     std::string call_trace() const;   // the calls that led to the current ip, a line each, innermost first
     bool nothing_catches() const;     // no `try` is open, here or in what resumed the coroutine that runs
