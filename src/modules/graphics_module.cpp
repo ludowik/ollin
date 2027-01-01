@@ -7,7 +7,6 @@
 #include "ui_module.h"
 #include "tween_module.h"
 #include "https_module.h"
-#include "engine_font.h"
 #include "../frame_rate.h"
 #include "image_module.h"
 #include "module_utils.h"
@@ -18,10 +17,7 @@
 #include "platform/picture.h"
 #include "platform/window.h"
 #include "mouse_module.h"
-#include "shader_sources.h"
-#include <raylib.h>
-#include <rlgl.h>
-#include <cstring>
+#include <cstdio>
 #include <fstream>
 #include <stdexcept>
 #include <vector>
@@ -53,29 +49,20 @@ static Area s_area;
 // wants a fresh background. It is blitted to the screen every frame with the FPS overlay ON TOP, so the overlay stays crisp
 // and does not smear.
 struct FrameTarget {
-    RenderTexture2D rt{};
-    bool ready = false;
+    GpuSurface surface;   // id 0 when there is none
     int width = 0;   // always the area's physical size, never a separate density (see create_render_target)
     int height = 0;
 };
 static FrameTarget s_frame;
 
-// FXAA post-process, applied on the final composite draw only — draw() itself is untouched. The
-// RenderTexture has no MSAA, and a thin animated stroke rasterises
-// with a hard edge that pops between pixel rows frame to frame; FXAA smooths that edge after the
-// fact from the composed image's own luma, cheaply, without a second render target.
-struct Fxaa {
-    Shader shader{};
-    bool ready = false;
-    int loc_texel = -1;
-    int loc_span = -1;
-    // Script-level state (gfx.antialias), independent of `ready`: the shader still loads
-    // either way, so toggling it costs no reload. Reset to these defaults on every gfx.canvas —
-    // a preference of the RUNNING PROGRAM, not of the host, like the 3D lighting state.
+// gfx.antialias: whether the frame's edges are softened on the way to the screen, and how far they are followed
+// (draw_surface). Back to these values on every gfx.canvas: a preference of the RUNNING PROGRAM, not of the host, like the
+// 3D lighting state.
+struct Antialias {
     bool enabled = true;
-    float span = 8.0f;   // edge-search reach in texels — see fxaa.frag's spanMax
+    float reach = 8.0f;
 };
-static Fxaa s_fxaa;
+static Antialias s_antialias;
 
 // The memory and frame-rate readout. Whether it is drawn takes TWO switches, and both must be on: the program's (gfx.stats)
 // and the host's (gfx_set_stats_visible). They are separate because they are reset at different
@@ -106,7 +93,7 @@ static Capture s_capture;
 //
 // The frame delta is measured BY US: a wall clock (window_time()) read at a SINGLE point per frame, on
 // entry to render_frame. raylib's GetFrameTime() and GetFPS() are NOT used: in our web loop — one
-// requestAnimationFrame per frame, drawing into a persistent RenderTexture — their notion of a frame,
+// requestAnimationFrame per frame, drawing into a persistent surface — their notion of a frame,
 // update plus draw, leaves out the rAF wait BETWEEN two frames, so dt comes out too small. The
 // consequences were a deltaTime too small, hence a simulation in slow motion, and an overestimated FPS
 // (76 displayed for a real 60). The wall gap between two frame entries, by contrast, is exact.
@@ -145,49 +132,17 @@ struct Loop {
 static Loop s_loop;
 
 static void publish_draw_size();
-static void bind_frame_target();
-static void upload_fxaa_texel() {
-    float texel[2] = {1.0f / (float)s_frame.width, 1.0f / (float)s_frame.height};
-    SetShaderValue(s_fxaa.shader, s_fxaa.loc_texel, texel, SHADER_UNIFORM_VEC2);
-}
-static void load_fxaa_shader() {
-    if (s_fxaa.ready) {
-        upload_fxaa_texel();   // already loaded: only the render target's size may have changed
-        return;
-    }
-    std::string fs = std::string(k_shader_header) + k_fxaa_fragment_src;
-    s_fxaa.shader = LoadShaderFromMemory(nullptr, fs.c_str());   // nullptr = raylib's default 2D vertex shader
-    s_fxaa.loc_texel = GetShaderLocation(s_fxaa.shader, "texelSize");
-    s_fxaa.loc_span = GetShaderLocation(s_fxaa.shader, "spanMax");
-    s_fxaa.ready = true;
-    // texelSize only changes with the render target's size (load_fxaa_shader re-uploads it when the area
-    // follows the host) and spanMax only on a gfx.antialias(_, size) call (which re-uploads it
-    // itself, see gfx_antialias) — so both are uploaded here rather than every frame in render_frame.
-    upload_fxaa_texel();
-    SetShaderValue(s_fxaa.shader, s_fxaa.loc_span, &s_fxaa.span, SHADER_UNIFORM_FLOAT);
-}
-// Freed alongside the 3D shader (reset3d_graphics_state, called from gfx_canvas): same GL context
-// lifetime, so a stale shader id would either leak (context reused on WASM) or dangle (context torn
-// down on native).
-static void reset_fxaa_shader() {
-    if (s_fxaa.ready) {
-        UnloadShader(s_fxaa.shader);
-        s_fxaa.ready = false;
-    }
-}
 // gfx.antialias([enabled[, size]]): toggles FXAA on the composite, and optionally sets how
-// far (in texels) the edge search may slide — see fxaa.frag's spanMax. Pure style state, so
+// far (in pixels) an edge is followed. Pure style state, so
 // unlike gfx.blendMode it needs no window and is never wrapped in with_area.
 static int gfx_antialias(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
-    s_fxaa.enabled = flag_arg(args, argc, 0, "gfx.antialias", true);
+    s_antialias.enabled = flag_arg(args, argc, 0, "gfx.antialias", true);
     if (argc > 1) {
         double span = num_arg(args, argc, 1, "gfx.antialias");
         if (span < 0.0)
             throw std::runtime_error("gfx.antialias: size must not be negative");
-        s_fxaa.span = (float)span;
-        if (s_fxaa.ready)   // the shader is already loaded: push the new value now, not next canvas()
-            SetShaderValue(s_fxaa.shader, s_fxaa.loc_span, &s_fxaa.span, SHADER_UNIFORM_FLOAT);
+        s_antialias.reach = (float)span;
     }
     return ctx.ret(Value{});
 }
@@ -200,9 +155,21 @@ void gfx_need_area() {
 }
 
 static void unload_frame_target() {
-    if (s_frame.ready)
-        UnloadRenderTexture(s_frame.rt);
-    s_frame.ready = false;
+    if (s_frame.surface.id != 0)
+        surface_free(s_frame.surface);
+    s_frame.surface = GpuSurface{};
+}
+
+static void draw_on_screen() {
+    draw_on(GpuSurface{}, s_area.width, s_area.height);
+}
+
+// draw() works in the viewport's space when there is one, while the surface keeps the device's resolution: a scaled-up
+// sprite stays crisp and text stays smooth.
+static void bind_frame_target() {
+    gfx_ctx.target = s_frame.surface;
+    draw_on(s_frame.surface, gfx_ctx.width, gfx_ctx.height);
+    draw_placed(gfx_ctx.transform);
 }
 
 // The persistent render target, ALWAYS at the physical (device-pixel) resolution — the same density
@@ -224,18 +191,15 @@ static void create_render_target() {
     if (s_frame.height > MAX_RT) {
         s_frame.height = MAX_RT;
     }
-    s_frame.rt = LoadRenderTexture(s_frame.width, s_frame.height);
-    // Check the allocation: when the FBO or the texture could not be created — too large, not enough
-    // VRAM — we stay in DIRECT rendering (render_frame falls back) rather than sample an invalid
-    // texture and show a black screen.
-    s_frame.ready = (s_frame.rt.id != 0 && s_frame.rt.texture.id != 0);
-    if (s_frame.ready) {
-        SetTextureFilter(s_frame.rt.texture, TEXTURE_FILTER_BILINEAR);   // smoothing when scaled down
-        BeginTextureMode(s_frame.rt);
-        ClearBackground(BLACK);
-        EndTextureMode();
-        load_fxaa_shader();
+    // When the graphics card refuses it — too large, not enough memory — we stay in DIRECT rendering (render_frame falls
+    // back) rather than show a black screen.
+    s_frame.surface = surface_create(s_frame.width, s_frame.height);
+    if (s_frame.surface.id != 0) {
+        texture_sampling(s_frame.surface.texture, Sampling::LINEAR);   // smoothing when scaled down
+        draw_on(s_frame.surface, s_frame.width, s_frame.height);
+        draw_clear(k_black);
     }
+    draw_on_screen();
     s_loop.draw_owed = true;   // a new target is blank
     if (gfx_ctx.target.id != 0)
         bind_frame_target();   // gfx.canvas called by draw() itself: the rest of the frame goes into the new one
@@ -416,11 +380,11 @@ static int gfx_redraw(CallCtx& ctx) {
     return ctx.ret(Value{});
 }
 
-// What this module keeps in the GL context, freed before the context goes or serves another program.
+// What is on the graphics card, freed before the window closes or serves another program.
 static void release_gl_resources() {
     unload_frame_target();
     reset3d_graphics_state();
-    reset_fxaa_shader();
+    draw_release();
 }
 
 // A later gfx.canvas opens a window with a new context, where the ids of this one mean nothing.
@@ -428,7 +392,6 @@ static void close_window() {
     if (window_is_open()) {
         gfx_close_open_blocks();
         release_gl_resources();
-        engine_font_reset();
     }
     window_close();
 }
@@ -455,13 +418,11 @@ static int gfx_canvas(CallCtx& ctx) {
     // The 3D lighting is reset HERE, before setup() or the top level set ambient and light — and not
     // in gfx_run, which runs AFTER and would wipe the configuration.
     reset3d_lighting_state();
-    s_fxaa.enabled = true;   // gfx.antialias: a setting of THIS program, not of the host
-    s_fxaa.span = 8.0f;
+    s_antialias = Antialias{};
     s_stats.program = true;  // gfx.stats likewise; the HOST's switch (s_stats.host) is left alone
     s_loop.started = false;   // a new program, hence ONE gfx.run allowed again
     if (window_is_open()) {
         release_gl_resources();
-        engine_font_reset();
     }
     window_open(w, h, title);
     s_area.width = w;
@@ -501,6 +462,7 @@ static int gfx_begin_draw(CallCtx& ctx) {
     (void)args;
     (void)argc;
     window_begin_frame();
+    gfx_transform_reset();
     return ctx.ret(Value{});
 }
 
@@ -596,7 +558,7 @@ static int gfx_fps(CallCtx& ctx) {
 }
 
 // Captures the DISPLAYED framebuffer into a PNG. Since draw() renders into the persistent
-// RenderTexture, which is bound during draw, the composed screen cannot be captured here: the capture
+// surface, the composed screen cannot be captured here: the capture
 // is DEFERRED to the end of the frame, after composition, in render_frame — or in gfx_end_draw on the
 // manual path. ⚠ On WASM the file lands in the page's in-memory filesystem and no download is started
 // (verified in the browser: no download event, and the file is unreachable) — there, the host capture
@@ -628,18 +590,7 @@ std::string gfx_take_capture() {
 static void flush_pending_screenshot() {
     if (!s_capture.to_file && !s_capture.to_host)
         return;
-    // The rlgl batch must be FLUSHED before any pixel read: the render texture's composition is still
-    // only a pending quad, and reading the screen here gave an entirely black image (observed in the
-    // browser).
-    rlDrawRenderBatchActive();
-    // Read at the PHYSICAL size of the canvas: LoadImageFromScreen and TakeScreenshot use raylib's render
-    // size, which is the logical one, so on a dense screen (devicePixelRatio 2 or 3) they returned only the
-    // bottom-left 1/4 or 1/9 of the picture.
-    const PixelSize size = window_pixels();
-    Picture picture(size.width, size.height);
-    unsigned char* screen = rlReadScreenPixels(size.width, size.height);
-    std::memcpy(picture.pixels.data(), screen, picture.pixels.size() * sizeof(Rgba));
-    MemFree(screen);
+    const Picture picture = screen_pixels();
     const std::vector<uint8_t> png = picture_to_png(picture);
     if (s_capture.to_host)
         s_capture.b64 = image_b64_encode(png.data(), png.size());
@@ -720,14 +671,21 @@ static void draw_fps_overlay() {
     if (!slow && !surging)
         return;
     double kb = ollin_heap_bytes() / 1024.0;
-    const char* memory = kb >= 1024.0 ? TextFormat("%.1f Mo", kb / 1024.0) : TextFormat("%.0f Ko", kb);
-    const char* buf = !surging ? TextFormat("%d fps", fps) : slow ? TextFormat("%s  %d fps", memory, fps) : memory;
-    const int size = OVERLAY_SIZE, margin = OVERLAY_MARGIN;
-    int tw = MeasureText(buf, size);
-    int x = s_area.width - tw - margin;
-    int y = s_area.height - size - margin;
-    DrawText(buf, x + 1, y + 1, size, BLACK);     // a drop shadow, for contrast
-    DrawText(buf, x, y, size, {0, 228, 48, 255}); // bright green (lime)
+    char memory[32];
+    char buf[64];
+    std::snprintf(memory, sizeof(memory), kb >= 1024.0 ? "%.1f Mo" : "%.0f Ko", kb >= 1024.0 ? kb / 1024.0 : kb);
+    if (!surging) {
+        std::snprintf(buf, sizeof(buf), "%d fps", fps);
+    } else if (slow) {
+        std::snprintf(buf, sizeof(buf), "%s  %d fps", memory, fps);
+    } else {
+        std::snprintf(buf, sizeof(buf), "%s", memory);
+    }
+    const int font = font_index("pixel");
+    const float x = s_area.width - text_size(font, buf, OVERLAY_SIZE).x - OVERLAY_MARGIN;
+    const float y = (float)(s_area.height - OVERLAY_SIZE - OVERLAY_MARGIN);
+    draw_text(font, buf, {x + 1, y + 1}, OVERLAY_SIZE, k_black);         // a drop shadow, for contrast
+    draw_text(font, buf, {x, y}, OVERLAY_SIZE, Rgba{0, 228, 48, 255});   // bright green (lime)
 }
 
 static int gfx_quit(CallCtx& ctx) {
@@ -760,10 +718,10 @@ static void call_update_if_any() {
         vm->call_value(s_loop.update, Value(dt));
 }
 
-// Renders ONE frame. The context is NOT cleared by default: draw() paints into the persistent target
-// s_frame.rt — it is up to draw() to call gfx.clear() for a fresh background — then s_frame.rt is
-// blitted to the screen and the FPS overlay is laid ON TOP, so it stays crisp and never accumulates.
-// `tex` and `drawing` report which blocks are open, for a safe cleanup should draw() throw inside the
+// Renders ONE frame. The context is NOT cleared by default: draw() paints into the persistent
+// target — it is up to draw() to call gfx.clear() for a fresh background — which is then
+// copied to the screen and the FPS overlay is laid ON TOP, so it stays crisp and never accumulates.
+// `drawing` reports that the window's frame is open, for a safe cleanup should draw() throw inside the
 // web loop.
 // The shared prelude of a frame: default styles, input, logic (update), then the user's rendering
 // (draw). Shared by both paths of render_frame.
@@ -797,58 +755,14 @@ static void run_user_callbacks(const Value& draw_fn) {
     https_poll();
     call_update_if_any();
     // Without a persistent target (render_frame's direct fallback) nothing stays on the screen between two frames: draw every time.
-    bool draw_now = s_loop.draws || s_loop.draw_owed || !s_frame.ready;
+    bool draw_now = s_loop.draws || s_loop.draw_owed || s_frame.surface.id == 0;
     s_loop.draw_owed = false;
     if (draw_now)
         VM::current()->call_value(const_cast<Value&>(draw_fn));
     gfx_close_open_blocks();   // what draw() forgot to close would swallow or move the composition that follows
-    engine_text_run_end();   // likewise for the text shader: the composition and the overlay must not read through it
 }
 
-// The interface is drawn with the engine fonts too, and leaves their shader bound like a script does.
-static void draw_interface() {
-    ui_draw();
-    engine_text_run_end();
-}
-
-// Binds the frame's render target and installs the projection draw() works in.
-static void bind_frame_target() {
-    gfx_ctx.target = s_frame.rt;
-    BeginTextureMode(s_frame.rt);   // binds the FBO; does NOT clear
-    // The RT is at physical resolution, but BeginTextureMode installed a projection in physical
-    // pixels. We replace it with the LOGICAL extents, origin at the top left as raylib does, so
-    // draw() keeps logical coordinates over [0,w]×[0,h] while rendering at full physical
-    // resolution. This goes on the PROJECTION and not the modelview, so it survives
-    // gfx.resetTransform.
-    rlMatrixMode(RL_PROJECTION);
-    rlLoadIdentity();
-    // Under a viewport the extents are the VIRTUAL ones, so draw() works in that space while the
-    // texture keeps the device's resolution: a scaled-up sprite stays crisp (its texture is
-    // sampled NEAREST) and text stays smooth.
-    //
-    // The DEPTH window is deliberately wide, and raylib's own 2D is not. rlgl gives every 2D
-    // vertex the batch's layering depth, which starts at -1, and raylib's near/far of 0..1 puts
-    // the drawing flat against the far wall of a window ONE unit deep — so anything that moved
-    // a vertex in z fell out of it. A rotation about X or Y turns the shape's own extent into
-    // depth (20 degrees about X sends a y of 25 to a z of 8.5), which is why one used to clip a
-    // 2D drawing away but for a thin band. Straddling the drawing plane by the area's own size
-    // leaves room for any out-of-plane turn of any shape that fits on screen, and a card can be
-    // flipped with rotateY. It costs nothing and changes no existing drawing: the 2D pass runs
-    // with the depth TEST OFF (EndMode3D disables it), so the layering depth only ever decided
-    // clipping, never what covers what — that stays the order things are drawn in.
-    int draw_w = gfx_ctx.width;
-    int draw_h = gfx_ctx.height;
-    // At least 1 deep: gfx.canvas does not refuse a size of zero the way gfx.viewport
-    // does, and a span of zero would divide by far - near in the ortho matrix, leaving a NaN
-    // projection that draws nothing at all.
-    double span = (draw_w + draw_h > 0 ? (double)(draw_w + draw_h) : 1.0);
-    rlOrtho(0, draw_w, draw_h, 0, -span, span);
-    rlMatrixMode(RL_MODELVIEW);
-    rlLoadIdentity();
-}
-
-static void render_frame(const Value& draw_fn, bool* tex, bool* drawing) {
-    *tex = false;
+static void render_frame(const Value& draw_fn, bool* drawing) {
     *drawing = false;
     // Frame delta: the wall gap since the previous frame's entry, which includes the rAF wait, unlike
     // GetFrameTime. On the first frame dt is 0.
@@ -862,57 +776,30 @@ static void render_frame(const Value& draw_fn, bool* tex, bool* drawing) {
     s_loop.break_seconds = -1.0;
     s_loop.last_frame = now;
     gfx_close_open_blocks();   // what setup() or a callback left open, while its own target is still the one bound
-    if (s_frame.ready) {
+    if (s_frame.surface.id != 0) {
         bind_frame_target();
-        *tex = true;
         run_user_callbacks(draw_fn);
-        *tex = false;
-        gfx_ctx.target = {};
-        EndTextureMode();
+        gfx_ctx.target = GpuSurface{};
+        draw_on_screen();
 
         window_begin_frame();
         *drawing = true;
-        // OPAQUE composition (src=ONE, dst=ZERO): the RT's RGB is copied as is, ignoring ITS alpha
-        // channel — otherwise an RT with low alpha, after a clear(...,a) fade or translucent drawing,
-        // would look ghostly. It is also essential not to inherit the blend mode draw() left behind
-        // (ADD, say), which would distort both the composition and the overlay.
-        rlSetBlendFactors(RL_ONE, RL_ZERO, RL_FUNC_ADD);
-        BeginBlendMode(BLEND_CUSTOM);
-        // s_frame.rt is at the physical resolution and stored bottom-up, so the source is the RT's real
-        // size with a negative height to display it upright, and the destination is in logical
-        // coordinates, filling the screen through the physical viewport — a 1:1 pixel mapping with no
-        // resampling, except when gfx.viewport(w, h) is active, where the bilinear filter is what
-        // smooths the scale-up/down to the virtual size.
+        // One pixel of the surface for one of the screen, except under a viewport, whose space is scaled.
         float vscale = 1.0f, voff_x = 0.0f, voff_y = 0.0f;
-        Rectangle dest{0.0f, 0.0f, (float)s_area.width, (float)s_area.height};
+        Rect dest{0.0f, 0.0f, (float)s_area.width, (float)s_area.height};
         if (view_geometry(&vscale, &voff_x, &voff_y)) {
             // The area is wider or taller than the viewport, so the bands must be painted: without
             // this the previous frame would stay visible either side of the field.
-            ClearBackground(BLACK);
-            dest = Rectangle{voff_x, voff_y, (float)s_area.view_w * vscale, (float)s_area.view_h * vscale};
+            draw_clear(k_black);
+            dest = Rect{voff_x, voff_y, (float)s_area.view_w * vscale, (float)s_area.view_h * vscale};
         }
-        // FXAA smooths the RT's hard, unsampled edges on the way out — see load_fxaa_shader, which
-        // uploads texelSize and spanMax once (they change only on gfx.canvas/antialias, not
-        // per frame). Guarded by s_fxaa.ready (the shader's own load) AND s_fxaa.enabled
-        // (gfx.antialias).
-        bool use_fxaa = s_fxaa.ready && s_fxaa.enabled;
-        if (use_fxaa) {
-            BeginShaderMode(s_fxaa.shader);
-        }
-        DrawTexturePro(s_frame.rt.texture,
-                       Rectangle{0.0f, 0.0f, (float)s_frame.width, -(float)s_frame.height},
-                       dest, Vector2{0.0f, 0.0f}, 0.0f, WHITE);
-        if (use_fxaa) {
-            EndShaderMode();
-        }
+        draw_surface(s_frame.surface, dest, s_antialias.enabled ? s_antialias.reach : 0.0f);
         // The interface is INDEPENDENT of the viewport: it is drawn here, over the composed field
         // and in the area's own coordinates, so widgets keep their size whatever virtual resolution
         // the game chose — and they stay outside the letterbox. Still before the screenshot flush,
         // which is what captures them.
-        // Normal blending from here to the end of the frame: the interface, then the FPS overlay.
-        // The screenshot in between only READS pixels, so no blend state is restored for it.
-        BeginBlendMode(BLEND_ALPHA);
-        draw_interface();
+        draw_blend(Blend::ALPHA);
+        ui_draw();
         flush_pending_screenshot();      // captures the composed screen, before the FPS overlay
         draw_fps_overlay();
         *drawing = false;
@@ -922,7 +809,9 @@ static void render_frame(const Value& draw_fn, bool* tex, bool* drawing) {
         window_begin_frame();
         *drawing = true;
         run_user_callbacks(draw_fn);
-        draw_interface();                // no composition here, so the interface follows the scene
+        draw_on_screen();
+        draw_blend(Blend::ALPHA);
+        ui_draw();                       // no composition here, so the interface follows the scene
         flush_pending_screenshot();      // captures the screen, before the FPS overlay
         draw_fps_overlay();
         *drawing = false;
@@ -943,20 +832,18 @@ static void stop_on_error(const std::exception& e) {
 #ifdef OLLIN_DEBUGGER
 // A program stopped inside a frame has drawn into the frame's target, which nobody sees before the frame ends. The page gets
 // a COPY to lay over the canvas: composing it here, in the middle of whatever the script is drawing (3D, a shader, a clip,
-// a blend mode), would have to put all of that back, and a blit to the multisampled screen is refused.
+// a blend mode), would have to put all of that back.
 void gfx_show_unfinished_frame() {
     if (gfx_screen_ctx().target.id == 0)
         return;
-    rlDrawRenderBatchActive();
-    const unsigned int drawing = rlGetActiveFramebuffer();
-    rlEnableFramebuffer(s_frame.rt.id);
-    unsigned char* pixels = rlReadScreenPixels(s_frame.width, s_frame.height);
-    rlEnableFramebuffer(drawing);
+    Picture picture = texture_pixels(s_frame.surface.texture);
+    picture.flip_rows();
+    for (Rgba& pixel : picture.pixels)
+        pixel.a = 255;
     float scale = 1.0f, off_x = 0.0f, off_y = 0.0f;
     const bool viewport = view_geometry(&scale, &off_x, &off_y);
-    EM_ASM({ window.__ollinDebug.picture(HEAPU8.slice($0, $0 + $1 * $2 * 4), $1, $2, $3, $4); }, pixels, s_frame.width,
-           s_frame.height, viewport ? s_area.view_w * scale : s_area.width, viewport ? s_area.view_h * scale : s_area.height);
-    MemFree(pixels);
+    EM_ASM({ window.__ollinDebug.picture(HEAPU8.slice($0, $0 + $1 * $2 * 4), $1, $2, $3, $4); }, picture.pixels.data(), picture.width,
+           picture.height, viewport ? s_area.view_w * scale : s_area.width, viewport ? s_area.view_h * scale : s_area.height);
 }
 #endif
 
@@ -968,15 +855,13 @@ static void next_frame() {
     // is asynchronous. Uncaught, the exception would crash the WASM silently and freeze the screen. We
     // catch it, stop the loop, and hand the message to the playground to display in place of the
     // canvas.
-    bool tex = false, drawing = false;
+    bool drawing = false;
     try {
-        render_frame(s_loop.draw, &tex, &drawing);
+        render_frame(s_loop.draw, &drawing);
     } catch (const std::exception& e) {
-        engine_text_run_end();     // and the text shader a failed frame left bound
         gfx_close_open_blocks();
-        gfx_ctx.target = {};
-        if (tex)                   // close the blocks left open, without ending twice
-            EndTextureMode();
+        gfx_ctx.target = GpuSurface{};
+        draw_on_screen();
         if (drawing)
             window_end_frame();
         stop_on_error(e);
@@ -985,8 +870,8 @@ static void next_frame() {
 
 #else
 static void next_frame() {
-    bool tex = false, drawing = false;
-    render_frame(s_loop.draw, &tex, &drawing);
+    bool drawing = false;
+    render_frame(s_loop.draw, &drawing);
 }
 #endif
 

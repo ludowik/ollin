@@ -3,15 +3,13 @@
 #include "../paths.h"
 #include "../vm.h"
 #include "modules/module_utils.h"
-#include "platform/texture.h"
+#include "platform/draw.h"
 #include "platform/window.h"
 #include <cstdint>
 #include <cstring>
 #include <fstream>
 #include <iterator>
 #include <memory>
-#include <raylib.h>
-#include <rlgl.h>
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
@@ -24,7 +22,7 @@
 // Destination rectangle for the current anchoring. The offset applies to the DESTINATION size
 // (dw/dh, already resolved): centring an image drawn at 200x200 shifts it by 100, whatever the
 // source size.
-static Rectangle sprite_dest(float x, float y, float dw, float dh) {
+static Rect sprite_dest(float x, float y, float dw, float dh) {
     if (gfx_ctx.style.sprite_mode == SPRITE_CENTER) {
         x -= dw * 0.5f;
         y -= dh * 0.5f;
@@ -35,45 +33,32 @@ static Rectangle sprite_dest(float x, float y, float dw, float dh) {
 
 struct TexHandle {
     int id = 0;
-    bool is_render = false;
     bool pixels_open = false;
     bool gpu_dirty = false;   // the GPU was drawn into (beginDraw), so the CPU is resynced on the next pixel access
-    // The texture's rows are in OpenGL bottom-up order, which is the case only for content written
-    // by RENDERING into the framebuffer. A texture filled by UpdateTexture from the CPU shadow —
-    // image.create + setPixel, image.fromPattern — is already top-down, and flipping it on draw
+    // The texture's rows are from the bottom up, which is the case only for content written by RENDERING. One filled from the
+    // CPU shadow — image.create + setPixel, image.fromPattern — is already top-down, and flipping it on draw
     // turned every pattern upside down.
     bool gpu_flipped = false;
     bool mipmapped = false;   // image.filter(img, "mipmap"): the mipmaps are redone whenever the pixels are uploaded
     GpuTexture tex;
-    RenderTexture2D rtt = {};
+    GpuSurface surface;   // the one `tex` belongs to, for an image that can be drawn into; else of id 0
     Picture cpu;   // empty until the pixels are asked for
-    // The texture this handle draws with: the render target's when there is one. Written out by
-    // hand at five sites, which is exactly one place too many for a choice this easy to get wrong.
-    GpuTexture gpu_tex() const {
-        const Texture2D& t = rtt.texture;
-        return is_render ? GpuTexture{t.id, t.width, t.height, t.format} : tex;
-    }
-    unsigned int gl_id() const {
-        return gpu_tex().id;
-    }
 };
 
 static std::unordered_map<int, std::unique_ptr<TexHandle>> s_images;
 static int s_next_id = 1;
 
-unsigned int image_gl_texid(int id) {
+GpuTexture image_texture(int id) {
     auto it = s_images.find(id);
-    if (it == s_images.end())
-        return 0;
-    return it->second->gl_id();
+    return it == s_images.end() ? GpuTexture{} : it->second->tex;
 }
 
-bool image_gl_flipped(unsigned int gl_texid) {
-    if (gl_texid == 0)
+bool image_gl_flipped(unsigned int texture) {
+    if (texture == 0)
         return false;
     for (auto& kv : s_images) {
         const TexHandle& h = *kv.second;
-        if (h.gl_id() == gl_texid)
+        if (h.tex.id == texture)
             return h.gpu_flipped;
     }
     return false; // not one of ours: a model's texture, or the white 1x1
@@ -159,22 +144,9 @@ void image_preload_reset() {
     s_preloaded.clear();
 }
 
-// Making, freeing and, on an OpenGL ES context (the browser, the handhelds), reading back a texture go through a
-// framebuffer of raylib's own, which leaves the default one bound: inside draw() or an image.beginDraw, everything
-// drawn afterwards would be lost. This binds the target again when it goes out of scope.
-struct KeepTarget {
-    unsigned int bound = rlGetActiveFramebuffer();
-    ~KeepTarget() {
-        rlEnableFramebuffer(bound);
-    }
-};
-
-// The batch goes first: what was drawn with the texture still waits for it.
-static void unload_handle(TexHandle& h) {
-    rlDrawRenderBatchActive();
-    if (h.is_render) {
-        KeepTarget target;
-        UnloadRenderTexture(h.rtt);
+static void unload_handle(const TexHandle& h) {
+    if (h.surface.id != 0) {
+        surface_free(h.surface);
     } else {
         texture_free(h.tex);
     }
@@ -219,7 +191,7 @@ static Rgba to_color(const Value& v) {
 }
 
 static bool is_drawn_into(const TexHandle& h) {
-    return h.is_render && gfx_is_drawn_into(h.rtt);
+    return h.surface.id != 0 && gfx_is_drawn_into(h.surface);
 }
 
 // Pixels written meanwhile would land upside down under the drawing, or cover it.
@@ -231,9 +203,9 @@ static void refuse_drawn_into(const TexHandle& h, const char* fn) {
 static void pixels_open(TexHandle& h) {
     if (h.pixels_open)
         return;
-    if (h.is_render) {
+    if (h.surface.id != 0) {
         if (h.gpu_dirty) {
-            Picture fresh = texture_pixels(h.gpu_tex());
+            Picture fresh = texture_pixels(h.tex);
             if (!fresh.empty()) {
                 if (h.gpu_flipped)
                     fresh.flip_rows();   // read back in GL order, stored top-down
@@ -257,12 +229,12 @@ static void upload_cpu(TexHandle& h, bool bottom_up = false) {
     if (bottom_up) {
         Picture rows = h.cpu;
         rows.flip_rows();
-        texture_update(h.gpu_tex(), rows);
+        texture_update(h.tex, rows);
     } else {
-        texture_update(h.gpu_tex(), h.cpu);
+        texture_update(h.tex, h.cpu);
     }
     if (h.mipmapped)
-        texture_sampling(h.gpu_tex(), Sampling::MIPMAP);   // the smaller levels would keep showing the old pixels
+        texture_sampling(h.tex, Sampling::MIPMAP);   // the smaller levels would keep showing the old pixels
     h.gpu_flipped = bottom_up;
 }
 
@@ -352,7 +324,6 @@ static int img_load(CallCtx& ctx) {
         if (h.tex.id == 0)
             throw std::runtime_error("image.load: cannot open '" + path + "'");
     }
-    h.is_render = false;
     int id = s_next_id++;
     h.id = id;
     int w = h.tex.width, hh = h.tex.height;
@@ -376,7 +347,6 @@ static int img_load_data(CallCtx& ctx) {
 
     TexHandle h;
     h.tex = load_from_memory(bytes, ext);
-    h.is_render = false;
     int id = s_next_id++;
     h.id = id;
     int w = h.tex.width, hh = h.tex.height;
@@ -392,11 +362,8 @@ static int img_load_data(CallCtx& ctx) {
 static TexHandle& new_render_handle(int w, int h, int* id_out) {
     auto uptr = std::make_unique<TexHandle>();
     TexHandle& hnd = *uptr;
-    {
-        KeepTarget target;
-        hnd.rtt = LoadRenderTexture(w, h);
-    }
-    hnd.is_render = true;
+    hnd.surface = surface_create(w, h);
+    hnd.tex = hnd.surface.texture;
     // A PERSISTENT CPU shadow (RGBA8), the source of truth for the pixels: reading them back from the GPU
     // stalls it.
     hnd.cpu = Picture(w, h);
@@ -489,13 +456,13 @@ static int img_begin(CallCtx& ctx) {
     if (argc < 1)
         throw std::runtime_error(std::string(FN) + ": expected image handle");
     TexHandle& h = handle_ptr(args[0], FN);
-    if (!h.is_render)
+    if (h.surface.id == 0)
         throw std::runtime_error(std::string(FN) + ": not a render texture — use image.create()");
     if (h.pixels_open || !h.gpu_flipped)
         upload_cpu(h, true);
     h.pixels_open = false;
     h.gpu_dirty = true;   // the GPU drawing will diverge from the CPU shadow, so it resyncs on the next pixel access
-    gfx_begin_target(h.rtt);
+    gfx_begin_target(h.surface);
     return ctx.ret(Value{});
 }
 
@@ -506,9 +473,8 @@ static int img_end(CallCtx& ctx) {
 }
 
 
-static Texture2D drawn(const TexHandle& h) {
-    const GpuTexture t = h.gpu_tex();
-    return Texture2D{t.id, t.width, t.height, 1, t.format};
+static void draw_image(const TexHandle& h, float x, float y, float dw, float dh, Rgba tint) {
+    draw_texture(h.tex, sprite_dest(x, y, dw, dh), h.gpu_flipped, tint);
 }
 
 static int img_draw(CallCtx& ctx) {
@@ -519,24 +485,15 @@ static int img_draw(CallCtx& ctx) {
     TexHandle& h = handle_ptr(args[0], FN);
     pixels_close(h);
 
-    const Texture2D tex = drawn(h);
     float x = (float)num_arg(args, 1, FN);
     float y = (float)num_arg(args, 2, FN);
-    float dw = argc > 3 ? (float)num_arg(args, 3, FN) : (float)tex.width;
-    float dh = argc > 4 ? (float)num_arg(args, 4, FN) : (float)tex.height;
+    float dw = argc > 3 ? (float)num_arg(args, 3, FN) : (float)h.tex.width;
+    float dh = argc > 4 ? (float)num_arg(args, 4, FN) : (float)h.tex.height;
     // the tint: an explicit argument wins, otherwise the global one (gfx.tint)
-    Color tint = gfx_ctx.style.tint;
-    if (argc > 5 && args[5].is_map()) {
-        const Rgba own = to_color(args[5]);
-        tint = Color{own.r, own.g, own.b, own.a};
-    }
-
-    // A texture written by RENDERING holds its rows bottom-up (OpenGL) — negate src.height to
-    // correct. One filled from the CPU shadow is already top-down and must NOT be flipped.
-    float sh = h.gpu_flipped ? -(float)tex.height : (float)tex.height;
-    Rectangle src = {0, 0, (float)tex.width, sh};
-    Rectangle dst = sprite_dest(x, y, dw, dh);
-    DrawTexturePro(tex, src, dst, {0, 0}, 0.0f, tint);
+    Rgba tint = gfx_ctx.style.tint;
+    if (argc > 5 && args[5].is_map())
+        tint = to_color(args[5]);
+    draw_image(h, x, y, dw, dh, tint);
     return ctx.ret(Value{});
 }
 
@@ -556,7 +513,7 @@ static int img_filter(CallCtx& ctx) {
     static const char* const MODES[] = {"nearest", "linear", "mipmap"};
     const Sampling sampling = (Sampling)mode_arg(ctx, 1, FN, MODES, (int)Sampling::NEAREST);   // in the order of the enum
     h.mipmapped = sampling == Sampling::MIPMAP;
-    texture_sampling(h.gpu_tex(), sampling);
+    texture_sampling(h.tex, sampling);
     return ctx.ret(Value{});
 }
 
@@ -810,8 +767,8 @@ static int img_set_pixels(CallCtx& ctx) {
     const Value* palette = argc >= 3 && !args[2].is_nil() ? &args[2] : nullptr;
     if (palette && !palette->is_array() && !palette->is_map())
         throw std::runtime_error(std::string(FN) + ": the palette must be an array or a map of Colors");
-    const size_t w = (size_t)h.gpu_tex().width;
-    const size_t hgt = (size_t)h.gpu_tex().height;
+    const size_t w = (size_t)h.tex.width;
+    const size_t hgt = (size_t)h.tex.height;
     const bool some_rows = argc >= 4 && !args[3].is_nil();
     if (some_rows && !(args[3].is_integer() && args[3].as_int() >= 0 && args[3].as_int() < (int64_t)hgt))
         throw std::runtime_error(std::string(FN) + ": the first row must be an integer from 0 to " +
@@ -900,19 +857,7 @@ void image_draw_sprite(int id, float x, float y, float dw, float dh) {
     if (it == s_images.end())
         return;
     const TexHandle& h = *it->second;
-
-    const Texture2D tex = drawn(h);
-    if (dw == 0.0f)
-        dw = (float)tex.width;
-    if (dh == 0.0f)
-        dh = (float)tex.height;
-
-    // A texture written by RENDERING holds its rows bottom-up (OpenGL) — negate src.height to
-    // correct. One filled from the CPU shadow is already top-down and must NOT be flipped.
-    float sh = h.gpu_flipped ? -(float)tex.height : (float)tex.height;
-    Rectangle src = {0, 0, (float)tex.width, sh};
-    Rectangle dst = sprite_dest(x, y, dw, dh);
-    DrawTexturePro(tex, src, dst, {0, 0}, 0.0f, gfx_ctx.style.tint);
+    draw_image(h, x, y, dw == 0.0f ? (float)h.tex.width : dw, dh == 0.0f ? (float)h.tex.height : dh, gfx_ctx.style.tint);
 }
 
 

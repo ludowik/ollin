@@ -1,11 +1,17 @@
 #pragma once
 // The types of the layers as raylib's, and back.
+#include "platform/geometry.h"
 #include "platform/texture.h"
 #include <raylib.h>
 #include <rlgl.h>
 
 Picture picture_from(Image image);            // takes the image, and frees it
 Image image_over(const Picture& picture);     // the same pixels, not a copy: nothing to free
+
+inline Matrix matrix_of(const Mat4& a) {
+    const float* m = a.m;
+    return Matrix{m[0], m[4], m[8], m[12], m[1], m[5], m[9], m[13], m[2], m[6], m[10], m[14], m[3], m[7], m[11], m[15]};
+}
 
 inline Texture2D texture_of(const GpuTexture& t) {
     return Texture2D{t.id, t.width, t.height, 1, t.format};

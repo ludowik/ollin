@@ -105,16 +105,18 @@ set(OLLIN_SCREEN_SOURCES
     src/modules/mouse_module.cpp
     src/modules/image_module.cpp
     src/modules/ui_module.cpp
-    src/modules/engine_font.cpp
     src/modules/touch_module.cpp
 )
 
 # The layers of src/platform, as raylib provides them. It is the only code that names raylib.
 set(OLLIN_RAYLIB_SOURCES
     src/platform/raylib/audio_out.cpp
+    src/platform/raylib/draw.cpp
     src/platform/raylib/input.cpp
     src/platform/raylib/model_file.cpp
     src/platform/raylib/picture.cpp
+    src/platform/raylib/solids.cpp
+    src/platform/raylib/text.cpp
     src/platform/raylib/texture.cpp
     src/platform/raylib/window.cpp
 )

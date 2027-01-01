@@ -1,5 +1,6 @@
 #pragma once
 #include "chunk.h"
+#include "platform/texture.h"
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -25,21 +26,20 @@ std::string image_b64_encode(const uint8_t* data, size_t len);
 // Called at the start of each ollin_run() to release stale GL handles
 void image_reset();
 
-// GL texture id of an image handle, or 0 when not found. Used by the 3D side
-// (gfx.texture) to texture meshes with an image from this module.
-unsigned int image_gl_texid(int id);
-// True when that GL texture is one of ours AND its rows are bottom-up, which is the case only
+// The texture of an image, of id 0 when there is none. Used by the 3D side (gfx.texture).
+GpuTexture image_texture(int id);
+// True when that texture is one of ours AND its rows are bottom-up, which is the case only
 // when its content was written by RENDERING (image.beginDraw). The 3D path needs to know: it
 // samples the texture directly, and without this the image came out upside down. Asked by
 // texture id and not by image handle, so a model's own texture answers false by itself.
-bool image_gl_flipped(unsigned int gl_texid);
+bool image_gl_flipped(unsigned int texture);
 
 // Called by gfx.sprite() — draws image id at (x,y) scaled to (dw,dh).
 // Pass dw=0/dh=0 to use the image's natural size.
 void image_draw_sprite(int id, float x, float y, float dw, float dh);
 
 // Streaming texture API (webcam module).
-// Creates a plain Texture2D from blank RGBA data. Returns a handle map {id,width,height}.
+// Creates a plain texture from blank RGBA data. Returns a handle map {id,width,height}.
 // *id_out receives the numeric id for image_push_pixels.
 Value image_alloc_tex(int w, int h, int* id_out);
 // Pushes raw RGBA8 pixels to a streaming texture. No-op if id is invalid.

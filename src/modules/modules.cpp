@@ -21,8 +21,8 @@ Value make_color_class();
 Value make_math_module();
 Value make_graphics_module();
 // The `blend` module is defined in the graphics pair (graphics_module holds the enums
-// raylib BlendMode / graphics_stub → nil) and NOT here: modules.cpp compiles
-// without raylib too, and so cannot reference the enum. See make_graphics_module.
+// Blend / graphics_stub → nil) and NOT here: modules.cpp compiles
+// without a screen too. See make_graphics_module.
 Value make_blend_module();
 Value make_string_module();
 Value make_palette_module();
@@ -44,7 +44,7 @@ Value make_file_module();
 Value make_https_module();
 Value make_coroutine_module();
 
-// graphics_internal.h pulls in raylib, which this file compiles without: the one function it needs is declared here
+// graphics_internal.h is for the builds with a screen, and this file is in all: the one function it needs is declared here
 // (graphics_module.cpp, or graphics_stub.cpp without a window).
 void gfx_program_reset();
 
@@ -52,8 +52,8 @@ void gfx_program_reset();
 // starts (modules_reset), because the statics outlive the VM and the next program must not inherit the last one's
 // animations, widgets, requests, fingers or sounds. Every build has one, a stub's included, so that a module is
 // declared in one place and a new one cannot be forgotten in the engine's entry point. What runs every frame stays
-// written out in the render loop, where the ORDER of the calls is documented. Two resets are not here: the keyboard's
-// (gfx_run, when the frame loop starts) and the fonts' (ollin_run, engine_font_reset: they are no module).
+// written out in the render loop, where the ORDER of the calls is documented. One reset is not here: the keyboard's
+// (gfx_run, when the frame loop starts).
 static const struct { const char* name; Value(*make)(); void(*reset)(); } k_modules[] = {
     { "core",     make_core_module,     nullptr          },
     { "math",     make_math_module,     nullptr          },

@@ -2,14 +2,11 @@
 #include "graphics_internal.h"
 #include "module_utils.h"
 #include "image_module.h"
-#include <raymath.h>
-#include <rlgl.h>
-#include <cstring>
 #include <stdexcept>
 #include <string>
 #include <algorithm>
 
-Color gfx_to_color(const Value& v) {
+Rgba gfx_to_color(const Value& v) {
     if (!v.is_map() && !v.is_class())
         throw std::runtime_error("expected a Color object");
     auto get_comp = [&](const char* k, double def) -> uint8_t {
@@ -28,33 +25,13 @@ static uint8_t comp01(double v) {
     return (uint8_t)(v * 255.0 + 0.5);
 }
 
-static Color rgba_color(double r, double g, double b, double a) {
+static Rgba rgba_color(double r, double g, double b, double a) {
     return {comp01(r), comp01(g), comp01(b), comp01(a)};
-}
-
-Matrix gfx_matrix_in_force() {
-    return rlGetMatrixModelview();
-}
-
-void gfx_matrix_changed(const Matrix& before) {
-    Matrix now = rlGetMatrixModelview();
-    if (std::memcmp(&before, &now, sizeof(Matrix)) == 0) {
-        return;
-    }
-    rlSetMatrixModelview(before);
-    rlDrawRenderBatchActive();
-    rlSetMatrixModelview(now);
-}
-
-static void set_modelview(const Matrix& modelview) {
-    Matrix before = rlGetMatrixModelview();
-    rlSetMatrixModelview(modelview);
-    gfx_matrix_changed(before);
 }
 
 static int gfx_clear(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
-    Color c = BLACK;
+    Rgba c = k_black;
     if (argc > 0) {
         ColorRGBA k = parse_color(args, argc, "clear");
         c = rgba_color(k.r, k.g, k.b, k.a);
@@ -62,22 +39,15 @@ static int gfx_clear(CallCtx& ctx) {
     if (c.a < 255) {
         // A semi-transparent colour means a FADE, as in p5.js background(r,g,b,a<255), and NOT a clean
         // erase: we paint a translucent full-screen rectangle in ALPHA blending, which fades the
-        // persistent content towards `c`. Ideal for trails. ALPHA is forced for the duration of the
-        // rectangle, then the current blend mode — the one gfx.blendMode set in draw() — is
-        // restored.
-        BeginBlendMode(BLEND_ALPHA);
-        // The fade is independent of the current transform and, like ClearBackground, covers the whole surface:
-        // the push sets aside what a gfx.push opened, and the modelview what was applied outside of one.
-        Matrix modelview = rlGetMatrixModelview();
-        set_modelview(MatrixIdentity());
-        rlPushMatrix();
-        rlLoadIdentity();
-        DrawRectangle(0, 0, gfx_ctx.width, gfx_ctx.height, c);
-        rlPopMatrix();
-        set_modelview(modelview);
+        // persistent content towards `c`. Ideal for trails. Like the erase, it covers the whole surface whatever the
+        // transform, and mixes the same whatever gfx.blendMode set.
+        draw_blend(Blend::ALPHA);
+        draw_placed(Mat4{});
+        draw_rect({0.0f, 0.0f, (float)gfx_ctx.width, (float)gfx_ctx.height}, c);
+        draw_placed(gfx_ctx.transform);
         gfx_apply_blend_mode();
     } else {
-        ClearBackground(c);   // opaque → effacement net (glClear)
+        draw_clear(c);
     }
     return ctx.ret(Value{});
 }
@@ -87,32 +57,36 @@ static int gfx_clear(CallCtx& ctx) {
 // every frame, in reset_styles.
 static int gfx_blend_mode(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
-    int mode = BLEND_ALPHA;
+    Blend mode = Blend::ALPHA;
     if (argc > 0 && args[0].is_string()) {
         const std::string& s = args[0].as_string();
         if (s == "alpha") {
-            mode = BLEND_ALPHA;
+            mode = Blend::ALPHA;
         } else if (s == "add" || s == "additive") {
-            mode = BLEND_ADDITIVE;
+            mode = Blend::ADD;
         } else if (s == "multiply" || s == "multiplied") {
-            mode = BLEND_MULTIPLIED;
+            mode = Blend::MULTIPLY;
         } else if (s == "add_colors") {
-            mode = BLEND_ADD_COLORS;
+            mode = Blend::ADD_COLORS;
         } else if (s == "subtract") {
-            mode = BLEND_SUBTRACT_COLORS;
+            mode = Blend::SUBTRACT;
         } else if (s == "premultiply") {
-            mode = BLEND_ALPHA_PREMULTIPLY;
+            mode = Blend::PREMULTIPLY;
         } else {
             throw std::runtime_error("gfx.blendMode: unknown mode '" + s + "'");
         }
     } else if (argc > 0 && args[0].is_number()) {
-        mode = (int)args[0].as_num();   // a constant of the `blend` module
+        // A constant of the `blend` module.
+        const double number = args[0].as_num();
+        if (!(number >= (int)Blend::ALPHA && number <= (int)Blend::PREMULTIPLY) || number != (int)number)
+            throw std::runtime_error("gfx.blendMode: unknown mode " + value_to_string(args[0]));
+        mode = (Blend)(int)number;
     } else if (argc > 0) {
         // A mode is an IDENTIFIER, so a wrong type is refused: it used to fall back to ALPHA in
         // silence, and the drawing then simply ignored the mode asked for.
         throw std::runtime_error("gfx.blendMode: expected a mode name or a blend constant");
     }
-    gfx_ctx.style.blend_mode = mode;
+    gfx_ctx.style.blend = mode;
     gfx_apply_blend_mode();
     return ctx.ret(Value{});
 }
@@ -139,7 +113,7 @@ void reset_styles() {
     gfx_ctx.pushed.clear();
     restore_style(Style{});
     reset3d_frame_state();
-    rlLoadIdentity();
+    gfx_transform_reset();
 }
 
 static int gfx_stroke_size(CallCtx& ctx) {
@@ -169,19 +143,19 @@ static int gfx_font(CallCtx& ctx) {
         if (!args[0].is_string())
             throw std::runtime_error("gfx.font: expected a font name");
         std::string name = args[0].as_string();
-        int idx = engine_font_index(name.c_str());
+        int idx = font_index(name.c_str());
         if (idx < 0) {
             std::string known;
-            for (int i = 0; i < engine_font_count(); ++i) {
+            for (int i = 0; i < font_count(); ++i) {
                 if (i > 0)
                     known += ", ";
-                known += engine_font_name(i);
+                known += font_name(i);
             }
             throw std::runtime_error("gfx.font: unknown font '" + name + "' (available: " + known + ")");
         }
         gfx_ctx.style.font = idx;
     }
-    return ctx.ret(Value(std::string(engine_font_name(gfx_ctx.style.font))));
+    return ctx.ret(Value(std::string(font_name(gfx_ctx.style.font))));
 }
 
 // What the text PRIMITIVES draw is converted, never refused: `gfx.text(score, x, y)` writes
@@ -204,7 +178,7 @@ static int gfx_measure_text(CallCtx& ctx) {
     int argc = ctx.argc;
     if (argc < 1)
         throw std::runtime_error("gfx.measureText: expected a text");
-    if (!engine_font_usable(gfx_ctx.style.font)) {
+    if (!font_usable(gfx_ctx.style.font)) {
         // With no drawing area no font is loaded, so we return 0 rather than divide by the native
         // height — the same choice as gfx.text, which draws nothing.
         ctx.set_result(0, Value(0.0));
@@ -214,7 +188,7 @@ static int gfx_measure_text(CallCtx& ctx) {
     // Same conversion as gfx.text, and for the same reason: measuring must agree with
     // drawing, or a number could be written but never centred.
     std::string text = drawn_text(args, argc, 0);
-    Vector2 size = engine_text_size(gfx_ctx.style.font, text.c_str(), gfx_ctx.style.font_size);
+    Vec2 size = text_size(gfx_ctx.style.font, text.c_str(), gfx_ctx.style.font_size);
     ctx.set_result(0, Value((double)size.x));
     ctx.set_result(1, Value((double)size.y));
     return 2;
@@ -326,7 +300,7 @@ static int gfx_no_tint(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     (void)args;
     (void)argc;
-    gfx_ctx.style.tint = WHITE;
+    gfx_ctx.style.tint = k_white;
     return ctx.ret(Value{});
 }
 
@@ -346,26 +320,17 @@ static int gfx_text(CallCtx& ctx) {
     // is drawing with a pen — and the font size through fontSize(). Only the geometry is passed as an
     // argument.
     //
-    // DrawTextEx rather than DrawText: the latter takes an int, so it would truncate the size (a
-    // systematic downward bias on a scaled size) and raises anything below 10 to 10. Here the floating
-    // size is passed through untouched, with no floor.
-    // DrawText's spacing is fontSize/baseSize in INTEGER division, so it advances in steps — 1 from 10
-    // to 19, 2 from 20 to 29 — and we keep the same intent continuously, which is the scale factor
-    // itself.
-    // A guard DrawText applied and that calling DrawTextEx directly lost: with no canvas the default
-    // font is not loaded (null glyphs, baseSize at 0), which means a division by zero and then a null
-    // dereference. Draw nothing, as before.
-    if (!engine_font_usable(gfx_ctx.style.font))
+    if (!font_usable(gfx_ctx.style.font))
         return ctx.ret(Value{});
     // Converted only once the canvas is known to exist: with no drawing area nothing is drawn, so
     // an `__str` must not run either.
     std::string text = drawn_text(args, argc, 0);
-    Vector2 pos = {(float)tx, (float)ty};
+    Vec2 pos = {(float)tx, (float)ty};
     // Only the anchors that need the text MEASURED pay for it: measuring walks the whole string,
     // and a baseline needs the font's ascent alone. Guarding both axes at once made "left" plus
     // "baseline" — what the Primitives sample uses — measure for nothing.
     if (gfx_ctx.style.text_align != TEXT_LEFT || gfx_ctx.style.text_valign == TEXT_BOTTOM || gfx_ctx.style.text_valign == TEXT_MIDDLE) {
-        Vector2 size = engine_text_size(gfx_ctx.style.font, text.c_str(), gfx_ctx.style.font_size);
+        Vec2 size = text_size(gfx_ctx.style.font, text.c_str(), gfx_ctx.style.font_size);
         if (gfx_ctx.style.text_align == TEXT_CENTER)
             pos.x -= size.x / 2.0f;
         else if (gfx_ctx.style.text_align == TEXT_RIGHT)
@@ -376,8 +341,8 @@ static int gfx_text(CallCtx& ctx) {
             pos.y -= size.y / 2.0f;
     }
     if (gfx_ctx.style.text_valign == TEXT_BASELINE)
-        pos.y -= engine_font_ascent(gfx_ctx.style.font, gfx_ctx.style.font_size);
-    engine_draw_text(gfx_ctx.style.font, text.c_str(), pos, gfx_ctx.style.font_size, gfx_ctx.style.stroke);
+        pos.y -= font_ascent(gfx_ctx.style.font, gfx_ctx.style.font_size);
+    draw_text(gfx_ctx.style.font, text.c_str(), pos, gfx_ctx.style.font_size, gfx_ctx.style.stroke);
     return ctx.ret(Value{});
 }
 
@@ -442,7 +407,7 @@ static int gfx_translate(CallCtx& ctx) {
     float x = (float)num_arg(args, 0, "gfx.translate");
     float y = (float)num_arg(args, 1, "gfx.translate");
     float z = argc > 2 ? (float)num_arg(args, 2, "gfx.translate") : 0.0f;
-    rlTranslatef(x, y, z);
+    gfx_transform(mat_translation(x, y, z));
     return ctx.ret(Value{});
 }
 
@@ -450,12 +415,16 @@ static int gfx_translate(CallCtx& ctx) {
 // whose default axis is Z, and of rotateX, rotateY and rotateZ.
 //
 // About X or Y a 2D shape leaves its plane: the shape's own extent becomes DEPTH (20 degrees about
-// X sends a y of 25 to a z of 8.5). That works — the 2D projection's depth window straddles the
-// drawing plane by the area's own size, see render_frame — and it gives an ORTHOGRAPHIC turn: a
+// X sends a y of 25 to a z of 8.5). That works — the depth window of a flat drawing straddles its plane
+// by the surface's own size, see draw_on — and it gives an ORTHOGRAPHIC turn: a
 // square narrows to a sliver at 90 degrees, with no perspective, since a flat projection has no
 // vanishing point. It used to clip the drawing away but for a thin band.
+static void rotate_about(float degrees, Vec3 axis) {
+    gfx_transform(mat_rotation(k_degree * degrees, axis));
+}
+
 static void rotate_axis(Value* args, int argc, float ax, float ay, float az, const char* fn) {
-    rlRotatef((float)num_arg(args, argc, 0, fn), ax, ay, az);
+    rotate_about((float)num_arg(args, argc, 0, fn), {ax, ay, az});
 }
 
 // gfx.rotate(deg [, ax, ay, az]): with no axis it turns about Z, with all three components it is
@@ -466,8 +435,9 @@ static int gfx_rotate(CallCtx& ctx) {
     if (argc == 1) {
         rotate_axis(args, argc, 0.0f, 0.0f, 1.0f, "gfx.rotate");   // the Z axis by default
     } else if (argc >= 4) {
-        rlRotatef((float)num_arg(args, argc, 0, "gfx.rotate"), (float)num_arg(args, argc, 1, "gfx.rotate"),
-                  (float)num_arg(args, argc, 2, "gfx.rotate"), (float)num_arg(args, argc, 3, "gfx.rotate"));
+        rotate_about((float)num_arg(args, argc, 0, "gfx.rotate"),
+                     {(float)num_arg(args, argc, 1, "gfx.rotate"), (float)num_arg(args, argc, 2, "gfx.rotate"),
+                      (float)num_arg(args, argc, 3, "gfx.rotate")});
     } else {
         throw std::runtime_error("gfx.rotate: expected deg [, ax, ay, az] (a whole axis, or none)");
     }
@@ -493,12 +463,8 @@ static int gfx_rotate_z(CallCtx& ctx) {
 // gfx.scale(s | sx,sy | sx,sy,sz): one argument is uniform, two give (sx,sy,1) for 2D, and
 // three give (sx,sy,sz).
 //
-// A single argument scales Z only in a 3D block. rlgl gives EVERY 2D vertex a z of its own, the
-// batch's layering depth (rlgl.h, currentDepth), and scaling that would slide the whole drawing in
-// depth for no reason a 2D script could want — it would then sit at a different depth from
-// everything drawn under another scale. It used to be worse than pointless: with raylib's original
-// depth window, one unit deep, gfx.scale(40) drew NOTHING AT ALL, a blank screen with no
-// error, while two arguments worked — which is what made it so puzzling.
+// A single argument scales Z only in a 3D block: in a flat drawing z is no more than the order of the layers, and scaling
+// it would push the whole drawing out of the depth a surface keeps (gfx.scale(40) once drew nothing at all).
 static int gfx_scale(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     if (argc < 1)
@@ -515,7 +481,7 @@ static int gfx_scale(CallCtx& ctx) {
         sy = sx;
         sz = gfx_in_3d() ? sx : 1.0f;   // uniform, but Z is left alone in a 2D drawing
     }
-    rlScalef(sx, sy, sz);
+    gfx_transform(mat_scaling(sx, sy, sz));
     return ctx.ret(Value{});
 }
 
@@ -523,7 +489,7 @@ static int gfx_reset_transform(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     (void)args;
     (void)argc;
-    rlLoadIdentity();
+    gfx_transform_reset();
     return ctx.ret(Value{});
 }
 
@@ -547,17 +513,16 @@ static int gfx_sprite(CallCtx& ctx) {
     return ctx.ret(Value{});
 }
 
-// The `blend` module exposes the blend modes through raylib's enums DIRECTLY, keeping a single source
-// of truth with no literals to maintain or check. It is defined here rather than in modules.cpp,
-// because that file also compiles without raylib.
+// The `blend` module: the numbers of Blend. Defined here rather than in modules.cpp, because that file also compiles
+// without a screen.
 Value make_blend_module() {
     return MapBuilder()
-        .int_num("ALPHA", BLEND_ALPHA)
-        .int_num("ADD", BLEND_ADDITIVE)
-        .int_num("MULTIPLY", BLEND_MULTIPLIED)
-        .int_num("ADD_COLORS", BLEND_ADD_COLORS)
-        .int_num("SUBTRACT", BLEND_SUBTRACT_COLORS)
-        .int_num("PREMULTIPLY", BLEND_ALPHA_PREMULTIPLY)
+        .int_num("ALPHA", (int)Blend::ALPHA)
+        .int_num("ADD", (int)Blend::ADD)
+        .int_num("MULTIPLY", (int)Blend::MULTIPLY)
+        .int_num("ADD_COLORS", (int)Blend::ADD_COLORS)
+        .int_num("SUBTRACT", (int)Blend::SUBTRACT)
+        .int_num("PREMULTIPLY", (int)Blend::PREMULTIPLY)
         .done();
 }
 
@@ -572,26 +537,26 @@ void register_style(Value& m) {
     m.map_set(Value(std::string("noFill")), Value::make_builtin(gfx_no_fill));
     m.map_set(Value(std::string("tint")), Value::make_builtin(gfx_tint));
     m.map_set(Value(std::string("noTint")), Value::make_builtin(gfx_no_tint));
-    m.map_set(Value(std::string("text")), Value::make_builtin(with_area_text_safe<gfx_text>));
+    m.map_set(Value(std::string("text")), Value::make_builtin(with_area<gfx_text>));
     m.map_set(Value(std::string("fontSize")), Value::make_builtin(gfx_font_size));
     m.map_set(Value(std::string("font")), Value::make_builtin(gfx_font));
-    m.map_set(Value(std::string("measureText")), Value::make_builtin(with_area_text_safe<gfx_measure_text>));
+    m.map_set(Value(std::string("measureText")), Value::make_builtin(with_area<gfx_measure_text>));
     m.map_set(Value(std::string("rectMode")), Value::make_builtin(gfx_rect_mode));
     m.map_set(Value(std::string("ellipseMode")), Value::make_builtin(gfx_ellipse_mode));
     m.map_set(Value(std::string("spriteMode")), Value::make_builtin(gfx_sprite_mode));
     m.map_set(Value(std::string("textMode")), Value::make_builtin(gfx_text_mode));
-    m.map_set(Value(std::string("push")), Value::make_builtin(with_area_text_safe<gfx_push>));
-    m.map_set(Value(std::string("pop")), Value::make_builtin(with_area_text_safe<gfx_pop>));
-    m.map_set(Value(std::string("pushMatrix")), Value::make_builtin(with_area_text_safe<gfx_push_matrix>));
-    m.map_set(Value(std::string("popMatrix")), Value::make_builtin(with_area_text_safe<gfx_pop_matrix>));
+    m.map_set(Value(std::string("push")), Value::make_builtin(with_area<gfx_push>));
+    m.map_set(Value(std::string("pop")), Value::make_builtin(with_area<gfx_pop>));
+    m.map_set(Value(std::string("pushMatrix")), Value::make_builtin(with_area<gfx_push_matrix>));
+    m.map_set(Value(std::string("popMatrix")), Value::make_builtin(with_area<gfx_pop_matrix>));
     m.map_set(Value(std::string("pushStyle")), Value::make_builtin(gfx_push_style));
-    m.map_set(Value(std::string("popStyle")), Value::make_builtin(with_area_text_safe<gfx_pop_style>));
-    m.map_set(Value(std::string("translate")), Value::make_builtin(with_matrix<gfx_translate>));
-    m.map_set(Value(std::string("rotate")), Value::make_builtin(with_matrix<gfx_rotate>));
-    m.map_set(Value(std::string("rotateX")), Value::make_builtin(with_matrix<gfx_rotate_x>));
-    m.map_set(Value(std::string("rotateY")), Value::make_builtin(with_matrix<gfx_rotate_y>));
-    m.map_set(Value(std::string("rotateZ")), Value::make_builtin(with_matrix<gfx_rotate_z>));
-    m.map_set(Value(std::string("scale")), Value::make_builtin(with_matrix<gfx_scale>));
-    m.map_set(Value(std::string("resetTransform")), Value::make_builtin(with_matrix<gfx_reset_transform>));
+    m.map_set(Value(std::string("popStyle")), Value::make_builtin(with_area<gfx_pop_style>));
+    m.map_set(Value(std::string("translate")), Value::make_builtin(with_area<gfx_translate>));
+    m.map_set(Value(std::string("rotate")), Value::make_builtin(with_area<gfx_rotate>));
+    m.map_set(Value(std::string("rotateX")), Value::make_builtin(with_area<gfx_rotate_x>));
+    m.map_set(Value(std::string("rotateY")), Value::make_builtin(with_area<gfx_rotate_y>));
+    m.map_set(Value(std::string("rotateZ")), Value::make_builtin(with_area<gfx_rotate_z>));
+    m.map_set(Value(std::string("scale")), Value::make_builtin(with_area<gfx_scale>));
+    m.map_set(Value(std::string("resetTransform")), Value::make_builtin(with_area<gfx_reset_transform>));
     m.map_set(Value(std::string("sprite")), Value::make_builtin(with_area<gfx_sprite>));
 }

@@ -180,11 +180,11 @@ Chacun a coûté un bug réel. `/code-review` vérifie cette liste.
 - **Tactile** : un identifiant de contact peut valoir 0. Le navigateur prouve un LEVER, il n'autorise pas une pose. Un
   pincement émule aussi la souris.
 - **État du dessin** : un réglage nouveau va dans `Style` ou `DrawContext` (`graphics_state.h`), jamais dans une statique. Une
-  surface s'ouvre par `gfx_begin_target` et une matrice par `gfx_matrix_push` ou `gfx_open_level` : raylib n'imbrique pas
-  `BeginTextureMode`, et `rlPushMatrix` écrit hors de son tableau au-delà de 32.
-- **Capture et lecture de pixels** : vider d'abord le lot rlgl, lire à la taille PHYSIQUE, et rendre la cible de l'image
-  courante (`KeepTarget`).
-- **Texte** : toujours par `engine_draw_text`, jamais `DrawTextEx` (les polices sont des champs de distance).
+  surface s'ouvre par `gfx_begin_target`, une transformation change par `gfx_transform` : le moteur tient la pile, la couche
+  ne connaît que l'état en vigueur, et `gfx_end_target` le lui redonne en entier.
+- **Couche raylib** (`draw.cpp`, `solids.cpp`, `text.cpp`) : toute forme commence par `batch_ready()`, et ce qui lit des
+  pixels ou efface par `batch_flush()`. Lire à la taille PHYSIQUE, et rendre la cible de l'image courante (`KeepTarget`).
+- **Texte** : toujours par `draw_text`, jamais `DrawTextEx` (les polices sont des champs de distance).
 - **Texture peinte par rendu** : ses lignes sont inversées (`gpu_flipped`) ; toute écriture CPU passe par `upload_cpu`.
 - **Interruption de la boucle** : elle se DÉCLARE (`gfx_clock_break`, `resumeLoop` côté web), sinon les animations sautent.
 - **Modèle importé** : un maillage a 65 535 sommets au plus ; au-delà, raylib le corrompt avec un simple avertissement.

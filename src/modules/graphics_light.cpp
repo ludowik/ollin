@@ -5,7 +5,7 @@
 #include <string>
 
 // A colour as the r/g/b/a fields (0..1) of a map — how a Light instance carries its colour.
-static void set_color_fields(Value& map, Color c) {
+static void set_color_fields(Value& map, Rgba c) {
     map.map_set(Value(std::string("r")), Value(c.r / 255.0));
     map.map_set(Value(std::string("g")), Value(c.g / 255.0));
     map.map_set(Value(std::string("b")), Value(c.b / 255.0));
@@ -173,7 +173,7 @@ static void light_fill(Value& inst, Value* args, int argc, const char* who) {
     float x = (float)num_arg(args, argc, 1, who);
     float y = (float)num_arg(args, argc, 2, who);
     float z = (float)num_arg(args, argc, 3, who);
-    Color c = color_arg_or_white(args, argc, 4);
+    Rgba c = color_arg_or_white(args, argc, 4);
     inst.map_set(Value(std::string("type")), Value((int64_t)(type == "point" ? 1 : 0)));
     inst.map_set(Value(std::string("dx")), Value((double)x));
     inst.map_set(Value(std::string("dy")), Value((double)y));

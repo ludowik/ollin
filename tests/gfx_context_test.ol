@@ -244,7 +244,7 @@ func pixels()
 end
 
 func many_pushes()
-    for i = 1, 60 do
+    for i = 1, 300 do
         gfx.push()
     end
 end
@@ -252,10 +252,13 @@ end
 func refusals()
     fresh()
     refused(many_pushes, "is a gfx.pop missing?")
-    gfx.clear(1, 1, 1, 0.5)                 ## the fade has a push of its own
-    refused(func() gfx.begin3d(cam) end, "is a gfx.pop missing?")
-    refused(func() image.beginDraw(a) end, "is a gfx.pop missing?")
-    for i = 1, 60 do
+    gfx.begin3d(cam)                        ## a block has pushes of its own
+    gfx.push()
+    image.beginDraw(a)
+    gfx.push()
+    image.endDraw()
+    gfx.end3d()
+    for i = 1, 300 do
         gfx.pop()
     end
     image.beginDraw(a)

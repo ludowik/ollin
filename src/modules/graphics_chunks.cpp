@@ -1,31 +1,25 @@
 // The baked geometry: what gfx.beginChunk records and the gfx.heightfield patches, kept on the GPU and drawn in one call.
 #include "graphics3d_internal.h"
 #include "module_utils.h"
-#include <raymath.h>
-#include <rlgl.h>
 #include <cmath>
 #include <stdexcept>
 #include <algorithm>
 #include <string>
 
 // BAKED instance groups (retained geometry).
-// beginChunk/endChunk record shapes ONCE into persistent VBOs; drawChunk redraws them
+// beginChunk/endChunk record shapes ONCE onto the graphics card; drawChunk redraws them
 // every frame in one call per kind of shape, so Ollin no longer has to re-emit each cube every frame
 // (per-chunk culling on the script side).
 
-// An instanced draw repeats a single mesh: a chunk has as many parts as it holds kinds of shapes.
+// A call repeats a single mesh: a chunk has as many parts as it holds kinds of shapes.
 struct InstPart {
-    Mesh mesh;
-    unsigned int vbo_x;   // the transforms VBO, persistent
-    unsigned int vbo_c;   // the colours VBO, persistent
-    unsigned int vbo_t;   // the tiles VBO, persistent, 3 floats per instance
-    int count;
+    GpuMesh mesh;
+    GpuCopies copies;
 };
 struct InstGroup {
     std::vector<InstPart> parts;   // empty in a free slot
-    // A gfx.heightfield patch (hf_cols > 0) has one part, whose mesh it owns; it draws the shared
-    // identity-instance buffers (s_hf_vbo_x and the two others, never unloaded per group) and had its instance
-    // attributes bound into the mesh's VAO once, at creation. The rest is what gfx.terrainHeight reads back: the patch's grid and heights.
+    // A gfx.heightfield patch (hf_cols > 0) has one part, whose mesh it owns and which has no copies: it is drawn where it
+    // is. The rest is what gfx.terrainHeight reads back: the patch's grid and heights.
     int hf_cols;
     int hf_rows;
     double hf_x;
@@ -34,22 +28,15 @@ struct InstGroup {
     std::vector<float> hf_heights;
 };
 static std::vector<InstGroup> s_groups;   // the baked groups (index+1 = id)
-// The ONE instance every heightfield patch draws (identity transform, white, no tile): its three
-// instance buffers are made once and shared by all patches, instead of three tiny buffers each.
-static unsigned int s_hf_vbo_x = 0, s_hf_vbo_c = 0, s_hf_vbo_t = 0;
 static std::vector<int> s_free_groups;    // freed slots, reusable, which bounds s_groups while streaming
 
-// Gives a group's GPU buffers back and forgets them. The heightfield patches' instance buffers are the
-// shared ones and stay; their mesh was built for the patch, so it goes with it (the unit cubes, shared,
-// never do).
+// The mesh of a patch was made for it, and goes with it; the solids are shared, and stay.
 static void release_group_gpu(InstGroup& g) {
-    for (InstPart& part : g.parts) {
+    for (const InstPart& part : g.parts) {
         if (g.hf_cols > 0) {
-            UnloadMesh(part.mesh);
+            mesh_free(part.mesh);
         } else {
-            rlUnloadVertexBuffer(part.vbo_x);
-            rlUnloadVertexBuffer(part.vbo_c);
-            rlUnloadVertexBuffer(part.vbo_t);
+            copies_free(part.copies);
         }
     }
     g.parts.clear();
@@ -68,40 +55,25 @@ void close_recording() {
 // that follow are BAKED, not drawn. To be called in setup, the GL context having to be
 // ready, hence after gfx.canvas.
 static int gfx_begin_chunk(CallCtx& ctx) {
-    // As in begin3d, the push opens rlgl's transform mode. The chunk starts from the identity whatever the
-    // transform around it: it is drawn in the scene's coordinates, on frames that know nothing of that one.
+    // The chunk starts from no transform, whatever the one around it: it is drawn in the scene's coordinates, on frames that
+    // know nothing of that one.
     close_recording();
-    gfx_need_level("gfx.beginChunk");
     gfx_open_level(Block::CHUNK);
-    rlLoadIdentity();
     gfx_ctx.chunk.open = true;
     return ctx.ret(Value{});
 }
 
-// Builds an InstGroup (persistent VBOs) from what was recorded.
 static InstGroup build_group(const std::vector<Bucket3D>& recorded) {
     InstGroup g{};
-    for (const Bucket3D& r : recorded) {
-        int count = (int)r.xforms.size();
-        std::vector<float16> xf(count);
-        for (int i = 0; i < count; i++) {
-            xf[i] = MatrixToFloatV(r.xforms[i]);
-        }
-        InstPart part{};
-        part.mesh = r.mesh;
-        part.count = count;
-        part.vbo_x = rlLoadVertexBuffer(xf.data(), count * (int)sizeof(float16), false);
-        part.vbo_c = rlLoadVertexBuffer(r.colors.data(), count * 4 * (int)sizeof(float), false);
-        part.vbo_t = rlLoadVertexBuffer(r.tiles.data(), count * 3 * (int)sizeof(float), false);
-        g.parts.push_back(part);
-    }
+    for (const Bucket3D& r : recorded)
+        g.parts.push_back(InstPart{r.mesh, copies_create(r.copies)});
     return g;
 }
 
 static int group_count(const InstGroup& g) {
     int count = 0;
     for (const InstPart& part : g.parts) {
-        count += part.count;
+        count += part.copies.count;
     }
     return count;
 }
@@ -119,7 +91,7 @@ static int place_group(const InstGroup& g) {
     return (int)s_groups.size();
 }
 
-// gfx.endChunk(): bakes the recorded shapes into persistent VBOs and returns a handle
+// gfx.endChunk(): bakes the recorded shapes and returns a handle
 // { id, idw, count, wcount }. `id` is the OPAQUE group, `idw` the TRANSPARENT one (water,
 // idw = 0 if there is none). It is redrawn every frame: drawChunk (opaque), then, after
 // ALL the opaque, drawChunkAlpha (water).
@@ -247,8 +219,7 @@ static int gfx_heightfield(CallCtx& ctx) {
             if (!is_color_arg(&c, 1, 0)) {
                 throw std::runtime_error("gfx.heightfield: 'colors' must hold Color objects only");
             }
-            const Color tint = gfx_to_color(c);
-            tints[(size_t)i] = Rgba{tint.r, tint.g, tint.b, tint.a};
+            tints[(size_t)i] = gfx_to_color(c);
         }
     }
 
@@ -293,22 +264,8 @@ static int gfx_heightfield(CallCtx& ctx) {
             mesh.indices.insert(mesh.indices.end(), {sw, nw, ne, sw, ne, se});
         }
     }
-    const Mesh drawn = mesh_from(mesh);
-
-    // One instance at the identity, the same for every patch (they already hold world positions):
-    // its buffers are shared, and bound into this mesh's VAO ONCE here instead of at every draw.
-    if (s_hf_vbo_x == 0) {
-        float16 identity = MatrixToFloatV(MatrixIdentity());
-        float white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-        float no_tile[3] = {-1.0f, -1.0f, -1.0f};
-        s_hf_vbo_x = rlLoadVertexBuffer(&identity, (int)sizeof(float16), false);
-        s_hf_vbo_c = rlLoadVertexBuffer(white, (int)sizeof(white), false);
-        s_hf_vbo_t = rlLoadVertexBuffer(no_tile, (int)sizeof(no_tile), false);
-    }
-    load_lit_shader();
     InstGroup g{};
-    g.parts.push_back(InstPart{drawn, s_hf_vbo_x, s_hf_vbo_c, s_hf_vbo_t, 1});
-    lit_bind_instances(drawn.vaoId, s_hf_vbo_x, s_hf_vbo_c, s_hf_vbo_t);
+    g.parts.push_back(InstPart{mesh_create(mesh), {}});
     g.hf_cols = cols;
     g.hf_rows = rows;
     g.hf_x = ox;
@@ -363,20 +320,22 @@ static int gfx_terrain_height(CallCtx& ctx) {
 
 // Draws the baked group of this id, one instanced, lit call per part; nothing for an id that has been freed.
 static void draw_group(int id) {
-    if (id < 1 || id > (int)s_groups.size() || s_groups[id - 1].parts.empty() || !lit_begin_draw()) {
+    if (id < 1 || id > (int)s_groups.size() || s_groups[id - 1].parts.empty())
         return;
-    }
+    // The atlas if there is one (tiles >= 0 sample it), otherwise plain colours.
+    // CONTRACT: with a tileset active, give a tile to EVERY cube of the chunk — a cube with
+    // tile -1 would sample the atlas at its own texture coordinates (tile 0) instead of a plain colour.
+    const SolidTexture atlas{gfx_atlas.atlas, gfx_atlas.flipped};
     const InstGroup& g = s_groups[id - 1];
+    gfx_solids_begin();
     for (const InstPart& part : g.parts) {
-        if (g.hf_cols <= 0) {
-            lit_bind_instances(part.mesh.vaoId, part.vbo_x, part.vbo_c, part.vbo_t);
+        if (g.hf_cols > 0) {
+            solids_draw(part.mesh, atlas);
+        } else {
+            solids_draw(part.mesh, atlas, part.copies);
         }
-        // The atlas is bound if declared (tiles >= 0 sample it), otherwise white (plain colour).
-        // CONTRACT: with a tileset active, give a tile to EVERY cube of the chunk — a cube with
-        // tile -1 would sample the atlas at fragTexCoord (tile 0) instead of a plain colour.
-        lit_draw_instanced(part.mesh, gfx_atlas.atlas, part.count, gfx_atlas.flipped);
     }
-    rlDisableShader();
+    solids_end();
 }
 
 // gfx.drawChunk(handle): redraws a baked group. To be
@@ -407,14 +366,14 @@ static int gfx_draw_chunk_alpha(CallCtx& ctx) {
     if (!idv.is_integer()) {
         return ctx.ret(Value{});
     }
-    BeginBlendMode(BLEND_ALPHA);
+    draw_blend(Blend::ALPHA);
     draw_group((int)idv.as_int());
     gfx_apply_blend_mode();
     return ctx.ret(Value{});
 }
 
-// gfx.freeChunk(handle): frees a baked group's VBOs (an unloaded distant chunk),
-// reclaiming GPU memory. The handle becomes a no-op when drawn. This is what makes an
+// gfx.freeChunk(handle): frees a baked group (an unloaded distant chunk) from the
+// graphics card. The handle becomes a no-op when drawn. This is what makes an
 // ENDLESS world possible: the chunks around the player are baked, the others freed.
 static void free_group_by_id(Value& handle, const char* key) {
     Value idv = handle.map_get(Value(std::string(key)));
@@ -445,18 +404,10 @@ static int gfx_free_chunk(CallCtx& ctx) {
     return ctx.ret(Value{});
 }
 
-// Before the GL context goes: the script bakes them again in setup, on the next run.
+// Before the window closes: the script bakes them again in setup, on the next run.
 void reset3d_chunks() {
     for (auto& g : s_groups) {
         release_group_gpu(g);
-    }
-    if (s_hf_vbo_x) {
-        rlUnloadVertexBuffer(s_hf_vbo_x);
-        rlUnloadVertexBuffer(s_hf_vbo_c);
-        rlUnloadVertexBuffer(s_hf_vbo_t);
-        s_hf_vbo_x = 0;
-        s_hf_vbo_c = 0;
-        s_hf_vbo_t = 0;
     }
     s_groups.clear();
     s_free_groups.clear();

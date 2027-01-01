@@ -1,6 +1,5 @@
 #include "compiler.h"
 #include "lexer.h"
-#include "modules/engine_font.h"
 #include "modules/data_module.h"
 #include "modules/file_module.h"
 #include "modules/graphics_internal.h"
@@ -61,7 +60,6 @@ static void debug_command_js(const std::string& text) {
 
 static std::string ollin_run(const std::string& source, const std::string& filename) {
     modules_reset();   // each module forgets what it kept for the previous program (k_modules, modules.cpp)
-    engine_font_reset();   // the atlases belonged to the previous GL context
     // Stop any running graphics loop before destroying the old VM.
     window_stop();
     s_vm = std::make_unique<VM>();

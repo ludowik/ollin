@@ -1,7 +1,6 @@
 // The 2D shapes: lines, rectangles, polygons, circles and arcs.
 #include "graphics_internal.h"
 #include "module_utils.h"
-#include <rlgl.h>
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -16,11 +15,11 @@ static void anchor_oval(float* cx, float* cy, float rx, float ry) {
         *cy += ry;
     }
 }
-// Sub-pixel strokes: the RenderTexture has no MSAA, so a thickness below 1 renders as dots — partial
+// Sub-pixel strokes: the surface has no MSAA, so a thickness below 1 renders as dots — partial
 // coverage without smoothing. We approximate anti-aliasing by keeping a CONTINUOUS 1 px stroke and
 // modulating the alpha by the coverage, that is by the thickness, giving a thin continuous line that
 // pales as the size drops.
-static void subpixel_stroke(float& w, Color& c) {
+static void subpixel_stroke(float& w, Rgba& c) {
     if (w < 1.0f) {
         float cov = w < 0.0f ? 0.0f : w;
         c.a = (unsigned char)(c.a * cov + 0.5f);
@@ -31,11 +30,11 @@ static void subpixel_stroke(float& w, Color& c) {
 // Current stroke thickness and colour, adjusted for sub-pixel rendering.
 struct StrokeWC {
     float w;
-    Color c;
+    Rgba c;
 };
 static StrokeWC stroke_params() {
     float w = gfx_ctx.style.stroke_size;
-    Color c = gfx_ctx.style.stroke;
+    Rgba c = gfx_ctx.style.stroke;
     subpixel_stroke(w, c);
     return {w, c};
 }
@@ -51,46 +50,35 @@ static int gfx_line(CallCtx& ctx) {
     float x2 = (float)num_arg(args, 2, "gfx.line");
     float y2 = (float)num_arg(args, 3, "gfx.line");
     StrokeWC s = stroke_params();   // a thin continuous line: below 1 the alpha is modulated, instead of dashes
-    DrawLineEx({x1, y1}, {x2, y2}, s.w, s.c);
+    draw_line({x1, y1}, {x2, y2}, s.w, s.c);
     return ctx.ret(Value{});
 }
 
-// A step of a band, between two points of its outer edge and two of its inner edge, in this order of the corners: the other
-// winding is culled, hence invisible. One quad and not two DrawTriangle, which raylib sends as a quad each.
-static void draw_band_quad(Vector2 o0, Vector2 o1, Vector2 i0, Vector2 i1, Color color) {
-    Texture2D shapes = GetShapesTexture();
-    Rectangle white = GetShapesTextureRectangle();
-    rlSetTexture(shapes.id);
-    rlBegin(RL_QUADS);
-    rlNormal3f(0.0f, 0.0f, 1.0f);
-    rlColor4ub(color.r, color.g, color.b, color.a);
-    rlTexCoord2f((white.x + white.width * 0.5f) / shapes.width, (white.y + white.height * 0.5f) / shapes.height);
-    for (Vector2 p : {o0, i0, i1, o1})
-        rlVertex2f(p.x, p.y);
-    rlEnd();
-    rlSetTexture(0);
+// A step of a band, between two points of its outer edge and two of its inner edge.
+static void draw_band_quad(Vec2 o0, Vec2 o1, Vec2 i0, Vec2 i1, Rgba color) {
+    draw_quad(o0, i0, i1, o1, color);
 }
 
 // The outline of a rounded rectangle, a band of `thick` WITHIN the rectangle as on the square-cornered
-// path, whose outer edge is the edge of the fill. raylib's DrawRectangleRoundedLinesEx is half a unit off,
-// and up to 1 thick it draws a line of one PIXEL of the screen: on a dense screen the fill shows outside it.
-void draw_round_rect_stroke(Rectangle rec, float r, float thick, Color color, int segs) {
+// path, whose outer edge is the edge of the fill. A line of one PIXEL of the screen would
+// not do: on a dense screen the fill shows outside it.
+void draw_round_rect_stroke(const Rect& rec, float r, float thick, Rgba color, int segs) {
     segs = std::max(4, segs);
     float ri = std::max(0.0f, r - thick);
     float inset = std::max(r, thick);
-    Vector2 outer[2];
-    Vector2 inner[2];
+    Vec2 outer[2];
+    Vec2 inner[2];
     int n = 4 * (segs + 1);
     for (int i = 0; i <= n; i++) {
         int corner = i / (segs + 1) % 4;   // bottom right, bottom left, top left, top right
-        float a = ((float)corner + (float)(i % (segs + 1)) / segs) * 0.5f * PI;
+        float a = ((float)corner + (float)(i % (segs + 1)) / segs) * 0.5f * k_pi;
         bool right = corner == 0 || corner == 3;
         bool bottom = corner < 2;
         // The point at the angle a of the circle of radius `rad` whose centre is `in` inside this corner.
         auto at = [&](float in, float rad) {
             float x = right ? rec.x + rec.width - in : rec.x + in;
             float y = bottom ? rec.y + rec.height - in : rec.y + in;
-            return Vector2{x + rad * cosf(a), y + rad * sinf(a)};
+            return Vec2{x + rad * cosf(a), y + rad * sinf(a)};
         };
         outer[1] = at(r, r);
         inner[1] = at(inset, ri);
@@ -119,8 +107,8 @@ static int gfx_rect(CallCtx& ctx) {
     int y = (int)yn;
     int w = (int)wn;
     int h = (int)hn;
-    Rectangle rec = {(float)x, (float)y, (float)w, (float)h};
-    // Optional corner radius, in PIXELS — it is geometry, hence an argument. raylib expects a FRACTION
+    Rect rec = {(float)x, (float)y, (float)w, (float)h};
+    // Optional corner radius, in PIXELS — it is geometry, hence an argument. draw_round_rect expects a FRACTION
     // from 0 to 1, from which it derives radius = min(w,h)*roundness/2, so we convert and clamp to half
     // the shorter side; beyond that it is a capsule.
     double r = (argc > 4 && args[4].is_number()) ? args[4].as_num() : 0.0;
@@ -130,7 +118,7 @@ static int gfx_rect(CallCtx& ctx) {
         if (roundness > 1.0f)
             roundness = 1.0f;
         if (gfx_ctx.style.has_fill)
-            DrawRectangleRounded(rec, roundness, gfx_ctx.style.segments, gfx_ctx.style.fill);
+            draw_round_rect(rec, roundness, gfx_ctx.style.segments, gfx_ctx.style.fill);
         if (gfx_ctx.style.has_stroke) {
             StrokeWC s = stroke_params();
             if ((float)side > 2.0f * s.w) {
@@ -139,21 +127,21 @@ static int gfx_rect(CallCtx& ctx) {
                 // A stroke thicker than half the shorter side covers the whole shape. The
                 // square-cornered path then fills it — measured: a 20x20 square with a 12 stroke lights
                 // all 400 pixels — so we degrade the same way here rather than draw nothing.
-                DrawRectangleRounded(rec, roundness, gfx_ctx.style.segments, s.c);
+                draw_round_rect(rec, roundness, gfx_ctx.style.segments, s.c);
             }
         }
         return ctx.ret(Value{});
     }
     if (gfx_ctx.style.has_fill)
-        DrawRectangle(x, y, w, h, gfx_ctx.style.fill);
+        draw_rect(rec, gfx_ctx.style.fill);
     if (gfx_ctx.style.has_stroke) {
         StrokeWC s = stroke_params();
-        DrawRectangleLinesEx(rec, s.w, s.c);
+        draw_rect_outline(rec, s.w, s.c);
     }
     return ctx.ret(Value{});
 }
 
-static void poly_fill(std::vector<Vector2> pts, Color color) {
+static void poly_fill(std::vector<Vec2> pts, Rgba color) {
     int n = (int)pts.size();
     if (n < 3)
         return;
@@ -175,13 +163,13 @@ static void poly_fill(std::vector<Vector2> pts, Color color) {
     }
     cx /= n;
     cy /= n;
-    Vector2 hub = {cx, cy};
+    Vec2 hub = {cx, cy};
     for (int i = 0; i < n; i++)
-        DrawTriangle(hub, pts[(i + 1) % n], pts[i], color);
+        draw_triangle(hub, pts[(i + 1) % n], pts[i], color);
 }
 
-static std::vector<Vector2> parse_points(const Value& v, const char* fn) {
-    std::vector<Vector2> pts;
+static std::vector<Vec2> parse_points(const Value& v, const char* fn) {
+    std::vector<Vec2> pts;
     if (!v.is_array())
         return pts;
     const auto& items = v.aptr->items;
@@ -205,22 +193,22 @@ static std::vector<Vector2> parse_points(const Value& v, const char* fn) {
     return pts;
 }
 
-// Draws a thick polyline with ROUND JOINS and CAPS. At high thickness, independent DrawLineEx calls
+// Draws a thick polyline with ROUND JOINS and CAPS. At high thickness, independent lines
 // leave notches at the vertices — unjoined corners, a cogwheel look. A disc of radius thickness/2 at
 // each vertex fills the outer gap and gives a round join, and round caps at the ends of an open
 // polyline. Below about 2 px it is imperceptible and skipped, for performance and with no visible
 // effect.
-static void draw_thick_path(const std::vector<Vector2>& pts, bool closed, float w, Color c) {
+static void draw_thick_path(const std::vector<Vec2>& pts, bool closed, float w, Rgba c) {
     int n = (int)pts.size();
     if (n < 2)
         return;
     int segs = closed ? n : n - 1;
     for (int i = 0; i < segs; i++)
-        DrawLineEx(pts[i], pts[(i + 1) % n], w, c);
+        draw_line(pts[i], pts[(i + 1) % n], w, c);
     if (w > 2.0f) {
         float r = w * 0.5f;
         for (int i = 0; i < n; i++)
-            DrawCircleV(pts[i], r, c);
+            draw_disc(pts[i], r, c);
     }
 }
 
@@ -256,9 +244,9 @@ static int gfx_polyline(CallCtx& ctx) {
 
 // A thick ellipse outline is a triangulated ring between an INNER contour (r - thickness/2) and an
 // OUTER one (r + thickness/2), the thickness being centred on the path, as in p5.js. We used to draw
-// `segs` thick segments with DrawLineEx: at high thickness their unjoined corners stuck out and gave a
+// `segs` thick segments: at high thickness their unjoined corners stuck out and gave a
 // cogwheel look. The ring stays smooth.
-static void draw_ellipse_stroke(float cx, float cy, float rx, float ry, float thick, Color color, int segs) {
+static void draw_ellipse_stroke(float cx, float cy, float rx, float ry, float thick, Rgba color, int segs) {
     float h = thick * 0.5f;
     float rxi = rx - h;
     float ryi = ry - h;
@@ -271,25 +259,25 @@ static void draw_ellipse_stroke(float cx, float cy, float rx, float ry, float th
     float rxo = rx + h;
     float ryo = ry + h;
     for (int i = 0; i < segs; i++) {
-        float a0 = (float)i / segs * 2.0f * PI;
-        float a1 = (float)(i + 1) / segs * 2.0f * PI;
+        float a0 = (float)i / segs * 2.0f * k_pi;
+        float a1 = (float)(i + 1) / segs * 2.0f * k_pi;
         float c0 = cosf(a0);
         float s0 = sinf(a0);
         float c1 = cosf(a1);
         float s1 = sinf(a1);
-        Vector2 o0 = {cx + rxo * c0, cy + ryo * s0};
-        Vector2 o1 = {cx + rxo * c1, cy + ryo * s1};
-        Vector2 i0 = {cx + rxi * c0, cy + ryi * s0};
-        Vector2 i1 = {cx + rxi * c1, cy + ryi * s1};
+        Vec2 o0 = {cx + rxo * c0, cy + ryo * s0};
+        Vec2 o1 = {cx + rxo * c1, cy + ryo * s1};
+        Vec2 i0 = {cx + rxi * c0, cy + ryi * s0};
+        Vec2 i1 = {cx + rxi * c1, cy + ryi * s1};
         draw_band_quad(o0, o1, i0, i1, color);
     }
 }
 
-static void draw_ellipse_fill(float cx, float cy, float rx, float ry, Color color, int segs) {
+static void draw_ellipse_fill(float cx, float cy, float rx, float ry, Rgba color, int segs) {
     for (int i = 0; i < segs; i++) {
-        float a0 = (float)i / segs * 2.0f * PI;
-        float a1 = (float)(i + 1) / segs * 2.0f * PI;
-        DrawTriangle({cx, cy}, {cx + rx * cosf(a1), cy + ry * sinf(a1)}, {cx + rx * cosf(a0), cy + ry * sinf(a0)},
+        float a0 = (float)i / segs * 2.0f * k_pi;
+        float a1 = (float)(i + 1) / segs * 2.0f * k_pi;
+        draw_triangle({cx, cy}, {cx + rx * cosf(a1), cy + ry * sinf(a1)}, {cx + rx * cosf(a0), cy + ry * sinf(a0)},
                      color);
     }
 }
@@ -301,12 +289,12 @@ static void draw_oval(float cx, float cy, float rx, float ry, int segs) {
     if (gfx_ctx.style.has_stroke) {
         StrokeWC s = stroke_params();
         if (rx == ry) {
-            // A circle uses raylib's native ring: a smooth outline, thickness centred on r.
+            // A ring: a smooth outline, thickness centred on r.
             float inner = rx - s.w * 0.5f;
             if (inner < 0.0f) {
                 inner = 0.0f;
             }
-            DrawRing({cx, cy}, inner, rx + s.w * 0.5f, 0.0f, 360.0f, segs, s.c);
+            draw_ring({cx, cy}, inner, rx + s.w * 0.5f, segs, s.c);
         } else {
             draw_ellipse_stroke(cx, cy, rx, ry, s.w, s.c, segs);
         }
@@ -334,18 +322,18 @@ static int gfx_circle(CallCtx& ctx) {
 }
 
 // A sector, or pie slice: triangles from the centre over the arc [start;stop].
-static void draw_arc_fill(float cx, float cy, float rx, float ry, float start, float stop, Color color, int segs) {
+static void draw_arc_fill(float cx, float cy, float rx, float ry, float start, float stop, Rgba color, int segs) {
     for (int i = 0; i < segs; i++) {
         float a0 = start + (stop - start) * (float)i / segs;
         float a1 = start + (stop - start) * (float)(i + 1) / segs;
-        DrawTriangle({cx, cy}, {cx + rx * cosf(a1), cy + ry * sinf(a1)}, {cx + rx * cosf(a0), cy + ry * sinf(a0)},
+        draw_triangle({cx, cy}, {cx + rx * cosf(a1), cy + ry * sinf(a1)}, {cx + rx * cosf(a0), cy + ry * sinf(a0)},
                      color);
     }
 }
 
 // The arc's outline ALONE — the curve, without the radii: a ring triangulated over [start;stop] with
 // the thickness centred on the path, built exactly like draw_ellipse_stroke.
-static void draw_arc_stroke(float cx, float cy, float rx, float ry, float start, float stop, float thick, Color color,
+static void draw_arc_stroke(float cx, float cy, float rx, float ry, float start, float stop, float thick, Rgba color,
                           int segs) {
     float h = thick * 0.5f;
     float rxi = rx - h;
@@ -365,10 +353,10 @@ static void draw_arc_stroke(float cx, float cy, float rx, float ry, float start,
         float s0 = sinf(a0);
         float c1 = cosf(a1);
         float s1 = sinf(a1);
-        Vector2 o0 = {cx + rxo * c0, cy + ryo * s0};
-        Vector2 o1 = {cx + rxo * c1, cy + ryo * s1};
-        Vector2 i0 = {cx + rxi * c0, cy + ryi * s0};
-        Vector2 i1 = {cx + rxi * c1, cy + ryi * s1};
+        Vec2 o0 = {cx + rxo * c0, cy + ryo * s0};
+        Vec2 o1 = {cx + rxo * c1, cy + ryo * s1};
+        Vec2 i0 = {cx + rxi * c0, cy + ryi * s0};
+        Vec2 i1 = {cx + rxi * c1, cy + ryi * s1};
         draw_band_quad(o0, o1, i0, i1, color);
     }
 }
@@ -390,14 +378,14 @@ static int gfx_arc(CallCtx& ctx) {
     float stop = (float)num_arg(args, 5, FN);
     anchor_oval(&cx, &cy, rx, ry);
     while (stop < start) {
-        stop += 2.0f * PI;
+        stop += 2.0f * k_pi;
     }
     float span = stop - start;
-    if (span > 2.0f * PI) {
-        span = 2.0f * PI;
+    if (span > 2.0f * k_pi) {
+        span = 2.0f * k_pi;
         stop = start + span;
     }
-    int segs = (int)ceilf((float)gfx_ctx.style.segments * span / (2.0f * PI));
+    int segs = (int)ceilf((float)gfx_ctx.style.segments * span / (2.0f * k_pi));
     if (segs < 2) {
         segs = 2;
     }
@@ -418,17 +406,17 @@ static int gfx_point(CallCtx& ctx) {
         return ctx.ret(Value{});
     float x = (float)num_arg(args, 0, "gfx.point");
     float y = (float)num_arg(args, 1, "gfx.point");
-    DrawCircleV({x, y}, gfx_ctx.style.stroke_size, gfx_ctx.style.stroke);
+    draw_disc({x, y}, gfx_ctx.style.stroke_size, gfx_ctx.style.stroke);
     return ctx.ret(Value{});
 }
 
 void register_shapes(Value& m) {
-    m.map_set(Value(std::string("line")), Value::make_builtin(with_area_text_safe<gfx_line>));
-    m.map_set(Value(std::string("rect")), Value::make_builtin(with_area_text_safe<gfx_rect>));
-    m.map_set(Value(std::string("polygon")), Value::make_builtin(with_area_text_safe<gfx_polygon>));
-    m.map_set(Value(std::string("polyline")), Value::make_builtin(with_area_text_safe<gfx_polyline>));
-    m.map_set(Value(std::string("ellipse")), Value::make_builtin(with_area_text_safe<gfx_ellipse>));
-    m.map_set(Value(std::string("circle")), Value::make_builtin(with_area_text_safe<gfx_circle>));
-    m.map_set(Value(std::string("arc")), Value::make_builtin(with_area_text_safe<gfx_arc>));
-    m.map_set(Value(std::string("point")), Value::make_builtin(with_area_text_safe<gfx_point>));
+    m.map_set(Value(std::string("line")), Value::make_builtin(with_area<gfx_line>));
+    m.map_set(Value(std::string("rect")), Value::make_builtin(with_area<gfx_rect>));
+    m.map_set(Value(std::string("polygon")), Value::make_builtin(with_area<gfx_polygon>));
+    m.map_set(Value(std::string("polyline")), Value::make_builtin(with_area<gfx_polyline>));
+    m.map_set(Value(std::string("ellipse")), Value::make_builtin(with_area<gfx_ellipse>));
+    m.map_set(Value(std::string("circle")), Value::make_builtin(with_area<gfx_circle>));
+    m.map_set(Value(std::string("arc")), Value::make_builtin(with_area<gfx_arc>));
+    m.map_set(Value(std::string("point")), Value::make_builtin(with_area<gfx_point>));
 }

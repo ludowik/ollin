@@ -1,7 +1,6 @@
 // The drawing contexts: one for the screen, and one more for each image being drawn into (image.beginDraw), the last
-// one opened being the one drawn with. raylib knows a single surface at a time, and one matrix stack for all of them.
+// one opened being the one drawn with. The layer knows the one in force only: each has all it takes to be put back.
 #include "graphics_internal.h"
-#include <rlgl.h>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -12,7 +11,7 @@ DrawContext& gfx_screen_ctx() {
     return s_outer.empty() ? gfx_ctx : s_outer.front();
 }
 
-bool gfx_is_drawn_into(const RenderTexture2D& target) {
+bool gfx_is_drawn_into(const GpuSurface& target) {
     if (gfx_ctx.target.id == target.id)
         return true;
     for (const DrawContext& c : s_outer) {
@@ -22,54 +21,49 @@ bool gfx_is_drawn_into(const RenderTexture2D& target) {
     return false;
 }
 
-// rlgl's stack holds RL_MAX_MATRIX_STACK_SIZE matrices and writes past its end without a check. One is kept for a push
-// that lives inside a single call (gfx.clear), and a level takes two: begin3d puts the projection there as well.
-static int s_slots = 0;
-static constexpr int k_level_slots = 2;
-static constexpr int k_most_slots = RL_MAX_MATRIX_STACK_SIZE - 1;
+static void set_transform(const Mat4& transform) {
+    gfx_ctx.transform = transform;
+    draw_placed(transform);
+}
 
-static void need_slots(int slots, const char* fn) {
-    if (s_slots + slots > k_most_slots)
-        throw std::runtime_error(std::string(fn) + ": too many gfx.push are open, is a gfx.pop missing?");
+void gfx_transform(const Mat4& first) {
+    set_transform(mat_combined(first, gfx_ctx.transform));
+}
+
+void gfx_transform_reset() {
+    set_transform(Mat4{});
+}
+
+// More than any drawing nests, and few enough that a push without its pop is told in the frame that makes it.
+static constexpr size_t k_most_pushes = 256;
+
+static size_t outer_pushes() {
+    return gfx_ctx.levels.empty() ? 0 : gfx_ctx.levels.back().outer_pushes;
 }
 
 void gfx_matrix_push(const char* fn) {
-    need_slots(1, fn);
-    rlPushMatrix();
-    s_slots++;
-    gfx_ctx.pushes++;
+    if (gfx_ctx.pushed_transforms.size() - outer_pushes() >= k_most_pushes)
+        throw std::runtime_error(std::string(fn) + ": too many gfx.push are open, is a gfx.pop missing?");
+    gfx_ctx.pushed_transforms.push_back(gfx_ctx.transform);
 }
 
 void gfx_matrix_pop() {
-    if (gfx_ctx.pushes == 0)
+    if (gfx_ctx.pushed_transforms.size() == outer_pushes())
         return;
-    rlPopMatrix();
-    s_slots--;
-    gfx_ctx.pushes--;
-}
-
-void gfx_need_level(const char* fn) {
-    need_slots(k_level_slots, fn);
+    set_transform(gfx_ctx.pushed_transforms.back());
+    gfx_ctx.pushed_transforms.pop_back();
 }
 
 void gfx_open_level(Block block) {
-    rlPushMatrix();
-    s_slots += k_level_slots;
-    gfx_ctx.levels.push_back(Level{block, gfx_ctx.pushes});
-    gfx_ctx.pushes = 0;
-}
-
-static void pop_all() {
-    while (gfx_ctx.pushes > 0)
-        gfx_matrix_pop();
+    gfx_ctx.levels.push_back(Level{block, gfx_ctx.transform, gfx_ctx.pushed_transforms.size()});
+    gfx_transform_reset();
 }
 
 void gfx_close_level() {
-    pop_all();
-    rlPopMatrix();
-    s_slots -= k_level_slots;
-    gfx_ctx.pushes = gfx_ctx.levels.back().outer_pushes;
+    const Level level = gfx_ctx.levels.back();
     gfx_ctx.levels.pop_back();
+    gfx_ctx.pushed_transforms.resize(level.outer_pushes);
+    set_transform(level.around);
 }
 
 bool gfx_innermost(Block block) {
@@ -77,16 +71,10 @@ bool gfx_innermost(Block block) {
 }
 
 static void close_innermost() {
-    switch (gfx_ctx.levels.back().block) {
-    case Block::SCENE:
+    if (gfx_innermost(Block::SCENE)) {
         end3d_internal();
-        break;
-    case Block::CHUNK:
+    } else {
         close_recording();
-        break;
-    case Block::IMAGE:
-        gfx_close_level();
-        break;
     }
 }
 
@@ -95,20 +83,11 @@ void gfx_close_inside(Block block) {
         close_innermost();
 }
 
-void gfx_resume_transform() {
-    // A push and a pop put the pointer where it belongs, and change nothing else.
-    if (s_slots > 0) {
-        rlPushMatrix();
-        rlPopMatrix();
-    }
-}
-
 void gfx_apply_blend_mode() {
-    BeginBlendMode(gfx_ctx.style.blend_mode);
+    draw_blend(gfx_ctx.style.blend);
 }
 
-void gfx_begin_target(const RenderTexture2D& target) {
-    gfx_need_level("image.beginDraw");
+void gfx_begin_target(const GpuSurface& target) {
     DrawContext inner;
     inner.style = gfx_ctx.style;
     inner.target = target;
@@ -116,27 +95,19 @@ void gfx_begin_target(const RenderTexture2D& target) {
     inner.height = target.texture.height;
     inner.view3d = gfx_ctx.view3d;
     inner.view3d.open = false;
-    if (gfx_ctx.view3d.open) {
+    if (gfx_ctx.view3d.open)
         flush3d_buckets();
-        rlDrawRenderBatchActive();
-        rlDisableDepthTest();
-    }
-    gfx_ctx.projection = rlGetMatrixProjection();
-    gfx_ctx.modelview = rlGetMatrixModelview();
     s_outer.push_back(std::move(gfx_ctx));
     gfx_ctx = std::move(inner);
-    BeginTextureMode(target);
-    // That resets the modelview, and not the transform a push opened: the drawing would land beside the image.
-    if (s_slots > 0) {
-        gfx_open_level(Block::IMAGE);
-        rlLoadIdentity();
-    }
+    draw_on(target, gfx_ctx.width, gfx_ctx.height);
 }
 
 static void close_blocks() {
     while (!gfx_ctx.levels.empty())
         close_innermost();
-    pop_all();
+    if (!gfx_ctx.pushed_transforms.empty())
+        set_transform(gfx_ctx.pushed_transforms.front());
+    gfx_ctx.pushed_transforms.clear();
 }
 
 void gfx_end_target() {
@@ -146,19 +117,13 @@ void gfx_end_target() {
     const View3D last = gfx_ctx.view3d;
     gfx_ctx = std::move(s_outer.back());
     s_outer.pop_back();
-    if (!gfx_ctx.view3d.open)
-        gfx_ctx.view3d = last;
-    // raylib's EndTextureMode goes to the screen, whatever was bound before.
-    if (gfx_ctx.target.id != 0) {
-        BeginTextureMode(gfx_ctx.target);
+    draw_on(gfx_ctx.target, gfx_ctx.width, gfx_ctx.height);
+    if (gfx_ctx.view3d.open) {
+        draw_scene(gfx_ctx.view3d.view, gfx_ctx.view3d.projection);
     } else {
-        EndTextureMode();
+        gfx_ctx.view3d = last;
     }
-    rlSetMatrixProjection(gfx_ctx.projection);
-    rlSetMatrixModelview(gfx_ctx.modelview);
-    gfx_resume_transform();
-    if (gfx_ctx.view3d.open)
-        rlEnableDepthTest();
+    draw_placed(gfx_ctx.transform);
     gfx_apply_blend_mode();
 }
 

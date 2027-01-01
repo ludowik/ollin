@@ -19,8 +19,8 @@ static std::map<std::string, PendingModel> s_model_bytes;   // the preloaded byt
 // A model on the GPU, ready to be drawn.
 struct LoadedModel {
     struct Part {
-        Mesh mesh;
-        unsigned int texId;   // 0 for none
+        GpuMesh mesh;
+        unsigned int texture;   // 0 for none
         Rgba color;
     };
     std::vector<Part> parts;
@@ -56,7 +56,7 @@ static LoadedModel load_model(const ModelFile& file) {
     out.textures = file.textures;
     for (const ModelPart& part : file.parts) {
         grow_box(out, part.mesh.positions, out.parts.empty());
-        out.parts.push_back({mesh_from(part.mesh), part.texture.id, part.color});
+        out.parts.push_back({mesh_create(part.mesh), part.texture.id, part.color});
     }
     return out;
 }
@@ -118,16 +118,16 @@ static int gfx_draw_model(CallCtx& ctx) {
     float y = argc > 2 ? (float)num_arg(args, argc, 2, "gfx.drawModel") : 0.0f;
     float z = argc > 3 ? (float)num_arg(args, argc, 3, "gfx.drawModel") : 0.0f;
     float s = argc > 4 ? (float)num_arg(args, argc, 4, "gfx.drawModel") : 1.0f;
-    Vector3 pos{x, y, z};
-    Vector3 size{s, s, s};
+    Vec3 pos{x, y, z};
+    Vec3 size{s, s, s};
     // fill is a GLOBAL tint (a multiplier): a white fill leaves the model its own colours and
     // textures, a coloured fill tints it.
-    Color fill = gfx_ctx.style.has_fill ? gfx_ctx.style.fill : WHITE;
+    const Rgba fill = gfx_ctx.style.has_fill ? gfx_ctx.style.fill : k_white;
     for (const LoadedModel::Part& part : mdl->parts) {
         const Rgba base = part.color;
-        Color tint{(unsigned char)(base.r * fill.r / 255), (unsigned char)(base.g * fill.g / 255),
+        const Rgba tint{(unsigned char)(base.r * fill.r / 255), (unsigned char)(base.g * fill.g / 255),
                    (unsigned char)(base.b * fill.b / 255), (unsigned char)(base.a * fill.a / 255)};
-        push_instance(part.mesh, part.texId, pos, size, tint);
+        push_instance(part.mesh, part.texture, pos, size, tint);
     }
     return ctx.ret(Value{});
 }
@@ -162,11 +162,11 @@ static int gfx_model_size(CallCtx& ctx) {
     return ctx.ret(r);
 }
 
-// Before the GL context goes: they are loaded again from their bytes on the next use.
+// Before the window closes: they are loaded again from their bytes on the next use.
 void reset3d_models() {
     for (auto& kv : s_model_cache) {
         for (const LoadedModel::Part& part : kv.second.parts)
-            UnloadMesh(part.mesh);
+            mesh_free(part.mesh);
         for (const GpuTexture& texture : kv.second.textures)
             texture_free(texture);
     }

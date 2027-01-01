@@ -6,8 +6,6 @@
 #include "module_utils.h"
 #include "ui_text_edit.h"
 #include "vm.h"
-#include <raylib.h>
-#include "engine_font.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -72,7 +70,7 @@ struct Node {
     bool alive = false;
     // Geometry of the last frame drawn, reused by the hit test so that the clickable area is EXACTLY
     // what is displayed.
-    Rectangle box = {0, 0, 0, 0};
+    Rect box = {0, 0, 0, 0};
 };
 
 // A table with stable identities: a handle carries {slot, gen} and never a pointer, since the vector
@@ -81,11 +79,11 @@ std::vector<Node> s_nodes;
 std::vector<int> s_free;
 int s_root = -1;
 std::vector<int> s_nav;
-Rectangle s_back_box = {0, 0, 0, 0};   // the back row of the frame that was drawn
+Rect s_back_box = {0, 0, 0, 0};   // the back row of the frame that was drawn
 // The interface is CLOSED at startup, reduced to a handle in the corner, so it does not hide the scene
 // of a program that only uses it occasionally.
 bool s_open = false;
-Rectangle s_head_box = {0, 0, 0, 0};   // the closed handle, or the open head row
+Rect s_head_box = {0, 0, 0, 0};   // the closed handle, or the open head row
 // The slider being dragged: tracking spans several frames, so the node is remembered by identity — a
 // slot alone could have been recycled between two frames.
 int s_drag = -1;
@@ -203,13 +201,13 @@ Value make_handle(int slot) {
 // unreadable there and enormous elsewhere. (The rendering still holds a few shapes inline: the
 // segment counts of the rounded rectangles and the proportions of the round list mark.)
 struct Style {
-    Color bg;
-    Color bg_hover;
-    Color border;     // the discreet outline of the checkboxes and of the round list marks
-    Color text;
-    Color text_dim;   // a slider's value, a sub-menu's chevron
-    Color accent;     // a ticked box, and the filled part of a track
-    Color track;      // the background of a slider's track
+    Rgba bg;
+    Rgba bg_hover;
+    Rgba border;     // the discreet outline of the checkboxes and of the round list marks
+    Rgba text;
+    Rgba text_dim;   // a slider's value, a sub-menu's chevron
+    Rgba accent;     // a ticked box, and the filled part of a track
+    Rgba track;      // the background of a slider's track
     float round;      // the rows' corner radius, 0 = square corners
     float border_thick;
     float font_frac;  // the font, as a fraction of the area's height
@@ -290,13 +288,13 @@ Metrics metrics() {
 // Widgets are always drawn with the engine's default font, whatever font the script chose for its own
 // drawing: the interface keeps its appearance no matter what the program does.
 int ui_font() {
-    return engine_font_default();
+    return font_default();
 }
 
 float text_width(const std::string& text, float font_size) {
-    if (!engine_font_usable(ui_font()))
+    if (!font_usable(ui_font()))
         return (float)text.size() * font_size * 0.5f;   // no canvas: an estimate
-    return engine_text_size(ui_font(), text.c_str(), font_size).x;
+    return text_size(ui_font(), text.c_str(), font_size).x;
 }
 
 // Label of the back row: "<" followed by the parent menu, the root being anonymous.
@@ -362,7 +360,7 @@ float row_height(Node::Kind kind, const Metrics& m) {
 
 // The slider's usable span: it is what turns an abscissa into a value, both when drawing and when
 // clicking — one single truth, so the handle really is where one thinks one is clicking.
-Rectangle slider_track(const Rectangle& rect, const Metrics& m) {
+Rect slider_track(const Rect& rect, const Metrics& m) {
     return {rect.x + m.pad, rect.y + rect.height - m.pad - m.track, rect.width - 2 * m.pad, m.track};
 }
 
@@ -806,13 +804,13 @@ void layout(const Metrics& m, const std::vector<int>& rows) {
     }
 }
 
-void draw_row(const Rectangle& rect, bool hover) {
-    DrawRectangleRounded(rect, STYLE.round, 8, hover ? STYLE.bg_hover : STYLE.bg);
+void draw_row(const Rect& rect, bool hover) {
+    draw_round_rect(rect, STYLE.round, 8, hover ? STYLE.bg_hover : STYLE.bg);
 }
 
 // Three bars drawn by hand: the default font has no menu glyph, and a drawn shape follows the style
 // without depending on the character set.
-void draw_handle(const Rectangle& rect, const Metrics& m) {
+void draw_handle(const Rect& rect, const Metrics& m) {
     float side = m.row;
     float thick = side * STYLE.bar_thick_frac;
     float gap = side * STYLE.bar_gap_frac;
@@ -820,20 +818,20 @@ void draw_handle(const Rectangle& rect, const Metrics& m) {
     float cx = rect.x + (side - bw) * 0.5f;
     float cy = rect.y + (rect.height - (3 * thick + 2 * gap)) * 0.5f;
     for (int i = 0; i < 3; ++i) {
-        DrawRectangleRec({cx, cy + i * (thick + gap), bw, thick}, STYLE.text);
+        draw_rect({cx, cy + i * (thick + gap), bw, thick}, STYLE.text);
     }
 }
 
-void draw_text_at(const std::string& text, float x, const Rectangle& rect, const Metrics& m, Color color) {
-    if (!engine_font_usable(ui_font()))
+void draw_text_at(const std::string& text, float x, const Rect& rect, const Metrics& m, Rgba color) {
+    if (!font_usable(ui_font()))
         return;
-    Vector2 pos = {x, rect.y + (rect.height - m.font) * 0.5f};
-    engine_draw_text(ui_font(), text.c_str(), pos, m.font, color);
+    Vec2 pos = {x, rect.y + (rect.height - m.font) * 0.5f};
+    draw_text(ui_font(), text.c_str(), pos, m.font, color);
 }
 
 } // namespace
 
-static void draw_outline(Rectangle rect, float thick, Color color) {
+static void draw_outline(Rect rect, float thick, Rgba color) {
     draw_round_rect_stroke(rect, STYLE.round * std::min(rect.width, rect.height) * 0.5f, thick, color, 8);
 }
 
@@ -851,8 +849,8 @@ void ui_draw() {
     }
     Metrics m = metrics();
     layout(m, rows);
-    Vector2 mouse = {input_mouse().x, input_mouse().y};
-    draw_row(s_head_box, CheckCollisionPointRec(mouse, s_head_box));
+    Vec2 mouse = {input_mouse().x, input_mouse().y};
+    draw_row(s_head_box, s_head_box.holds(mouse));
     draw_handle(s_head_box, m);
     if (s_open && !s_nodes[current_menu()].label.empty()) {
         // The title of the menu on display only makes sense when open: closed, the stack is just the
@@ -863,7 +861,7 @@ void ui_draw() {
     if (!s_open)
         return;
     if (s_nav.size() > 1) {
-        draw_row(s_back_box, CheckCollisionPointRec(mouse, s_back_box));
+        draw_row(s_back_box, s_back_box.holds(mouse));
         draw_text_at(back_label(), s_back_box.x + m.pad, s_back_box, m, STYLE.text);
     }
     for (int slot : rows) {
@@ -873,15 +871,15 @@ void ui_draw() {
             continue;
         // Local copies: reading a checkbox's state calls a script closure, which could declare a
         // widget and reallocate s_nodes under our feet.
-        Rectangle rect = s_nodes[slot].box;
+        Rect rect = s_nodes[slot].box;
         Node::Kind kind = s_nodes[slot].kind;
         std::string label = s_nodes[slot].label;
         Value target = s_nodes[slot].target;
         bool checked = kind == Node::CHECKBOX && checkbox_state(target);
-        draw_row(rect, CheckCollisionPointRec(mouse, rect));
+        draw_row(rect, rect.holds(mouse));
         // A slider reserves the bottom of its row for the track, so the text is centred in what
         // remains.
-        Rectangle text_rect = rect;
+        Rect text_rect = rect;
         if (kind == Node::SLIDER)
             text_rect.height = rect.height - m.track - m.pad;
         float tx = rect.x + m.pad;
@@ -892,10 +890,10 @@ void ui_draw() {
             Value target = s_nodes[s_nodes[slot].parent].target;
             bool picked = same_item(item, ref_get(target));
             float r = m.box * 0.5f;
-            Vector2 c = {rect.x + m.pad + r, rect.y + m.row * 0.5f};
-            DrawCircleLinesV(c, r, STYLE.border);
+            Vec2 c = {rect.x + m.pad + r, rect.y + m.row * 0.5f};
+            draw_thin_circle(c, r, STYLE.border);
             if (picked)
-                DrawCircleV(c, r * (1.0f - STYLE.check_inset * 2.0f), STYLE.accent);
+                draw_disc(c, r * (1.0f - STYLE.check_inset * 2.0f), STYLE.accent);
             tx = rect.x + m.pad + m.box + m.pad;
         }
         if (kind == Node::LIST) {
@@ -920,7 +918,7 @@ void ui_draw() {
                 draw_outline(rect, STYLE.border_thick * 2.0f, STYLE.accent);
                 if (std::fmod(window_time() - s_edit_blink, 1.0) < 0.6) {
                     float ch = m.font * 1.1f;
-                    DrawRectangleRec({right_edge + m.pad * 0.25f, rect.y + (rect.height - ch) * 0.5f, cursor_w, ch}, STYLE.text);
+                    draw_rect({right_edge + m.pad * 0.25f, rect.y + (rect.height - ch) * 0.5f, cursor_w, ch}, STYLE.text);
                 }
             }
         }
@@ -929,12 +927,12 @@ void ui_draw() {
             // right, where a slider's value, a list's value and a sub-menu's chevron already sit:
             // one single reading order for the whole stack. Every square being the same size, their
             // left edges line up on their own, without a column having to be computed.
-            Rectangle box = {rect.x + rect.width - m.pad - m.box, rect.y + (m.row - m.box) * 0.5f, m.box, m.box};
+            Rect box = {rect.x + rect.width - m.pad - m.box, rect.y + (m.row - m.box) * 0.5f, m.box, m.box};
             draw_outline(box, STYLE.border_thick, STYLE.border);
             if (checked) {
                 float inset = m.box * STYLE.check_inset;
-                Rectangle fill = {box.x + inset, box.y + inset, m.box - 2 * inset, m.box - 2 * inset};
-                DrawRectangleRounded(fill, STYLE.round, 6, STYLE.accent);
+                Rect fill = {box.x + inset, box.y + inset, m.box - 2 * inset, m.box - 2 * inset};
+                draw_round_rect(fill, STYLE.round, 6, STYLE.accent);
             }
         }
         if (kind == Node::SLIDER) {
@@ -942,8 +940,8 @@ void ui_draw() {
             double vmax = s_nodes[slot].vmax;
             double value = slider_value(target, vmin, vmax, s_nodes[slot].vdefault);
             bool integral = s_nodes[slot].integral;
-            Rectangle track = slider_track(rect, m);
-            DrawRectangleRounded(track, 1.0f, 6, STYLE.track);
+            Rect track = slider_track(rect, m);
+            draw_round_rect(track, 1.0f, 6, STYLE.track);
             float t = (float)((value - vmin) / (vmax - vmin));
             // A fill shorter than its own rounding would degenerate, so only the useful part is
             // drawn, and never less than the track's thickness.
@@ -951,7 +949,7 @@ void ui_draw() {
                 float fw = track.width * t;
                 if (fw < track.height)
                     fw = track.height;
-                DrawRectangleRounded({track.x, track.y, fw, track.height}, 1.0f, 6, STYLE.accent);
+                draw_round_rect({track.x, track.y, fw, track.height}, 1.0f, 6, STYLE.accent);
             }
             std::string vtext = slider_text(value, integral);
             float vw = text_width(vtext, m.font);
@@ -970,7 +968,7 @@ namespace {
 // The value denoted by the cursor's abscissa on a slider's track.
 double slider_value_at(int slot, float mouse_x, const Metrics& m) {
     const Node& n = s_nodes[slot];
-    Rectangle track = slider_track(n.box, m);
+    Rect track = slider_track(n.box, m);
     float t = track.width > 0.0f ? (mouse_x - track.x) / track.width : 0.0f;
     if (t < 0.0f)
         t = 0.0f;
@@ -1035,29 +1033,29 @@ bool ui_poll() {
         return true;
     if (!input_mouse_pressed(Button::LEFT))
         return false;
-    Vector2 p = {input_mouse().x, input_mouse().y};
+    Vec2 p = {input_mouse().x, input_mouse().y};
     if (ui_editing()) {
         // A click on the field being edited goes on editing; anywhere else it validates. Either way it is consumed,
         // or ending an edit would also press whatever lies under the finger.
-        if (!CheckCollisionPointRec(p, s_nodes[s_edit].box))
+        if (!s_nodes[s_edit].box.holds(p))
             commit_edit();
         return true;
     }
     // The rectangles come from the last frame drawn, so what one sees is what one clicks. Before the
     // first frame no row has a box, and therefore no click lands.
-    if (CheckCollisionPointRec(p, s_head_box)) {
+    if (s_head_box.holds(p)) {
         s_open = !s_open;
         return true;
     }
     if (!s_open)
         return false;
-    if (s_nav.size() > 1 && CheckCollisionPointRec(p, s_back_box)) {
+    if (s_nav.size() > 1 && s_back_box.holds(p)) {
         s_nav.pop_back();
         return true;
     }
     std::vector<int> rows = s_nodes[current_menu()].children;
     for (int slot : rows) {
-        if (!CheckCollisionPointRec(p, s_nodes[slot].box))
+        if (!s_nodes[slot].box.holds(p))
             continue;
         // COPY before calling anything: the callback, or the reference's setter, can declare a widget
         // or call ui.clear and thus reallocate s_nodes. Passing a field by reference would leave a

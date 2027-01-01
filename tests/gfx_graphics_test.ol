@@ -105,6 +105,8 @@ func check_state()
     expect(refusal(func() gfx.antialias(true, -1) end), "gfx.antialias: size must not be negative")
     gfx.antialias(false)
     expect(refusal(func() gfx.blendMode("no_such_mode") end), "gfx.blendMode: unknown mode 'no_such_mode'")
+    expect(refusal(func() gfx.blendMode(6) end), "gfx.blendMode: unknown mode 6")
+    expect(refusal(func() gfx.blendMode(1.5) end), "gfx.blendMode: unknown mode 1.5")
     expect(refusal(func() gfx.blendMode(true) end), "gfx.blendMode: expected a mode name or a blend constant")
     expect(refusal(func() gfx.viewport(10) end), "gfx.viewport: expected a width and a height")
     expect(refusal(func() gfx.viewport(0, 10) end), "gfx.viewport: the width and the height must be positive")
@@ -451,8 +453,10 @@ func dotAt(r, g, b)
 end
 
 func scene_g()
-    gfx.clear(0, 0, 0)
     gfx.noStroke()
+    gfx.fill(1, 1, 1)
+    gfx.rect(70, 60, 20, 10)                      ## covered by the clear, though it still waits to be sent
+    gfx.clear(0, 0, 0)
     gfx.translate(10, 10)
     dotAt(1, 0, 0)                                ## at 10, 10
     gfx.translate(20, 0)
@@ -481,7 +485,10 @@ func scene_g()
     dotAt(1, 0, 0)                                ## at 80, 40, still to be sent when the fade comes
     gfx.clear(0, 0, 0, 0.5)                       ## a fade covers the whole canvas, wherever the origin is
     gfx.translate(10, 0)
-    dotAt(1, 1, 1)                                ## at 90, 40: the matrix is still there after it
+    gfx.begin3d(gfx.camera(0, 0, 10, 0, 0, 0))
+    gfx.translate(5, 5)
+    gfx.end3d()
+    dotAt(1, 1, 1)                                ## at 90, 40: the transform is still there after the fade and the 3D
     gfx.screenshot(SHOT_G)
 end
 
@@ -492,6 +499,7 @@ func check_g()
     assert(is(s, 34, 56, 0.5, 0.5, 0) and is(s, 42, 56, 0, 0, 0) and is(s, 65, 55, 0, 0.5, 0.5))
     assert(is(s, 3, 3, 0.5, 0, 0.5) and is(s, 3, 60, 0, 0, 0))
     assert(is(s, 73, 3, 0.5, 0, 0) and is(s, 79, 3, 0.5, 0.5, 0.5) and is(s, 79, 9, 0, 0, 0))
+    assert(is(s, 80, 65, 0, 0, 0))
     assert(is(s, 83, 43, 0.5, 0, 0) and is(s, 93, 43, 1, 1, 1) and is(s, 78, 43, 0, 0, 0))
     image.free(s)
 end

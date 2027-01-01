@@ -11,7 +11,7 @@ listed here is meant to be Ollin's own. "Not known" and "not checked" mean what 
 | robin_hood hashing | `libs/robin_hood.h` | Martin Ankerl | MIT (text at the head of the file) |
 | CodeMirror 6 and Lezer | `docs/vendor/codemirror.js` | Marijn Haverbeke and others | MIT ([text](#codemirror-and-lezer)) |
 | JetBrains Mono | `docs/fonts/` | The JetBrains Mono Project Authors | SIL OFL 1.1 ([text](#fonts)) |
-| Liberation Sans and Liberation Mono | `src/modules/font_sans.h`, `font_mono.h`, built into the engine | Google Corporation (digitized data), Red Hat | SIL OFL 1.1 ([text](#fonts)) |
+| Liberation Sans and Liberation Mono | `src/platform/raylib/font_sans.h`, `font_mono.h`, built into the engine | Google Corporation (digitized data), Red Hat | SIL OFL 1.1 ([text](#fonts)) |
 
 ## 3D models
 
