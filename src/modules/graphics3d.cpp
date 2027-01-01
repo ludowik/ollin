@@ -24,6 +24,10 @@ Rgba color_arg_or_white(const Value* args, int argc, int i) {
     return is_color_arg(args, argc, i) ? gfx_to_color(args[i]) : k_white;
 }
 
+Vec3 vec3_arg(const Value* args, int argc, int i, const char* fn) {
+    return {(float)num_arg(args, argc, i, fn), (float)num_arg(args, argc, i + 1, fn), (float)num_arg(args, argc, i + 2, fn)};
+}
+
 // A colour as four floats in [0;1], the way every instance and uniform carries it.
 void color_to_floats(Rgba c, float* out) {
     out[0] = c.r / 255.0f;
@@ -70,7 +74,8 @@ static void reset3d_shape_cache() {
     s_shape_cache.clear();
 }
 
-GpuMesh get_shape_mesh(Solid shape) {
+// At the smoothness in force.
+static GpuMesh get_shape_mesh(Solid shape) {
     const int segments = gfx_ctx.style.segments;
     GpuMesh& mesh = s_shape_cache[{shape, segments}];
     if (mesh.id == 0)
@@ -79,29 +84,35 @@ GpuMesh get_shape_mesh(Solid shape) {
 }
 
 // The bucket of (mesh, texture) in `list`, created on demand: N shapes of the same pair are one draw call.
-static Bucket3D& bucket_for(std::vector<Bucket3D>& list, GpuMesh mesh, unsigned int texture) {
+static Bucket3D& bucket_for(std::vector<Bucket3D>& list, GpuMesh mesh, SolidTexture texture) {
     for (Bucket3D& b : list) {
-        if (b.mesh.id == mesh.id && b.texture.id == texture)
+        if (b.mesh.id == mesh.id && b.texture.id == texture.id)
             return b;
     }
-    list.push_back(Bucket3D{mesh, SolidTexture{texture, image_gl_flipped(texture)}, {}});
+    list.push_back(Bucket3D{mesh, texture, {}});
     return list.back();
 }
 
-void push_instance(GpuMesh mesh, unsigned int texture, Vec3 pos, Vec3 size, Rgba color) {
+void push_instance(GpuMesh mesh, SolidTexture texture, Vec3 pos, Vec3 size, Rgba color) {
+    if (!gfx_ctx.chunk.open && !gfx_ctx.view3d.open)
+        return;
     // Its own size and place, THEN the transform in force, captured here: each instance freezes its own.
     const Mat4 local = mat_combined(mat_scaling(size.x, size.y, size.z), mat_translation(pos.x, pos.y, pos.z));
     std::vector<Bucket3D>& list = !gfx_ctx.chunk.open ? s_buckets : color.a < 250 ? gfx_ctx.chunk.alpha : gfx_ctx.chunk.opaque;
     // A baked group ignores the texture: it is white, or the atlas, plus a per-instance colour.
-    Bucket3D& b = bucket_for(list, mesh, gfx_ctx.chunk.open ? 0 : texture);
+    Bucket3D& b = bucket_for(list, mesh, gfx_ctx.chunk.open ? SolidTexture{} : texture);
     b.copies.places.push_back(mat_combined(local, gfx_ctx.transform));
     push_color(b.copies.colors, color);
     b.copies.tiles.insert(b.copies.tiles.end(), gfx_atlas.current, gfx_atlas.current + 3);
 }
 
+static void push_solid(Solid shape, Vec3 pos, Vec3 size, Rgba color) {
+    push_instance(get_shape_mesh(shape), image_solid_texture(gfx_ctx.style.tex3d), pos, size, color);
+}
+
 void gfx_solids_begin() {
     const View3D& v = gfx_ctx.view3d;
-    solids_begin(mat_combined(v.view, v.projection), v.camera.position, gfx_lighting, gfx_atlas.sheet, (float)window_time());
+    solids_begin(v.seen, v.eye, gfx_lighting, gfx_atlas.sheet, v.time);
 }
 
 // Before the window closes or serves another program, whose own would take the numbers of these.
@@ -109,8 +120,6 @@ void reset3d_graphics_state() {
     reset3d_shape_cache();
     reset3d_models();
     reset3d_chunks();
-    s_buckets.clear();
-    gfx_ctx.view3d.open = false;
     gfx_ctx.style.tex3d = 0;
     gfx_atlas = Tiles{};
 }
@@ -142,21 +151,20 @@ static int gfx_begin3d(CallCtx& ctx) {
         throw std::runtime_error("gfx.begin3d: expected a camera (gfx.camera)");
     const Viewpoint camera = camera_from_map(args[0], "gfx.begin3d");
     end3d_internal();
-    gfx_ctx.view3d.camera = camera;
-    s_buckets.clear();
-    gfx_ctx.view3d.view = camera_view(camera);
-    gfx_ctx.view3d.projection = camera_projection(camera, area_aspect());
-    draw_scene(gfx_ctx.view3d.view, gfx_ctx.view3d.projection);
-    gfx_ctx.view3d.frustum_ready = false;
+    View3D& scene = gfx_ctx.view3d;
+    scene.eye = camera.position;
+    scene.view = camera_view(camera);
+    scene.projection = camera_projection(camera, area_aspect());
+    scene.seen = mat_combined(scene.view, scene.projection);
+    scene.time = (float)window_time();
+    scene.frustum_ready = false;
+    draw_scene(scene.view, scene.projection);
     gfx_open_level(Block::SCENE);
-    gfx_ctx.view3d.open = true;
+    scene.open = true;
     return ctx.ret(Value{});
 }
 
 static int gfx_end3d(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    (void)args;
-    (void)argc;
     if (gfx_ctx.view3d.open && !gfx_innermost(Block::SCENE))
         throw std::runtime_error("gfx.end3d: a chunk is being recorded, call gfx.endChunk first");
     end3d_internal();   // idempotent
@@ -178,15 +186,12 @@ static int gfx_texture(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     if (argc > 0 && args[0].is_map()) {
         Value idv = args[0].map_get(Value(std::string("id")));
-        gfx_ctx.style.tex3d = idv.is_integer() ? image_texture((int)idv.as_int()).id : 0;
+        gfx_ctx.style.tex3d = idv.is_integer() ? (int)idv.as_int() : 0;
     }
     return ctx.ret(Value{});
 }
 
 static int gfx_no_texture(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    (void)args;
-    (void)argc;
     gfx_ctx.style.tex3d = 0;
     return ctx.ret(Value{});
 }
@@ -197,9 +202,8 @@ static int gfx_tileset(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     if (argc > 0 && args[0].is_map()) {
         Value idv = args[0].map_get(Value(std::string("id")));
-        const GpuTexture atlas = idv.is_integer() ? image_texture((int)idv.as_int()) : GpuTexture{};
-        gfx_atlas.atlas = atlas.id;
-        gfx_atlas.flipped = image_gl_flipped(atlas.id);
+        gfx_atlas.atlas = idv.is_integer() ? (int)idv.as_int() : 0;
+        const GpuTexture atlas = image_texture(gfx_atlas.atlas);
         if (atlas.id != 0)
             texture_sampling(atlas, Sampling::NEAREST);   // crisp pixels, the voxel look
     }
@@ -252,12 +256,10 @@ static int gfx_tile_anim(CallCtx& ctx) {
 // textured), edges if stroke (immediate, unlit).
 static int gfx_cube(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
-    Vec3 pos{(float)num_arg(args, argc, 0, "gfx.cube"), (float)num_arg(args, argc, 1, "gfx.cube"),
-                (float)num_arg(args, argc, 2, "gfx.cube")};
-    Vec3 size{(float)num_arg(args, argc, 3, "gfx.cube"), (float)num_arg(args, argc, 4, "gfx.cube"),
-                 (float)num_arg(args, argc, 5, "gfx.cube")};
+    Vec3 pos = vec3_arg(args, argc, 0, "gfx.cube");
+    Vec3 size = vec3_arg(args, argc, 3, "gfx.cube");
     if (gfx_ctx.style.has_fill)
-        push_instance(get_shape_mesh(Solid::CUBE), gfx_ctx.style.tex3d, pos, size, gfx_ctx.style.fill);
+        push_solid(Solid::CUBE, pos, size, gfx_ctx.style.fill);
     if (gfx_ctx.style.has_stroke)
         draw_box_wires(pos, size, gfx_ctx.style.stroke);
     return ctx.ret(Value{});
@@ -267,58 +269,47 @@ static int gfx_cube(CallCtx& ctx) {
 // textured), wireframe if stroke (immediate). The unit mesh has radius 0.5.
 static int gfx_sphere(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
-    Vec3 pos{(float)num_arg(args, argc, 0, "gfx.sphere"), (float)num_arg(args, argc, 1, "gfx.sphere"),
-                (float)num_arg(args, argc, 2, "gfx.sphere")};
+    Vec3 pos = vec3_arg(args, argc, 0, "gfx.sphere");
     float r = (float)num_arg(args, argc, 3, "gfx.sphere");
     if (gfx_ctx.style.has_fill)
-        push_instance(get_shape_mesh(Solid::SPHERE), gfx_ctx.style.tex3d, pos, Vec3{2.0f * r, 2.0f * r, 2.0f * r}, gfx_ctx.style.fill);
+        push_solid(Solid::SPHERE, pos, Vec3{2.0f * r, 2.0f * r, 2.0f * r}, gfx_ctx.style.fill);
     if (gfx_ctx.style.has_stroke)
         draw_sphere_wires(pos, r, gfx_ctx.style.stroke);
     return ctx.ret(Value{});
 }
 
-// gfx.cylinder(x,y,z, r, h): a cylinder, (x,y,z) being the centre of the base, of
-// radius r and height h (towards +Y). Solid if fill (instanced), wireframe if stroke
-// (immediate). Single-radius, a constraint of the instancing: the unit mesh is frozen at radius 1, height 1.
-static int gfx_cylinder(CallCtx& ctx) {
+// (x,y,z, r, h): a solid of radius r whose base is centred on (x,y,z), of height h (towards +Y) and, for the wireframe, of
+// radius r * `top` at its end. Filled if fill (instanced), wireframe if stroke (immediate). One radius only for the
+// cylinder, a constraint of the instancing: the unit mesh is frozen at radius 1, height 1.
+static int standing_solid(CallCtx& ctx, Solid shape, float top, const char* fn) {
     Value* args = ctx.args; int argc = ctx.argc;
-    Vec3 pos{(float)num_arg(args, argc, 0, "gfx.cylinder"), (float)num_arg(args, argc, 1, "gfx.cylinder"),
-                (float)num_arg(args, argc, 2, "gfx.cylinder")};
-    float r = (float)num_arg(args, argc, 3, "gfx.cylinder");
-    float h = (float)num_arg(args, argc, 4, "gfx.cylinder");
+    Vec3 pos = vec3_arg(args, argc, 0, fn);
+    float r = (float)num_arg(args, argc, 3, fn);
+    float h = (float)num_arg(args, argc, 4, fn);
     if (gfx_ctx.style.has_fill)
-        push_instance(get_shape_mesh(Solid::CYLINDER), gfx_ctx.style.tex3d, pos, Vec3{r, h, r}, gfx_ctx.style.fill);
+        push_solid(shape, pos, Vec3{r, h, r}, gfx_ctx.style.fill);
     if (gfx_ctx.style.has_stroke)
-        draw_cone_wires(pos, r, r, h, gfx_ctx.style.stroke);
+        draw_cone_wires(pos, r * top, r, h, gfx_ctx.style.stroke);
     return ctx.ret(Value{});
 }
 
-// gfx.cone(x,y,z, r, h): a cone, (x,y,z) being the centre of the base, of radius r and height h (towards +Y).
+static int gfx_cylinder(CallCtx& ctx) {
+    return standing_solid(ctx, Solid::CYLINDER, 1.0f, "gfx.cylinder");
+}
+
 static int gfx_cone(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    Vec3 pos{(float)num_arg(args, argc, 0, "gfx.cone"), (float)num_arg(args, argc, 1, "gfx.cone"),
-                (float)num_arg(args, argc, 2, "gfx.cone")};
-    float r = (float)num_arg(args, argc, 3, "gfx.cone");
-    float h = (float)num_arg(args, argc, 4, "gfx.cone");
-    if (gfx_ctx.style.has_fill)
-        push_instance(get_shape_mesh(Solid::CONE), gfx_ctx.style.tex3d, pos, Vec3{r, h, r}, gfx_ctx.style.fill);
-    if (gfx_ctx.style.has_stroke)
-        draw_cone_wires(pos, r, 0.0f, h, gfx_ctx.style.stroke);
-    return ctx.ret(Value{});
+    return standing_solid(ctx, Solid::CONE, 0.0f, "gfx.cone");
 }
 
 // gfx.torus(x,y,z, r, tube): a torus centred on (x,y,z), of major radius r and tube radius tube.
-// The unit mesh has r=0.5 and tube=0.25, hence a uniform scale with tube/r fixed at 0.5.
-// To expose the two parameters independently, X and Z scale on r, and Y on tube.
+// The unit mesh lies in the plane x, y: x and y are scaled on r, and z on tube.
 static int gfx_torus(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
-    Vec3 pos{(float)num_arg(args, argc, 0, "gfx.torus"), (float)num_arg(args, argc, 1, "gfx.torus"),
-                (float)num_arg(args, argc, 2, "gfx.torus")};
+    Vec3 pos = vec3_arg(args, argc, 0, "gfx.torus");
     float r    = (float)num_arg(args, argc, 3, "gfx.torus");
     float tube = (float)num_arg(args, argc, 4, "gfx.torus");
-    // Mesh: major=1 (XY), tube=0.3 (Z), hence XY scaled by r and Z by tube/0.3.
     if (gfx_ctx.style.has_fill)
-        push_instance(get_shape_mesh(Solid::TORUS), gfx_ctx.style.tex3d, pos, {r, r, tube / 0.3f}, gfx_ctx.style.fill);
+        push_solid(Solid::TORUS, pos, {r, r, tube / k_torus_tube}, gfx_ctx.style.fill);
     if (gfx_ctx.style.has_stroke)
         draw_circle_wire(pos, r, gfx_ctx.style.stroke);
     return ctx.ret(Value{});
@@ -328,13 +319,12 @@ static int gfx_torus(CallCtx& ctx) {
 // Instanced and lit (it uses the fill colour, falling back to stroke to stay visible).
 static int gfx_plane(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
-    Vec3 pos{(float)num_arg(args, argc, 0, "gfx.plane"), (float)num_arg(args, argc, 1, "gfx.plane"),
-                (float)num_arg(args, argc, 2, "gfx.plane")};
+    Vec3 pos = vec3_arg(args, argc, 0, "gfx.plane");
     float sx = (float)num_arg(args, argc, 3, "gfx.plane");
     float sz = (float)num_arg(args, argc, 4, "gfx.plane");
     if (gfx_ctx.style.has_fill || gfx_ctx.style.has_stroke) {   // nothing to draw without fill or stroke, consistently with cube and sphere
         const Rgba c = gfx_ctx.style.has_fill ? gfx_ctx.style.fill : gfx_ctx.style.stroke;
-        push_instance(get_shape_mesh(Solid::PLANE), gfx_ctx.style.tex3d, pos, Vec3{sx, 1.0f, sz}, c);
+        push_solid(Solid::PLANE, pos, Vec3{sx, 1.0f, sz}, c);
     }
     return ctx.ret(Value{});
 }
@@ -342,10 +332,8 @@ static int gfx_plane(CallCtx& ctx) {
 // gfx.line3d(x1,y1,z1, x2,y2,z2): a 3D segment, drawn as a cylinder (radius = strokeSize * 0.02).
 static int gfx_line3d(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
-    Vec3 a{(float)num_arg(args, argc, 0, "gfx.line3d"), (float)num_arg(args, argc, 1, "gfx.line3d"),
-              (float)num_arg(args, argc, 2, "gfx.line3d")};
-    Vec3 b{(float)num_arg(args, argc, 3, "gfx.line3d"), (float)num_arg(args, argc, 4, "gfx.line3d"),
-              (float)num_arg(args, argc, 5, "gfx.line3d")};
+    Vec3 a = vec3_arg(args, argc, 0, "gfx.line3d");
+    Vec3 b = vec3_arg(args, argc, 3, "gfx.line3d");
     float r = gfx_ctx.style.stroke_size * 0.02f;
     draw_rod(a, b, r, gfx_ctx.style.stroke);
     return ctx.ret(Value{});
@@ -354,11 +342,8 @@ static int gfx_line3d(CallCtx& ctx) {
 // gfx.point3d(x,y,z): a 3D point, drawn as a small sphere (radius = strokeSize * 0.015).
 static int gfx_point3d(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
-    float x = (float)num_arg(args, argc, 0, "gfx.point3d");
-    float y = (float)num_arg(args, argc, 1, "gfx.point3d");
-    float z = (float)num_arg(args, argc, 2, "gfx.point3d");
     float r = gfx_ctx.style.stroke_size * 0.015f;
-    push_instance(get_shape_mesh(Solid::SPHERE), gfx_ctx.style.tex3d, {x, y, z}, {2.0f * r, 2.0f * r, 2.0f * r}, gfx_ctx.style.stroke);
+    push_solid(Solid::SPHERE, vec3_arg(args, argc, 0, "gfx.point3d"), {2.0f * r, 2.0f * r, 2.0f * r}, gfx_ctx.style.stroke);
     return ctx.ret(Value{});
 }
 
@@ -374,12 +359,6 @@ static int gfx_rotate_quat(CallCtx& ctx) {
 
 // Called every frame by reset_styles, on the 2D side.
 void reset3d_frame_state() {
-    // Once per FRAME, not per chunk drawn: the two chunk draws asked per call and
-    // image_gl_flipped scans every image, which is a hundred scans a frame for one texture. Asked
-    // here and not only at tileset() time, because a script may paint the atlas by RENDERING into
-    // it after declaring it, which changes the answer.
-    if (gfx_atlas.atlas != 0)
-        gfx_atlas.flipped = image_gl_flipped(gfx_atlas.atlas);
     gfx_atlas.no_tile();
 }
 

@@ -1,5 +1,6 @@
 // The baked geometry: what gfx.beginChunk records and the gfx.heightfield patches, kept on the GPU and drawn in one call.
 #include "graphics3d_internal.h"
+#include "image_module.h"
 #include "module_utils.h"
 #include <cmath>
 #include <stdexcept>
@@ -80,14 +81,14 @@ static int group_count(const InstGroup& g) {
 
 // Stores a baked group in s_groups, reusing a freed slot when one is available, which
 // bounds the growth under endless streaming; otherwise it grows. Returns the 1-based id.
-static int place_group(const InstGroup& g) {
+static int place_group(InstGroup g) {
     if (!s_free_groups.empty()) {
         int idx = s_free_groups.back();
         s_free_groups.pop_back();
-        s_groups[idx] = g;
+        s_groups[idx] = std::move(g);
         return idx + 1;
     }
-    s_groups.push_back(g);
+    s_groups.push_back(std::move(g));
     return (int)s_groups.size();
 }
 
@@ -115,8 +116,8 @@ static int gfx_end_chunk(CallCtx& ctx) {
     int count = group_count(g);
     int count_alpha = group_count(w);
     // No slot for an empty group: freeChunk gives back only the ones that hold something.
-    int id_o = count > 0 ? place_group(g) : 0;
-    int id_w = count_alpha > 0 ? place_group(w) : 0;
+    int id_o = count > 0 ? place_group(std::move(g)) : 0;
+    int id_w = count_alpha > 0 ? place_group(std::move(w)) : 0;
     return ctx.ret(make_chunk_handle(id_o, id_w, count, count_alpha));
 }
 
@@ -271,8 +272,8 @@ static int gfx_heightfield(CallCtx& ctx) {
     g.hf_x = ox;
     g.hf_z = oz;
     g.hf_cell = cell;
-    g.hf_heights = h;
-    int id = place_group(g);
+    g.hf_heights = std::move(h);
+    int id = place_group(std::move(g));
 
     double half_x = cols * cell / 2.0;
     double half_z = rows * cell / 2.0;
@@ -325,7 +326,7 @@ static void draw_group(int id) {
     // The atlas if there is one (tiles >= 0 sample it), otherwise plain colours.
     // CONTRACT: with a tileset active, give a tile to EVERY cube of the chunk — a cube with
     // tile -1 would sample the atlas at its own texture coordinates (tile 0) instead of a plain colour.
-    const SolidTexture atlas{gfx_atlas.atlas, gfx_atlas.flipped};
+    const SolidTexture atlas = image_solid_texture(gfx_atlas.atlas);
     const InstGroup& g = s_groups[id - 1];
     gfx_solids_begin();
     for (const InstPart& part : g.parts) {
@@ -411,7 +412,6 @@ void reset3d_chunks() {
     }
     s_groups.clear();
     s_free_groups.clear();
-    close_recording();
 }
 
 void register_chunks(Value& m) {

@@ -6,53 +6,34 @@
 #include <string>
 #include <algorithm>
 
+// A colour as gfx.fill takes it: a Color, or its components.
+static Rgba color_args(const Value* args, int argc, const char* fn) {
+    const ColorRGBA k = parse_color(args, argc, fn);
+    auto byte = [](double v) { return (uint8_t)(v * 255.0 + 0.5); };
+    return {byte(k.r), byte(k.g), byte(k.b), byte(k.a)};
+}
+
 Rgba gfx_to_color(const Value& v) {
     if (!v.is_map() && !v.is_class())
         throw std::runtime_error("expected a Color object");
-    auto get_comp = [&](const char* k, double def) -> uint8_t {
-        Value f = v.map_get(Value(std::string(k)));
-        return f.is_number() ? (uint8_t)(f.as_num() * 255.0 + 0.5) : (uint8_t)(def * 255.0 + 0.5);
-    };
-    return {get_comp("r", 0), get_comp("g", 0), get_comp("b", 0), get_comp("a", 1)};
-}
-
-// A [0,1] component to a clamped [0,255] byte.
-static uint8_t comp01(double v) {
-    if (v < 0.0)
-        v = 0.0;
-    if (v > 1.0)
-        v = 1.0;
-    return (uint8_t)(v * 255.0 + 0.5);
-}
-
-static Rgba rgba_color(double r, double g, double b, double a) {
-    return {comp01(r), comp01(g), comp01(b), comp01(a)};
+    return color_args(&v, 1, "color");
 }
 
 static int gfx_clear(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
-    Rgba c = k_black;
-    if (argc > 0) {
-        ColorRGBA k = parse_color(args, argc, "clear");
-        c = rgba_color(k.r, k.g, k.b, k.a);
-    }
-    const View3D& scene = gfx_ctx.view3d;
-    if (scene.open)
-        flush3d_buckets();   // the solids wait for the end of the block, and would come over the clear
+    const Rgba c = argc > 0 ? color_args(args, argc, "clear") : k_black;
+    flush3d_buckets();   // the solids wait for the end of the block, and would come over the clear
     if (c.a < 255) {
         // A semi-transparent colour means a FADE, as in p5.js background(r,g,b,a<255), and NOT a clean
         // erase: we paint a translucent full-screen rectangle in ALPHA blending, which fades the
         // persistent content towards `c`. Ideal for trails. Like the erase, it covers the whole surface whatever the
         // transform, and mixes the same whatever gfx.blendMode set.
-        if (scene.open)
+        if (gfx_in_3d())
             draw_flat();
         draw_blend(Blend::ALPHA);
         draw_placed(Mat4{});
         draw_rect({0.0f, 0.0f, (float)gfx_ctx.width, (float)gfx_ctx.height}, c);
-        if (scene.open)
-            draw_scene(scene.view, scene.projection);
-        draw_placed(gfx_ctx.transform);
-        gfx_apply_blend_mode();
+        gfx_restore_drawing();
     } else {
         draw_clear(c);
     }
@@ -185,13 +166,6 @@ static int gfx_measure_text(CallCtx& ctx) {
     int argc = ctx.argc;
     if (argc < 1)
         throw std::runtime_error("gfx.measureText: expected a text");
-    if (!font_usable(gfx_ctx.style.font)) {
-        // With no drawing area no font is loaded, so we return 0 rather than divide by the native
-        // height — the same choice as gfx.text, which draws nothing.
-        ctx.set_result(0, Value(0.0));
-        ctx.set_result(1, Value(0.0));
-        return 2;
-    }
     // Same conversion as gfx.text, and for the same reason: measuring must agree with
     // drawing, or a number could be written but never centred.
     std::string text = drawn_text(args, argc, 0);
@@ -255,9 +229,9 @@ static int gfx_stroke(CallCtx& ctx) {
         gfx_ctx.style.has_stroke = true;                   // with no argument it (re)enables with the current colour
         return ctx.ret(Value{});
     }
-    ColorRGBA k = parse_color(args, argc, "stroke");
+    const Rgba color = color_args(args, argc, "stroke");
     gfx_ctx.style.has_stroke = true;
-    gfx_ctx.style.stroke = rgba_color(k.r, k.g, k.b, k.a);
+    gfx_ctx.style.stroke = color;
     // The optional size is accepted only with a Color object as first argument — stroke(Color, size).
     // For the numeric forms use gfx.strokeSize, since there the numbers are the colour.
     if ((args[0].is_map() || args[0].is_class()) && argc > 1 && args[1].is_number())
@@ -266,9 +240,6 @@ static int gfx_stroke(CallCtx& ctx) {
 }
 
 static int gfx_no_stroke(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    (void)args;
-    (void)argc;
     gfx_ctx.style.has_stroke = false;                       // stop drawing an outline, the colour being kept
     return ctx.ret(Value{});
 }
@@ -279,16 +250,13 @@ static int gfx_fill(CallCtx& ctx) {
         gfx_ctx.style.has_fill = true;                   // with no argument it (re)enables with the current colour
         return ctx.ret(Value{});
     }
-    ColorRGBA k = parse_color(args, argc, "fill");
+    const Rgba color = color_args(args, argc, "fill");
     gfx_ctx.style.has_fill = true;
-    gfx_ctx.style.fill = rgba_color(k.r, k.g, k.b, k.a);
+    gfx_ctx.style.fill = color;
     return ctx.ret(Value{});
 }
 
 static int gfx_no_fill(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    (void)args;
-    (void)argc;
     gfx_ctx.style.has_fill = false;                       // stop filling, the colour being kept
     return ctx.ret(Value{});
 }
@@ -298,15 +266,11 @@ static int gfx_tint(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     if (argc == 0)
         return ctx.ret(Value{});   // with no argument: changes nothing
-    ColorRGBA k = parse_color(args, argc, "tint");   // the same signature as clear, fill and stroke
-    gfx_ctx.style.tint = rgba_color(k.r, k.g, k.b, k.a);
+    gfx_ctx.style.tint = color_args(args, argc, "tint");   // the same signature as clear, fill and stroke
     return ctx.ret(Value{});
 }
 
 static int gfx_no_tint(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    (void)args;
-    (void)argc;
     gfx_ctx.style.tint = k_white;
     return ctx.ret(Value{});
 }
@@ -326,11 +290,6 @@ static int gfx_text(CallCtx& ctx) {
     // The style comes from the current STATE, like every other primitive: the stroke colour — writing
     // is drawing with a pen — and the font size through fontSize(). Only the geometry is passed as an
     // argument.
-    //
-    if (!font_usable(gfx_ctx.style.font))
-        return ctx.ret(Value{});
-    // Converted only once the canvas is known to exist: with no drawing area nothing is drawn, so
-    // an `__str` must not run either.
     std::string text = drawn_text(args, argc, 0);
     Vec2 pos = {(float)tx, (float)ty};
     // Only the anchors that need the text MEASURED pay for it: measuring walks the whole string,
@@ -357,51 +316,33 @@ static int gfx_text(CallCtx& ctx) {
 // push and pop save and restore BOTH the matrix AND the style, as in Processing and p5.
 // pushMatrix and popMatrix cover the matrix alone; pushStyle and popStyle the style alone.
 static int gfx_push(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    (void)args;
-    (void)argc;
     gfx_matrix_push("gfx.push");
     push_style();
     return ctx.ret(Value{});
 }
 
 static int gfx_pop(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    (void)args;
-    (void)argc;
     pop_style();
     gfx_matrix_pop();
     return ctx.ret(Value{});
 }
 
 static int gfx_push_matrix(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    (void)args;
-    (void)argc;
     gfx_matrix_push("gfx.pushMatrix");
     return ctx.ret(Value{});
 }
 
 static int gfx_pop_matrix(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    (void)args;
-    (void)argc;
     gfx_matrix_pop();
     return ctx.ret(Value{});
 }
 
 static int gfx_push_style(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    (void)args;
-    (void)argc;
     push_style();
     return ctx.ret(Value{});
 }
 
 static int gfx_pop_style(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    (void)args;
-    (void)argc;
     pop_style();
     return ctx.ret(Value{});
 }
@@ -442,9 +383,7 @@ static int gfx_rotate(CallCtx& ctx) {
     if (argc == 1) {
         rotate_axis(args, argc, 0.0f, 0.0f, 1.0f, "gfx.rotate");   // the Z axis by default
     } else if (argc >= 4) {
-        rotate_about((float)num_arg(args, argc, 0, "gfx.rotate"),
-                     {(float)num_arg(args, argc, 1, "gfx.rotate"), (float)num_arg(args, argc, 2, "gfx.rotate"),
-                      (float)num_arg(args, argc, 3, "gfx.rotate")});
+        rotate_about((float)num_arg(args, argc, 0, "gfx.rotate"), vec3_arg(args, argc, 1, "gfx.rotate"));
     } else {
         throw std::runtime_error("gfx.rotate: expected deg [, ax, ay, az] (a whole axis, or none)");
     }
@@ -493,9 +432,6 @@ static int gfx_scale(CallCtx& ctx) {
 }
 
 static int gfx_reset_transform(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    (void)args;
-    (void)argc;
     gfx_transform_reset();
     return ctx.ret(Value{});
 }

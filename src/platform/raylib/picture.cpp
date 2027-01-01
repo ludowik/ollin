@@ -1,5 +1,4 @@
 #include "raylib_types.h"
-#include <algorithm>
 #include <cstring>
 
 Picture picture_from(Image image) {
@@ -18,11 +17,6 @@ Picture picture_from(Image image) {
 Image image_over(const Picture& picture) {
     return Image{const_cast<Rgba*>(picture.pixels.data()), picture.width, picture.height, 1,
                  PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};
-}
-
-void Picture::flip_rows() {
-    for (int top = 0, bottom = height - 1; top < bottom; top++, bottom--)
-        std::swap_ranges(&at(0, top), &at(0, top) + width, &at(0, bottom));
 }
 
 std::vector<uint8_t> picture_to_png(const Picture& picture) {

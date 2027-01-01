@@ -10,11 +10,7 @@
 // triple of tiles (top/side/bottom); the shader picks according to the normal and samples
 // the atlas.
 struct Tiles {
-    unsigned int atlas = 0;   // the texture (GpuTexture)
-    // Whether the atlas's rows are bottom-up, answered ONCE when the atlas is declared: the two chunk
-    // draws asked per call, and image_gl_flipped scans every image — a hundred scans a frame for a
-    // texture that cannot change until the next tileset().
-    bool flipped = false;
+    int atlas = 0;   // the image, by its id
     TileSheet sheet;
     float current[3] = {-1.0f, -1.0f, -1.0f};   // of the next cube (state, like fill); -1 = no tile (plain colour / texture)
     void no_tile() {
@@ -26,9 +22,8 @@ inline Tiles gfx_atlas;
 inline Lighting gfx_lighting;
 
 // The solids are collected by mesh and texture, and drawn in one call for each (end3d). push_instance puts one in the bucket
-// of its mesh and texture, or in the chunk being recorded.
-void push_instance(GpuMesh mesh, unsigned int texture, Vec3 pos, Vec3 size, Rgba color);
-GpuMesh get_shape_mesh(Solid shape);   // at the smoothness in force
+// of its mesh and texture, or in the chunk being recorded; outside both, nothing is drawn.
+void push_instance(GpuMesh mesh, SolidTexture texture, Vec3 pos, Vec3 size, Rgba color);
 void gfx_solids_begin();   // solids_begin, with the camera and the light in force
 
 void reset3d_chunks();

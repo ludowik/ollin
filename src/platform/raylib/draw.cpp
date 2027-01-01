@@ -10,10 +10,6 @@ static_assert((int)Blend::ALPHA == BLEND_ALPHA && (int)Blend::ADD == BLEND_ADDIT
               (int)Blend::ADD_COLORS == BLEND_ADD_COLORS && (int)Blend::SUBTRACT == BLEND_SUBTRACT_COLORS &&
               (int)Blend::PREMULTIPLY == BLEND_ALPHA_PREMULTIPLY);
 
-static Color color_of(Rgba c) {
-    return Color{c.r, c.g, c.b, c.a};
-}
-
 static Rectangle rect_of(const Rect& r) {
     return Rectangle{r.x, r.y, r.width, r.height};
 }
@@ -28,6 +24,13 @@ static Vector3 point_of(Vec3 p) {
 
 static RenderTexture2D target_of(const GpuSurface& s) {
     return RenderTexture2D{s.id, texture_of(s.texture), {}};
+}
+
+Shader load_shader(const char* vertex, const char* fragment) {
+    // Only the version line, which depends on the target, is not in the source.
+    const std::string vs = vertex ? std::string(k_shader_header) + vertex : std::string();
+    const std::string fs = std::string(k_shader_header) + fragment;
+    return LoadShaderFromMemory(vertex ? vs.c_str() : nullptr, fs.c_str());
 }
 
 GpuSurface surface_create(int width, int height) {
@@ -49,6 +52,7 @@ void surface_free(const GpuSurface& surface) {
 static Mat4 s_place;
 static bool s_place_changed = false;
 static bool s_place_pushed = false;
+static bool s_batch_waits = false;   // a shape came since the last flush; raylib may have drawn it meanwhile
 
 void draw_placed(const Mat4& place) {
     s_place = place;
@@ -63,6 +67,7 @@ static void unplace() {
 }
 
 void batch_ready() {
+    s_batch_waits = true;
     if (!s_place_changed)
         return;
     unplace();
@@ -75,8 +80,11 @@ void batch_ready() {
     s_place_pushed = true;
 }
 
+// Drawing an empty batch still unbinds and rewrites what it can, and a world asks it for every chunk.
 void batch_flush() {
-    rlDrawRenderBatchActive();
+    if (s_batch_waits)
+        rlDrawRenderBatchActive();
+    s_batch_waits = false;
 }
 
 static Matrix s_flat_projection;
@@ -218,8 +226,7 @@ static Smoothing s_smoothing;
 
 static void smoothing_begin(const GpuSurface& surface, float reach) {
     if (s_smoothing.shader.id == 0) {
-        const std::string fs = std::string(k_shader_header) + k_fxaa_fragment_src;
-        s_smoothing.shader = LoadShaderFromMemory(nullptr, fs.c_str());   // nullptr = raylib's default vertex shader
+        s_smoothing.shader = load_shader(nullptr, k_fxaa_fragment_src);
         s_smoothing.loc_texel = GetShaderLocation(s_smoothing.shader, "texelSize");
         s_smoothing.loc_span = GetShaderLocation(s_smoothing.shader, "spanMax");
     }

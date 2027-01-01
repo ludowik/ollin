@@ -306,6 +306,18 @@ bool keyboard_pressed_any() {
     return s_pressed_any;
 }
 
+// Forgets the keys tracked as held that are no longer down, or `all` of them, and tells the script.
+static void release_keys(VM* vm, const Value& released, bool all) {
+    for (int k = 0; k < (int)Key::COUNT; k++) {
+        if (!s_down[k] || (!all && input_key_down((Key)k)))
+            continue;
+        s_down[k] = false;
+        const std::string name = released.is_callable() ? key_name((Key)k) : "";
+        if (!name.empty())
+            vm->call_value(released, Value(name));
+    }
+}
+
 void keyboard_poll() {
     s_pressed_any = false;
     std::fill(std::begin(s_pressed_now), std::end(s_pressed_now), false);
@@ -320,22 +332,12 @@ void keyboard_poll() {
     }
     HostText host = host_text(typed.is_callable() || ui_wants_text());
     bool want_press = pressed.is_callable();
-    bool want_release = released.is_callable();
 
     if (s_blocked) {
         // The editor has focus, so the game no longer receives the keyboard. We RELEASE the keys
         // still tracked (keyboard.released, then clear) so none stays stuck, and drain the press queue so
         // they are not replayed when input is unblocked.
-        for (int k = 0; k < (int)Key::COUNT; k++) {
-            if (!s_down[k])
-                continue;
-            s_down[k] = false;
-            if (want_release) {
-                std::string name = key_name((Key)k);
-                if (!name.empty())
-                    vm->call_value(released, Value(name));
-            }
-        }
+        release_keys(vm, released, true);
         while (input_next_key() != Key::NONE) {
         }
         take_typed();
@@ -375,18 +377,7 @@ void keyboard_poll() {
 
     // Releases: a key tracked as held that is no longer down. The state and not an event, which never comes for a key pressed
     // and released between two frames.
-    for (int k = 0; k < (int)Key::COUNT; k++) {
-        if (!s_down[k])
-            continue;
-        if (!input_key_down((Key)k)) {
-            s_down[k] = false;
-            if (want_release) {
-                std::string name = key_name((Key)k);
-                if (!name.empty())
-                    vm->call_value(released, Value(name));
-            }
-        }
-    }
+    release_keys(vm, released, false);
 }
 
 // The `keyboard` module exposes isDown(); the user additionally assigns

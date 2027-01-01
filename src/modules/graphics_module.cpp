@@ -48,12 +48,7 @@ static Area s_area;
 // What draw() renders into. PERSISTENT: it is NOT cleared between frames — it is up to draw() to call gfx.clear() when it
 // wants a fresh background. It is blitted to the screen every frame with the FPS overlay ON TOP, so the overlay stays crisp
 // and does not smear.
-struct FrameTarget {
-    GpuSurface surface;   // id 0 when there is none
-    int width = 0;   // always the area's physical size, never a separate density (see create_render_target)
-    int height = 0;
-};
-static FrameTarget s_frame;
+static GpuSurface s_frame;   // id 0 when there is none
 
 // gfx.antialias: whether the frame's edges are softened on the way to the screen, and how far they are followed
 // (draw_surface). Back to these values on every gfx.canvas: a preference of the RUNNING PROGRAM, not of the host, like the
@@ -155,9 +150,9 @@ void gfx_need_area() {
 }
 
 static void unload_frame_target() {
-    if (s_frame.surface.id != 0)
-        surface_free(s_frame.surface);
-    s_frame.surface = GpuSurface{};
+    if (s_frame.id != 0)
+        surface_free(s_frame);
+    s_frame = GpuSurface{};
 }
 
 static void draw_on_screen() {
@@ -167,8 +162,8 @@ static void draw_on_screen() {
 // draw() works in the viewport's space when there is one, while the surface keeps the device's resolution: a scaled-up
 // sprite stays crisp and text stays smooth.
 static void bind_frame_target() {
-    gfx_ctx.target = s_frame.surface;
-    draw_on(s_frame.surface, gfx_ctx.width, gfx_ctx.height);
+    gfx_ctx.target = s_frame;
+    draw_on(s_frame, gfx_ctx.width, gfx_ctx.height);
     draw_placed(gfx_ctx.transform);
 }
 
@@ -183,20 +178,14 @@ static void bind_frame_target() {
 static void create_render_target() {
     const int MAX_RT = 4096;   // a safe bound, at most GL_MAX_TEXTURE_SIZE on most GPUs
     const PixelSize pixels = window_pixels();
-    s_frame.width = pixels.width;
-    s_frame.height = pixels.height;
-    if (s_frame.width > MAX_RT) {
-        s_frame.width = MAX_RT;
-    }
-    if (s_frame.height > MAX_RT) {
-        s_frame.height = MAX_RT;
-    }
+    const int width = std::min(pixels.width, MAX_RT);
+    const int height = std::min(pixels.height, MAX_RT);
     // When the graphics card refuses it — too large, not enough memory — we stay in DIRECT rendering (render_frame falls
     // back) rather than show a black screen.
-    s_frame.surface = surface_create(s_frame.width, s_frame.height);
-    if (s_frame.surface.id != 0) {
-        texture_sampling(s_frame.surface.texture, Sampling::LINEAR);   // smoothing when scaled down
-        draw_on(s_frame.surface, s_frame.width, s_frame.height);
+    s_frame = surface_create(width, height);
+    if (s_frame.id != 0) {
+        texture_sampling(s_frame.texture, Sampling::LINEAR);   // smoothing when scaled down
+        draw_on(s_frame, width, height);
         draw_clear(k_black);
     }
     draw_on_screen();
@@ -274,15 +263,24 @@ static void lock_orientation(bool lock) {
 #endif
 }
 
+// The page shows what the program prints in the place of its canvas.
+static void hide_output() {
+#ifdef __EMSCRIPTEN__
+    EM_ASM({
+        var o = document.getElementById('output');
+        if (o)
+            o.style.display = 'none';
+    });
+#endif
+}
+
 void gfx_program_reset() {
     const bool open = window_is_open();
     if (open)
         gfx_close_open_blocks();   // a program that failed left its own open
     gfx_ctx = DrawContext{};
-    if (open) {   // the layer outlives the program, and its setup() may draw into an image
-        gfx_transform_reset();
-        gfx_apply_blend_mode();
-    }
+    if (open)
+        gfx_restore_drawing();   // the layer outlives the program, and its setup() may draw into an image
     s_area.follow_host = false;
     s_loop.draws = true;
     s_loop.draw_owed = true;
@@ -385,19 +383,19 @@ static int gfx_redraw(CallCtx& ctx) {
     return ctx.ret(Value{});
 }
 
-// What is on the graphics card, freed before the window closes or serves another program.
+// What is on the graphics card, freed before the window closes or serves another program: in a new context, the ids of
+// this one mean nothing.
 static void release_gl_resources() {
+    if (!window_is_open())
+        return;
+    gfx_close_open_blocks();
     unload_frame_target();
     reset3d_graphics_state();
     draw_release();
 }
 
-// A later gfx.canvas opens a window with a new context, where the ids of this one mean nothing.
 static void close_window() {
-    if (window_is_open()) {
-        gfx_close_open_blocks();
-        release_gl_resources();
-    }
+    release_gl_resources();
     window_close();
 }
 
@@ -417,8 +415,7 @@ static int gfx_canvas(CallCtx& ctx) {
     if (argc > 2 && !args[2].is_string())
         throw std::runtime_error("gfx.canvas: the title must be a string");
     std::string title = argc > 2 ? args[2].as_string() : std::string("Ollin");
-    if (window_is_open())
-        gfx_close_open_blocks();
+    release_gl_resources();
     s_capture = Capture{};
     // The 3D lighting is reset HERE, before setup() or the top level set ambient and light — and not
     // in gfx_run, which runs AFTER and would wipe the configuration.
@@ -426,9 +423,7 @@ static int gfx_canvas(CallCtx& ctx) {
     s_antialias = Antialias{};
     s_stats.program = true;  // gfx.stats likewise; the HOST's switch (s_stats.host) is left alone
     s_loop.started = false;   // a new program, hence ONE gfx.run allowed again
-    if (window_is_open()) {
-        release_gl_resources();
-    }
+    hide_output();
     window_open(w, h, title);
     s_area.width = w;
     s_area.height = h;
@@ -448,9 +443,6 @@ static int gfx_canvas(CallCtx& ctx) {
 }
 
 static int gfx_is_open(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    (void)args;
-    (void)argc;
     return ctx.ret(Value::make_bool(!window_closing()));
 }
 
@@ -463,18 +455,12 @@ static void feed_rate(double dt) {
 }
 
 static int gfx_begin_draw(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    (void)args;
-    (void)argc;
     window_begin_frame();
     gfx_transform_reset();
     return ctx.ret(Value{});
 }
 
 static int gfx_end_draw(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    (void)args;
-    (void)argc;
     flush_pending_screenshot();   // the manual beginDraw/endDraw path: the capture happens here
     window_end_frame();
     const double now = window_time();
@@ -491,25 +477,31 @@ int gfx_logical_height() {
     return s_area.height;
 }
 
-// The viewport's placement in the area: the largest scale that fits, and the letterbox that centres
-// it. Recomputed on demand rather than stored, so it follows a canvas that changes size.
-static bool view_geometry(float* scale, float* off_x, float* off_y) {
+// The largest scale at which the viewport fits in the area, 0 when there is none. Recomputed on demand rather than stored,
+// so it follows a canvas that changes size.
+static float view_scale() {
     if (s_area.view_w <= 0 || s_area.view_h <= 0 || s_area.width <= 0 || s_area.height <= 0)
-        return false;
-    float sx = (float)s_area.width / (float)s_area.view_w;
-    float sy = (float)s_area.height / (float)s_area.view_h;
-    *scale = sx < sy ? sx : sy;
-    *off_x = ((float)s_area.width - (float)s_area.view_w * *scale) / 2.0f;
-    *off_y = ((float)s_area.height - (float)s_area.view_h * *scale) / 2.0f;
-    return true;
+        return 0.0f;
+    return std::min((float)s_area.width / (float)s_area.view_w, (float)s_area.height / (float)s_area.view_h);
+}
+
+// Where the script's drawing is in the area: in the middle, with bands around it, or the whole of it without a viewport.
+static Rect view_rect() {
+    const float scale = view_scale();
+    if (scale == 0.0f)
+        return {0.0f, 0.0f, (float)s_area.width, (float)s_area.height};
+    const float w = (float)s_area.view_w * scale;
+    const float h = (float)s_area.view_h * scale;
+    return {((float)s_area.width - w) / 2.0f, ((float)s_area.height - h) / 2.0f, w, h};
 }
 
 bool gfx_view_map(float* x, float* y) {
-    float scale = 1.0f, off_x = 0.0f, off_y = 0.0f;
-    if (!view_geometry(&scale, &off_x, &off_y))
+    const float scale = view_scale();
+    if (scale == 0.0f)
         return false;
-    *x = (*x - off_x) / scale;
-    *y = (*y - off_y) / scale;
+    const Rect shown = view_rect();
+    *x = (*x - shown.x) / scale;
+    *y = (*y - shown.y) / scale;
     return true;
 }
 
@@ -556,9 +548,6 @@ static int gfx_viewport(CallCtx& ctx) {
 }
 
 static int gfx_fps(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    (void)args;
-    (void)argc;
     return ctx.ret(Value((int64_t)(s_stats.fps + 0.5)));
 }
 
@@ -661,17 +650,12 @@ static void draw_fps_overlay() {
     if (!s_stats.program || !s_stats.host)
         return;
     int fps = (int)(s_stats.fps + 0.5);
-    // The rate is shown only when it falls more than 5 % under what the screen gives. The browser's loop waits for
-    // the screen, so the screen's rate is the best the program reached; natively the loop is held at 60 and the
-    // monitor may give less.
+    // The rate is shown only when it falls more than 5 % under what the screen gives. Where nobody says
+    // what that is, it is the best the program reached.
     bool slow = false;
     if (s_stats.rate.warm()) {
-#ifdef __EMSCRIPTEN__
-        double target = display_rate_from_best(s_stats.rate.best());
-#else
-        int monitor_rate = window_refresh_rate();
-        double target = (monitor_rate > 0 && monitor_rate < 60) ? monitor_rate : 60.0;
-#endif
+        const int held = window_frame_rate();
+        const double target = held > 0 ? held : display_rate_from_best(s_stats.rate.best());
         slow = fps_below_target(s_stats.fps, target);
     }
     // The memory when it has grown a lot, KB below 1 MB and MB above, and the rate when it is slow; nothing otherwise.
@@ -697,18 +681,12 @@ static void draw_fps_overlay() {
 }
 
 static int gfx_quit(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    (void)args;
-    (void)argc;
     s_loop.alive = false;
     window_stop();
     return ctx.ret(Value{});
 }
 
 static int gfx_close(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    (void)args;
-    (void)argc;
     if (s_loop.alive)
         return gfx_quit(ctx);   // the frame is still being drawn: the loop closes the window once out of it
     close_window();
@@ -733,7 +711,7 @@ static void call_update_if_any() {
 // web loop.
 // The shared prelude of a frame: default styles, input, logic (update), then the user's rendering
 // (draw). Shared by both paths of render_frame.
-static void run_user_callbacks(const Value& draw_fn) {
+static void run_user_callbacks() {
     reset_styles();
     keyboard_poll();
     // The widgets see the click BEFORE the script: when they consume it, mouse.pressed is not called,
@@ -753,7 +731,6 @@ static void run_user_callbacks(const Value& draw_fn) {
     // because keyboard_poll has already CONSUMED the queue of the presses.
     if (input_mouse_pressed(Button::LEFT) || touch_any() || keyboard_pressed_any())
         audio_wake();
-    audio_update();
     sound_update();
     // The tweens are advanced BEFORE the logic and the drawing, so update() and draw() both see this
     // frame's values. Same dt as the deltaTime global.
@@ -763,15 +740,14 @@ static void run_user_callbacks(const Value& draw_fn) {
     https_poll();
     call_update_if_any();
     // Without a persistent target (render_frame's direct fallback) nothing stays on the screen between two frames: draw every time.
-    bool draw_now = s_loop.draws || s_loop.draw_owed || s_frame.surface.id == 0;
+    bool draw_now = s_loop.draws || s_loop.draw_owed || s_frame.id == 0;
     s_loop.draw_owed = false;
     if (draw_now)
-        VM::current()->call_value(const_cast<Value&>(draw_fn));
+        VM::current()->call_value(s_loop.draw);
     gfx_close_open_blocks();   // what draw() forgot to close would swallow or move the composition that follows
 }
 
-static void render_frame(const Value& draw_fn, bool* drawing) {
-    *drawing = false;
+static void render_frame(bool* drawing) {
     // Frame delta: the wall gap since the previous frame's entry, which includes the rAF wait, unlike
     // GetFrameTime. On the first frame dt is 0.
     double now = window_time();
@@ -784,47 +760,35 @@ static void render_frame(const Value& draw_fn, bool* drawing) {
     s_loop.break_seconds = -1.0;
     s_loop.last_frame = now;
     gfx_close_open_blocks();   // what setup() or a callback left open, while its own target is still the one bound
-    if (s_frame.surface.id != 0) {
+    const bool composed = s_frame.id != 0;
+    if (composed) {
         bind_frame_target();
-        run_user_callbacks(draw_fn);
+        run_user_callbacks();
         gfx_ctx.target = GpuSurface{};
         draw_on_screen();
-
-        window_begin_frame();
-        *drawing = true;
-        // One pixel of the surface for one of the screen, except under a viewport, whose space is scaled.
-        float vscale = 1.0f, voff_x = 0.0f, voff_y = 0.0f;
-        Rect dest{0.0f, 0.0f, (float)s_area.width, (float)s_area.height};
-        if (view_geometry(&vscale, &voff_x, &voff_y)) {
-            // The area is wider or taller than the viewport, so the bands must be painted: without
-            // this the previous frame would stay visible either side of the field.
-            draw_clear(k_black);
-            dest = Rect{voff_x, voff_y, (float)s_area.view_w * vscale, (float)s_area.view_h * vscale};
-        }
-        draw_surface(s_frame.surface, dest, s_antialias.enabled ? s_antialias.reach : 0.0f);
-        // The interface is INDEPENDENT of the viewport: it is drawn here, over the composed field
-        // and in the area's own coordinates, so widgets keep their size whatever virtual resolution
-        // the game chose — and they stay outside the letterbox. Still before the screenshot flush,
-        // which is what captures them.
-        draw_blend(Blend::ALPHA);
-        ui_draw();
-        flush_pending_screenshot();      // captures the composed screen, before the FPS overlay
-        draw_fps_overlay();
-        *drawing = false;
-        window_end_frame();
-    } else {
-        // Fallback: no persistent canvas configured, so render directly, as the engine used to.
-        window_begin_frame();
-        *drawing = true;
-        run_user_callbacks(draw_fn);
-        draw_on_screen();
-        draw_blend(Blend::ALPHA);
-        ui_draw();                       // no composition here, so the interface follows the scene
-        flush_pending_screenshot();      // captures the screen, before the FPS overlay
-        draw_fps_overlay();
-        *drawing = false;
-        window_end_frame();
     }
+    window_begin_frame();
+    *drawing = true;
+    if (composed) {
+        // The area is wider or taller than the viewport, so the bands must be painted: without
+        // this the previous frame would stay visible either side of the field.
+        if (view_scale() != 0.0f)
+            draw_clear(k_black);
+        draw_surface(s_frame, view_rect(), s_antialias.enabled ? s_antialias.reach : 0.0f);
+    } else {
+        run_user_callbacks();   // straight to the screen
+        draw_on_screen();
+    }
+    // The interface is INDEPENDENT of the viewport: it is drawn here, over the composed field
+    // and in the area's own coordinates, so widgets keep their size whatever virtual resolution
+    // the game chose — and they stay outside the letterbox. Still before the screenshot flush,
+    // which is what captures them.
+    draw_blend(Blend::ALPHA);
+    ui_draw();
+    flush_pending_screenshot();      // captures the composed screen, before the FPS overlay
+    draw_fps_overlay();
+    *drawing = false;
+    window_end_frame();
 }
 
 #ifdef __EMSCRIPTEN__
@@ -844,14 +808,13 @@ static void stop_on_error(const std::exception& e) {
 void gfx_show_unfinished_frame() {
     if (gfx_screen_ctx().target.id == 0)
         return;
-    Picture picture = texture_pixels(s_frame.surface.texture);
+    Picture picture = texture_pixels(s_frame.texture);
     picture.flip_rows();
     for (Rgba& pixel : picture.pixels)
         pixel.a = 255;
-    float scale = 1.0f, off_x = 0.0f, off_y = 0.0f;
-    const bool viewport = view_geometry(&scale, &off_x, &off_y);
+    const Rect shown = view_rect();
     EM_ASM({ window.__ollinDebug.picture(HEAPU8.slice($0, $0 + $1 * $2 * 4), $1, $2, $3, $4); }, picture.pixels.data(), picture.width,
-           picture.height, viewport ? s_area.view_w * scale : s_area.width, viewport ? s_area.view_h * scale : s_area.height);
+           picture.height, shown.width, shown.height);
 }
 #endif
 
@@ -865,7 +828,7 @@ static void next_frame() {
     // canvas.
     bool drawing = false;
     try {
-        render_frame(s_loop.draw, &drawing);
+        render_frame(&drawing);
     } catch (const std::exception& e) {
         gfx_close_open_blocks();
         gfx_ctx.target = GpuSurface{};
@@ -879,7 +842,7 @@ static void next_frame() {
 #else
 static void next_frame() {
     bool drawing = false;
-    render_frame(s_loop.draw, &drawing);
+    render_frame(&drawing);
 }
 #endif
 

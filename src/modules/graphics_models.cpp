@@ -98,22 +98,25 @@ static int gfx_model(CallCtx& ctx) {
     return ctx.ret(h);
 }
 
+// The model of the handle that `fn` was given first.
+static const LoadedModel& model_arg(const Value* args, int argc, const char* fn) {
+    if (argc < 1 || !args[0].is_map())
+        throw std::runtime_error(std::string(fn) + ": expected a model handle (gfx.model)");
+    const Value name = args[0].map_get(Value(std::string("name")));
+    if (!name.is_string())
+        throw std::runtime_error(std::string(fn) + ": invalid model handle");
+    const LoadedModel* model = model_get(name.as_string());
+    if (!model)
+        throw std::runtime_error(std::string(fn) + ": model not found: " + name.as_string());
+    return *model;
+}
+
 // gfx.drawModel(handle [, x, y, z [, scale]]): inside a begin3d block, pushes the
 // model's meshes as instances (current transform · translate · scale, tint = fill), hence
 // the batcher's lighting and instancing.
 static int gfx_draw_model(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
-    if (argc < 1 || !args[0].is_map()) {
-        throw std::runtime_error("gfx.drawModel: expected a model handle (gfx.model)");
-    }
-    Value name_v = args[0].map_get(Value(std::string("name")));
-    if (!name_v.is_string()) {
-        throw std::runtime_error("gfx.drawModel: invalid model handle");
-    }
-    const LoadedModel* mdl = model_get(name_v.as_string());
-    if (!mdl) {
-        throw std::runtime_error("gfx.drawModel: model not found: " + name_v.as_string());
-    }
+    const LoadedModel& mdl = model_arg(args, argc, "gfx.drawModel");
     float x = argc > 1 ? (float)num_arg(args, argc, 1, "gfx.drawModel") : 0.0f;
     float y = argc > 2 ? (float)num_arg(args, argc, 2, "gfx.drawModel") : 0.0f;
     float z = argc > 3 ? (float)num_arg(args, argc, 3, "gfx.drawModel") : 0.0f;
@@ -123,11 +126,11 @@ static int gfx_draw_model(CallCtx& ctx) {
     // fill is a GLOBAL tint (a multiplier): a white fill leaves the model its own colours and
     // textures, a coloured fill tints it.
     const Rgba fill = gfx_ctx.style.has_fill ? gfx_ctx.style.fill : k_white;
-    for (const LoadedModel::Part& part : mdl->parts) {
+    for (const LoadedModel::Part& part : mdl.parts) {
         const Rgba base = part.color;
         const Rgba tint{(unsigned char)(base.r * fill.r / 255), (unsigned char)(base.g * fill.g / 255),
                    (unsigned char)(base.b * fill.b / 255), (unsigned char)(base.a * fill.a / 255)};
-        push_instance(part.mesh, part.texture, pos, size, tint);
+        push_instance(part.mesh, SolidTexture{part.texture}, pos, size, tint);
     }
     return ctx.ret(Value{});
 }
@@ -137,27 +140,17 @@ static int gfx_draw_model(CallCtx& ctx) {
 // diagonal).
 static int gfx_model_size(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
-    if (argc < 1 || !args[0].is_map()) {
-        throw std::runtime_error("gfx.modelSize: expected a model handle (gfx.model)");
-    }
-    Value name_v = args[0].map_get(Value(std::string("name")));
-    if (!name_v.is_string()) {
-        throw std::runtime_error("gfx.modelSize: invalid model handle");
-    }
-    const LoadedModel* mdl = model_get(name_v.as_string());
-    if (!mdl) {
-        throw std::runtime_error("gfx.modelSize: model not found: " + name_v.as_string());
-    }
-    float w = mdl->high.x - mdl->low.x;
-    float h = mdl->high.y - mdl->low.y;
-    float d = mdl->high.z - mdl->low.z;
+    const LoadedModel& mdl = model_arg(args, argc, "gfx.modelSize");
+    float w = mdl.high.x - mdl.low.x;
+    float h = mdl.high.y - mdl.low.y;
+    float d = mdl.high.z - mdl.low.z;
     Value r = Value::make_map();
     r.map_set(Value(std::string("w")), Value((double)w));
     r.map_set(Value(std::string("h")), Value((double)h));
     r.map_set(Value(std::string("d")), Value((double)d));
-    r.map_set(Value(std::string("cx")), Value((double)((mdl->low.x + mdl->high.x) * 0.5f)));
-    r.map_set(Value(std::string("cy")), Value((double)((mdl->low.y + mdl->high.y) * 0.5f)));
-    r.map_set(Value(std::string("cz")), Value((double)((mdl->low.z + mdl->high.z) * 0.5f)));
+    r.map_set(Value(std::string("cx")), Value((double)((mdl.low.x + mdl.high.x) * 0.5f)));
+    r.map_set(Value(std::string("cy")), Value((double)((mdl.low.y + mdl.high.y) * 0.5f)));
+    r.map_set(Value(std::string("cz")), Value((double)((mdl.low.z + mdl.high.z) * 0.5f)));
     r.map_set(Value(std::string("radius")), Value((double)(0.5f * std::sqrt(w * w + h * h + d * d))));
     return ctx.ret(r);
 }

@@ -40,15 +40,14 @@ static bool s_down = false;
 // A viewport makes the coordinates fractional; without one they stay INTEGERS, as every existing
 // script has always received them — a neutral conversion must be neutral down to the type.
 static void mouse_view_pos(Value* x, Value* y) {
-    float fx = input_mouse().x;
-    float fy = input_mouse().y;
-    if (gfx_view_map(&fx, &fy)) {
-        *x = Value((double)fx);
-        *y = Value((double)fy);
+    Vec2 at = input_mouse();
+    if (gfx_view_map(&at.x, &at.y)) {
+        *x = Value((double)at.x);
+        *y = Value((double)at.y);
         return;
     }
-    *x = Value((int64_t)fx);
-    *y = Value((int64_t)fy);
+    *x = Value((int64_t)at.x);
+    *y = Value((int64_t)at.y);
 }
 
 // Not filtered on a touch screen, by choice: the system emulates the mouse for a single finger, so a program that declares
@@ -67,8 +66,9 @@ void mouse_poll(bool click_taken) {
     // The raw position serves the double-click test, whose threshold is in REAL pixels: under a
     // viewport the same eight virtual pixels would be a different distance on screen. What the
     // script receives, on the other hand, is mapped into the space it draws in.
-    const int mx = (int)input_mouse().x;
-    const int my = (int)input_mouse().y;
+    const Vec2 raw = input_mouse();
+    const int mx = (int)raw.x;
+    const int my = (int)raw.y;
     Value x, y;
     mouse_view_pos(&x, &y);
 
@@ -131,12 +131,12 @@ static int mouse_position(CallCtx& ctx) {
 }
 
 // The names are spelled ONCE, here, and mode_arg writes both refusals from this very list.
+// In the order of Button.
 static const char* const BUTTON_NAMES[] = {"left", "right", "middle"};
-static const Button BUTTONS[] = {Button::LEFT, Button::RIGHT, Button::MIDDLE};
 
 static int mouse_is_down(CallCtx& ctx) {
     int idx = mode_arg(ctx, 0, "mouse.isDown", BUTTON_NAMES, 0);
-    return ctx.ret(Value::make_bool(input_mouse_down(BUTTONS[idx])));
+    return ctx.ret(Value::make_bool(input_mouse_down((Button)idx)));
 }
 
 // A new program must not inherit a button left "down" by the previous one, and the

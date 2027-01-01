@@ -315,10 +315,7 @@ static int gfx_fit_distance(CallCtx& ctx) {
 static int gfx_project(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     Viewpoint camera = camera_from_map(argc > 0 ? args[0] : Value(), "gfx.project");
-    float x = (float)num_arg(args, argc, 1, "gfx.project");
-    float y = (float)num_arg(args, argc, 2, "gfx.project");
-    float z = (float)num_arg(args, argc, 3, "gfx.project");
-    Vec3 p = Vec3{x, y, z};
+    const Vec3 p = vec3_arg(args, argc, 1, "gfx.project");
     double depth = dot(p - camera.position, camera_forward(camera));
     Value sx;
     Value sy;
@@ -353,7 +350,7 @@ static int gfx_in_frustum(CallCtx& ctx) {
         // per-chunk culling happens BEFORE begin3d, where that one is the 2D ortho
         // restored by the previous end3d, giving a wrong frustum (distant chunks wrongly culled;
         // they "appear" as one draws near).
-        const Mat4 vp = mat_combined(gfx_ctx.view3d.view, gfx_ctx.view3d.projection);
+        const Mat4& vp = gfx_ctx.view3d.seen;
         auto row = [&](int i, int k) { return vp.m[k * 4 + i]; };   // clip.x, y, z and w = row · (x, y, z, 1)
         // Six planes = row_w ± row_i (left/right, bottom/top, near/far).
         for (int i = 0; i < 3; i++) {

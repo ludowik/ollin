@@ -36,6 +36,6 @@ struct Finger {
     Vec2 at;
 };
 
-// The fingers on the screen, at most `max`, and how many they are. A finger that was lifted is never among them.
+// The fingers on the screen, into `out` which has room for k_max_fingers, and how many they are. A finger that was lifted is never among them.
 constexpr int k_max_fingers = 8;
-int input_fingers(Finger* out, int max);
+int input_fingers(Finger* out);

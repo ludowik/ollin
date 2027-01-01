@@ -8,6 +8,13 @@
 Picture picture_from(Image image);            // takes the image, and frees it
 Image image_over(const Picture& picture);     // the same pixels, not a copy: nothing to free
 
+// `vertex` and `fragment` are the sources of src/shaders; a null vertex means raylib's own, for what is flat.
+Shader load_shader(const char* vertex, const char* fragment);
+
+inline Color color_of(Rgba c) {
+    return Color{c.r, c.g, c.b, c.a};
+}
+
 inline Matrix matrix_of(const Mat4& a) {
     const float* m = a.m;
     return Matrix{m[0], m[4], m[8], m[12], m[1], m[5], m[9], m[13], m[2], m[6], m[10], m[14], m[3], m[7], m[11], m[15]};

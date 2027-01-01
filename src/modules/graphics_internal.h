@@ -28,6 +28,8 @@ inline double gfx_to_num(const Value& v) {
 }
 // The colour of a Color instance or class; throws when it is neither.
 Rgba gfx_to_color(const Value& v);
+// Three arguments in a row, from `i` on, as a place or a direction.
+Vec3 vec3_arg(const Value* args, int argc, int i, const char* fn);
 
 // Screenshot requested by the HOST (the playground's fullscreen mode).
 // Deferred to the end of the frame like gfx.screenshot: that is the only moment when the
@@ -108,11 +110,14 @@ void gfx_close_open_blocks();
 bool gfx_in_3d();
 
 void reset_styles();           // the start of a frame: the default style, no transform, nothing left open
+void gfx_restore_drawing();    // the scene, the transform and the blend mode in force, after a drawing that needed others
 void gfx_apply_blend_mode();   // the script's, after a drawing that needed another
 void draw_round_rect_stroke(const Rect& rec, float r, float thick, Rgba color, int segs);
 
 // The 3D, for the 2D side and the frame.
-void flush3d_buckets();         // draws the solids collected so far
+// The solids of a scene wait for its end. Whatever changes the surface or a texture under them draws them first; nothing
+// waits outside a scene.
+void flush3d_buckets();
 void end3d_internal();          // flushes the buckets, then back to the flat drawing (a no-op outside a 3D block)
 void close_recording();         // drops the chunk being recorded (a no-op when there is none)
 void reset3d_lighting_state();   // resets the 3D lighting to its default state

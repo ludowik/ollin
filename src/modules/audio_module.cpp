@@ -12,22 +12,21 @@
 
 namespace {
 
-bool s_ready = false;
 bool s_tried = false;     // an attempt already happened; do not retry it every frame
 double s_volume = 1.0;
 
 // Opens the device once. A failure is not a script error: a machine with no sound card (the
 // integration container, a server) must run the program through to the end, in silence.
 bool audio_open() {
-    if (s_ready)
+    if (audio_out_is_open())
         return true;
     if (s_tried)
         return false;
     s_tried = true;
-    s_ready = audio_out_open();
-    if (s_ready)
-        audio_out_set_volume((float)s_volume);
-    return s_ready;
+    if (!audio_out_open())
+        return false;
+    audio_out_set_volume((float)s_volume);
+    return true;
 }
 
 int audio_start(CallCtx& ctx) {
@@ -35,7 +34,7 @@ int audio_start(CallCtx& ctx) {
 }
 
 int audio_is_ready(CallCtx& ctx) {
-    return ctx.ret(Value::make_bool(s_ready));
+    return ctx.ret(Value::make_bool(audio_out_is_open()));
 }
 
 // With no argument it returns the current volume; with one it sets it and returns it, to chain.
@@ -46,7 +45,7 @@ int audio_volume(CallCtx& ctx) {
         // Beyond 1 the output saturates and the sound distorts instead of getting louder. Corrected
         // silently rather than refused, as with colour components.
         s_volume = std::clamp(ctx.args[0].as_num(), 0.0, 1.0);
-        if (s_ready)
+        if (audio_out_is_open())
             audio_out_set_volume((float)s_volume);
     }
     return ctx.ret(Value(s_volume));
@@ -79,9 +78,6 @@ void audio_wake() {
     audio_open();
 }
 
-void audio_update() {
-}
-
 // The device itself is NOT closed: it belongs to the page on WASM, and closing it would invalidate
 // buffers still referenced. Only the program's own state is reset — the volume, which a previous
 // script may have turned down.
@@ -91,7 +87,7 @@ void audio_reset() {
     // lost.
     audio_out_wake_on_gesture();
     s_volume = 1.0;
-    if (s_ready)
+    if (audio_out_is_open())
         audio_out_set_volume(1.0f);
 }
 

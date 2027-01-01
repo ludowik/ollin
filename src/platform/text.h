@@ -9,8 +9,8 @@ const char* font_name(int font);
 int font_index(const char* name);
 int font_default();
 
-// False while the window is closed: no font is loaded then, and the functions below need one.
-bool font_usable(int font);
+// What follows needs an open window: no font is loaded without one.
+
 // From the top of a line down to its BASELINE, the line the letters sit on.
 float font_ascent(int font, float size);
 Vec2 text_size(int font, const char* text, float size);

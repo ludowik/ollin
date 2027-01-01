@@ -43,7 +43,7 @@ int s_cur_count = 0;
 
 void sample_contacts() {
     Finger fingers[k_max_fingers];
-    s_cur_count = input_fingers(fingers, k_max_fingers);
+    s_cur_count = input_fingers(fingers);
     for (int i = 0; i < s_cur_count; i++) {
         Vec2 at = fingers[i].at;
         s_cur[i].raw_x = at.x;

@@ -58,16 +58,8 @@ uint32_t input_next_char() {
     return (uint32_t)GetCharPressed();
 }
 
-static int button_code(Button button) {
-    switch (button) {
-    case Button::RIGHT:
-        return MOUSE_BUTTON_RIGHT;
-    case Button::MIDDLE:
-        return MOUSE_BUTTON_MIDDLE;
-    default:
-        return MOUSE_BUTTON_LEFT;
-    }
-}
+static_assert((int)Button::LEFT == MOUSE_BUTTON_LEFT && (int)Button::RIGHT == MOUSE_BUTTON_RIGHT &&
+              (int)Button::MIDDLE == MOUSE_BUTTON_MIDDLE);
 
 Vec2 input_mouse() {
     return {(float)GetMouseX(), (float)GetMouseY()};
@@ -84,11 +76,11 @@ Vec2 input_mouse_wheel() {
 }
 
 bool input_mouse_down(Button button) {
-    return IsMouseButtonDown(button_code(button));
+    return IsMouseButtonDown((int)button);
 }
 
 bool input_mouse_pressed(Button button) {
-    return IsMouseButtonPressed(button_code(button));
+    return IsMouseButtonPressed((int)button);
 }
 
 // raylib's list of fingers LIES in two cases, and it cannot be handed over as is:
@@ -216,7 +208,7 @@ static void forget_all_lifted() {
 }
 #endif
 
-int input_fingers(Finger* out, int max) {
+int input_fingers(Finger* out) {
     static bool had_some = false;
     install_dom_watch();
     int raw = GetTouchPointCount();
@@ -238,7 +230,7 @@ int input_fingers(Finger* out, int max) {
         ids[i] = GetTouchPointId(i);
     const int lifted = lifted_mask(ids, raw);
     int count = 0;
-    for (int i = 0; i < raw && count < max; i++) {
+    for (int i = 0; i < raw; i++) {
         if (lifted & (1 << i))
             continue;
         const Vector2 p = GetTouchPosition(i);

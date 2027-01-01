@@ -87,6 +87,13 @@ void gfx_apply_blend_mode() {
     draw_blend(gfx_ctx.style.blend);
 }
 
+void gfx_restore_drawing() {
+    if (gfx_ctx.view3d.open)
+        draw_scene(gfx_ctx.view3d.view, gfx_ctx.view3d.projection);
+    draw_placed(gfx_ctx.transform);
+    gfx_apply_blend_mode();
+}
+
 void gfx_begin_target(const GpuSurface& target) {
     DrawContext inner;
     inner.style = gfx_ctx.style;
@@ -95,8 +102,7 @@ void gfx_begin_target(const GpuSurface& target) {
     inner.height = target.texture.height;
     inner.view3d = gfx_ctx.view3d;
     inner.view3d.open = false;
-    if (gfx_ctx.view3d.open)
-        flush3d_buckets();
+    flush3d_buckets();
     s_outer.push_back(std::move(gfx_ctx));
     gfx_ctx = std::move(inner);
     draw_on(target, gfx_ctx.width, gfx_ctx.height);
@@ -118,13 +124,9 @@ void gfx_end_target() {
     gfx_ctx = std::move(s_outer.back());
     s_outer.pop_back();
     draw_on(gfx_ctx.target, gfx_ctx.width, gfx_ctx.height);
-    if (gfx_ctx.view3d.open) {
-        draw_scene(gfx_ctx.view3d.view, gfx_ctx.view3d.projection);
-    } else {
+    if (!gfx_ctx.view3d.open)
         gfx_ctx.view3d = last;
-    }
-    draw_placed(gfx_ctx.transform);
-    gfx_apply_blend_mode();
+    gfx_restore_drawing();
 }
 
 void gfx_close_open_blocks() {

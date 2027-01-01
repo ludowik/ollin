@@ -54,15 +54,9 @@ GpuTexture image_texture(int id) {
     return it == s_images.end() ? GpuTexture{} : it->second->tex;
 }
 
-bool image_gl_flipped(unsigned int texture) {
-    if (texture == 0)
-        return false;
-    for (auto& kv : s_images) {
-        const TexHandle& h = *kv.second;
-        if (h.tex.id == texture)
-            return h.gpu_flipped;
-    }
-    return false; // not one of ours: a model's texture, or the white 1x1
+SolidTexture image_solid_texture(int id) {
+    auto it = s_images.find(id);
+    return it == s_images.end() ? SolidTexture{} : SolidTexture{it->second->tex.id, it->second->gpu_flipped};
 }
 
 // preloaded bytes: name → (bytes, ext with dot e.g. ".png")
@@ -145,13 +139,8 @@ void image_preload_reset() {
     s_preloaded.clear();
 }
 
-// The solids of a scene are drawn at its end: those asked so far are drawn now, with the texture as it is.
-static void solids_before_change() {
-    if (gfx_in_3d())
-        flush3d_buckets();
-}
-
 static void unload_handle(const TexHandle& h) {
+    flush3d_buckets();
     if (h.surface.id != 0) {
         surface_free(h.surface);
     } else {
@@ -170,13 +159,21 @@ void image_reset() {
 }
 
 
-static Value make_handle(int id, int w, int h, TexHandle* ptr) {
+// Keeps the image, and makes the map that a script holds for it.
+static Value register_image(TexHandle image) {
     static const Value K_ID(std::string("id")), K_WIDTH(std::string("width")), K_HEIGHT(std::string("height"));
+    // The pixels know the size that was asked for, even when the graphics card refused the surface.
+    const bool in_memory = !image.cpu.empty();
+    const int width = in_memory ? image.cpu.width : image.tex.width;
+    const int height = in_memory ? image.cpu.height : image.tex.height;
+    image.id = s_next_id++;
+    std::unique_ptr<TexHandle>& kept = s_images[image.id];
+    kept = std::make_unique<TexHandle>(std::move(image));
     Value m = Value::make_map();
-    m.mptr->userdata = ptr;
-    m.map_set(K_ID, Value((int64_t)id));   // required by gfx.sprite
-    m.map_set(K_WIDTH, Value((int64_t)w));
-    m.map_set(K_HEIGHT, Value((int64_t)h));
+    m.mptr->userdata = kept.get();
+    m.map_set(K_ID, Value((int64_t)kept->id));   // required by gfx.sprite
+    m.map_set(K_WIDTH, Value((int64_t)width));
+    m.map_set(K_HEIGHT, Value((int64_t)height));
     return m;
 }
 
@@ -233,7 +230,7 @@ static void pixels_open(TexHandle& h) {
 // The ONLY place pixels written by the CPU reach the texture. `bottom_up` stores the rows the way rendering does, for a
 // target about to be drawn into: the pixels would end up upside down under the drawing otherwise.
 static void upload_cpu(TexHandle& h, bool bottom_up = false) {
-    solids_before_change();
+    flush3d_buckets();
     if (bottom_up) {
         Picture rows = h.cpu;
         rows.flip_rows();
@@ -337,13 +334,7 @@ static int img_load(CallCtx& ctx) {
         if (h.tex.id == 0)
             throw std::runtime_error(std::string("image.load: cannot ") + (found ? "decode" : "open") + " '" + path + "'");
     }
-    int id = s_next_id++;
-    h.id = id;
-    int w = h.tex.width, hh = h.tex.height;
-    auto uptr = std::make_unique<TexHandle>(std::move(h));
-    TexHandle* ptr = uptr.get();
-    s_images[id] = std::move(uptr);
-    return ctx.ret(make_handle(id, w, hh, ptr));
+    return ctx.ret(register_image(std::move(h)));
 }
 
 
@@ -360,31 +351,18 @@ static int img_load_data(CallCtx& ctx) {
 
     TexHandle h;
     h.tex = load_from_memory(bytes, ext);
-    int id = s_next_id++;
-    h.id = id;
-    int w = h.tex.width, hh = h.tex.height;
-    auto uptr = std::make_unique<TexHandle>(std::move(h));
-    TexHandle* ptr = uptr.get();
-    s_images[id] = std::move(uptr);
-    return ctx.ret(make_handle(id, w, hh, ptr));
+    return ctx.ret(register_image(std::move(h)));
 }
 
 
-// A render-texture handle, registered and ready: image.create and image.fromPattern both go through
-// here. Written twice, the pair drifted — the orientation flag was added to one of them only.
-static TexHandle& new_render_handle(int w, int h, int* id_out) {
-    auto uptr = std::make_unique<TexHandle>();
-    TexHandle& hnd = *uptr;
-    hnd.surface = surface_create(w, h);
-    hnd.tex = hnd.surface.texture;
-    // A PERSISTENT CPU shadow (RGBA8), the source of truth for the pixels: reading them back from the GPU
-    // stalls it.
-    hnd.cpu = Picture(w, h);
-    int id = s_next_id++;
-    hnd.id = id;
-    *id_out = id;
-    s_images[id] = std::move(uptr);
-    return hnd;
+// An image that can be drawn into, holding these pixels.
+static Value render_image(Picture pixels) {
+    TexHandle h;
+    h.surface = surface_create(pixels.width, pixels.height);
+    h.tex = h.surface.texture;
+    h.cpu = std::move(pixels);   // kept, as the source of truth for the pixels: reading them back from the GPU stalls it
+    upload_cpu(h);
+    return register_image(std::move(h));
 }
 
 static int img_create(CallCtx& ctx) {
@@ -395,12 +373,7 @@ static int img_create(CallCtx& ctx) {
     // No graphics card takes more. Written as the negation of the valid range, so that NaN is refused too.
     if (!(wide >= 1 && wide <= 16384 && high >= 1 && high <= 16384))
         throw std::runtime_error(std::string(FN) + ": the width and the height must be between 1 and 16384");
-    const int w = (int)wide;
-    const int h = (int)high;
-    int id = 0;
-    TexHandle& hnd = new_render_handle(w, h, &id);
-    upload_cpu(hnd);   // the initial texture is transparent
-    return ctx.ret(make_handle(id, w, h, &hnd));
+    return ctx.ret(render_image(Picture((int)wide, (int)high)));
 }
 
 
@@ -461,11 +434,7 @@ static int img_from_pattern(CallCtx& ctx) {
             pixels.at(x, y) = c;
         }
     }
-    int id = 0;
-    TexHandle& hnd = new_render_handle(w, h, &id);
-    hnd.cpu = std::move(pixels);
-    upload_cpu(hnd);
-    return ctx.ret(make_handle(id, w, h, &hnd));
+    return ctx.ret(render_image(std::move(pixels)));
 }
 
 static int img_begin(CallCtx& ctx) {
@@ -548,7 +517,6 @@ static int img_free(CallCtx& ctx) {
         return ctx.ret(Value{});
     refuse_drawn_into(h, "image.free");
     args[0].mptr->userdata = nullptr;
-    solids_before_change();
     unload_handle(h);
     s_images.erase(it);
     return ctx.ret(Value{});
@@ -884,13 +852,8 @@ Value image_alloc_tex(int w, int h, int* id_out) {
     TexHandle hnd;
     hnd.cpu = Picture(w, h);
     hnd.tex = texture_create(hnd.cpu);
-    int id = s_next_id++;
-    hnd.id = id;
-    *id_out = id;
-    auto uptr = std::make_unique<TexHandle>(std::move(hnd));
-    TexHandle* ptr = uptr.get();
-    s_images[id] = std::move(uptr);
-    return make_handle(id, w, h, ptr);
+    *id_out = s_next_id;
+    return register_image(std::move(hnd));
 }
 
 void image_push_pixels(int id, const uint8_t* rgba) {

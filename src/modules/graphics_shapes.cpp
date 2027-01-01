@@ -54,11 +54,6 @@ static int gfx_line(CallCtx& ctx) {
     return ctx.ret(Value{});
 }
 
-// A step of a band, between two points of its outer edge and two of its inner edge.
-static void draw_band_quad(Vec2 o0, Vec2 o1, Vec2 i0, Vec2 i1, Rgba color) {
-    draw_quad(o0, i0, i1, o1, color);
-}
-
 // The outline of a rounded rectangle, a band of `thick` WITHIN the rectangle as on the square-cornered
 // path, whose outer edge is the edge of the fill. A line of one PIXEL of the screen would
 // not do: on a dense screen the fill shows outside it.
@@ -72,21 +67,29 @@ void draw_round_rect_stroke(const Rect& rec, float r, float thick, Rgba color, i
     for (int i = 0; i <= n; i++) {
         int corner = i / (segs + 1) % 4;   // bottom right, bottom left, top left, top right
         float a = ((float)corner + (float)(i % (segs + 1)) / segs) * 0.5f * k_pi;
+        float c = cosf(a);
+        float s = sinf(a);
         bool right = corner == 0 || corner == 3;
         bool bottom = corner < 2;
         // The point at the angle a of the circle of radius `rad` whose centre is `in` inside this corner.
         auto at = [&](float in, float rad) {
             float x = right ? rec.x + rec.width - in : rec.x + in;
             float y = bottom ? rec.y + rec.height - in : rec.y + in;
-            return Vec2{x + rad * cosf(a), y + rad * sinf(a)};
+            return Vec2{x + rad * c, y + rad * s};
         };
         outer[1] = at(r, r);
         inner[1] = at(inset, ri);
         if (i > 0)
-            draw_band_quad(outer[0], outer[1], inner[0], inner[1], color);
+            draw_quad(outer[0], inner[0], inner[1], outer[1], color);
         outer[0] = outer[1];
         inner[0] = inner[1];
     }
+}
+
+// A corner is a quarter of a circle: as many steps as the whole one would be wasted, sixteen are as smooth as the default one.
+static int corner_segments() {
+    const int segments = gfx_ctx.style.segments;
+    return std::max(std::min(segments, 16), segments / 4);
 }
 
 static int gfx_rect(CallCtx& ctx) {
@@ -118,16 +121,16 @@ static int gfx_rect(CallCtx& ctx) {
         if (roundness > 1.0f)
             roundness = 1.0f;
         if (gfx_ctx.style.has_fill)
-            draw_round_rect(rec, roundness, gfx_ctx.style.segments, gfx_ctx.style.fill);
+            draw_round_rect(rec, roundness, corner_segments(), gfx_ctx.style.fill);
         if (gfx_ctx.style.has_stroke) {
             StrokeWC s = stroke_params();
             if ((float)side > 2.0f * s.w) {
-                draw_round_rect_stroke(rec, std::min((float)r, (float)side * 0.5f), s.w, s.c, gfx_ctx.style.segments);
+                draw_round_rect_stroke(rec, std::min((float)r, (float)side * 0.5f), s.w, s.c, corner_segments());
             } else {
                 // A stroke thicker than half the shorter side covers the whole shape. The
                 // square-cornered path then fills it — measured: a 20x20 square with a 12 stroke lights
                 // all 400 pixels — so we degrade the same way here rather than draw nothing.
-                draw_round_rect(rec, roundness, gfx_ctx.style.segments, s.c);
+                draw_round_rect(rec, roundness, corner_segments(), s.c);
             }
         }
         return ctx.ret(Value{});
@@ -242,50 +245,48 @@ static int gfx_polyline(CallCtx& ctx) {
     return ctx.ret(Value{});
 }
 
-// A thick ellipse outline is a triangulated ring between an INNER contour (r - thickness/2) and an
-// OUTER one (r + thickness/2), the thickness being centred on the path, as in p5.js. We used to draw
-// `segs` thick segments: at high thickness their unjoined corners stuck out and gave a
-// cogwheel look. The ring stays smooth.
-static void draw_ellipse_stroke(float cx, float cy, float rx, float ry, float thick, Rgba color, int segs) {
-    float h = thick * 0.5f;
-    float rxi = rx - h;
-    float ryi = ry - h;
-    if (rxi < 0.0f) {
-        rxi = 0.0f;
-    }
-    if (ryi < 0.0f) {
-        ryi = 0.0f;
-    }
-    float rxo = rx + h;
-    float ryo = ry + h;
-    for (int i = 0; i < segs; i++) {
-        float a0 = (float)i / segs * 2.0f * k_pi;
-        float a1 = (float)(i + 1) / segs * 2.0f * k_pi;
-        float c0 = cosf(a0);
-        float s0 = sinf(a0);
-        float c1 = cosf(a1);
-        float s1 = sinf(a1);
-        Vec2 o0 = {cx + rxo * c0, cy + ryo * s0};
-        Vec2 o1 = {cx + rxo * c1, cy + ryo * s1};
-        Vec2 i0 = {cx + rxi * c0, cy + ryi * s0};
-        Vec2 i1 = {cx + rxi * c1, cy + ryi * s1};
-        draw_band_quad(o0, o1, i0, i1, color);
+// A sector, or pie slice, from the centre over the arc [start;stop]; a whole turn makes an ellipse.
+static void draw_arc_fill(float cx, float cy, float rx, float ry, float start, float stop, Rgba color, int segs) {
+    auto at = [&](int i) {
+        const float a = start + (stop - start) * (float)i / segs;
+        return Vec2{cx + rx * cosf(a), cy + ry * sinf(a)};
+    };
+    Vec2 from = at(0);
+    for (int i = 0; i < segs; i += 2) {   // two slices in each quad: a lone one takes as much room in the batch
+        const Vec2 middle = at(i + 1);
+        const Vec2 to = i + 2 <= segs ? at(i + 2) : middle;
+        draw_quad({cx, cy}, to, middle, from, color);
+        from = to;
     }
 }
 
-static void draw_ellipse_fill(float cx, float cy, float rx, float ry, Rgba color, int segs) {
-    for (int i = 0; i < segs; i++) {
-        float a0 = (float)i / segs * 2.0f * k_pi;
-        float a1 = (float)(i + 1) / segs * 2.0f * k_pi;
-        draw_triangle({cx, cy}, {cx + rx * cosf(a1), cy + ry * sinf(a1)}, {cx + rx * cosf(a0), cy + ry * sinf(a0)},
-                     color);
+// The outline ALONE — the curve, without the radii: a ring triangulated between an INNER contour (r - thickness/2) and an
+// OUTER one (r + thickness/2), the thickness being centred on the path, as in p5.js. We used to draw `segs` thick
+// segments: at high thickness their unjoined corners stuck out and gave a cogwheel look. The ring stays smooth.
+static void draw_arc_stroke(float cx, float cy, float rx, float ry, float start, float stop, float thick, Rgba color,
+                          int segs) {
+    const float h = thick * 0.5f;
+    const float rxi = std::max(0.0f, rx - h);
+    const float ryi = std::max(0.0f, ry - h);
+    Vec2 outer[2];
+    Vec2 inner[2];
+    for (int i = 0; i <= segs; i++) {
+        const float a = start + (stop - start) * (float)i / segs;
+        const float c = cosf(a);
+        const float s = sinf(a);
+        outer[1] = {cx + (rx + h) * c, cy + (ry + h) * s};
+        inner[1] = {cx + rxi * c, cy + ryi * s};
+        if (i > 0)
+            draw_quad(outer[0], inner[0], inner[1], outer[1], color);
+        outer[0] = outer[1];
+        inner[0] = inner[1];
     }
 }
 
 static void draw_oval(float cx, float cy, float rx, float ry, int segs) {
     anchor_oval(&cx, &cy, rx, ry);
     if (gfx_ctx.style.has_fill)
-        draw_ellipse_fill(cx, cy, rx, ry, gfx_ctx.style.fill, segs);
+        draw_arc_fill(cx, cy, rx, ry, 0.0f, 2.0f * k_pi, gfx_ctx.style.fill, segs);
     if (gfx_ctx.style.has_stroke) {
         StrokeWC s = stroke_params();
         if (rx == ry) {
@@ -296,7 +297,7 @@ static void draw_oval(float cx, float cy, float rx, float ry, int segs) {
             }
             draw_ring({cx, cy}, inner, rx + s.w * 0.5f, segs, s.c);
         } else {
-            draw_ellipse_stroke(cx, cy, rx, ry, s.w, s.c, segs);
+            draw_arc_stroke(cx, cy, rx, ry, 0.0f, 2.0f * k_pi, s.w, s.c, segs);
         }
     }
 }
@@ -319,46 +320,6 @@ static int gfx_circle(CallCtx& ctx) {
     float r = (float)num_arg(args, 2, "gfx.circle");
     draw_oval((float)num_arg(args, 0, "gfx.circle"), (float)num_arg(args, 1, "gfx.circle"), r, r, segs);
     return ctx.ret(Value{});
-}
-
-// A sector, or pie slice: triangles from the centre over the arc [start;stop].
-static void draw_arc_fill(float cx, float cy, float rx, float ry, float start, float stop, Rgba color, int segs) {
-    for (int i = 0; i < segs; i++) {
-        float a0 = start + (stop - start) * (float)i / segs;
-        float a1 = start + (stop - start) * (float)(i + 1) / segs;
-        draw_triangle({cx, cy}, {cx + rx * cosf(a1), cy + ry * sinf(a1)}, {cx + rx * cosf(a0), cy + ry * sinf(a0)},
-                     color);
-    }
-}
-
-// The arc's outline ALONE — the curve, without the radii: a ring triangulated over [start;stop] with
-// the thickness centred on the path, built exactly like draw_ellipse_stroke.
-static void draw_arc_stroke(float cx, float cy, float rx, float ry, float start, float stop, float thick, Rgba color,
-                          int segs) {
-    float h = thick * 0.5f;
-    float rxi = rx - h;
-    float ryi = ry - h;
-    if (rxi < 0.0f) {
-        rxi = 0.0f;
-    }
-    if (ryi < 0.0f) {
-        ryi = 0.0f;
-    }
-    float rxo = rx + h;
-    float ryo = ry + h;
-    for (int i = 0; i < segs; i++) {
-        float a0 = start + (stop - start) * (float)i / segs;
-        float a1 = start + (stop - start) * (float)(i + 1) / segs;
-        float c0 = cosf(a0);
-        float s0 = sinf(a0);
-        float c1 = cosf(a1);
-        float s1 = sinf(a1);
-        Vec2 o0 = {cx + rxo * c0, cy + ryo * s0};
-        Vec2 o1 = {cx + rxo * c1, cy + ryo * s1};
-        Vec2 i0 = {cx + rxi * c0, cy + ryi * s0};
-        Vec2 i1 = {cx + rxi * c1, cy + ryi * s1};
-        draw_band_quad(o0, o1, i0, i1, color);
-    }
 }
 
 // arc(x, y, w, h, start, stop) draws an elliptical arc. w and h are full sizes, as for ellipse, and

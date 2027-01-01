@@ -1,5 +1,6 @@
 #pragma once
 #include "chunk.h"
+#include "platform/solids.h"
 #include "platform/texture.h"
 #include <cstdint>
 #include <string>
@@ -26,13 +27,10 @@ std::string image_b64_encode(const uint8_t* data, size_t len);
 // Called at the start of each ollin_run() to release stale GL handles
 void image_reset();
 
-// The texture of an image, of id 0 when there is none. Used by the 3D side (gfx.texture).
+// The texture of an image, of id 0 when there is none.
 GpuTexture image_texture(int id);
-// True when that texture is one of ours AND its rows are bottom-up, which is the case only
-// when its content was written by RENDERING (image.beginDraw). The 3D path needs to know: it
-// samples the texture directly, and without this the image came out upside down. Asked by
-// texture id and not by image handle, so a model's own texture answers false by itself.
-bool image_gl_flipped(unsigned int texture);
+// The same for a solid, whose shader samples the texture itself and must know the order of its rows.
+SolidTexture image_solid_texture(int id);
 
 // Called by gfx.sprite() — draws image id at (x,y) scaled to (dw,dh).
 // Pass dw=0/dh=0 to use the image's natural size.

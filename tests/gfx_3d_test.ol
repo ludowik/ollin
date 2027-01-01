@@ -62,6 +62,32 @@ end
 
 ## ── cameras, lights and what is refused ───────────────────────────────────
 ## Solids are drawn at the end of their scene: what is asked after one must not reach it, nor be covered by it.
+## The outline of a cone stands as its solid does: wide at the bottom.
+func check_cone_outline()
+    var scene = image.create(80, 80)
+    image.beginDraw(scene)
+    gfx.clear(0, 0, 0)
+    gfx.noFill()
+    gfx.stroke(1, 1, 1)
+    gfx.begin3d(gfx.camera(0, 1, 5, 0, 1, 0))
+    gfx.cone(0, 0, 0, 1, 2)
+    gfx.end3d()
+    image.endDraw()
+    var width = func(y)
+        var left = 80
+        var right = 0
+        for x = 0, 79 do
+            if image.getPixel(scene, x, y) > 0.1 then
+                left = math.min(left, x)
+                right = math.max(right, x)
+            end
+        end
+        return right - left
+    end
+    assert(width(52) > width(40) + 5 and width(40) > width(28) + 5, "{width(28)} {width(40)} {width(52)}")
+    image.free(scene)
+end
+
 func check_solids_in_order()
     var scene = image.create(40, 40)
     var skin = image.fromPattern(["##", "##"], {"#": Color(0, 1, 0)})
@@ -80,6 +106,14 @@ func check_solids_in_order()
         gfx.end3d()
         image.endDraw()
     end
+    ## A solid asked in an image has no scene there, and does not go into the one around it.
+    draw(func()
+        var other = image.create(4, 4)
+        image.beginDraw(other)
+        gfx.cube(0, 0, 0, 3, 3, 3)
+        image.endDraw()
+    end)
+    expect(pixel(20, 20), "0.0 0.0 0.0")
     draw(func()
         gfx.cube(0, 0, 0, 3, 3, 3)
         gfx.clear(0, 0, 1)
@@ -789,6 +823,7 @@ func draw()
     elseif frames == 18 then
         check_h()
         check_solids_in_order()
+        check_cone_outline()
         check_state()                                  ## last: creating a light turns the lighting on for good
         gfx.quit()
     end

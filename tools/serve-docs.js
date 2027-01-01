@@ -46,4 +46,10 @@ function checker() {
   return { check, failed: () => bad }
 }
 
-module.exports = { serveDocs, checker, CHROMIUM_ARGS }
+// From now on, window.__message is what stopped the program on the page, without the trace of the calls.
+const keepFrameError = (page) => page.evaluate(() => {
+  window.__message = null
+  window.__ollinFrameError = (m) => { window.__message = m.split('\n    in ')[0] }
+})
+
+module.exports = { serveDocs, checker, keepFrameError, CHROMIUM_ARGS }

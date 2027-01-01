@@ -2,8 +2,8 @@
 #include "draw_state.h"
 #include "raylib_types.h"
 #include "shader_sources.h"
+#include <cstring>
 #include <map>
-#include <string>
 
 // Blinn-Phong, with a texture, and the place and the colour of each copy.
 struct LitShader {
@@ -18,11 +18,7 @@ static LitShader s_lit;
 static void load_lit_shader() {
     if (s_lit.shader.id != 0)
         return;
-    // The GLSL is in src/shaders/lit.vert and lit.frag, pasted into a generated header at configure time. Only the version
-    // line, which depends on the target, is added here.
-    const std::string vs = std::string(k_shader_header) + k_lit_vertex_src;
-    const std::string fs = std::string(k_shader_header) + k_lit_fragment_src;
-    s_lit.shader = LoadShaderFromMemory(vs.c_str(), fs.c_str());
+    s_lit.shader = load_shader(k_lit_vertex_src, k_lit_fragment_src);
     const Shader& sh = s_lit.shader;
     s_lit.place = GetShaderLocationAttrib(sh, "instanceTransform");
     s_lit.vert_color = GetShaderLocationAttrib(sh, "vertexColor");
@@ -87,7 +83,7 @@ GpuMesh mesh_solid(Solid solid, int segments) {
     case Solid::CONE:
         return store(GenMeshCone(1.0f, 1.0f, segments));
     case Solid::TORUS:
-        return store(GenMeshTorus(0.3f, 2.0f, segments, segments));   // 2 is the diameter of the ring
+        return store(GenMeshTorus(k_torus_tube, 2.0f, segments, segments));   // 2 is the diameter of the ring
     case Solid::PLANE:
         break;
     }
@@ -152,6 +148,26 @@ static void set_vec3(int location, Vec3 v) {
     set_floats(location, values, RL_SHADER_UNIFORM_VEC3);
 }
 
+// What the shader was last told, which it keeps: a world draws its chunks one by one, under the same camera and light.
+struct Told {
+    Mat4 seen;
+    Vec3 eye;
+    Lighting lighting;
+    TileSheet sheet;
+    float time;
+};
+static Told s_told;
+static bool s_told_any = false;
+
+// Compared as bytes: a difference that is none, in the padding, only tells it again.
+static bool told_already(const Told& now) {
+    if (s_told_any && std::memcmp(&s_told, &now, sizeof(Told)) == 0)
+        return true;
+    std::memcpy(&s_told, &now, sizeof(Told));
+    s_told_any = true;
+    return false;
+}
+
 void solids_begin(const Mat4& seen, Vec3 eye, const Lighting& lighting, const TileSheet& sheet, float time) {
     text_run_end();
     batch_flush();   // the lines drawn before the solids
@@ -163,6 +179,8 @@ void solids_begin(const Mat4& seen, Vec3 eye, const Lighting& lighting, const Ti
         const float white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
         rlSetVertexAttributeDefault(s_lit.vert_color, white, SHADER_ATTRIB_VEC4, 4);
     }
+    if (told_already(Told{seen, eye, lighting, sheet, time}))
+        return;
     rlSetUniformMatrix(s_lit.shader.locs[SHADER_LOC_MATRIX_MVP], matrix_of(seen));
     set_vec3(s_lit.view_pos, eye);
     const float flat[4] = {1.0f, 1.0f, 1.0f, 1.0f};
@@ -264,16 +282,16 @@ void solids_end() {
     rlDisableShader();
 }
 
+// The meshes are freed before: what is bound into them is of the shader that goes here.
 void solids_release() {
     if (s_lit.shader.id != 0)
         UnloadShader(s_lit.shader);
     s_lit = LitShader{};
+    s_told_any = false;
     free_buffer(s_places);
     free_buffer(s_colors);
     free_buffer(s_tiles);
     if (s_alone.count != 0)
         copies_free(s_alone);
     s_alone = GpuCopies{};
-    for (auto& stored : s_meshes)   // the attributes of a shader loaded again may be at other places
-        stored.second.alone = false;
 }

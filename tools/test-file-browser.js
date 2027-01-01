@@ -12,7 +12,7 @@
 // By hand, like test-https-browser.js (no browser in tests/run.sh):  NODE_PATH=$(npm root -g) node tools/test-file-browser.js
 // The programs and the data are served from memory, so nothing is added to docs/samples.
 const { chromium } = require('playwright')
-const { serveDocs, checker, CHROMIUM_ARGS } = require('./serve-docs')
+const { serveDocs, checker, keepFrameError, CHROMIUM_ARGS } = require('./serve-docs')
 
 // Every byte once, then a NUL and 0xFF again: a text decoding would change the high ones, and a C string would stop at the NUL.
 const DATA = Buffer.from([...Array(256).keys(), 0, 255])
@@ -98,7 +98,6 @@ server.listen(0, '127.0.0.1', async () => {
   const base = `http://127.0.0.1:${server.address().port}/index.html`
   const browser = await chromium.launch({ args: CHROMIUM_ARGS })
   const { check, failed } = checker()
-  const hook = (page) => page.evaluate(() => { window.__message = null; window.__ollinFrameError = (m) => { window.__message = m } })
   const message = async (page) => {
     await page.waitForSelector('#canvas', { state: 'visible', timeout: 30000 })
     await page.locator('#canvas').click({ delay: 150 })
@@ -114,7 +113,7 @@ server.listen(0, '127.0.0.1', async () => {
     page.on('pageerror', (e) => pageErrors.push(e.message))
     await page.goto(`${base}#/run${PROBE.replace('/samples/', '/sample/')}`)
     await page.waitForTimeout(5000)
-    await hook(page)
+    await keepFrameError(page)
     check('a data file beside a sample reaches file.read, byte for byte', await message(page), expected)
     check('and a file the code names that is not there is no error of the page', pageErrors.join('; '), '')
 
@@ -124,7 +123,7 @@ server.listen(0, '127.0.0.1', async () => {
     lz.on('request', (r) => { if (r.url().includes('_file_lazy.bin')) lazyRequests++ })
     await lz.goto(`${base}#/run${LAZY.replace('/samples/', '/sample/')}`)
     await lz.waitForTimeout(5000)
-    await hook(lz)
+    await keepFrameError(lz)
     check('a file whose name is built when the program runs is fetched when it is read', await message(lz), 'N=258 SAME=true LAST=255 MISSING=false')
     check('and asked of the server once, for two reads', lazyRequests, 1)
 
@@ -139,7 +138,7 @@ server.listen(0, '127.0.0.1', async () => {
     }, lazyProject)
     await lz.click('#run-btn')
     await lz.waitForTimeout(5000)
-    await hook(lz)
+    await keepFrameError(lz)
     check('a project run after an example does not read the example\'s files', await message(lz), 'EXISTS=false')
 
     // 2. A file uploaded through the playground's picker, whatever its extension, is a resource of the project.
@@ -158,7 +157,7 @@ server.listen(0, '127.0.0.1', async () => {
     }, program('bios.bin'))
     await pg.click('#run-btn')
     await pg.waitForTimeout(5000)
-    await hook(pg)
+    await keepFrameError(pg)
     check('a file picked in the playground reaches file.read', await message(pg), expected)
 
     // A resource called like a source file would come back from a sync as a source: the picker refuses it.
@@ -179,7 +178,7 @@ server.listen(0, '127.0.0.1', async () => {
     await pg.waitForTimeout(500)
     await pg.click('#run-btn')
     await pg.waitForTimeout(4000)
-    await hook(pg)
+    await keepFrameError(pg)
     check('a picture and a model picked in the playground load', await message(pg), 'EXISTS=true IMG=true OBJ=true')
 
     // 3. The tutorial runs its examples on the same engine and does not go through a project (it comes right after the playground's run: a sample run in between would empty the table itself): it must not see the file either.
@@ -194,7 +193,7 @@ server.listen(0, '127.0.0.1', async () => {
     // finds nothing of the project's upload.
     await pg.evaluate((hash) => { location.hash = hash }, `#/run${ABSENT.replace('/samples/', '/sample/')}`)
     await pg.waitForTimeout(5000)
-    await hook(pg)
+    await keepFrameError(pg)
     check('a program does not see the file, the picture or the model the previous one was given', await message(pg), 'EXISTS=false IMG=false OBJ=false')
   } catch (e) {
     check('the run', e.message, 'no error')

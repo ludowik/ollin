@@ -16,11 +16,9 @@ Value make_audio_module();
 // audio_wake()   on the user's first gesture (a click, a key). The browser refuses to sound before
 //                an interaction, so opening the device at load time would achieve nothing; the
 //                engine does it at that moment and the script has nothing to write.
-// audio_update() once per frame after opening (restarting loops, upkeep).
 // audio_reset()  when a PROGRAM starts (ollin_run), like ui_reset: the statics survive the VM
 //                between two playground runs.
 void audio_wake();
-void audio_update();
 void audio_reset();
 
 // Output sample rate, and the unit of every synthesis computation. A constant rather than a

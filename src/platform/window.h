@@ -32,8 +32,8 @@ bool window_closing();
 bool window_came_back();
 bool window_is_minimized();   // false in a page, which says it otherwise (gfx_program_hidden)
 
-// How many pictures the screen shows in a second, 0 when nobody knows.
-int window_refresh_rate();
+// How many times in a second the loop is made to run, 0 when nobody knows: a page follows a screen it says nothing of.
+int window_frame_rate();
 
 // Seconds since the engine started.
 double window_time();

@@ -12,6 +12,14 @@ static void set_color_fields(Value& map, Rgba c) {
     map.map_set(Value(std::string("a")), Value(c.a / 255.0));
 }
 
+// The type is 0 for a directional light and 1 for a point one; x, y and z are its direction or its place.
+static void set_place(Value& light, int type, double x, double y, double z) {
+    light.map_set(Value(std::string("type")), Value((int64_t)type));
+    light.map_set(Value(std::string("dx")), Value(x));
+    light.map_set(Value(std::string("dy")), Value(y));
+    light.map_set(Value(std::string("dz")), Value(z));
+}
+
 void reset3d_lighting_state() {
     gfx_lighting = Lighting{};
 }
@@ -118,10 +126,7 @@ static int light_set_dir(CallCtx& ctx) {
     double dy = num_arg(args, argc, 2, "Light.setDir");
     double dz = num_arg(args, argc, 3, "Light.setDir");
     refuse_null_direction(dx, dy, dz);   // before any write: a refused call leaves the light as it was
-    self.map_set(Value(std::string("type")), Value((int64_t)0));
-    self.map_set(Value(std::string("dx")), Value(dx));
-    self.map_set(Value(std::string("dy")), Value(dy));
-    self.map_set(Value(std::string("dz")), Value(dz));
+    set_place(self, 0, dx, dy, dz);
     apply_light_from_instance(self);
     return ctx.ret(self);
 }
@@ -129,10 +134,8 @@ static int light_set_dir(CallCtx& ctx) {
 static int light_set_pos(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     Value self = args[0];
-    self.map_set(Value(std::string("type")), Value((int64_t)1));
-    self.map_set(Value(std::string("dx")), Value(num_arg(args, argc, 1, "Light.setPos")));
-    self.map_set(Value(std::string("dy")), Value(num_arg(args, argc, 2, "Light.setPos")));
-    self.map_set(Value(std::string("dz")), Value(num_arg(args, argc, 3, "Light.setPos")));
+    set_place(self, 1, num_arg(args, argc, 1, "Light.setPos"), num_arg(args, argc, 2, "Light.setPos"),
+              num_arg(args, argc, 3, "Light.setPos"));
     apply_light_from_instance(self);
     return ctx.ret(self);
 }
@@ -170,14 +173,9 @@ static void light_fill(Value& inst, Value* args, int argc, const char* who) {
     std::string type = argc > 0 ? args[0].as_string() : "dir";
     if (type != "dir" && type != "point")
         throw std::runtime_error(name + ": unknown kind '" + type + "' — expected \"dir\" or \"point\"");
-    float x = (float)num_arg(args, argc, 1, who);
-    float y = (float)num_arg(args, argc, 2, who);
-    float z = (float)num_arg(args, argc, 3, who);
+    const Vec3 at = vec3_arg(args, argc, 1, who);
     Rgba c = color_arg_or_white(args, argc, 4);
-    inst.map_set(Value(std::string("type")), Value((int64_t)(type == "point" ? 1 : 0)));
-    inst.map_set(Value(std::string("dx")), Value((double)x));
-    inst.map_set(Value(std::string("dy")), Value((double)y));
-    inst.map_set(Value(std::string("dz")), Value((double)z));
+    set_place(inst, type == "point" ? 1 : 0, at.x, at.y, at.z);
     set_color_fields(inst, c);
     inst.map_set(Value(std::string("enabled")), Value::make_bool(true));
     apply_light_from_instance(inst);

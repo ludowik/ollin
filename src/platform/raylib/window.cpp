@@ -53,11 +53,6 @@ static void give_page_its_keys() {
 // is the default shader, not ours). So we keep ONE context for the whole session and merely
 // resize it.
 void window_open(int width, int height, const std::string& title) {
-    EM_ASM({
-        var o = document.getElementById('output');
-        if (o)
-            o.style.display = 'none';
-    });
     size_pixels(width, height);
     if (IsWindowReady()) {
         SetWindowSize(width, height);
@@ -125,17 +120,18 @@ bool window_is_minimized() {
     return false;
 }
 
-int window_refresh_rate() {
+int window_frame_rate() {
     return 0;
 }
 #else
 static bool s_stop = false;
+static constexpr int k_frame_rate = 60;
 
 void window_open(int width, int height, const std::string& title) {
     SetTraceLogLevel(LOG_WARNING);   // raylib's start says forty lines
     SetConfigFlags(FLAG_MSAA_4X_HINT);
     InitWindow(width, height, title.c_str());
-    SetTargetFPS(60);
+    SetTargetFPS(k_frame_rate);
     s_pixels = {width, height};
 }
 
@@ -172,8 +168,9 @@ bool window_is_minimized() {
     return IsWindowMinimized();
 }
 
-int window_refresh_rate() {
-    return GetMonitorRefreshRate(GetCurrentMonitor());
+int window_frame_rate() {
+    const int screen = GetMonitorRefreshRate(GetCurrentMonitor());
+    return screen > 0 && screen < k_frame_rate ? screen : k_frame_rate;
 }
 #endif
 

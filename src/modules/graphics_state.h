@@ -34,7 +34,7 @@ struct Style {
     int segments = 64;
     Blend blend = Blend::ALPHA;
     Rgba tint = k_white;       // of the images: white changes nothing
-    unsigned int tex3d = 0;    // the texture of the 3D shapes (GpuTexture), 0 for none
+    int tex3d = 0;             // the image on the 3D shapes, by its id, 0 for none
 };
 
 // Where the scene is looked at from.
@@ -50,9 +50,11 @@ struct Viewpoint {
 // where the projection in force is the 2D one, by the last camera used, whatever the surface.
 struct View3D {
     bool open = false;
-    Viewpoint camera;
+    Vec3 eye;
     Mat4 view;   // the view alone, before any transform of the script
     Mat4 projection;
+    Mat4 seen;   // view · projection
+    float time = 0.0f;   // when it was opened: one for the whole block, whatever it takes to draw
     // The six planes (unit normal x, y, z and offset) of view · projection, worked out on the first inFrustum of a
     // block instead of at every call: a script culls dozens of blocks a frame.
     float frustum[6][4];

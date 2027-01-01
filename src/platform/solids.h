@@ -9,7 +9,8 @@ struct GpuMesh {
 };
 GpuMesh mesh_create(const MeshData& data);
 // The cube of side 1, the sphere of diameter 1 and the square plane of side 1 are centred on the origin; the cylinder and
-// the cone, of radius 1 and height 1, stand on it; the torus lies in the plane x, y, of radius 1 and 0.3 thick.
+// the cone, of radius 1 and height 1, stand on it; the torus lies in the plane x, y, of radius 1, its tube of radius k_torus_tube.
+inline constexpr float k_torus_tube = 0.3f;
 enum class Solid { CUBE, SPHERE, CYLINDER, PLANE, CONE, TORUS };
 GpuMesh mesh_solid(Solid solid, int segments);
 void mesh_free(GpuMesh mesh);

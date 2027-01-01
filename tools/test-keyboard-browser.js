@@ -19,7 +19,7 @@
 // By hand, like test-https-browser.js (no browser in tests/run.sh):  NODE_PATH=$(npm root -g) node tools/test-keyboard-browser.js
 // The program is served from memory, so nothing is added to docs/samples.
 const { chromium } = require('playwright')
-const { serveDocs, CHROMIUM_ARGS } = require('./serve-docs')
+const { serveDocs, keepFrameError, CHROMIUM_ARGS } = require('./serve-docs')
 
 const PROBE = '/samples/_keyboard_probe.ol'
 const PROBE_TOUCH = '/samples/_keyboard_probe_touch.ol'
@@ -132,7 +132,7 @@ server.listen(0, '127.0.0.1', async () => {
     const page = await (await browser.newContext({ viewport: { width: 900, height: 600 } })).newPage()
     await page.goto(`http://127.0.0.1:${server.address().port}/index.html#/run${PROBE.replace('/samples/', '/sample/')}`)
     await page.waitForTimeout(5000)
-    await page.evaluate(() => { window.__message = null; window.__ollinFrameError = (m) => { window.__message = m.split('\n    in ')[0] } })
+    await keepFrameError(page)
     await page.mouse.click(450, 300)
     await page.waitForTimeout(200)
 
@@ -183,7 +183,7 @@ server.listen(0, '127.0.0.1', async () => {
     })
     await phone.goto(`http://127.0.0.1:${server.address().port}/index.html#/run${PROBE_TOUCH.replace('/samples/', '/sample/')}`)
     await phone.waitForTimeout(5000)
-    await phone.evaluate(() => { window.__message = null; window.__ollinFrameError = (m) => { window.__message = m.split('\n    in ')[0] } })
+    await keepFrameError(phone)
     const sinkState = () => phone.evaluate(() => {
       const el = document.activeElement
       return { sink: !!(el && el.isContentEditable), mode: el && el.getAttribute ? el.getAttribute('inputmode') : null,
@@ -290,7 +290,7 @@ server.listen(0, '127.0.0.1', async () => {
     }
     await page.goto(`http://127.0.0.1:${server.address().port}/index.html#/run${FIELD.replace('/samples/', '/sample/')}`)
     await page.waitForTimeout(5000)
-    await page.evaluate(() => { window.__message = null; window.__ollinFrameError = (m) => { window.__message = m.split('\n    in ')[0] } })
+    await keepFrameError(page)
     const fp = await fieldPoint(page)
     await holdClick(page, fp.x, fp.y)                         // start editing
     for (const text of ['a']) await typeText(text)
@@ -319,7 +319,7 @@ server.listen(0, '127.0.0.1', async () => {
     const phone2 = await (await browser.newContext({ viewport: { width: 390, height: 700 }, hasTouch: true, isMobile: true })).newPage()
     await phone2.goto(`http://127.0.0.1:${server.address().port}/index.html#/run${FIELD_TOUCH.replace('/samples/', '/sample/')}`)
     await phone2.waitForTimeout(5000)
-    await phone2.evaluate(() => { window.__message = null; window.__ollinFrameError = (m) => { window.__message = m.split('\n    in ')[0] } })
+    await keepFrameError(phone2)
     const wantedByField = await phone2.evaluate(() => !!(window.__ollinTextInput && window.__ollinTextInput.wanted))
     const fp2 = await fieldPoint(phone2)
     const session2 = await phone2.context().newCDPSession(phone2)
@@ -353,7 +353,7 @@ server.listen(0, '127.0.0.1', async () => {
       const pg = await (await browser.newContext({ viewport: { width: 390, height: 700 }, hasTouch: true, isMobile: true })).newPage()
       await pg.goto(`http://127.0.0.1:${server.address().port}/index.html#/run${FIELD_TOUCH.replace('/samples/', '/sample/')}`)
       await pg.waitForTimeout(5000)
-      await pg.evaluate(() => { window.__message = null; window.__ollinFrameError = (m) => { window.__message = m.split('\n    in ')[0] } })
+      await keepFrameError(pg)
       const pt = await fieldPoint(pg)
       const sess = await pg.context().newCDPSession(pg)
       await holdTouch(pg, sess, pt.x, pt.y)

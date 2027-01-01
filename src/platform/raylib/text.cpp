@@ -6,7 +6,6 @@
 #include "platform/window.h"
 #include "shader_sources.h"
 #include <cstring>
-#include <string>
 
 namespace {
 
@@ -48,8 +47,7 @@ bool s_sdf_ready = false;
 bool s_text_run_open = false;   // s_sdf is bound: see text_run_end
 
 void load_sdf_shader() {
-    std::string fs = std::string(k_shader_header) + k_sdf_fragment_src;
-    s_sdf = LoadShaderFromMemory(nullptr, fs.c_str());   // nullptr = raylib's default 2D vertex shader
+    s_sdf = load_shader(nullptr, k_sdf_fragment_src);
     s_sdf_ready = true;
 }
 
@@ -95,11 +93,6 @@ static Font loaded_font(int idx) {
     return e.ready ? e.font : GetFontDefault();
 }
 
-bool font_usable(int idx) {
-    Font font = loaded_font(idx);
-    return font.texture.id != 0 && font.baseSize != 0;
-}
-
 Vec2 text_size(int idx, const char* text, float size) {
     Font font = loaded_font(idx);
     const Vector2 measured = MeasureTextEx(font, text, size, size / (float)font.baseSize);
@@ -125,7 +118,7 @@ void draw_text(int idx, const char* text, Vec2 at, float size, Rgba color) {
     } else {
         text_run_end();   // a bitmap font is read as it is: its soft edge would be cut by the shader
     }
-    DrawTextEx(font, text, {at.x, at.y}, size, size / (float)font.baseSize, Color{color.r, color.g, color.b, color.a});
+    DrawTextEx(font, text, {at.x, at.y}, size, size / (float)font.baseSize, color_of(color));
 }
 
 void text_release() {

@@ -292,8 +292,6 @@ int ui_font() {
 }
 
 float text_width(const std::string& text, float font_size) {
-    if (!font_usable(ui_font()))
-        return (float)text.size() * font_size * 0.5f;   // no canvas: an estimate
     return text_size(ui_font(), text.c_str(), font_size).x;
 }
 
@@ -823,8 +821,6 @@ void draw_handle(const Rect& rect, const Metrics& m) {
 }
 
 void draw_text_at(const std::string& text, float x, const Rect& rect, const Metrics& m, Rgba color) {
-    if (!font_usable(ui_font()))
-        return;
     Vec2 pos = {x, rect.y + (rect.height - m.font) * 0.5f};
     draw_text(ui_font(), text.c_str(), pos, m.font, color);
 }
@@ -849,7 +845,7 @@ void ui_draw() {
     }
     Metrics m = metrics();
     layout(m, rows);
-    Vec2 mouse = {input_mouse().x, input_mouse().y};
+    Vec2 mouse = input_mouse();
     draw_row(s_head_box, s_head_box.holds(mouse));
     draw_handle(s_head_box, m);
     if (s_open && !s_nodes[current_menu()].label.empty()) {
@@ -1033,7 +1029,7 @@ bool ui_poll() {
         return true;
     if (!input_mouse_pressed(Button::LEFT))
         return false;
-    Vec2 p = {input_mouse().x, input_mouse().y};
+    Vec2 p = input_mouse();
     if (ui_editing()) {
         // A click on the field being edited goes on editing; anywhere else it validates. Either way it is consumed,
         // or ending an edit would also press whatever lies under the finger.

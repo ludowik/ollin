@@ -51,7 +51,7 @@ foreach(shader lit.vert lit.frag fxaa.frag sdf.frag)
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
                  "${CMAKE_CURRENT_SOURCE_DIR}/src/shaders/${shader}")
 endforeach()
-configure_file("${CMAKE_CURRENT_SOURCE_DIR}/src/modules/shader_sources.h.in"
+configure_file("${CMAKE_CURRENT_SOURCE_DIR}/src/platform/raylib/shader_sources.h.in"
                "${CMAKE_BINARY_DIR}/generated/shader_sources.h" @ONLY)
 include_directories("${CMAKE_BINARY_DIR}/generated")
 

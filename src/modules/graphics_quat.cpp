@@ -1,24 +1,20 @@
 // The native Quat class: quaternion rotations, composing without gimbal lock, plus
 // slerp interpolation). The public API takes angles in DEGREES, consistent with rotate and rotateX/Y/Z.
 #include "graphics_quat.h"
+#include "graphics3d_internal.h"
 #include "module_utils.h"
 #include "modules.h"
 #include "value.h"
 #include <stdexcept>
 #include <string>
 
-static double quat_field(const Value& v, const char* k) {
-    Value f = v.map_get(Value(std::string(k)));
-    return f.is_number() ? f.as_num() : 0.0;
-}
-
 Quat quat_from_instance(const Value& v, const char* fn) {
     // Checks this really is a Quat instance and not some other map (a Camera or a Light object…): a quaternion
     // would be built silently wrong (a missing w reads as 0).
     if (!v.is_instance_of(quat_class()))
         throw std::runtime_error(std::string(fn) + ": expected a Quat (gfx.quat / quatAxis / quatEuler)");
-    return Quat{(float)quat_field(v, "x"), (float)quat_field(v, "y"), (float)quat_field(v, "z"),
-                      (float)quat_field(v, "w")};
+    return Quat{(float)map_number_or(v, "x", 0.0), (float)map_number_or(v, "y", 0.0), (float)map_number_or(v, "z", 0.0),
+                (float)map_number_or(v, "w", 0.0)};
 }
 
 static void quat_fill(Value& inst, Quat q) {
@@ -69,25 +65,19 @@ static int quat_slerp(CallCtx& ctx) {
 }
 
 static int quat_normalize(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    (void)argc;
-    return ctx.ret(make_quat_instance(normalized(quat_from_instance(args[0], "Quat.normalize"))));
+    return ctx.ret(make_quat_instance(normalized(quat_from_instance(ctx.args[0], "Quat.normalize"))));
 }
 
 // q.inverse() : rotation inverse.
 static int quat_inverse(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    (void)argc;
-    return ctx.ret(make_quat_instance(quat_inverse(quat_from_instance(args[0], "Quat.inverse"))));
+    return ctx.ret(make_quat_instance(quat_inverse(quat_from_instance(ctx.args[0], "Quat.inverse"))));
 }
 
 // q.rotateVec(x, y, z): the vector (x,y,z) rotated by q, returned as [x,y,z].
 static int quat_rotate_vec(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     Quat q = quat_from_instance(args[0], "Quat.rotateVec");
-    Vec3 v = {(float)num_arg(args, argc, 1, "Quat.rotateVec"), (float)num_arg(args, argc, 2, "Quat.rotateVec"),
-                 (float)num_arg(args, argc, 3, "Quat.rotateVec")};
-    Vec3 r = quat_turned(q, v);
+    Vec3 r = quat_turned(q, vec3_arg(args, argc, 1, "Quat.rotateVec"));
     Value arr = Value::make_array();
     arr.array_push(Value((double)r.x));
     arr.array_push(Value((double)r.y));
@@ -97,8 +87,7 @@ static int quat_rotate_vec(CallCtx& ctx) {
 
 // (ax, ay, az, deg): a rotation of deg degrees about the axis (ax,ay,az).
 static Value quat_from_axis(const Value* args, int argc, const char* who) {
-    Vec3 axis = {(float)num_arg(args, argc, 0, who), (float)num_arg(args, argc, 1, who),
-                    (float)num_arg(args, argc, 2, who)};
+    const Vec3 axis = vec3_arg(args, argc, 0, who);
     const float angle = (float)num_arg(args, argc, 3, who) * k_degree;
     return make_quat_instance(quat_about(axis, angle));
 }
@@ -139,9 +128,6 @@ Value quat_class() {
 
 // gfx.quat(): the identity quaternion, no rotation.
 static int gfx_quat(CallCtx& ctx) {
-    Value* args = ctx.args; int argc = ctx.argc;
-    (void)args;
-    (void)argc;
     return ctx.ret(make_quat_instance(Quat{}));
 }
 
