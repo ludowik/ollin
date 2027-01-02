@@ -66,14 +66,18 @@ func assist(g, picks, help, completing)
 end
 
 ## The hand a plain draw gives: redrawn until at least one piece fits, since a hand that cannot be played at all
-## ends the game on the spot, which is no fault of the player's.
+## ends the game on the spot, which is no fault of the player's. Draws that were all unlucky are given a piece that fits.
 func drawPlayable(g, level)
     var picks = []
     for attempt = 1, DIFFICULTY.plainAttempts do
         picks = drawPicks(level)
         if fitsSomewhere(g, picks) then
-            break
+            return picks
         end
+    end
+    var fitting = pieces.shapes.filter(func(s) return boardAnyMove(g, s) end)
+    if #fitting > 0 then
+        picks[math.randInt(1, HAND)] = fitting[math.randInt(1, #fitting)]
     end
     return picks
 end

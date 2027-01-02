@@ -139,4 +139,10 @@ for level in [0, 3, helpEnd, hardEnd, 2 * hardEnd] do
         assert(len(hand) == 3 and fitsSomewhere(scattered, hand), "level {level}: no piece of the hand fits")
     end
 end
+var attempts = DIFFICULTY.plainAttempts
+DIFFICULTY.plainAttempts = 1
+for i = 1, 60 do
+    assert(fitsSomewhere(scattered, drawHand(scattered, hardEnd)), "nor does an unlucky draw end the game")
+end
+DIFFICULTY.plainAttempts = attempts
 print("blockudoku deal ok")
