@@ -87,6 +87,8 @@ set(OLLIN_SOURCES
     src/modules/json_module.cpp
     src/modules/file_module.cpp
     src/modules/https_module.cpp
+    src/modules/physics_module.cpp
+    src/platform/own/physics.cpp
 )
 
 # What needs a screen, in the browser and on a computer alike.

@@ -7,6 +7,7 @@
 #include "map_module.h"
 #include "array_module.h"
 #include "motion_module.h"
+#include "physics_module.h"
 #include "mouse_module.h"
 #include "random_module.h"
 #include "sound_module.h"
@@ -43,6 +44,7 @@ Value make_json_module();
 Value make_file_module();
 Value make_https_module();
 Value make_coroutine_module();
+Value make_physics_module();
 
 // graphics_internal.h is for the builds with a screen, and this file is in all: the one function it needs is declared here
 // (graphics_module.cpp, or graphics_stub.cpp without a window).
@@ -80,6 +82,7 @@ static const struct { const char* name; Value(*make)(); void(*reset)(); } k_modu
     { "file",     make_file_module,     nullptr          },
     { "coroutine", make_coroutine_module, nullptr         },
     { "https",    make_https_module,    https_reset      },   // an answer still on its way would reach the wrong program
+    { "physics",  make_physics_module,  physics_reset    },
 };
 
 void modules_reset() {

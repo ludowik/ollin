@@ -16,7 +16,7 @@
 "icons/logo.svg": "3034be96eb28",
 "index.html": "cb50d3afb611",
 "lib/cm-breakpoints.js": "def6a001fd00",
-"lib/cm-lang.js": "b8ce6616c36f",
+"lib/cm-lang.js": "68f9520bf14c",
 "lib/cm-shared.js": "a2549cbc284e",
 "lib/offline-copies.js": "4e65002de5f2",
 "lib/pg-app.js": "4d2fe08a1ed6",
@@ -1042,10 +1042,10 @@
 "views/playground.js": "1f30fd32e57e",
 "views/run.html": "5804348248f1",
 "views/run.js": "df6842a331c4",
-"views/tutorial.html": "f512696bc70e",
+"views/tutorial.html": "f5620d2bf73b",
 "views/tutorial.js": "d3ecfb73f1e3",
-"wasm/ollin-debug.js": "8f95d9c00601",
-"wasm/ollin-debug.wasm": "f3391eb08f9e",
-"wasm/ollin.js": "2e6955e78a32",
-"wasm/ollin.wasm": "2aac800de39e"
+"wasm/ollin-debug.js": "9baa7dfb8b5a",
+"wasm/ollin-debug.wasm": "c59a71bc6908",
+"wasm/ollin.js": "0041ca24c095",
+"wasm/ollin.wasm": "a2cd106eb352"
 }
