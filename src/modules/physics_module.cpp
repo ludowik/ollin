@@ -140,7 +140,8 @@ Vec3d gravity_option(const Options& o) {
     if (!v.is_array())
         return {0.0, -o.num("gravity", 9.81), 0.0};
     const std::vector<Value>& items = v.aptr->items;
-    if (items.size() != 3 || !std::all_of(items.begin(), items.end(), [](const Value& i) { return i.is_number(); }))
+    if (items.size() != 3 || !std::all_of(items.begin(), items.end(),
+                                          [](const Value& i) { return i.is_number() && std::isfinite(i.as_num()); }))
         o.refuse("gravity", "must be a number (downwards) or an array of three");
     return {items[0].as_num(), items[1].as_num(), items[2].as_num()};
 }
@@ -156,6 +157,8 @@ int world_init(CallCtx& ctx) {
     const double time_step = o.more_than_zero("timeStep", 1.0 / 120.0);
     if (time_step > 0.1)
         o.refuse("timeStep", "must be at most 0.1");
+    if (time_step < 0.0001)
+        o.refuse("timeStep", "must be at least 0.0001");
     // A world that only this table still knows is one that no script can play any more: that is how they end.
     int slot = -1;
     for (size_t i = 0; i < s_worlds.size(); i++) {
@@ -250,6 +253,8 @@ int world_add_sphere(CallCtx& ctx) {
     asked.radius = o.more_than_zero("radius", 0.5);
     asked.mass = o.more_than_zero("mass", 1.0);
     asked.speed = vec_option(o, "vx", "vy", "vz");
+    if (asked.kind != BodyKind::FREE && (asked.speed.x != 0.0 || asked.speed.y != 0.0 || asked.speed.z != 0.0))
+        o.refuse("vx, vy, vz", "are for a free body");
     Value body = add_body(w, world_slot(w), o, asked);
     body.map_set(Value(std::string("radius")), Value(asked.radius));
     return ctx.ret(body);
@@ -342,6 +347,10 @@ int world_update(CallCtx& ctx) {
     // A hair less than a step is one: sixty pictures a second must give two steps each, and not one then three.
     const int steps = (int)std::floor(w.left / w.time_step + 1e-6);
     w.left = std::max(w.left - steps * w.time_step, 0.0);
+    if (steps == 0) { // or the last hit would be told twice
+        for (int id : w.free)
+            w.bodies[id].map_set(keys().hit, Value(0.0));
+    }
     if (before.is_nil()) {
         if (steps > 0)
             play(w, steps, FN);

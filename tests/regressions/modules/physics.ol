@@ -128,6 +128,72 @@ assert(near(b1.vx, 10 * 0.6065, 0.01) and near(b2.vx, 2 - 0.981, 0.001), "{b1.vx
 play(w2, 3)
 assert(b2.resting and b2.vx == 0 and near(b2.x, 4 / (2 * 0.981), 0.02), "it goes as far as the friction lets it: {b2.x}")
 
+## The foot of a slope, and its crest, are met as those of a box that is turned: no jump, and never in the air.
+func climb(slope, turned, way)
+    var w = physics.World()
+    w.addBox({x: -10, y: -0.5, w: 20, d: 4})
+    var k = math.sqrt(1 + slope * slope)
+    if turned then
+        w.addBox({x: 5 / k + 0.5 * slope / k, y: 5 * slope / k - 0.5 / k, w: 10, d: 4, rz: math.deg(math.atan2(slope, 1))})
+    else
+        w.addBox({x: 5, y: 5 * slope - 5, w: 10, h: 10, d: 4, slopeX: slope})
+    end
+    var b = if way > 0 then w.addSphere({x: -1, y: 0.28, radius: 0.28, vx: 2}) else w.addSphere({x: 1, y: slope + 0.28 * k, radius: 0.28})
+    var places = []
+    w.step()
+    for i = 1, 150 do
+        w.step()
+        assert(b.grounded, "slope {slope}, turned {turned}, way {way}: in the air at {b.x}")
+        places.push(b.x)
+        places.push(b.y)
+    end
+    return places
+end
+for slope in [0.2, 0.4, 1] do
+    for way in [1, -1] do
+        var upright, leant = climb(slope, false, way), climb(slope, true, way)
+        for i = 1, #upright do
+            assert(near(upright[i], leant[i], 0.000001), "slope {slope}, way {way}, {i}: {upright[i]} {leant[i]}")
+        end
+    end
+end
+## Beyond an edge that slants, the way out is straight from that edge: from under it along z, and from above its end.
+func outOf(options, x, y, z)
+    var w = physics.World({gravity: 0})
+    w.addBox(options)
+    var b = w.addSphere({x: x, y: y, z: z})
+    w.step()
+    return b.contacts()[1]
+end
+var edge = outOf({w: 10, h: 10, slopeX: 1}, 0, 5.3, 0.7)
+assert(near(edge.z, 0.5) and near(edge.x, 0.15) and near(edge.y, 5.15) and near(edge.nx, -edge.ny), "{edge.x} {edge.y} {edge.z}")
+edge = outOf({d: 10, h: 10, slopeZ: 1}, 0.7, 5.3, 0)
+assert(near(edge.x, 0.5) and near(edge.z, 0.15) and near(edge.y, 5.15) and near(edge.nz, -edge.ny), "{edge.x} {edge.y} {edge.z}")
+var crest = outOf({w: 10, h: 10, slopeX: 1}, 4.9, 10.3, 0)
+assert(near(crest.x, 5) and near(crest.y, 10) and crest.nx < 0 and crest.ny > 0.9, "{crest.x} {crest.y}")
+
+## Slanting both ways, no point of the top is nearer than the one that is told.
+math.seed(3)
+func slanted(x, z)
+    return 10 + 1.5 * math.clamp(x, -2, 2) + 1.5 * math.clamp(z, -2, 2)
+end
+var tried = 0
+for i = 1, 400 do
+    var x, z = math.rand(-2.4, 2.4), math.rand(-2.4, 2.4)
+    var y = slanted(x, z) + math.rand(0.1, 0.9)
+    var told = outOf({w: 4, h: 20, d: 4, slopeX: 1.5, slopeZ: 1.5}, x, y, z)
+    if told <> nil then
+        tried += 1
+        var far = math.hypot(math.hypot(x - told.x, y - told.y), z - told.z)
+        for along = -2, 2, 0.05 do
+            for t in [[along, 2], [along, -2], [2, along], [-2, along], [along, along]] do
+                assert(far <= math.hypot(math.hypot(x - t[1], y - slanted(t[1], t[2])), z - t[2]) + 0.000001, "{x} {z}: {far}")
+            end
+        end
+    end
+end
+assert(tried > 60)
+
 ## The friction holds on a slope up to its own steepness.
 func slide(slope, friction)
     var w = physics.World()
@@ -216,6 +282,47 @@ rider.vy = 0
 w3.addBox({x: 50, y: -0.5, w: 9, d: 9})
 play(w3, 1)
 assert(near(rider.x, 50, 0.000001), "{rider.x}")
+## Nor is anything after a wall met in the air, or an axis stopped by hand: on the ground again, it does not go backwards.
+func leap(during)
+    var w = physics.World()
+    var boat = w.addBox({y: -0.5, w: 4, d: 4, kind: "moved"})
+    w.addBox({x: 22, y: -0.5, w: 38, d: 9})
+    var b = w.addSphere({y: 0.5})
+    for i = 1, 60 do
+        boat.x += 0.02
+        w.step()
+    end
+    b.vy = 8
+    w.step()
+    during(w, b)
+    play(w, 2.5)
+    assert(b.grounded)
+    return b
+end
+var leapt = leap(func(w, b) w.addBox({x: 6, y: 5, h: 10, d: 9}) end)
+assert(leapt.x == 5 and leapt.vx == 0, "{leapt.x} {leapt.vx}")
+leapt = leap(func(w, b) b.vx = 0 end)
+assert(leapt.vx == 0, "{leapt.vx}")
+## Held by a wall while its floor goes on, it is hit by it once, a jump on the spot included.
+var w15 = physics.World({timeStep: 1 / 128})     ## and a speed of 2: the numbers are exact
+var belt = w15.addBox({y: -0.5, w: 40, d: 4, kind: "moved"})
+var spot = w15.addSphere({y: 0.5})
+var wall = w15.addBox({x: 2, y: 5, h: 10, d: 4})
+var knocks = 0
+for i = 1, 360 do
+    if i == 200 then
+        assert(spot.vx == 0 and spot.x == 1)
+        spot.vy = 3
+    end
+    belt.x += 1 / 64
+    w15.step()
+    for c in spot.contacts() do
+        if c.other == wall and c.speed > 1 then
+            knocks += 1
+        end
+    end
+end
+assert(spot.x == 1 and spot.grounded and knocks == 1, "{spot.x} {knocks}")
 ## Asked at once for several steps, it goes evenly. Of two that hold it, the highest carries it; and the slowest move is one.
 var quay = physics.World()
 var raft = quay.addBox({x: 2, y: -0.5, w: 4, d: 4, kind: "moved"})
@@ -324,11 +431,74 @@ var again = w8.addBox({y: -5.5, w: 3, d: 3})
 play(w8, 2)
 assert(near(asleep.y, -4.5) and asleep.on == again)
 
+## What holds it may go faster than it falls, or all at once.
+for down in [0.001, 0.02, 50] do
+    var w = physics.World()
+    var lift = w.addBox({y: -0.5, w: 4, d: 4, kind: "moved"})
+    var b = w.addSphere({y: 0.5})
+    play(w, 1)
+    assert(b.resting)
+    lift.y -= down
+    w.step()
+    assert(not b.resting, "left by a lift that goes down by {down}")
+    play(w, 1)
+    assert(if down < 1 then near(b.y - lift.y, 1) and b.on == lift else b.y < -4 and b.on == nil)
+end
+## A ball that leans on another one falls when it goes, and only then.
+func leaning(kind)
+    var w = physics.World()
+    w.addBox({w: 50, h: 30, d: 3, slopeX: 0.2})
+    var top = 15 + 0.5 * math.sqrt(1.04)
+    var post = w.addSphere({x: -3, y: top - 0.6, kind: kind, friction: 1})
+    var b = w.addSphere({x: -1, y: top - 0.2})
+    play(w, 8)
+    assert(b.resting and b.x > -2.3)
+    var held = b.x
+    play(w, 1)
+    assert(b.resting and b.x == held)
+    post.x = -20
+    post.y = top - 4
+    play(w, 1)
+    return b.x - held
+end
+assert(leaning("free") < -0.5 and leaning("moved") < -0.5)
+## One that rests holds what comes on it slowly, and is not pushed into the floor.
+for first in [2, 6] do
+    var w = physics.World()
+    w.addBox({y: -0.5, w: 20, d: 20})
+    var one, two = w.addSphere({y: first, radius: 2}), w.addSphere({y: 8 - first, radius: 2})
+    play(w, 4)
+    assert(near(one.y, first, 0.01) and near(two.y, 8 - first, 0.01), "{one.y} {two.y}")
+end
+## Put elsewhere, it no longer touches what it did, nor the zone that went away.
+var w12, moved = worldWith()
+var pad = w12.addBox({y: 0.5, kind: "moved", zone: true})
+play(w12, 1)
+assert(moved.resting and #moved.contacts() == 2)
+pad.x = 50
+w12.step()
+assert(moved.contacts().map(func(c) return c.other end).has(pad) == false and #moved.contacts() == 1)
+play(w12, 1)
+moved.y = 50
+w12.step()
+assert(#moved.contacts() == 0)
+
 ## Over several steps, the hardest hit is the one that is told.
 var w10, b10 = worldWith(nil, {vx: 30, y: 0.52})
 w10.addBox({x: 2, y: 1, h: 2, d: 9})
 w10.update(0.25)
 assert(near(b10.hit, 30) and b10.contacts().map(func(c) return c.speed end).len() == 2, "{b10.hit}")
+
+## Nor is it told again by an update that is too short for a step.
+var w13, b13 = worldWith({bounce: 0}, {y: 1})
+var heard = 0
+for i = 1, 200 do
+    w13.update(1 / 240)
+    if b13.hit > 1 then
+        heard += 1
+    end
+end
+assert(heard == 1, "{heard}")
 
 ## The time that does not make a step waits for the next one: the same time in other pieces is the same run.
 func runIn(pieces)
@@ -389,8 +559,19 @@ for i = 1, 200 do
     assert(#probe.contacts() == #touched, "{#probe.contacts()} found of {#touched}")
 end
 
+## A place that is not a number is that of one ball: the others still meet.
+var w14 = physics.World({gravity: 0})
+var left, lost, right = w14.addSphere({x: 0, vx: 1}), w14.addSphere({x: 50}), w14.addSphere({x: 3})
+lost.x = math.sqrt(-1)
+play(w14, 3)
+assert(near(left.vx, 0.5) and near(right.vx, 0.5), "{left.vx} {right.vx}")
+
 ## What is refused.
 var w = physics.World()
+assert(refused(func() physics.World({gravity: [math.INF, 0, 0]}) end, "gravity must be a number (downwards) or an array of three"))
+assert(refused(func() physics.World({timeStep: 0.00001}) end, "timeStep must be at least 0.0001"))
+assert(refused(func() w.addSphere({kind: "fixed", vx: 1}) end, "vx, vy, vz are for a free body"))
+assert(refused(func() w.addSphere({kind: "moved", vz: 1}) end, "vx, vy, vz are for a free body"))
 assert(refused(func() physics.World({gravite: 1}) end, "unknown option 'gravite' (expected gravity, bounceOver, timeStep)"))
 assert(refused(func() physics.World(3) end, "World: expected a map of options, got int"))
 assert(refused(func() physics.World({gravity: "down"}) end, "gravity must be a number"))

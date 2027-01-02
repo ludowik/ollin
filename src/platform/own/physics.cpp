@@ -106,6 +106,7 @@ struct Body {
     BodyState state;
     Vec3d drift;  // the speed that what carries it gave it, which it keeps in the air
     Vec3d normal; // of what carries it
+    bool flying = false; // nothing carried it a piece of a step earlier
     double slow_for = 0.0;
     std::vector<BodyContact> contacts;
 
@@ -124,6 +125,35 @@ Nearest nearest_of_ball(const Body& b, Vec3d p) {
     return {b.pose.at + normal * b.asked.radius, normal, far - b.asked.radius, true};
 }
 
+// Of a slanted top, the point that is the nearest to one above it: under it, or on the edges beyond which it falls.
+// `face` is for the first.
+Vec3d nearest_of_top(const Body& b, Vec3d p, Vec3d up, bool& face) {
+    const Vec3d half = b.asked.size * 0.5;
+    const double sx = b.asked.slope_x;
+    const double sz = b.asked.slope_z;
+    const auto top = [&](double x, double z) { return Vec3d{x, half.y + sx * x + sz * z, z}; };
+    const Vec3d under = p - up * ((p.y - top(p.x, p.z).y) * up.y);
+    const double x = std::clamp(under.x, -half.x, half.x);
+    const double z = std::clamp(under.z, -half.z, half.z);
+    face = x == under.x && z == under.z;
+    if (face)
+        return under;
+    Vec3d best;
+    double least = std::numeric_limits<double>::infinity();
+    const auto keep = [&](Vec3d q) {
+        const double far = length(p - q);
+        if (far < least) {
+            least = far;
+            best = q;
+        }
+    };
+    if (x != under.x)
+        keep(top(x, std::clamp((p.z + sz * (p.y - top(x, 0.0).y)) / (1.0 + sz * sz), -half.z, half.z)));
+    if (z != under.z)
+        keep(top(std::clamp((p.x + sx * (p.y - top(0.0, z).y)) / (1.0 + sx * sx), -half.x, half.x), z));
+    return best;
+}
+
 Nearest nearest_of_box(const Body& b, Vec3d point) {
     const Vec3d half = b.asked.size * 0.5;
     const double sx = b.asked.slope_x;
@@ -138,10 +168,11 @@ Nearest nearest_of_box(const Body& b, Vec3d point) {
     Vec3d normal;
     double gap;
     bool face = true;
-    if (over && p.y >= top) {
-        gap = (p.y - top) * flat;
-        normal = up;
-        q = p - up * gap;
+    if (p.y > top) {
+        q = nearest_of_top(b, p, up, face);
+        const Vec3d d = p - q;
+        gap = length(d);
+        normal = face ? up : d * (1.0 / gap);
     } else if (over && p.y >= -half.y) { // its middle is inside: out by the shortest way
         const double ways[] = {(p.y - top) * flat, -half.y - p.y, p.x - half.x,
                                -half.x - p.x,      p.z - half.z,  -half.z - p.z};
@@ -303,11 +334,15 @@ class OwnWorld final : public PhysicsWorld {
         Body& b = bodies_[body];
         if (b.state.at == at && b.state.speed == speed)
             return;
-        if (speed == Vec3d{}) // stopped by hand: of what carried it, nothing is left either
-            b.drift = {};
+        // Stopped by hand, whole or along an axis: of what carried it, nothing is left there either.
+        const bool stopped = speed == Vec3d{};
+        for (double Vec3d::*axis : {&Vec3d::x, &Vec3d::y, &Vec3d::z}) {
+            if (stopped || (speed.*axis == 0.0 && b.state.speed.*axis != 0.0))
+                b.drift.*axis = 0.0;
+        }
         b.state.at = at;
         b.state.speed = speed;
-        wake(b);
+        disturb(b);
     }
 
     void play(double dt, int steps) override {
@@ -357,6 +392,13 @@ class OwnWorld final : public PhysicsWorld {
         b.slow_for = 0.0;
     }
 
+    // What one that rested still touched is to be seen again.
+    static void disturb(Body& b) {
+        if (b.state.resting)
+            b.contacts.clear();
+        wake(b);
+    }
+
     // What stood on a body that is gone, or is where one comes, must be looked at again.
     void changed() {
         stale_ = true;
@@ -387,12 +429,13 @@ class OwnWorld final : public PhysicsWorld {
     void play_piece(double dt) {
         for (int id : free_) {
             Body& b = bodies_[id];
-            if (b.state.resting && !touched_by_moved(b))
+            if (b.state.resting && !touched_by_moved(b) && !left(b))
                 continue;
             if (b.state.resting)
-                wake(b);
+                disturb(b);
             b.state.speed = b.state.speed + gravity_ * dt;
             b.state.at = b.state.at + b.state.speed * dt;
+            b.flying = b.state.on < 0;
             b.state.grounded = false;
             b.state.on = -1;
             meet_all(b, dt);
@@ -418,6 +461,17 @@ class OwnWorld final : public PhysicsWorld {
             const Body& other = bodies_[id];
             return other.moving && bounds_of(other).meets(reach) &&
                    nearest_of(other, b.state.at).gap < b.asked.radius * 1.01; // one that it only stands on as well
+        });
+    }
+
+    // Did something that one that rests touches go away? It may have held it.
+    bool left(const Body& b) const {
+        return std::any_of(b.contacts.begin(), b.contacts.end(), [&](const BodyContact& c) {
+            const Body& other = bodies_[c.other];
+            if (other.asked.kind != BodyKind::FREE)
+                return other.moving;
+            return !other.state.resting &&
+                   length(other.state.at - b.state.at) > (other.asked.radius + b.asked.radius) * 1.01;
         });
     }
 
@@ -473,6 +527,8 @@ class OwnWorld final : public PhysicsWorld {
                 b.state.speed +
                 n.normal * (into * (1.0 + bounce(into, said(other.asked.surface.bounce, b.asked.surface.bounce))));
             b.state.hit = std::max(b.state.hit, into);
+            if (b.flying && b.state.on != id) // a wall met in the air takes this speed too
+                b.drift = b.drift - n.normal * std::min(dot(b.drift, n.normal), 0.0);
         }
         note(b, {id, n.at, n.normal, std::max(into, 0.0)});
     }
@@ -499,7 +555,10 @@ class OwnWorld final : public PhysicsWorld {
 
     // The free bodies between them. In order along x, each one only looks at those that begin before its end.
     void meet_each_other() {
-        const auto begins = [this](int id) { return bodies_[id].state.at.x - bodies_[id].asked.radius; };
+        const auto begins = [this](int id) {
+            const double x = bodies_[id].state.at.x - bodies_[id].asked.radius;
+            return std::isnan(x) ? -std::numeric_limits<double>::infinity() : x; // or there would be no order
+        };
         std::sort(free_.begin(), free_.end(), [&](int a, int b) {
             const double x = begins(a);
             const double y = begins(b);
@@ -523,15 +582,16 @@ class OwnWorld final : public PhysicsWorld {
             return;
         const double far = std::sqrt(square);
         const Vec3d normal = far > 0.0 ? d * (1.0 / far) : Vec3d{0, 1, 0};
-        const double light_a = 1.0 / a.asked.mass;
-        const double light_b = 1.0 / b.asked.mass;
-        const double light = light_a + light_b;
-        const Vec3d out = normal * ((reach - far) / light);
         const double into = dot(a.state.speed - b.state.speed, normal);
         for (Body* body : {&a, &b}) {
             if (into > body->slow()) // leaning on one that rests does not wake it, or two of them would never stop
                 wake(*body);
         }
+        // One that still rests holds like a wall: nothing would stop it if it was pushed into the floor.
+        const double light_a = a.state.resting ? 0.0 : 1.0 / a.asked.mass;
+        const double light_b = b.state.resting ? 0.0 : 1.0 / b.asked.mass;
+        const double light = light_a + light_b;
+        const Vec3d out = normal * ((reach - far) / light);
         a.state.at = a.state.at - out * light_a;
         b.state.at = b.state.at + out * light_b;
         if (into > 0.0) {
