@@ -1,127 +1,41 @@
-## What the marble looks like: the course, the ball and the sky, then the screens over them. It only reads the state.
+## What the marble looks like: what its tiles do, and the camera that leans. It only reads the state.
 
 import "screens.ol"
-import "../lib/draw.ol"
+import "../lib/coursedraw.ol"
+import "../lib/levelscreens.ol"
 
 const LEAN_ANGLE = 11           ## degrees, for the full tilt
 const BACK = [0, 6.6, 6.2]      ## from the ball to the camera
 const AHEAD = 2.0               ## how far before the ball the camera looks
-const FOV = 46
 const FOV_ACROSS = 44           ## the least that is seen across, which an upright phone would not have
 const FOV_MOST = 74
 
-const SHADOW_REACH = 16         ## short of the clouds, which the course would darken
+const SHADOW_REACH = 16
 const DISC = 0.05               ## how thick the disc of a spring is
 
-global LOOKS = [
-    {top: [0.30, 0.56, 0.84, 1], bottom: [0.80, 0.91, 0.98, 1], tiles: [Color(0.98, 0.90, 0.72), Color(0.86, 0.74, 0.54)], wall: Color(0.20, 0.46, 0.60), cloud: Color(0.90, 0.95, 1)},
-    {top: [0.22, 0.16, 0.42, 1], bottom: [0.96, 0.62, 0.48, 1], tiles: [Color(0.98, 0.90, 0.82), Color(0.78, 0.66, 0.72)], wall: Color(0.52, 0.28, 0.50), cloud: Color(0.92, 0.62, 0.62)},
-    {top: [0.02, 0.04, 0.13, 1], bottom: [0.16, 0.30, 0.50, 1], tiles: [Color(0.72, 0.80, 0.94), Color(0.54, 0.62, 0.80)], wall: Color(0.30, 0.34, 0.62), cloud: Color(0.22, 0.30, 0.50)}
-]
-global PIECES = {goal: Color(0.42, 0.78, 0.40), check: Color(0.42, 0.66, 0.92), spring: Color(0.98, 0.62, 0.22), crumble: Color(0.66, 0.47, 0.34), mover: Color(0.93, 0.80, 0.36), piston: Color(0.86, 0.30, 0.30)}
-global GOLD = Color(1.0, 0.80, 0.22)
+global PIECES = {goal: Color(0.42, 0.78, 0.40), check: Color(0.42, 0.66, 0.92), spring: Color(0.98, 0.62, 0.22), crumble: Color(0.66, 0.47, 0.34)}
 global RING_OFF = Color(0.20, 0.42, 0.78)
 global RING_ON = Color(0.45, 1.0, 0.85)
-global WHITE = Color(1, 1, 1)
-global MUTED = Color(0.80, 0.84, 0.90)
-global STAR_OFF = Color(0.36, 0.41, 0.50)
-global PANEL = Color(0.05, 0.08, 0.14, 0.88)
-global KEYS = {
-    ink: Color(1, 1, 1), primary: Color(0.13, 0.42, 0.72), fill: Color(0.15, 0.21, 0.32), edge: Color(0.50, 0.60, 0.76),
-    off: Color(0.10, 0.13, 0.19), textOff: Color(0.62, 0.67, 0.75), edgeOff: Color(0.25, 0.30, 0.40)
-}
 
-global cam = nil
 global eye = {x: 0.0, y: 0.0, z: 0.0}   ## what the camera follows: the ball, a little late
 global followed = nil                   ## the run that it was following
-global scene = {number: 0, chunk: nil}
-global skies = []
-global ballSkin = nil
-global ballTurn = nil
-global clouds = []
 
 func buildScene()
-    cam = gfx.camera(0, 10, 10, 0, 0, 0, FOV)
-    gfx.ambient(0.44)
-    ## From straight above: the shadow of the ball is where it is over, which is what a jump is aimed with.
-    gfx.light("dir", 0, -1, 0, Color(0.53, 0.52, 0.49))
-    gfx.shadows(SHADOW_REACH)
-    gfx.specular(0.12)
-    ballTurn = gfx.quat()
-    ballSkin = image.fromPattern(["rwrw", "wrwr"], {r: Color(0.90, 0.20, 0.22), w: WHITE})
-    skies = LOOKS.map(func(look) return gradientImage(look.top, look.bottom) end)
-    var rng = Random(7)
-    for i = 1, 26 do
-        clouds.push({x: rng.rand(-24, 34), y: rng.rand(-18, -10), z: rng.rand(-22, 26), r: rng.rand(1.6, 3.6)})
-    end
+    buildCourse(SHADOW_REACH, image.fromPattern(["rwrw", "wrwr"], {r: Color(0.90, 0.20, 0.22), w: WHITE}))
 end
 
-func lookOf(number)
-    return (number - 1) % #LOOKS + 1
-end
-
-## Goes to a point of a surface that has these slopes, and lies on it. Between push and pop.
-func layOn(x, y, z, sx, sz)
-    gfx.translate(x, y, z)
-    gfx.rotateZ(math.deg(math.atan(sx)))
-    gfx.rotateX(-math.deg(math.atan(sz)))
-end
-
-## How far down a tile is drawn: under the lowest of those that it touches, so that a step up shows a side and not a gap.
-func bottomOf(course, cell)
-    var low = middleOf(cell)
-    for d in AROUND do
-        var near = cellAt(course, cell.row + d[1], cell.col + d[2])
-        if near then
-            low = math.min(low, 2 * middleOf(near) - highestOf(near))
-        end
-    end
-    return low - SLAB
-end
-
+## The tiles that crumble are not still: nil, they are drawn apart.
 func tileColour(look, cell)
+    if cell.kind == "crumble" then
+        return nil
+    end
     return if cell.kind == "wall" then look.wall else PIECES[cell.kind] or look.tiles[(cell.row + cell.col) % 2 + 1]
-end
-
-## What does not move is baked once for a level. Outside begin3d.
-func bakeCourse()
-    if scene.number == run.number then
-        return
-    end
-    if scene.chunk <> nil then
-        gfx.freeChunk(scene.chunk)
-    end
-    scene.number = run.number
-    var look = LOOKS[lookOf(run.number)]
-    gfx.beginChunk()
-    gfx.noStroke()
-    for cell in run.course.list do
-        gfx.fill(tileColour(look, cell))
-        if cell.kind == "ramp" then
-            gfx.push()
-            layOn(cell.x + 0.5, middleOf(cell), cell.z + 0.5, cell.sx, cell.sz)
-            gfx.cube(0, -SLAB / 2, 0, math.sqrt(1 + cell.sx * cell.sx), SLAB, math.sqrt(1 + cell.sz * cell.sz))
-            gfx.pop()
-        elseif cell.kind <> "crumble" then
-            var bottom = bottomOf(run.course, cell)
-            gfx.cube(cell.x + 0.5, (cell.h + bottom) / 2, cell.z + 0.5, 1, cell.h - bottom, 1)
-        end
-    end
-    scene.chunk = gfx.endChunk()
-end
-
-func rollBall(dt)
-    var ball = run.ball
-    var speed = rollSpeed(ball)
-    if speed > 0.01 then
-        ballTurn = gfx.quatAxis(ball.rollZ / speed, 0, -ball.rollX / speed, math.deg(speed * dt / RADIUS)).mul(ballTurn).normalize()
-    end
 end
 
 func updateScene(dt)
     var ball = run.ball
     if state == "play" then
-        rollBall(dt)
+        rollBall(ball, dt)
     end
     var y = math.max(ball.y, run.course.low - 1)
     ## A new start is not followed: the camera is there at once.
@@ -142,34 +56,10 @@ func aimPlay()
     var from = turn.rotateVec(BACK[1], BACK[2], BACK[3])
     var to = turn.rotateVec(0, 0, -AHEAD)
     var up = turn.rotateVec(0, 1, 0)
-    cam.setPos(eye.x + from[1], eye.y + from[2], eye.z + from[3])
-    cam.lookAt(eye.x + to[1], eye.y + to[2], eye.z + to[3])
-    cam.setUp(up[1], up[2], up[3])
-    cam.fovy = gfx.fitFov(FOV_ACROSS, FOV, FOV_MOST)
-end
-
-## Behind the title, the level goes round.
-func aimTitle()
-    var course = run.course
-    var far = gfx.fitDistance(math.hypot(course.rows, course.cols) / 2, FOV)
-    cam.lookAt(course.cols / 2, 0, course.rows / 2)
-    cam.orbit(elapsedTime * 0.2, far * 0.8, far * 0.6)
-    cam.setUp(0, 1, 0)
-    cam.fovy = FOV
-end
-
-func drawClouds(look)
-    gfx.segments(14)
-    gfx.fill(look.cloud)
-    for i, c in clouds do
-        gfx.push()
-        gfx.translate(c.x + math.sin(elapsedTime * 0.05 + i) * 2, c.y + run.course.low, c.z)
-        gfx.scale(1.5, 0.55, 1)
-        gfx.sphere(0, 0, 0, c.r)
-        gfx.sphere(c.r * 0.8, -0.2, 0.4, c.r * 0.7)
-        gfx.sphere(-c.r * 0.8, -0.1, -0.3, c.r * 0.65)
-        gfx.pop()
-    end
+    courseCam.setPos(eye.x + from[1], eye.y + from[2], eye.z + from[3])
+    courseCam.lookAt(eye.x + to[1], eye.y + to[2], eye.z + to[3])
+    courseCam.setUp(up[1], up[2], up[3])
+    courseCam.fovy = gfx.fitFov(FOV_ACROSS, FOV, FOV_MOST)
 end
 
 ## The tiles that crumble shake once they are touched, then fall.
@@ -184,13 +74,6 @@ func drawCrumbles()
                 gfx.cube(cell.x + 0.5 + shake, cell.h - SLAB / 2 - 8 * fallen * fallen, cell.z + 0.5, 0.94, SLAB, 0.94)
             end
         end
-    end
-end
-
-func drawMovers()
-    for m in run.course.movers do
-        gfx.fill(PIECES[m.kind])
-        gfx.cube(m.x, m.y - m.thick / 2, m.z, m.w, m.thick, m.d)
     end
 end
 
@@ -220,146 +103,19 @@ func drawRings()
     end
 end
 
-func drawBall()
-    var ball = run.ball
-    gfx.segments(32)
-    gfx.push()
-    gfx.translate(ball.x, ball.y, ball.z)
-    gfx.rotateQuat(ballTurn)
-    gfx.texture(ballSkin)
-    gfx.fill(WHITE)
-    gfx.sphere(0, 0, 0, RADIUS)
-    gfx.noTexture()
-    gfx.pop()
-end
-
-func drawWorld()
-    var look = LOOKS[lookOf(run.number)]
-    bakeCourse()
-    gfx.clear(WHITE)                   ## for the depth: the sky covers the colour
-    gfx.noStroke()
-    gfx.fill(WHITE)
-    image.draw(skies[lookOf(run.number)], 0, 0, W, H)
+func drawGame()
     if state == "title" then
-        aimTitle()
+        aimRound(run.course)
     else
         aimPlay()
     end
-    gfx.begin3d(cam)
-    drawClouds(look)
-    gfx.fill(WHITE)
-    gfx.drawChunk(scene.chunk)
+    beginCourse(run, tileColour)
     drawCrumbles()
-    drawMovers()
     drawRings()
-    drawBall()
+    drawBall(run.ball)
     gfx.end3d()
-end
-
-func drawPanel(r)
-    gfx.noStroke()
-    gfx.fill(PANEL)
-    gfx.rect(r.x, r.y, r.w, r.h, 16)
-end
-
-func drawStar(x, y, r, lit)
-    var points = []
-    for i = 0, 9 do
-        var far = if i % 2 == 0 then r else r * 0.45
-        points.push(x + math.sin(i * math.PI / 5) * far)
-        points.push(y - math.cos(i * math.PI / 5) * far)
-    end
-    gfx.noStroke()
-    gfx.fill(if lit then GOLD else STAR_OFF)
-    gfx.polygon(points)
-end
-
-func drawStars(x, y, r, gap, count)
-    for i = 1, 3 do
-        drawStar(x + (i - 2) * gap, y, r, i <= count)
-    end
-end
-
-func drawLevelKey(r, number)
-    var open = isOpen(number)
-    drawKey(KEYS, r, "", open, number == progress.level)
-    label(number, r.x + r.w / 2, r.y + 20, 20, if open then KEYS.ink else KEYS.textOff, "center")
-    drawStars(r.x + r.w / 2, r.y + 41, 7, 17, starsOf(number))
-end
-
-func nameOfLevel(number)
-    return "{number}. {LEVELS[number].name[i18n.lang]}"
-end
-
-func drawTitle()
-    var lay = titleLayout()
-    var mid = field.w / 2
-    var number = progress.level
-    drawPanel(lay.panel)
-    label(tr("title"), lay.panel.x + 12, lay.titleY, 28, WHITE, "left")
-    label(tr("total")(allStars(), 3 * #LEVELS), lay.panel.x + lay.panel.w - 12, lay.titleY + 3, 15, MUTED, "right")
-    for i, r in lay.levels do
-        drawLevelKey(r, i)
-    end
-    label(nameOfLevel(number), mid, lay.nameY, 19, WHITE, "center")
-    label(tr("goals")(LEVELS[number].gold, LEVELS[number].silver), mid, lay.goalsY, 14, MUTED, "center")
-    label(bestText(), mid, lay.bestY, 14, MUTED, "center")
-    drawKey(KEYS, lay.controls[1], tr("finger"), true, not progress.tilt)
-    drawKey(KEYS, lay.controls[2], tr("phone"), true, progress.tilt)
-    drawLanguageKeys(KEYS, lay.languages)
-    drawKey(KEYS, lay.help, tr("howTo"), true, false)
-    drawKey(KEYS, lay.play, tr("play"), isOpen(number), true)
-end
-
-func drawHud()
-    var r = pauseButton()
-    drawPanel(rectOf(r.x, r.y, 196, r.h))      ## the clock is beside the button, clear of the way ahead
-    gfx.fill(WHITE)
-    gfx.rect(r.x + 14, r.y + 13, 5, 18)
-    gfx.rect(r.x + 25, r.y + 13, 5, 18)
-    gfx.font("mono")
-    label(timeText(run.time), 74, 24, 22, WHITE, "left")
-    gfx.font("sans")
-    label(nameOfLevel(run.number), 74, 43, 12, MUTED, "left")
-end
-
-func drawPanelScreen()
-    var lay = panelLayout()
-    var mid = field.w / 2
-    drawPanel(lay.panel)
-    if state == "pause" then
-        label(tr("paused"), mid, lay.headY, 26, WHITE, "center")
-    else
-        label(if isRecord then tr("record") else tr("won"), mid, lay.headY, 26, if isRecord then GOLD else WHITE, "center")
-        drawStars(mid, lay.starsY, 17, 44, starsFor(run.level, run.time))
-        label(tr("time")(timeText(run.time)) + "    " + tr("best")(timeText(progress.best[run.number])), mid, lay.timeY, 14, MUTED, "center")
-    end
-    for i, action in panelActions() do
-        drawKey(KEYS, lay.buttons[i], tr(action[1]), true, i == 1)
-    end
-end
-
-func drawGame()
-    drawWorld()
     if state == "play" and pad.active then
         pad.draw()
     end
-    if helpOpen then
-        drawPanel(rectOf(0, 0, W, H))
-    end
-    gfx.push()
-    gfx.translate(field.x, field.y)
-    gfx.scale(field.scale)
-    if helpOpen then
-        var width = math.min(field.w - 40, 560)
-        drawHelpPage(helpPageLayout((field.w - width) / 2, width, field.h), WHITE, MUTED)
-    elseif state == "title" then
-        drawTitle()
-    else
-        drawHud()
-        if state <> "play" then
-            drawPanelScreen()
-        end
-    end
-    gfx.pop()
+    drawLevelScreens()
 end

@@ -1,11 +1,16 @@
-## A course, read from the map of a level (levels.ol): a grid of columns one unit wide, each with the plane of its top. A flat tile and a ramp are the same thing with
-## another slope, so nothing below has to tell them apart. No drawing here.
+## A course made of tiles and the ball that rolls on it (marble, minigolf). The map of a level is read as it is seen from above: a grid of columns one unit wide, each with the plane of its
+## top. A flat tile and a ramp are the same thing with another slope, so nothing below has to tell them apart. Then the same course as the physics of the engine sees it: a tile is a box that
+## goes all the way down, what moves over the course is a box that is moved, and the ball is the only thing that is free. No drawing here (coursedraw.ol). Imported with "../lib/course.ol".
+##
+## In a map a digit is a tile and its height (STEP), a space the void, # a wall, ^ v < > a ramp that goes up that way, from the tile at its foot to the one at its head. The game says what
+## its letters are, `pads`, a map from a letter to a kind of tile; a course has one "start" and one "goal".
 
 const STEP = 0.4                ## what one digit of a map is worth in height
 const WALL = 0.5                ## how far a wall stands above the highest tile beside it
 const SLAB = 0.5                ## the thickness of what moves, and of a tile seen from under
 const RISES = {"^": [-1, 0], "v": [1, 0], "<": [0, -1], ">": [0, 1]}     ## the way a ramp goes up, in rows and columns
-const PADS = {S: "start", G: "goal", c: "check", j: "spring", x: "crumble"}
+const DT = 1 / 120              ## a run is the same on every device: its steps do not follow the pictures
+const DEEP = 6.0                ## how far under the lowest tile they all go: a ball that fell never comes back under the course
 const SIDES = [[-1, 0], [1, 0], [0, -1], [0, 1]]
 const AROUND = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]]
 
@@ -30,7 +35,7 @@ func highestOf(cell)
     return middleOf(cell) + (math.abs(cell.sx) + math.abs(cell.sz)) / 2
 end
 
-func readCells(map)
+func readCells(map, pads)
     var cells = []
     for r, line in map do
         var row = []
@@ -41,8 +46,8 @@ func readCells(map)
                 cell.kind = "ramp"
             elseif ch == "#" then
                 cell.kind = "wall"
-            elseif PADS[ch] <> nil then
-                cell.kind = PADS[ch]
+            elseif pads.has(ch) then
+                cell.kind = pads[ch]
             elseif ch <> " " then
                 cell.h = ch.number() * STEP
             end
@@ -125,8 +130,8 @@ func placeMover(m, t)
     m.z = math.lerp(m.from[3], m.to[3], k)
 end
 
-func readCourse(level)
-    var course = {rows: #level.map, cols: #level.map[1], cells: readCells(level.map), list: [], movers: []}
+func readCourse(level, pads)
+    var course = {rows: #level.map, cols: #level.map[1], cells: readCells(level.map, pads), list: [], movers: []}
     for row in course.cells do
         course.list = course.list.concat(row.filter(func(c) return c end))
     end
@@ -148,4 +153,93 @@ func readCourse(level)
         course.movers.push(readMover(m))
     end
     return course
+end
+
+## `surface` holds the options of physics.World.addBox that say how the ball rolls on the tile.
+func layTile(world, course, cell, surface = nil)
+    var top = middleOf(cell)
+    var low = course.low - DEEP
+    var box = {x: cell.x + 0.5, y: (top + low) / 2, z: cell.z + 0.5, h: top - low, slopeX: cell.sx, slopeZ: cell.sz}
+    for name, value in surface or {} do
+        box[name] = value
+    end
+    var tile = world.addBox(box)
+    tile.cell = cell
+end
+
+## `settings` are those of physics.World; `lay`, called as layTile is, puts a tile in the world.
+func worldOf(course, settings, lay)
+    settings.timeStep = DT
+    var world = physics.World(settings)
+    for cell in course.list do
+        lay(world, course, cell)
+    end
+    for m in course.movers do
+        placeMover(m, 0)        ## before its box is made: one that was put there afterwards would throw what is on it
+        m.body = world.addBox({kind: "moved", x: m.x, y: m.y - m.thick / 2, z: m.z, w: m.w, h: m.thick, d: m.d})
+    end
+    return world
+end
+
+## Everything that moves over a course, where it is at the time `t`.
+func placeMovers(course, t)
+    for m in course.movers do
+        placeMover(m, t)
+        m.body.x = m.x
+        m.body.y = m.y - m.thick / 2
+        m.body.z = m.z
+    end
+end
+
+func putBall(ball, x, y, z)
+    ball.x = x
+    ball.y = y
+    ball.z = z
+    ball.vx = 0.0
+    ball.vy = 0.0
+    ball.vz = 0.0
+    ball.grounded = false
+    ball.rollX = 0.0            ## its speed on what carries it, which it goes on turning with in the air
+    ball.rollZ = 0.0
+end
+
+func rollSpeed(ball)
+    return math.hypot(ball.rollX, ball.rollZ)
+end
+
+## What a run over a course is for any game: a class of the game extends it, with a method `step` that plays DT seconds and calls `stepWorld`. `events` tells what happened to whoever shows
+## it or plays it.
+class CourseRun
+    func init(level, pads, settings, lay, ball)
+        self.level = level
+        self.course = readCourse(level, pads)
+        self.clock = 0.0        ## the time of what moves
+        self.left = 0.0         ## the time not yet played, less than a step
+        self.over = false
+        self.events = []
+        self.world = worldOf(self.course, settings, lay)
+        self.ball = self.world.addSphere(ball)
+        putBall(self.ball, 0, 0, 0)
+    end
+
+    func tell(name, strength = 1)
+        self.events.push({name: name, strength: strength})
+    end
+
+    func play(dt)
+        self.left += dt
+        while self.left >= DT and not self.over do
+            self.left -= DT
+            self.step()
+        end
+    end
+
+    func stepWorld()
+        var ball = self.ball
+        self.world.step()
+        if ball.on <> nil then
+            ball.rollX = ball.vx - ball.on.vx
+            ball.rollZ = ball.vz - ball.on.vz
+        end
+    end
 end

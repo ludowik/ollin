@@ -1,6 +1,6 @@
-## The levels. A map is read as it is seen from above, the way on being up. A digit is a tile and its height (course.ol, STEP); a space is the void; # a wall; ^ v < > a ramp that goes up that way,
+## The levels. A map is read as it is seen from above, the way on being up. A digit is a tile and its height (lib/course.ol, STEP); a space is the void; # a wall; ^ v < > a ramp that goes up that way,
 ## from the tile at its foot to the one at its head. S is the start, G the goal, c a checkpoint, j a spring and x a tile that crumbles, each as high as the tiles it touches.
-## `movers` are the platforms, the lifts and, with `tall`, the pistons (course.ol, readMover). `gold` and `silver` are the times, in seconds, of three and two stars: marble_test.ol plays every
+## `movers` are the platforms, the lifts and, with `tall`, the pistons (lib/course.ol, readMover). `gold` and `silver` are the times, in seconds, of three and two stars: marble_test.ol plays every
 ## level to its end, and checks that they can be beaten.
 
 const LEVELS = [

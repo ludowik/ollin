@@ -21,14 +21,14 @@ func eventsOf(run)
 end
 
 ## A map: the ramps go evenly between two heights, a letter takes the height beside it, a wall stands over what it touches.
-var course = readCourse({map: ["3G ", "^^#", "^^ ", "1S1"]})
+var course = readCourse({map: ["3G ", "^^#", "^^ ", "1S1"]}, PADS)
 var foot = cellAt(course, 3, 1)
 var head = cellAt(course, 2, 1)
 assert(cellAt(course, 1, 3) == false and cellAt(course, 0, 1) == nil and cellAt(course, 5, 1) == nil, "the void and the outside")
 assert(near(topAt(foot, 0.5, 3), STEP) and near(topAt(foot, 0.5, 2), 2 * STEP) and near(topAt(head, 0.5, 1), 3 * STEP), "a ramp joins its two ends")
 assert(near(course.goal.h, 3 * STEP) and near(course.start.h, STEP), "a letter is level with its neighbours")
 assert(near(cellAt(course, 2, 3).h, 3 * STEP + WALL), "a wall is over the highest that it touches")
-var side = readCourse({map: ["S<2", "1<G"]})
+var side = readCourse({map: ["S<2", "1<G"]}, PADS)
 assert(near(topAt(cellAt(side, 1, 2), 1, 0.5), STEP) and near(topAt(cellAt(side, 1, 2), 2, 0.5), 2 * STEP), "a ramp seen from its head: the sign says which way it goes up, the tiles how far")
 
 ## At rest it stays where it is, and the clock waits for the first tilt.
@@ -150,10 +150,10 @@ assert(timeText(0) == "0.0" and timeText(9.99) == "9.9" and timeText(61.25) == "
 for wrong in [nil, 3, {}, {v: 1, best: [1], level: 1, tilt: false}, {v: 1, best: [0].repeat(#LEVELS), level: 99, tilt: false}, {v: 1, best: [-1].repeat(#LEVELS), level: 1, tilt: false}] do
     assert(not progressValid(wrong))
 end
-data.delete(PROGRESS_KEY)
+data.delete("marble")
 loadProgress()
 assert(progressValid(progress) and isOpen(1) and not isOpen(2) and allStars() == 0)
-assert(countTime(1, 9.0) and not countTime(1, 10.0) and progress.best[1] == 9.0 and isOpen(2) and not isOpen(3) and allStars() == 2)
+assert(countResult(1, 9.0) and not countResult(1, 10.0) and progress.best[1] == 9.0 and isOpen(2) and not isOpen(3) and allStars() == 2)
 progress = nil
 loadProgress()
 assert(progress.best[1] == 9.0, "the times are read back")

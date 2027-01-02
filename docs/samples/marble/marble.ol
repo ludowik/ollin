@@ -6,18 +6,12 @@ import "sounds.ol"
 
 func setup()
     gfx.canvas(W, H, "The marble")
-    gfx.fitArea()
-    loadProgress()
-    restoreLanguage()
+    setupLevels()
     if progress.tilt then
         motion.enable()
     end
-    fitField(W, H)
-    followPointers()
-    sndClick = clickSound()
     buildSounds()
     buildScene()
-    run = Run(progress.level)
 end
 
 func window.resized(w, h)

@@ -1,8 +1,16 @@
-## A run over a course: the clock, the falls and the checkpoints, what the tiles do, and the stars. No drawing here: `events` tells what happened to whoever shows it or plays it.
+## A run over a course: the clock, the falls and the checkpoints, what the tiles do, and the stars. No drawing here.
 
-import "ball.ol"
 import "levels.ol"
+import "../lib/course.ol"
 
+const PADS = {S: "start", G: "goal", c: "check", j: "spring", x: "crumble"}
+const RADIUS = 0.28
+const GRAVITY = 14.0
+const PUSH = 8.0                ## the acceleration of the full tilt
+const AIR_PUSH = 0.45           ## the part of it that is left in the air
+const ROLLING = 0.55            ## the part of the speed lost in a second of rolling
+const BOUNCE = 0.35
+const SOFT = 1.8                ## under this speed a contact does not bounce
 const FALL_DEPTH = 5.0          ## how far under the lowest tile a ball is lost, before the end of the tiles (DEEP)
 const CRUMBLE = 0.6             ## how long a crumbling tile holds once it is touched
 const SPRING = 7.4              ## the speed a spring gives
@@ -10,22 +18,17 @@ const REACH = 0.5               ## how near the middle of the goal the ball has 
 const THUD = 1.2                ## a hit weaker than this is not told
 const TIME_MAX = 5999           ## the clock stops here: 99 minutes and 59 seconds
 
-class Run
+class Run extends CourseRun
     func init(number)
+        super.init(LEVELS[number], PADS, {gravity: GRAVITY, bounceOver: SOFT}, layTile, {radius: RADIUS, bounce: BOUNCE, drag: ROLLING})
         self.number = number
-        self.level = LEVELS[number]
-        self.course = readCourse(self.level)
-        self.time = 0.0
-        self.clock = 0.0        ## the time of what moves, which does not wait for the ball
-        self.left = 0.0         ## the time not yet played, less than a step
+        self.time = 0.0         ## it waits for the first tilt, which `clock` does not
         self.started = false
-        self.over = false
+        self.tiltX = 0.0
+        self.tiltZ = 0.0
         self.falls = 0
         self.falling = false
-        self.events = []
         self.spawn = self.course.start
-        self.world = worldOf(self.course)
-        self.ball = addBall(self.world)
         self.cracked = []       ## the crumbling tiles that were touched, as the physics knows them
         self.respawn()
     end
@@ -45,10 +48,6 @@ class Run
         self.cracked = []
     end
 
-    func tell(name, strength = 1)
-        self.events.push({name: name, strength: strength})
-    end
-
     ## Plays `dt` seconds with the tilt (ax, az), each from -1 to 1. The clock starts with the first tilt.
     func update(dt, ax, az)
         if self.over then
@@ -57,21 +56,22 @@ class Run
         if ax <> 0 or az <> 0 then
             self.started = true
         end
-        self.left += dt
-        while self.left >= DT and not self.over do
-            self.left -= DT
-            self.step(ax, az)
-        end
+        self.tiltX = ax
+        self.tiltZ = az
+        self.play(dt)
     end
 
-    func step(ax, az)
+    func step()
         self.clock += DT
         if self.started then
             self.time = math.min(self.time + DT, TIME_MAX)
         end
         placeMovers(self.course, self.clock)
         var ball = self.ball
-        stepBall(self.world, ball, ax, az)
+        var push = PUSH * (if ball.grounded then 1 else AIR_PUSH) * DT
+        ball.vx += self.tiltX * push
+        ball.vz += self.tiltZ * push
+        self.stepWorld()
         if ball.hit > THUD then
             self.tell("thud", ball.hit)
         end
