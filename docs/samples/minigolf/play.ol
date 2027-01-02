@@ -5,12 +5,13 @@ import "../lib/course.ol"
 
 const PADS = {S: "start", G: "goal", s: "sand", i: "ice", "~": "water"}
 const RADIUS = 0.17
+const CLEAR = RADIUS + 0.05     ## how far from the water and the void a ball is put back
 const GRAVITY = 14.0
 const SOFT = 1.0                ## under this speed a contact does not bounce
 const LOW_WALL = 0.3            ## a ball behind a wall is still seen
 const HELD = 2.0                ## how far over its top a wall still stops the ball, which the edge of the cup can throw up
 const FASTEST = 11.0            ## the speed of the strongest stroke
-const CUP = 0.3                 ## from the middle of the hole to its edge: a ball slower than 5 or so falls in, a faster one jumps over it
+const CUP = 0.3                 ## from the middle of the hole to its edge: a ball slower than 4 or so falls in, a faster one jumps over it
 const CUP_DEPTH = 0.5
 const WATER_DEPTH = 0.15        ## how far the water is under the ground beside it
 const SLOW = 0.08               ## a ball that has been slower than this for STILL_FOR seconds has stopped
@@ -63,6 +64,39 @@ end
 ## The height of the ground at a point.
 func groundAt(course, x, z)
     return topAt(cellAt(course, math.floor(z) + 1, math.floor(x) + 1), x, z)
+end
+
+## Whether the ground goes on all round a ball that lies there, with no water and no void that it could slide into.
+func isSafe(course, x, z)
+    for d in AROUND do
+        var near = cellAt(course, math.floor(z + d[1] * CLEAR) + 1, math.floor(x + d[2] * CLEAR) + 1)
+        if not near or near.kind == "water" then
+            return false
+        end
+    end
+    return true
+end
+
+## Where a ball that was struck from (x, y, z) is put back: there, but for one that only the edge of its tile held, which would slide off again and again. That one goes inside the nearest
+## flat tile.
+func safeSpot(course, x, y, z)
+    if isSafe(course, x, z) then
+        return [x, y, z]
+    end
+    var spot = nil
+    var least = math.INF
+    for cell in course.list do
+        if not ["water", "wall", "goal", "ramp"].has(cell.kind) then
+            var nx = math.clamp(x, cell.x + CLEAR, cell.x + 1 - CLEAR)
+            var nz = math.clamp(z, cell.z + CLEAR, cell.z + 1 - CLEAR)
+            var far = math.hypot(nx - x, nz - z)
+            if far < least then
+                least = far
+                spot = [nx, cell.h + RADIUS, nz]
+            end
+        end
+    end
+    return spot
 end
 
 class Hole extends CourseRun
@@ -128,7 +162,7 @@ class Hole extends CourseRun
     ## Strikes the ball towards `angle`, in degrees from x to z, with `power` from 0 to 1.
     func strike(angle, power)
         var ball = self.ball
-        self.spot = [ball.x, ball.y, ball.z]
+        self.spot = safeSpot(self.course, ball.x, ball.y, ball.z)
         self.strokes = math.min(self.strokes + 1, STROKES_MAX)
         self.stillFor = 0.0
         ball.vx += math.cos(math.rad(angle)) * power * FASTEST

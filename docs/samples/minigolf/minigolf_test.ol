@@ -108,6 +108,18 @@ twice.strike(0, 0.4)
 settle(twice)
 assert(near(twice.ball.x, struckFrom) and twice.strokes == 3, "back to the last stroke, not to the start")
 
+## Struck from the edge of the water or of the void, which only just held it, it goes back a little inside, where it stays.
+for map in [["11111", "1S111", "~~~~~", "G1111"], ["11111", "1S111", "     ", "G1111"]] do
+    for over in [-0.1, 0.01, 0.03] do
+        var brink = holeOf(map)
+        putBall(brink.ball, 2.5, RADIUS + STEP, 2 + over)
+        brink.stillFor = STILL_FOR
+        brink.strike(90, 0.3)
+        brink.play(12)
+        assert(brink.ready() and brink.strokes == 2 and near(brink.ball.x, 2.5) and near(brink.ball.z, 2 - CLEAR), "{over}: {brink.strokes} strokes, at {brink.ball.z}")
+    end
+end
+
 ## A bar that turns pushes the ball, and the sails of a mill close the way and open it.
 var bar = holeOf(["1111111", "1111111", "111S111", "1111111", "G111111"], {bars: [{at: [2.5, 2.5], arm: 1.4, period: 4}]})
 bar.play(2.5)

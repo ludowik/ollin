@@ -285,6 +285,19 @@ hold(5, 60, 2)
 assert(lean.x == 0 and lean.z == 0)
 hold(5, 50, 0.2)
 assert(lean.x == 0 and lean.z > 0.1)
+## However little it has moved, the way it is held after a pause is level; and what was rolling waits for that.
+for off in [1, 2.5, 20] do
+    keyPressed("r")
+    hold(5, 60, 2)
+    hold(5, 50, 0.4)
+    keyPressed("p")
+    var clock = run.clock
+    keyPressed("p")
+    hold(5, 60 + off, 0.4)
+    assert(if off == 1 then run.clock > clock else run.clock == clock, "{off}")
+    hold(5, 60 + off, 0.8)
+    assert(lean.x == 0 and lean.z == 0 and run.clock > clock, "{off}: {lean.z}")
+end
 ## On the title it is level as it is held, which the jolt of a tap does not change.
 keyPressed("escape")
 keyPressed("m")

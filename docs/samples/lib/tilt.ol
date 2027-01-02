@@ -15,7 +15,7 @@
 ## the phone differently, `recentre()` the one it has at the next update (the sensors may not have
 ## answered yet when it is called), and `reset()` goes back to the standard one. `follow(dt, roll)`,
 ## called instead of update() while nothing is steered, makes it the way the phone is held, slowly
-## enough for the tap that ends the wait not to count; `isLevel(roll)` tells whether the phone is at it.
+## enough for the tap that ends the wait not to count; `isLevel(roll)` tells whether the phone is at it, so that it steers nothing.
 ## `fullLock` is the roll, in degrees from the neutral, that steers fully; `deadZone` the roll
 ## ignored around the neutral so a hand that is not perfectly still does not wander. Past the dead
 ## zone the steering rises from 0, not from a step, and the result is smoothed so that a sensor's
@@ -58,7 +58,7 @@ class Tilt
     end
 
     func isLevel(roll)
-        return self.neutral == nil or math.abs(roll - self.neutral) <= 2 * self.deadZone
+        return self.neutral == nil or math.abs(roll - self.neutral) <= self.deadZone
     end
 
     func update(dt, roll)

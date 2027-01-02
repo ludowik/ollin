@@ -94,7 +94,8 @@ static GpuMesh get_shape_mesh(Solid shape) {
 
 // In the plane x, y, of radius 1.
 static MeshData torus_data(float tube, int segments) {
-    const int n = std::min(segments, 255); // (n + 1)² vertices, numbered in 16 bits
+    // (n + 1)² vertices, numbered in 16 bits, and the last number is no vertex in a browser.
+    const int n = std::min(segments, 254);
     MeshData data;
     for (int i = 0; i <= n; i++) {
         const float u = (float)i / (float)n;

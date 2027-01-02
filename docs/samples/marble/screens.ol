@@ -7,7 +7,7 @@ import "../lib/joystick.ol"
 import "../lib/tilt.ol"
 
 const LEAN_RATE = 12.0          ## how fast the world follows the keys
-const LEVEL_WAIT = 1.0          ## how long the ball waits, at a start, for the phone to be level again
+const LEVEL_WAIT = 1.0          ## how long the run waits, when it begins or goes on, for the phone to be level again
 const PAD = 70                  ## how far a finger slides for the full tilt, in the units of the screens
 
 global lean = {x: 0.0, z: 0.0}  ## what the world leans by, from -1 to 1 each way
@@ -49,7 +49,7 @@ func forgetLevel()
 end
 
 ## Whether the phone leans the world. At a start it is often still leaning from the run before, and the way it is then must not be taken for level, or the ball would roll off once it is held
-## flat: the ball waits for it. A phone that does not come back is held in another way, which is level from then on.
+## flat: the run waits for it. A phone that does not come back is held in another way, which is level from then on.
 func phoneReady(dt, roll, pitch)
     if levelWait > 0 and not (rollTilt.isLevel(roll) and pitchTilt.isLevel(pitch)) then
         levelWait -= dt
@@ -91,7 +91,7 @@ func updateGame(dt)
     end
     lean.x = math.approach(lean.x, x, LEAN_RATE, dt)
     lean.z = math.approach(lean.z, z, LEAN_RATE, dt)
-    if state <> "play" then
+    if state <> "play" or (tiltOn() and levelWait > 0) then
         return
     end
     run.update(math.min(dt, 0.1), lean.x, lean.z)
