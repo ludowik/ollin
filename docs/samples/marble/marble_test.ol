@@ -3,21 +3,10 @@
 import "marble_testlib.ol"
 import "screens.ol"
 import "../lib/i18n_testlib.ol"
+import "../lib/course_testlib.ol"
 
-func near(a, b, margin = 0.001)
-    return math.abs(a - b) <= margin
-end
-
-## Runs a small map of its own.
 func runOf(map, movers = nil)
-    LEVELS.push({name: {fr: "", en: ""}, gold: 1, silver: 2, map: map, movers: movers})
-    var run = Run(#LEVELS)
-    LEVELS.pop()
-    return run
-end
-
-func eventsOf(run)
-    return run.events.map(func(e) return e.name end)
+    return runOver(LEVELS, map, {movers: movers}, func(number) return Run(number) end)
 end
 
 ## A map: the ramps go evenly between two heights, a letter takes the height beside it, a wall stands over what it touches.
@@ -111,7 +100,7 @@ assert(highest > STEP + RADIUS + 1.6 and eventsOf(springy).has("spring"))
 var ferry = runOf(["1S      G1"], [{size: [2, 1], from: [3.5, 1, 0.5], to: [6.5, 1, 0.5], period: 4}])
 putBall(ferry.ball, 3.5, STEP + RADIUS, 0.5)
 ferry.update(2.0, 0, 0)
-assert(ferry.falls == 0 and near(ferry.course.movers[1].x, 6.5, 0.02) and near(ferry.ball.x, 6.5, 0.1), "a ferry carries the ball")
+assert(ferry.falls == 0 and near(ferry.course.movers[1].body.x, 6.5, 0.02) and near(ferry.ball.x, 6.5, 0.1), "a ferry carries the ball")
 
 ## Off the side of a ferry, the ball keeps the speed it left with, whatever the ferry does next.
 var left = runOf(["1S      G1"], [{size: [2, 1], from: [3.5, 1, 0.5], to: [6.5, 1, 0.5], period: 4}])

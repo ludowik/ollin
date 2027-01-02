@@ -17,9 +17,6 @@ global PIECES = {goal: Color(0.42, 0.78, 0.40), check: Color(0.42, 0.66, 0.92), 
 global RING_OFF = Color(0.20, 0.42, 0.78)
 global RING_ON = Color(0.45, 1.0, 0.85)
 
-global eye = {x: 0.0, y: 0.0, z: 0.0}   ## what the camera follows: the ball, a little late
-global followed = nil                   ## the run that it was following
-
 func buildScene()
     buildCourse(SHADOW_REACH, image.fromPattern(["rwrw", "wrwr"], {r: Color(0.90, 0.20, 0.22), w: WHITE}))
 end
@@ -34,20 +31,8 @@ end
 
 func updateScene(dt)
     var ball = run.ball
-    if state == "play" then
-        rollBall(ball, dt)
-    end
-    var y = math.max(ball.y, run.course.low - 1)
     ## A new start is not followed: the camera is there at once.
-    if followed <> run or run.events.map(func(e) return e.name end).has("respawn") then
-        followed = run
-        eye.x = ball.x
-        eye.y = y
-        eye.z = ball.z
-    end
-    eye.x = math.approach(eye.x, ball.x, 9, dt)
-    eye.y = math.approach(eye.y, y, 5, dt)
-    eye.z = math.approach(eye.z, ball.z, 9, dt)
+    followPoint(run, ball.x, math.max(ball.y, run.course.low - 1), ball.z, 9, 5, run.events.map(func(e) return e.name end).has("respawn"))
 end
 
 ## The world leans under the ball: it is the camera that turns the other way, which is the same picture.

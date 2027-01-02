@@ -119,11 +119,5 @@ useLevels({
     end,
     move: func(x, y) pad.move(x, y) end,
     letGo: func() pad.release() end,
-    titleKey: func(key)
-        if key == "t" then
-            chooseControl(if progress.tilt then 1 else 2)
-        end
-        return key == "t"
-    end,
     controls: ["finger", "phone"], controlOn: func() return if progress.tilt then 2 else 1 end, chooseControl: chooseControl
 })

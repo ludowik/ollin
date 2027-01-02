@@ -18,8 +18,6 @@ global GROUND = {
     sand: Color(0.93, 0.82, 0.55), ice: Color(0.78, 0.92, 0.98), water: Color(0.16, 0.45, 0.78), green: [Color(0.38, 0.68, 0.34), Color(0.34, 0.62, 0.31)], wall: Color(0.55, 0.34, 0.20),
     plank: Color(0.78, 0.55, 0.32), post: Color(0.88, 0.26, 0.30), bar: Color(0.95, 0.75, 0.25), mark: Color(0.72, 0.90, 0.62), cup: Color(0.05, 0.07, 0.06), mill: Color(0.93, 0.90, 0.84), roof: Color(0.72, 0.26, 0.22)
 }
-global eye = {x: 0.0, y: 0.0, z: 0.0}   ## what the camera looks at
-global followed = nil                   ## the run that it was following
 global flagUp = 0.0
 
 func buildScene()
@@ -55,7 +53,7 @@ func drawSlopes(course)
 end
 
 ## What is built on the ground and does not move.
-func drawBuilt(look)
+func drawBuilt()
     var course = run.course
     var goal = course.goal
     gfx.fill(GROUND.green[(goal.row + goal.col) % 2 + 1])
@@ -87,10 +85,11 @@ func drawBuilt(look)
     end
 end
 
-func drawTurned(x, y, z, w, h, d, ry)
+func drawTurned(x, y, z, w, h, d, ry, rz = 0)
     gfx.push()
     gfx.translate(x, y, z)
     gfx.rotateY(ry)
+    gfx.rotateZ(rz)
     gfx.cube(0, 0, 0, w, h, d)
     gfx.pop()
 end
@@ -105,15 +104,10 @@ func drawMill(m)
 end
 
 func drawTurning()
+    gfx.fill(GROUND.bar)
     for t in run.turning do
         var b = t.body
-        gfx.push()
-        gfx.translate(b.x, b.y, b.z)
-        gfx.rotateY(b.ry)
-        gfx.rotateZ(b.rz)
-        gfx.fill(GROUND.bar)
-        gfx.cube(0, 0, 0, b.w, b.h, b.d)
-        gfx.pop()
+        drawTurned(b.x, b.y, b.z, b.w, b.h, b.d, b.ry, b.rz)
     end
 end
 
@@ -139,7 +133,7 @@ func heldIn(at, long, half)
     return if 2 * room >= long then long / 2 else math.clamp(at, room, long - room)
 end
 
-func aimPlay(dt)
+func aimPlay()
     var course = run.course
     var ball = run.ball
     courseCam.fovy = gfx.fitFov(FOV_ACROSS, FOV, FOV_MOST)
@@ -149,15 +143,7 @@ func aimPlay(dt)
     var far = math.clamp(math.max((course.cols / 2 + 0.3) / (up * W / H) + course.rows / 4 * flat, (course.rows / 2 + 1) * steep / up), NEAREST, FARTHEST)
     var x = heldIn(ball.x, course.cols, far * up * W / H)
     var z = heldIn(ball.z, course.rows, far * up / steep * 0.9)
-    if followed <> run then
-        followed = run
-        eye.x = x
-        eye.y = ball.y
-        eye.z = z
-    end
-    eye.x = math.approach(eye.x, x, 4, dt)
-    eye.y = math.approach(eye.y, math.max(ball.y, course.low), 4, dt)
-    eye.z = math.approach(eye.z, z, 4, dt)
+    followPoint(run, x, math.max(ball.y, course.low), z, 4, 4)
     courseCam.setPos(eye.x, eye.y + far * steep, eye.z + far * flat)
     courseCam.lookAt(eye.x, eye.y, eye.z)
     courseCam.setUp(0, 1, 0)
@@ -199,9 +185,6 @@ end
 
 func updateScene(dt)
     var ball = run.ball
-    if state == "play" then
-        rollBall(ball, dt)
-    end
     var goal = run.course.goal
     var near = math.hypot(ball.x - goal.x - 0.5, ball.z - goal.z - 0.5) < FLAG_UP
     flagUp = math.approach(flagUp, if near then 1 else 0, 7, dt)
@@ -211,7 +194,7 @@ func drawGame()
     if state == "title" then
         aimRound(run.course)
     else
-        aimPlay(deltaTime)
+        aimPlay()
     end
     beginCourse(run, groundColour, drawBuilt)
     drawTurning()

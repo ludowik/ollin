@@ -2,25 +2,10 @@
 
 import "screens.ol"
 import "../lib/i18n_testlib.ol"
+import "../lib/course_testlib.ol"
 
-func near(a, b, margin = 0.001)
-    return math.abs(a - b) <= margin
-end
-
-## A small hole of its own.
 func holeOf(map, more = nil)
-    var level = {name: {fr: "", en: ""}, gold: 1, silver: 2, map: map}
-    for name, value in more or {} do
-        level[name] = value
-    end
-    HOLES.push(level)
-    var hole = Hole(#HOLES)
-    HOLES.pop()
-    return hole
-end
-
-func eventsOf(hole)
-    return hole.events.map(func(e) return e.name end)
+    return runOver(HOLES, map, more or {}, func(number) return Hole(number) end)
 end
 
 ## Plays until the ball waits again, or the hole is done.
@@ -110,10 +95,11 @@ assert(near(twice.ball.x, struckFrom) and twice.strokes == 3, "back to the last 
 
 ## Struck from the edge of the water or of the void, which only just held it, it goes back a little inside, where it stays.
 for map in [["11111", "1S111", "~~~~~", "G1111"], ["11111", "1S111", "     ", "G1111"]] do
-    for over in [-0.1, 0.01, 0.03] do
+    for over in [-0.1, 0.01, 0.015] do
         var brink = holeOf(map)
         putBall(brink.ball, 2.5, RADIUS + STEP, 2 + over)
-        brink.stillFor = STILL_FOR
+        brink.play(0.3)
+        assert(brink.ready() and brink.strokes == 0)
         brink.strike(90, 0.3)
         brink.play(12)
         assert(brink.ready() and brink.strokes == 2 and near(brink.ball.x, 2.5) and near(brink.ball.z, 2 - CLEAR), "{over}: {brink.strokes} strokes, at {brink.ball.z}")

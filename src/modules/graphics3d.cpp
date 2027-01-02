@@ -92,6 +92,18 @@ static GpuMesh get_shape_mesh(Solid shape) {
     return mesh;
 }
 
+void join_grid(MeshData& mesh, int cols, int rows) {
+    for (int j = 0; j < rows; j++) {
+        for (int i = 0; i < cols; i++) {
+            const uint16_t sw = (uint16_t)(j * (cols + 1) + i);
+            const uint16_t se = (uint16_t)(sw + 1);
+            const uint16_t nw = (uint16_t)(sw + cols + 1);
+            const uint16_t ne = (uint16_t)(nw + 1);
+            mesh.indices.insert(mesh.indices.end(), {sw, nw, ne, sw, ne, se});
+        }
+    }
+}
+
 // In the plane x, y, of radius 1.
 static MeshData torus_data(float tube, int segments) {
     // (n + 1)² vertices, numbered in 16 bits, and the last number is no vertex in a browser.
@@ -111,14 +123,7 @@ static MeshData torus_data(float tube, int segments) {
             data.texcoords.insert(data.texcoords.end(), {u, v});
         }
     }
-    for (int i = 0; i < n; i++) {
-        for (int j = 0; j < n; j++) {
-            const int a = i * (n + 1) + j;
-            const int b = a + n + 1;
-            for (int corner : {b, a + 1, a, b, b + 1, a + 1})
-                data.indices.push_back((uint16_t)corner);
-        }
-    }
+    join_grid(data, n, n);
     return data;
 }
 

@@ -11,7 +11,6 @@ const SLAB = 0.5                ## the thickness of what moves, and of a tile se
 const RISES = {"^": [-1, 0], "v": [1, 0], "<": [0, -1], ">": [0, 1]}     ## the way a ramp goes up, in rows and columns
 const DT = 1 / 120              ## a run is the same on every device: its steps do not follow the pictures
 const DEEP = 6.0                ## how far under the lowest tile they all go: a ball that fell never comes back under the course
-const SIDES = [[-1, 0], [1, 0], [0, -1], [0, 1]]
 const AROUND = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]]
 
 ## The cell of a grid: false over the void, nil outside.
@@ -63,7 +62,7 @@ func levelPads(course)
     var waiting = course.list.filter(func(c) return c.h <> nil end)
     while #waiting > 0 do
         var from = waiting.pop()
-        for d in SIDES do
+        for sign, d in RISES do
             var to = cellAt(course, from.row + d[1], from.col + d[2])
             if to and to.h == nil and to.kind <> "ramp" and to.kind <> "wall" then
                 to.h = from.h
@@ -118,16 +117,15 @@ func readMover(m)
     var tall = m.tall or 0
     return {
         kind: if tall > 0 then "piston" else "mover", w: m.size[1], d: m.size[2], thick: SLAB + tall, period: m.period,
-        from: [m.from[1], m.from[2] * STEP + tall, m.from[3]], to: [m.to[1], m.to[2] * STEP + tall, m.to[3]],
-        x: 0, y: 0, z: 0
+        from: [m.from[1], m.from[2] * STEP + (tall - SLAB) / 2, m.from[3]], to: [m.to[1], m.to[2] * STEP + (tall - SLAB) / 2, m.to[3]]
     }
 end
 
-func placeMover(m, t)
+func placeMover(m, box, t)
     var k = (1 - math.cos(t / m.period * math.TAU)) / 2
-    m.x = math.lerp(m.from[1], m.to[1], k)
-    m.y = math.lerp(m.from[2], m.to[2], k)
-    m.z = math.lerp(m.from[3], m.to[3], k)
+    box.x = math.lerp(m.from[1], m.to[1], k)
+    box.y = math.lerp(m.from[2], m.to[2], k)
+    box.z = math.lerp(m.from[3], m.to[3], k)
 end
 
 func readCourse(level, pads, wall = nil)
@@ -180,8 +178,9 @@ func worldOf(course, settings, lay)
         lay(world, course, cell)
     end
     for m in course.movers do
-        placeMover(m, 0)        ## before its box is made: one that was put there afterwards would throw what is on it
-        m.body = world.addBox({kind: "moved", x: m.x, y: m.y - m.thick / 2, z: m.z, w: m.w, h: m.thick, d: m.d})
+        var box = {kind: "moved", w: m.w, h: m.thick, d: m.d}
+        placeMover(m, box, 0)   ## before it is added: one that was put there afterwards would throw what is on it
+        m.body = world.addBox(box)
     end
     return world
 end
@@ -189,10 +188,7 @@ end
 ## Everything that moves over a course, where it is at the time `t`.
 func placeMovers(course, t)
     for m in course.movers do
-        placeMover(m, t)
-        m.body.x = m.x
-        m.body.y = m.y - m.thick / 2
-        m.body.z = m.z
+        placeMover(m, m.body, t)
     end
 end
 
@@ -215,7 +211,8 @@ end
 ## What a run over a course is for any game: a class of the game extends it, with a method `step` that plays DT seconds: it calls this one first, then `stepWorld`. `events` tells what happened to whoever shows
 ## it or plays it.
 class CourseRun
-    func init(level, pads, settings, lay, ball, wall = nil)
+    func init(number, level, pads, settings, lay, ball, wall = nil)
+        self.number = number
         self.level = level
         self.course = readCourse(level, pads, wall)
         self.clock = 0.0        ## the time of what moves
@@ -224,7 +221,6 @@ class CourseRun
         self.events = []
         self.world = worldOf(self.course, settings, lay)
         self.ball = self.world.addSphere(ball)
-        putBall(self.ball, 0, 0, 0)
     end
 
     func tell(name, strength = 1)

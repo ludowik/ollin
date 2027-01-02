@@ -42,6 +42,10 @@ bool group_throws(const BakedGroup& group);     // a shadow that shows, from whe
 // of its mesh and texture, or in the chunk being recorded; outside both, nothing is drawn.
 void push_instance(GpuMesh mesh, SolidTexture texture, Vec3 pos, Vec3 size, Rgba color);
 
+// The triangles of a grid of cols x rows squares, whose vertices were put row by row. Each square is cut from its first
+// corner to the opposite one, which gfx.terrainHeight relies on.
+void join_grid(MeshData& mesh, int cols, int rows);
+
 void reset3d_chunks();
 void reset3d_models();
 

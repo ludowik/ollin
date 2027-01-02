@@ -15,8 +15,9 @@ global MOVERS = {mover: Color(0.93, 0.80, 0.36), piston: Color(0.86, 0.30, 0.30)
 
 global courseCam = nil
 global baked = {number: 0, chunk: nil}
-global skies = []
 global clouds = []
+global eye = {x: 0.0, y: 0.0, z: 0.0}   ## what the camera follows (followPoint)
+global followed = nil                   ## the run that it was following
 global ballSkin = nil
 global ballTurn = nil
 
@@ -30,7 +31,9 @@ func buildCourse(reach, skin)
     gfx.specular(0.12)
     ballTurn = gfx.quat()
     ballSkin = skin
-    skies = LOOKS.map(func(look) return gradientImage(look.top, look.bottom) end)
+    for look in LOOKS do
+        look.sky = gradientImage(look.top, look.bottom)
+    end
     var rng = Random(7)
     for i = 1, 26 do
         clouds.push({x: rng.rand(-24, 34), y: rng.rand(-18, -10), z: rng.rand(-22, 26), r: rng.rand(1.6, 3.6)})
@@ -38,7 +41,7 @@ func buildCourse(reach, skin)
 end
 
 func lookOf(number)
-    return (number - 1) % #LOOKS + 1
+    return LOOKS[(number - 1) % #LOOKS + 1]
 end
 
 ## Goes to a point of a surface that has these slopes, and lies on it. Between push and pop.
@@ -72,9 +75,9 @@ func drawTile(course, cell)
     end
 end
 
-## What does not move is baked once for a level: the tiles, in the colour that `colourOf(look, cell)` gives, those for which it is nil being left to the game, then what `more(look)` draws.
+## What does not move is baked once for a level: the tiles, in the colour that `colourOf(look, cell)` gives, those for which it is nil being left to the game, then what `more()` draws.
 ## Outside begin3d.
-func bakeCourse(run, colourOf, more)
+func bakeCourse(run, look, colourOf, more)
     if baked.number == run.number then
         return
     end
@@ -82,7 +85,6 @@ func bakeCourse(run, colourOf, more)
         gfx.freeChunk(baked.chunk)
     end
     baked.number = run.number
-    var look = LOOKS[lookOf(run.number)]
     gfx.beginChunk()
     gfx.noStroke()
     for cell in run.course.list do
@@ -92,7 +94,9 @@ func bakeCourse(run, colourOf, more)
             drawTile(run.course, cell)
         end
     end
-    more(look)
+    if more <> nil then
+        more()
+    end
     baked.chunk = gfx.endChunk()
 end
 
@@ -129,7 +133,7 @@ end
 func drawMovers(course)
     for m in course.movers do
         gfx.fill(MOVERS[m.kind])
-        gfx.cube(m.x, m.y - m.thick / 2, m.z, m.w, m.thick, m.d)
+        gfx.cube(m.body.x, m.body.y, m.body.z, m.w, m.thick, m.d)
     end
 end
 
@@ -147,15 +151,28 @@ end
 
 ## The sky and the course, in the eyes of courseCam, which is left open for what the game adds. `colourOf` and `more` are those of bakeCourse.
 func beginCourse(run, colourOf, more = nil)
-    var look = LOOKS[lookOf(run.number)]
-    bakeCourse(run, colourOf, more or func(look) end)
+    var look = lookOf(run.number)
+    bakeCourse(run, look, colourOf, more)
     gfx.clear(1, 1, 1)                 ## for the depth: the sky covers the colour
     gfx.noStroke()
     gfx.fill(1, 1, 1)
-    image.draw(skies[lookOf(run.number)], 0, 0, W, H)
+    image.draw(look.sky, 0, 0, W, H)
     gfx.begin3d(courseCam)
     drawClouds(look, run.course.low)
     gfx.fill(1, 1, 1)
     gfx.drawChunk(baked.chunk)
     drawMovers(run.course)
+end
+
+## Moves `eye`, which the camera of a game goes by, towards a point, a little late: `rate` across and `rateUp` in height. It is there at once for another run, and when `atOnce`.
+func followPoint(run, x, y, z, rate, rateUp, atOnce = false)
+    if followed <> run or atOnce then
+        followed = run
+        eye.x = x
+        eye.y = y
+        eye.z = z
+    end
+    eye.x = math.approach(eye.x, x, rate, deltaTime)
+    eye.y = math.approach(eye.y, y, rateUp, deltaTime)
+    eye.z = math.approach(eye.z, z, rate, deltaTime)
 end

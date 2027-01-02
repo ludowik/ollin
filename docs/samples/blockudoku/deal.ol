@@ -40,6 +40,12 @@ func biggestSlot(picks, kept)
     return slot
 end
 
+## One of `shapes` that fits somewhere, or nil.
+func anyFitting(g, shapes)
+    var fitting = shapes.filter(func(s) return boardAnyMove(g, s) end)
+    return if #fitting > 0 then fitting[math.randInt(1, #fitting)] else nil
+end
+
 ## Changes the hand in place: one piece that clears a zone, with a chance that is the help of the level, and a small
 ## piece when the grid is filling up. The piece that clears is never the one given up for the small one.
 func assist(g, picks, help, completing)
@@ -58,10 +64,8 @@ func assist(g, picks, help, completing)
     end
     var fill = boardFilled(g) / CELLS
     if fill >= DIFFICULTY.reliefFill + DIFFICULTY.reliefSpread * (1 - help) and not hasSmall(picks) then
-        var options = pieces.small.filter(func(s) return boardAnyMove(g, s) end)
-        if len(options) > 0 then
-            picks[biggestSlot(picks, kept)] = options[math.randInt(1, len(options))]
-        end
+        var slot = biggestSlot(picks, kept)
+        picks[slot] = anyFitting(g, pieces.small) or picks[slot]
     end
 end
 
@@ -75,10 +79,8 @@ func drawPlayable(g, level)
             return picks
         end
     end
-    var fitting = pieces.shapes.filter(func(s) return boardAnyMove(g, s) end)
-    if #fitting > 0 then
-        picks[math.randInt(1, HAND)] = fitting[math.randInt(1, #fitting)]
-    end
+    var slot = math.randInt(1, HAND)
+    picks[slot] = anyFitting(g, pieces.shapes) or picks[slot]
     return picks
 end
 

@@ -275,15 +275,7 @@ static int gfx_heightfield(CallCtx& ctx) {
             mesh.normals.insert(mesh.normals.end(), {n.x, n.y, n.z});
         }
     }
-    for (int j = 0; j < rows; j++) {
-        for (int i = 0; i < cols; i++) {
-            const uint16_t sw = (uint16_t)(j * stride + i);
-            const uint16_t se = (uint16_t)(sw + 1);
-            const uint16_t nw = (uint16_t)(sw + stride);
-            const uint16_t ne = (uint16_t)(nw + 1);
-            mesh.indices.insert(mesh.indices.end(), {sw, nw, ne, sw, ne, se});
-        }
-    }
+    join_grid(mesh, cols, rows);
     InstGroup g{};
     g.parts.push_back(InstPart{mesh_create(mesh), {}});
     g.hf_cols = cols;

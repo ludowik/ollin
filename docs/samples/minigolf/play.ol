@@ -77,32 +77,20 @@ func isSafe(course, x, z)
     return true
 end
 
-## Where a ball that was struck from (x, y, z) is put back: there, but for one that only the edge of its tile held, which would slide off again and again. That one goes inside the nearest
-## flat tile.
-func safeSpot(course, x, y, z)
-    if isSafe(course, x, z) then
-        return [x, y, z]
+## Where a ball that is struck will be put back: where it is, or a little further inside its tile if only the edge held it, which it would slide off again and again.
+func safeSpot(course, ball)
+    var cell = if ball.on <> nil then ball.on.cell else nil
+    if cell == nil or isSafe(course, ball.x, ball.z) then
+        return [ball.x, ball.y, ball.z]
     end
-    var spot = nil
-    var least = math.INF
-    for cell in course.list do
-        if not ["water", "wall", "goal", "ramp"].has(cell.kind) then
-            var nx = math.clamp(x, cell.x + CLEAR, cell.x + 1 - CLEAR)
-            var nz = math.clamp(z, cell.z + CLEAR, cell.z + 1 - CLEAR)
-            var far = math.hypot(nx - x, nz - z)
-            if far < least then
-                least = far
-                spot = [nx, cell.h + RADIUS, nz]
-            end
-        end
-    end
-    return spot
+    var x = math.clamp(ball.x, cell.x + CLEAR, cell.x + 1 - CLEAR)
+    var z = math.clamp(ball.z, cell.z + CLEAR, cell.z + 1 - CLEAR)
+    return [x, topAt(cell, x, z) + RADIUS, z]
 end
 
 class Hole extends CourseRun
     func init(number)
-        super.init(HOLES[number], PADS, {gravity: GRAVITY, bounceOver: SOFT}, layGreen, {radius: RADIUS}, LOW_WALL)
-        self.number = number
+        super.init(number, HOLES[number], PADS, {gravity: GRAVITY, bounceOver: SOFT}, layGreen, {radius: RADIUS}, LOW_WALL)
         self.strokes = 0
         self.stillFor = STILL_FOR
         self.holed = false
@@ -119,9 +107,7 @@ class Hole extends CourseRun
         var course = self.course
         course.planks = []
         for p in self.level.planks or [] do
-            var plank = {x: p[1], y: groundAt(course, p[1], p[2]) + LOW_WALL / 2, z: p[2], w: p[3], h: LOW_WALL, d: BAR_WIDTH, ry: -p[4], bounce: SURFACES.wall.bounce}
-            course.planks.push(plank)
-            self.world.addBox(plank)
+            course.planks.push(self.world.addBox({x: p[1], y: groundAt(course, p[1], p[2]) + LOW_WALL / 2, z: p[2], w: p[3], h: LOW_WALL, d: BAR_WIDTH, ry: -p[4], bounce: SURFACES.wall.bounce}))
         end
         course.posts = []
         for p in self.level.posts or [] do
@@ -132,21 +118,20 @@ class Hole extends CourseRun
         end
         course.mills = self.level.mills or []
         for b in self.level.bars or [] do
-            self.addTurning({
-                kind: "moved", x: b.at[1], y: groundAt(course, b.at[1], b.at[2]) + BAR_HEIGHT / 2 + 0.02, z: b.at[2], w: 2 * b.arm, h: BAR_HEIGHT, d: BAR_WIDTH
-            }, "ry", b.period, 0)
+            self.addTurning(b, groundAt(course, b.at[1], b.at[2]) + BAR_HEIGHT / 2 + 0.02, BAR_WIDTH, "ry", 0)
         end
         for m in course.mills do
             m.y = groundAt(course, m.at[1], m.at[2]) + m.arm + 0.03
             for start in [0, 90] do
-                self.addTurning({kind: "moved", x: m.at[1], y: m.y, z: m.at[2], w: 2 * m.arm, h: BAR_HEIGHT, d: BAR_WIDTH / 2, rz: start}, "rz", m.period, start)
+                self.addTurning(m, m.y, BAR_WIDTH / 2, "rz", start)
             end
         end
     end
 
-    func addTurning(box, axis, period, start)
-        box.bounce = 0.3
-        self.turning.push({body: self.world.addBox(box), axis: axis, speed: 360 / period, start: start})
+    func addTurning(what, y, wide, axis, start)
+        var box = {kind: "moved", x: what.at[1], y: y, z: what.at[2], w: 2 * what.arm, h: BAR_HEIGHT, d: wide, bounce: 0.3}
+        box[axis] = start
+        self.turning.push({body: self.world.addBox(box), axis: axis, speed: 360 / what.period, start: start})
     end
 
     func putBack()
@@ -162,7 +147,7 @@ class Hole extends CourseRun
     ## Strikes the ball towards `angle`, in degrees from x to z, with `power` from 0 to 1.
     func strike(angle, power)
         var ball = self.ball
-        self.spot = safeSpot(self.course, ball.x, ball.y, ball.z)
+        self.spot = safeSpot(self.course, ball)
         self.strokes = math.min(self.strokes + 1, STROKES_MAX)
         self.stillFor = 0.0
         ball.vx += math.cos(math.rad(angle)) * power * FASTEST

@@ -42,7 +42,6 @@ global levelGame = {
     lift: func(x, y) end,
     letGo: func() end,          ## nobody plays with a finger any more; called every frame too, since a lift may have been missed (releaseLostPointer)
     playKey: func(key) end,
-    titleKey: func(key) return false end,       ## whether the game took the key
     controls: [],               ## the keys of the texts of a choice on the title, or none
     controlOn: func() return 1 end,
     chooseControl: func(i) end
@@ -191,11 +190,8 @@ end
 
 ## The buttons of the panel, from the top: [the key of its text, what it does].
 func panelActions()
-    if state == "pause" then
-        return [["resume", resumeRun], ["again", startRun], ["levels", goTitle]]
-    end
-    var list = [["again", startRun], ["levels", goTitle]]
-    return if run.number < #levelGame.levels then [["next", nextRun]].concat(list) else list
+    var first = if state == "pause" then [["resume", resumeRun]] elseif run.number < #levelGame.levels then [["next", nextRun]] else []
+    return first.concat([["again", startRun], ["levels", goTitle]])
 end
 
 func chooseLevel(number)
@@ -263,14 +259,10 @@ end
 
 func pressTitle(x, y)
     var lay = titleLayout()
-    if pressRows([[lay.levels, chooseLevel], [lay.controls, levelGame.chooseControl], [lay.languages, func(i) pickLanguage(i18n.languages[i], sndClick) end]], x, y) then
-        return
-    end
-    if inRect(x, y, lay.help) then
-        openHelp(sndClick)
-    elseif inRect(x, y, lay.play) then
-        startRun()
-    end
+    pressRows([
+        [lay.levels, chooseLevel], [lay.controls, levelGame.chooseControl], [lay.languages, func(i) pickLanguage(i18n.languages[i], sndClick) end],
+        [[lay.help], func(i) openHelp(sndClick) end], [[lay.play], func(i) startRun() end]
+    ], x, y)
 end
 
 ## A pointer goes down at a point of the area, in pixels.
@@ -311,14 +303,13 @@ end
 
 func keyTitle(key)
     var moves = {left: -1, right: 1, up: -PER_ROW, down: PER_ROW}
-    if levelGame.titleKey(key) then
-        return
-    end
     if moves.has(key) then
         var to = progress.level + moves[key]
         if to >= 1 and to <= #levelGame.levels then
             chooseLevel(to)
         end
+    elseif key == "t" and #levelGame.controls > 0 then
+        levelGame.chooseControl(levelGame.controlOn() % #levelGame.controls + 1)
     elseif key == "l" then
         pickLanguage(nextLanguage(), sndClick)
     elseif key == "h" then

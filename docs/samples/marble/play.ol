@@ -20,8 +20,7 @@ const TIME_MAX = 5999           ## the clock stops here: 99 minutes and 59 secon
 
 class Run extends CourseRun
     func init(number)
-        super.init(LEVELS[number], PADS, {gravity: GRAVITY, bounceOver: SOFT}, layTile, {radius: RADIUS, bounce: BOUNCE, drag: ROLLING})
-        self.number = number
+        super.init(number, LEVELS[number], PADS, {gravity: GRAVITY, bounceOver: SOFT}, layTile, {radius: RADIUS, bounce: BOUNCE, drag: ROLLING})
         self.time = 0.0         ## it waits for the first tilt, which `clock` does not
         self.started = false
         self.tiltX = 0.0
@@ -50,9 +49,6 @@ class Run extends CourseRun
 
     ## Plays `dt` seconds with the tilt (ax, az), each from -1 to 1. The clock starts with the first tilt.
     func update(dt, ax, az)
-        if self.over then
-            return
-        end
         if ax <> 0 or az <> 0 then
             self.started = true
         end

@@ -3,6 +3,7 @@
 import "screens.ol"
 import "draw.ol"
 import "sounds.ol"
+import "../lib/coursegame.ol"
 
 func setup()
     gfx.canvas(W, H, "Mini-golf")
@@ -15,12 +16,8 @@ func window.resized(w, h)
     fitField(w, h)
 end
 
-## Out of sight, nothing calls update() any more: the ball would go on rolling to the ear.
 func window.hidden()
-    if state == "play" then
-        pauseRun()
-    end
-    rollSound(0, false)
+    hideCourse()
 end
 
 func keyboard.pressed(key)
@@ -28,12 +25,7 @@ func keyboard.pressed(key)
 end
 
 func update(dt)
-    releaseLostPointer(touch.count(), mouse.isDown())
-    updateGame(dt)
-    rollSound(rollSpeed(run.ball), state == "play" and run.ball.grounded)
-    playEvents(run.events)
-    updateScene(dt)
-    run.events.clear()                 ## once everyone who tells them has seen them
+    updateCourse(dt)
 end
 
 func draw()
