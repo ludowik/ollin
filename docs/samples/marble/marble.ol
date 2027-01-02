@@ -29,6 +29,7 @@ func window.hidden()
     if state == "play" then
         pauseRun()
     end
+    forgetLevel()
     rollSound(0, false)
 end
 

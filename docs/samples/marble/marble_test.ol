@@ -257,9 +257,44 @@ tilted.pitch = 35
 tilted.roll = 10
 updateGame(0.2)
 assert(lean.x > 0.1 and lean.z > 0.1, "its right side down, its top up")
+## Started again while it still leans, the ball waits for it to be held as before, and does not roll off then.
+func hold(roll, pitch, seconds)
+    tilted.roll = roll
+    tilted.pitch = pitch
+    for i = 1, seconds * 60 do
+        updateGame(1 / 60)
+    end
+end
 keyPressed("r")
-updateGame(0.1)
-assert(lean.x == 0 and lean.z == 0 and run.time == 0, "and is level again at a new start")
+hold(10, 35, 0.5)
+assert(lean.x == 0 and lean.z == 0 and run.time == 0, "it waits for the phone")
+hold(0, 45, 1)
+assert(lean.x == 0 and lean.z == 0 and run.time == 0, "level is where it was")
+hold(0, 35, 0.2)
+assert(lean.x == 0 and lean.z > 0.1, "and it leans at once")
+## Laid down meanwhile, it is level there; and so after a pause.
+keyPressed("r")
+hold(0, 90, 2)
+assert(lean.z == 0 and run.time == 0)
+hold(0, 100, 0.2)
+assert(lean.z < -0.1)
+keyPressed("p")
+hold(5, 60, 0.5)
+keyPressed("p")
+hold(5, 60, 2)
+assert(lean.x == 0 and lean.z == 0)
+hold(5, 50, 0.2)
+assert(lean.x == 0 and lean.z > 0.1)
+## On the title it is level as it is held, which the jolt of a tap does not change.
+keyPressed("escape")
+keyPressed("m")
+hold(-8, 30, 3)
+hold(-2, 40, 1 / 60)
+keyPressed("space")
+hold(-8, 30, 0.5)
+assert(near(lean.x, 0, 0.001) and near(lean.z, 0, 0.001) and run.time == 0, "{lean.x} {lean.z}")
+hold(-8, 20, 0.2)
+assert(near(lean.x, 0, 0.001) and lean.z > 0.1, "the ball does not wait")
 progress.tilt = false
 keyPressed("escape")
 keyPressed("m")

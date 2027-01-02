@@ -13,7 +13,9 @@
 ## as a steering wheel held straight is, in portrait or in landscape alike. Nothing has to be set up
 ## before driving. `calibrate(roll)` takes another position as straight ahead for a player who holds
 ## the phone differently, `recentre()` the one it has at the next update (the sensors may not have
-## answered yet when it is called), and `reset()` goes back to the standard one.
+## answered yet when it is called), and `reset()` goes back to the standard one. `follow(dt, roll)`,
+## called instead of update() while nothing is steered, makes it the way the phone is held, slowly
+## enough for the tap that ends the wait not to count; `isLevel(roll)` tells whether the phone is at it.
 ## `fullLock` is the roll, in degrees from the neutral, that steers fully; `deadZone` the roll
 ## ignored around the neutral so a hand that is not perfectly still does not wander. Past the dead
 ## zone the steering rises from 0, not from a step, and the result is smoothed so that a sensor's
@@ -49,6 +51,14 @@ class Tilt
 
     func reset()
         self.neutral = 0.0
+    end
+
+    func follow(dt, roll)
+        self.calibrate(if self.neutral == nil then roll else math.approach(self.neutral, roll, 4.0, dt))
+    end
+
+    func isLevel(roll)
+        return self.neutral == nil or math.abs(roll - self.neutral) <= 2 * self.deadZone
     end
 
     func update(dt, roll)

@@ -15,6 +15,7 @@ const TITLE_W = 380
 const TITLE_H = 378
 const PER_ROW = 5
 const LEAN_RATE = 12.0          ## how fast the world follows the keys
+const LEVEL_WAIT = 1.0          ## how long the ball waits, at a start, for the phone to be level again
 const WON_WAIT = 0.6            ## the finger that was steering does not press a button of the panel that comes up under it
 
 global state = "title"          ## title, play, pause or won
@@ -24,11 +25,14 @@ global field = {scale: 1, x: 0, y: 0, w: FIELD, h: FIELD}
 global pad = Joystick()
 global rollTilt = Tilt(18, 1.5)
 global pitchTilt = Tilt(18, 1.5)
+global levelWait = 0.0          ## what is left of LEVEL_WAIT
 global isRecord = false
 global wonFor = 0.0
 global sndClick = nil
 
 pad.floating = true
+rollTilt.recentre()
+pitchTilt.recentre()
 
 ## The field the screens are laid out in, for an area of w by h pixels, clear of what the device cuts off.
 func fitField(w, h)
@@ -141,9 +145,9 @@ func resumeRun()
     state = "play"
     lean.x = 0.0
     lean.z = 0.0
-    ## The way the phone is held at its first answer is level: iOS may ask for the sensors at the very tap that starts the run.
-    rollTilt.recentre()
-    pitchTilt.recentre()
+    rollTilt.steer = 0.0
+    pitchTilt.steer = 0.0
+    levelWait = LEVEL_WAIT
     playSound(sndClick)
 end
 
@@ -251,6 +255,26 @@ func keyPressed(key)
     end
 end
 
+## The way the phone is held at its first answer from now on is level: iOS may ask for the sensors at the very tap that starts a run.
+func forgetLevel()
+    rollTilt.recentre()
+    pitchTilt.recentre()
+end
+
+## Whether the phone leans the world. At a start it is often still leaning from the run before, and the way it is then must not be taken for level, or the ball would roll off once it is held
+## flat: the ball waits for it. A phone that does not come back is held in another way, which is level from then on.
+func phoneReady(dt, roll, pitch)
+    if levelWait > 0 and not (rollTilt.isLevel(roll) and pitchTilt.isLevel(pitch)) then
+        levelWait -= dt
+        if levelWait <= 0 then
+            forgetLevel()
+        end
+        return false
+    end
+    levelWait = 0.0
+    return true
+end
+
 ## What the world has to lean by now, from the keys, the finger and the phone.
 func wantedLean(dt)
     var x, up = arrowStick()
@@ -258,8 +282,10 @@ func wantedLean(dt)
     var z = -up - pad.throttle()
     if tiltOn() then
         var roll, pitch = motion.tilt()
-        x += rollTilt.update(dt, roll)
-        z -= pitchTilt.update(dt, pitch)
+        if phoneReady(dt, roll, pitch) then
+            x += rollTilt.update(dt, roll)
+            z -= pitchTilt.update(dt, pitch)
+        end
     end
     ## A diagonal is no steeper than a straight line.
     var most = math.max(math.hypot(x, z), 1)
@@ -274,6 +300,10 @@ func updateGame(dt)
     var x, z = 0.0, 0.0
     if state == "play" then
         x, z = wantedLean(dt)
+    elseif state == "title" and tiltOn() then
+        var roll, pitch = motion.tilt()
+        rollTilt.follow(dt, roll)
+        pitchTilt.follow(dt, pitch)
     end
     lean.x = math.approach(lean.x, x, LEAN_RATE, dt)
     lean.z = math.approach(lean.z, z, LEAN_RATE, dt)
