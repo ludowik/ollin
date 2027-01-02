@@ -1,0 +1,46 @@
+# What is done with the first controller of tests/gfx_gamepad_test.ol, in the words of tests/fake_gamepads.c.
+# B is already held as the program starts, and let go.
+key 0x131 1
+wait 60
+key 0x131 0
+wait 20
+# A, then B.
+key 0x130 1
+wait 20
+key 0x130 0
+wait 20
+key 0x131 1
+wait 20
+key 0x131 0
+wait 20
+# The cross to the left, and the stick with it: one key.
+abs 0x10 -1
+wait 20
+abs 0x00 -900
+wait 20
+abs 0x10 0
+wait 20
+abs 0x00 -450
+wait 20
+abs 0x00 -300
+wait 20
+abs 0x00 0
+wait 20
+# X has no key, then it has one, which the program takes away while it is held.
+key 0x133 1
+wait 20
+key 0x133 0
+wait 20
+key 0x133 1
+wait 20
+key 0x133 0
+wait 20
+# The right trigger, halfway and a bit.
+abs 0x05 192
+wait 20
+abs 0x05 0
+wait 20
+# Y goes down, and the controller is unplugged.
+key 0x134 1
+wait 20
+gone

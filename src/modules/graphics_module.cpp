@@ -12,6 +12,7 @@
 #include "module_utils.h"
 #include "value.h"
 #include "vm.h"
+#include "gamepad_module.h"
 #include "keyboard_module.h"
 #include "platform/input.h"
 #include "platform/picture.h"
@@ -718,7 +719,9 @@ static void call_update_if_any() {
 // (draw). Shared by both paths of render_frame.
 static void run_user_callbacks() {
     reset_styles();
+    gamepad_begin_frame();
     keyboard_poll();
+    gamepad_poll();
     // The widgets see the click BEFORE the script: when they consume it, mouse.pressed is not called,
     // so clicking a button does not also trigger the scene's action. That is the reason for a native
     // module rather than an Ollin class.
@@ -734,7 +737,7 @@ static void run_user_callbacks() {
     // Sound opens on the first gesture: the browser refuses to sound before an interaction, so the
     // script has nothing to write for its beeps to come out. The keyboard goes through its own module,
     // because keyboard_poll has already CONSUMED the queue of the presses.
-    if (input_mouse_pressed(Button::LEFT) || touch_any() || keyboard_pressed_any())
+    if (input_mouse_pressed(Button::LEFT) || touch_any() || keyboard_pressed_any() || gamepad_pressed_any())
         audio_wake();
     sound_update();
     // The tweens are advanced BEFORE the logic and the drawing, so update() and draw() both see this

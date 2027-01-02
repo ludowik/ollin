@@ -81,11 +81,15 @@ end
 ## twice: the nose swings towards it and the thrust follows its length, so half a push is half the
 ## acceleration and a player can hold a slow drift.
 func steerShip(dt)
-    ship.ang += (heldKey("right") - heldKey("left")) * TURN_SPEED * dt
-
-    var push = heldKey("up")
-    var sx = pad.steer()
-    var sy = pad.throttle()
+    ## The stick of a controller aims as the one on the glass does, and not as the arrows that it holds.
+    var push = 0
+    var sx, sy = padStick()
+    if sx == 0 and sy == 0 then
+        ship.ang += (heldKey("right") - heldKey("left")) * TURN_SPEED * dt
+        push = heldKey("up")
+        sx = pad.steer()
+        sy = pad.throttle()
+    end
     var m = math.hypot(sx, sy)
     if m > AIM_DEAD then
         ## The stick's y is measured UPWARDS, the field's downwards: the sign is flipped here, once.

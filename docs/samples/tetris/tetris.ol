@@ -53,6 +53,8 @@ const PAD_COMMANDS = {
     a: commandPrimary, b: commandSecondary, start: commandStart, style: commandStyle,
     left: commandLeft, right: commandRight, up: commandUp, down: commandDown
 }
+## A controller holds the keys of this table, as the console's buttons: the lower one is B on it, but it is also the one that confirms everywhere, so it is A here.
+gamepad.keys = {up: "up", down: "down", left: "left", right: "right", a: "x", b: "z", start: "return", select: "v"}
 const KEY_COMMANDS = {
     x: [commandPrimary], z: [commandSecondary], up: [commandTurn, commandUp], w: [commandTurn, commandUp],
     down: [commandDown], s: [commandDown], left: [commandLeft], a: [commandLeft], right: [commandRight],

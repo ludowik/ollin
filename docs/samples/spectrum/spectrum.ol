@@ -36,7 +36,7 @@ end
 
 func update()
     stickTick()
-    kempston = kempstonOf(touchDirs, touchFire)
+    kempston = kempstonOf(dirsHeld(), fireHeld())
     updateMachine(MAX_CYCLES_PER_FRAME)
 end
 

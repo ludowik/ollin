@@ -1,3 +1,4 @@
+#include "keyboard_module.h"
 #include "value.h"
 
 Value make_graphics_module() {
@@ -11,6 +12,13 @@ Value make_mouse_module() {
 }
 Value make_blend_module() {
     return Value();
+}
+bool keyboard_knows(const std::string&) {
+    return false;
+}
+void keyboard_hold(const std::string&) {
+}
+void keyboard_let_go(const std::string&) {
 }
 // Nothing to forget without a window, a mouse or a button: the module table (modules.cpp) names these in every build.
 void gfx_program_reset() {}

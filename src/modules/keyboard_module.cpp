@@ -85,16 +85,20 @@ static std::string key_name(Key key) {
 // phone does), and the key is then up again before any frame could see it down: it counts as down for the frame of its press.
 static bool s_pressed_now[(int)Key::COUNT];
 
+// How many buttons of a controller hold each key. They are not those of the keyboard: a controller does not write in
+// the editor, and the program goes on seeing it while the editor has the focus.
+static int s_holders[(int)Key::COUNT];
+
 static bool key_down(Key key) {
-    return input_key_down(key) || s_pressed_now[(int)key];
+    return s_holders[(int)key] > 0 || (!s_blocked && (input_key_down(key) || s_pressed_now[(int)key]));
 }
 
 // keyboard.isDown(key): is the key down right now? shift, ctrl and alt test both sides of the
 // keyboard, and return the one of the keypad too.
 static int kbd_is_down(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
-    if (s_blocked || ui_editing())
-        return ctx.ret(Value::make_bool(false));   // the editor has focus, or a ui text field does: the program does not read the keyboard
+    if (ui_editing())
+        return ctx.ret(Value::make_bool(false)); // the keys are for the ui text field
     if (argc < 1 || !args[0].is_string())
         return ctx.ret(Value::make_bool(false));
     std::string name = args[0].as_string();
@@ -293,6 +297,7 @@ static int kbd_hide(CallCtx& ctx) {
 void keyboard_reset() {
     for (int i = 0; i < (int)Key::COUNT; i++)
         s_down[i] = s_pressed_now[i] = false;
+    std::fill(std::begin(s_holders), std::end(s_holders), 0);
 #ifdef __EMSCRIPTEN__
     EM_ASM({
         var t = window.__ollinTextInput;
@@ -306,10 +311,10 @@ bool keyboard_pressed_any() {
     return s_pressed_any;
 }
 
-// Forgets the keys tracked as held that are no longer down, or `all` of them, and tells the script.
-static void release_keys(VM* vm, const Value& released, bool all) {
+// Forgets the keys tracked as held that are no longer down, and tells the script.
+static void release_keys(VM* vm, const Value& released) {
     for (int k = 0; k < (int)Key::COUNT; k++) {
-        if (!s_down[k] || (!all && input_key_down((Key)k)))
+        if (!s_down[k] || key_down((Key)k))
             continue;
         s_down[k] = false;
         const std::string name = released.is_callable() ? key_name((Key)k) : "";
@@ -334,10 +339,10 @@ void keyboard_poll() {
     bool want_press = pressed.is_callable();
 
     if (s_blocked) {
-        // The editor has focus, so the game no longer receives the keyboard. We RELEASE the keys
-        // still tracked (keyboard.released, then clear) so none stays stuck, and drain the press queue so
+        // The editor has focus, so the game no longer receives the keyboard. We RELEASE its keys
+        // still tracked, so none stays stuck, and drain the press queue so
         // they are not replayed when input is unblocked.
-        release_keys(vm, released, true);
+        release_keys(vm, released);
         while (input_next_key() != Key::NONE) {
         }
         take_typed();
@@ -377,7 +382,46 @@ void keyboard_poll() {
 
     // Releases: a key tracked as held that is no longer down. The state and not an event, which never comes for a key pressed
     // and released between two frames.
-    release_keys(vm, released, false);
+    release_keys(vm, released);
+}
+
+static Key key_named(std::string name) {
+    for (char& c : name)
+        c = (char)std::tolower((unsigned char)c);
+    if (name == "enter")
+        name = "return";
+    for (int k = (int)Key::A; k < (int)Key::COUNT; k++) {
+        if (!name.empty() && key_name((Key)k) == name)
+            return (Key)k;
+    }
+    return Key::NONE;
+}
+
+bool keyboard_knows(const std::string& name) {
+    return key_named(name) != Key::NONE;
+}
+
+static Value keyboard_callback(const char* name) {
+    const Value kbd = VM::current()->get_global("keyboard");
+    const Value fn = kbd.is_map() ? kbd.map_get(Value(std::string(name))) : Value{};
+    return fn.is_callable() ? fn : Value{};
+}
+
+void keyboard_hold(const std::string& name) {
+    const Key key = key_named(name);
+    s_holders[(int)key]++;
+    if (s_down[(int)key] || ui_edit_key(key_name(key)))
+        return;
+    s_down[(int)key] = true;
+    const Value pressed = keyboard_callback("pressed");
+    if (!pressed.is_nil())
+        VM::current()->call_value(pressed, Value(key_name(key)));
+}
+
+void keyboard_let_go(const std::string& name) {
+    int& holders = s_holders[(int)key_named(name)];
+    holders = std::max(holders - 1, 0);
+    release_keys(VM::current(), keyboard_callback("released"));
 }
 
 // The `keyboard` module exposes isDown(); the user additionally assigns

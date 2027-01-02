@@ -171,6 +171,8 @@ Chacun a coûté un bug réel. `/code-review` vérifie cette liste.
 - **Erreurs** : lever un message NU ; `run_goto` seul y attache la ligne.
 - **Argument texte** : `gfx.text` et `measureText` convertissent toute valeur ; partout ailleurs, refuser ce qui n'est
   pas une chaîne. Ne jamais remplacer en silence par un défaut.
+- **Un module n'existe que si le programme le nomme** : `get_global("keyboard")` rend nil sinon. Ce que le moteur doit faire
+  pour tous les programmes ne se lit donc pas dans la table du module seule.
 - **Outillage** : une donnée que la VM ne lit pas reste hors de `Chunk`.
 
 ### Modules et rendu

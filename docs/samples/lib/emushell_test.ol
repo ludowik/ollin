@@ -587,6 +587,35 @@ inMenu = false
 check("MENU is the shell's", shellButton("MENU", 1), true)
 check("it brings the menu up", inMenu, true)
 
+## ── The game controller ──────────────────────────────────────────────────────────────────────────────────────────────────────
+updateMachine(0)
+check("on the menu the controller has the keys of the menu", [gamepad.keys.a, gamepad.keys.b, gamepad.keys.l1].join(","), "return,escape,nil")
+inMenu = false
+paused = true
+updateMachine(0)
+check("while the machine runs, only those of the shell", [gamepad.keys.a, gamepad.keys.up, gamepad.keys.l1].join(","), "nil,nil,tab")
+paused = false
+inMenu = true
+
+entries = [["A", "", ""], ["B", "", ""], ["C", "", ""]]
+choice = 1
+down = {down: true}
+keyboard = fakeKeyboard(func() return down end)
+repeatTick()
+elapsedTime += REPEAT_AFTER / 2
+repeatTick()
+check("a key that is held does not repeat at once", choice, 1)
+elapsedTime += REPEAT_AFTER
+repeatTick()
+repeatTick()
+check("then it goes down the menu", choice, 2)
+elapsedTime += REPEAT_EVERY
+repeatTick()
+elapsedTime += REPEAT_EVERY
+repeatTick()
+check("to its end", choice, 3)
+keyboard = nil
+
 ## ── The photograph behind the menu ───────────────────────────────────────────────────────────────────────────────────────────
 check("no photograph is loaded until there is a window", menuBackdrop, nil)
 check("and then there is nothing to draw", drawBackdrop(), nil)

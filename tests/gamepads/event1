@@ -1,0 +1,9 @@
+# The second controller: its left stick and its A, while the first one holds its own A.
+wait 90
+key 0x130 1
+wait 20
+key 0x130 0
+abs 0x04 1000
+wait 400
+key 0x13b 1
+wait 400

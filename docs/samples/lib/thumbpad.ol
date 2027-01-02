@@ -4,6 +4,7 @@
 
 import "area.ol"
 import "gamekit.ol"
+import "hostkeys.ol"
 
 const STICK_DEAD = 0.3          ## a joystick reads nothing inside this part of its radius
 const MARGIN = 8                ## between the controls and the edge of the area, and between them and the picture beside them
@@ -194,6 +195,27 @@ func stickDirs(dx, dy, radius)
         dirs = dirs | 8
     end
     return dirs
+end
+
+const CROSS = ["up", "right", "down", "left"]
+
+## The same bits for what the cross and the left stick of a game controller hold.
+func controllerDirs()
+    var x, y = gamepad.stick("left")
+    var dirs = stickDirs(x, y, 1)
+    for i, name in CROSS do
+        if hostButtonHeld(name) then
+            dirs = dirs | (1 << (i - 1))
+        end
+    end
+    return dirs
+end
+
+## The digit that the right stick of the controller holds, nil for none: many games ask for one before they begin. 1 is up, then 2, 3 and 4 go round as a clock does.
+func controllerDigit()
+    var x, y = gamepad.stick("right")
+    var at = [1, 2, 4, 8].indexOf(stickDirs(x, y, 1))
+    return if at <> nil then "{at}" else nil
 end
 
 func drawDisc(c, fill, stroke)

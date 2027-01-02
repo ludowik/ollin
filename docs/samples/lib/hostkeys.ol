@@ -9,6 +9,10 @@ const HOST_KEY_NAMES = ["left", "right", "up", "down", "space", "return", "escap
 
 global heldOver = []            ## the keys that were down then and have not been let go since
 
+## The buttons of a game controller that a machine may be given, and those that were down as it started.
+const HOST_BUTTONS = ["a", "b", "x", "y", "start", "select", "up", "right", "down", "left"]
+global buttonsOver = []
+
 ## Whether the host's keyboard has the key down, whoever it is for (false in a build without one).
 func hostKeyDown(name)
     return keyboard <> nil and keyboard.isDown(name)
@@ -16,6 +20,7 @@ end
 
 func holdOff()
     heldOver = HOST_KEY_NAMES.filter(hostKeyDown)
+    buttonsOver = HOST_BUTTONS.filter(func(name) return gamepad.isDown(name) end)
 end
 
 ## Whether the key is down for the machine. Any call notices all the keys that were let go, so a key need not be asked for at each image.
@@ -24,6 +29,14 @@ func hostKeyHeld(name)
         heldOver = heldOver.filter(hostKeyDown)
     end
     return hostKeyDown(name) and not heldOver.has(name)
+end
+
+## The same as `hostKeyHeld`, for a button of the controller.
+func hostButtonHeld(name)
+    if #buttonsOver > 0 then
+        buttonsOver = buttonsOver.filter(func(held) return gamepad.isDown(held) end)
+    end
+    return gamepad.isDown(name) and not buttonsOver.has(name)
 end
 
 ## The bits of the keys that are down for the machine, `keys` being a list of [key, bits].

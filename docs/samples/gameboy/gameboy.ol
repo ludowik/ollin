@@ -12,6 +12,8 @@ const MAX_CYCLES_PER_FRAME = 140000     ## what one frame of the host may run (t
 
 ## What the host's keys hold: [key, button].
 const HOST_KEYS = [["right", PAD_RIGHT], ["left", PAD_LEFT], ["up", PAD_UP], ["down", PAD_DOWN], ["c", PAD_A], ["x", PAD_B], ["backspace", PAD_SELECT], ["return", PAD_START]]
+## The same for a game controller, whose lower button is B as on the console.
+const HOST_PAD = [["a", PAD_B], ["b", PAD_A], ["x", PAD_B], ["y", PAD_A], ["select", PAD_SELECT], ["start", PAD_START]]
 
 ## Starts the entry `i` of the menu from power-on.
 func startProgram(i)
@@ -54,9 +56,15 @@ func cutBoot()
     holdOff()
 end
 
-## Once a frame: the buttons are what the host's keys and the fingers hold together.
+## Once a frame: the buttons are what the host's keys, its game controller and the fingers hold together.
 func buttonsTick()
-    machineButtons(touchMask | hostMask(HOST_KEYS))
+    var pad = stickToMask(controllerDirs())
+    for button in HOST_PAD do
+        if hostButtonHeld(button[1]) then
+            pad = pad | button[2]
+        end
+    end
+    machineButtons(touchMask | pad | hostMask(HOST_KEYS))
 end
 
 func update()
@@ -97,6 +105,12 @@ func keyboard.pressed(key)
         return
     end
     if not shellKey(key, ["tab"]) and booting then
+        cutBoot()
+    end
+end
+
+func gamepad.pressed(button)
+    if playing() and booting then
         cutBoot()
     end
 end

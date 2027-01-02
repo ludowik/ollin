@@ -88,6 +88,7 @@ set(OLLIN_SOURCES
     src/modules/file_module.cpp
     src/modules/https_module.cpp
     src/modules/physics_module.cpp
+    src/modules/gamepad_module.cpp
     src/platform/own/physics.cpp
 )
 
@@ -243,7 +244,8 @@ else()
             src/modules/touch_stub.cpp
             src/modules/motion_stub.cpp
             src/modules/https_engine_stub.cpp
-            src/platform/none/audio_out.cpp)
+            src/platform/none/audio_out.cpp
+            src/platform/none/input.cpp)
         set(OLLIN_GRAPHICS_LIB "")
         set(OLLIN_GRAPHICS_DEFINES "")
     endif()

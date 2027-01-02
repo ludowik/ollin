@@ -399,7 +399,7 @@ pre:hover .code-actions,
   <div class="logo">
     <h1>Ollin</h1>
     <p>Documentation</p>
-    <p style="font-size:0.72em;color:var(--muted);margin-top:4px">Version: <span data-build-date>2027-01-02 12:22</span></p>
+    <p style="font-size:0.72em;color:var(--muted);margin-top:4px">Version: <span data-build-date>2027-01-02 13:25</span></p>
   </div>
   <div class="section-label">Getting started</div>
   <a href="#intro">Introduction</a>
@@ -444,6 +444,7 @@ pre:hover .code-actions,
   <a href="#keyboard">Keyboard</a>
   <a href="#mouse">Mouse</a>
   <a href="#touch">Multitouch</a>
+  <a href="#gamepad">Gamepad</a>
   <a href="#motion">Motion sensors</a>
   <a href="#ui">The ui module</a>
   <a href="#tween">The tween module</a>
@@ -461,7 +462,7 @@ pre:hover .code-actions,
 <main>
 
 <div class="hero">
-  <h1>Ollin <span data-build-date style="font-size:0.34em;font-weight:600;color:var(--text-dim);letter-spacing:0;vertical-align:middle;margin-left:8px">2027-01-02 12:22</span></h1>
+  <h1>Ollin <span data-build-date style="font-size:0.34em;font-weight:600;color:var(--text-dim);letter-spacing:0;vertical-align:middle;margin-left:8px">2027-01-02 13:25</span></h1>
   <p class="subtitle">Minimal · Expressive · Dynamically typed · Compiled · Embeddable</p>
 
   <div class="badges">
@@ -2578,6 +2579,42 @@ print(v3)          ## Vec2(4,6)</code></pre>
   <li>The identifier stays the same from the start of a gesture to its end, but it is <strong>reused</strong> afterwards: do not keep it beyond <code>ended</code>.</li>
   <li>A web page must set <code>touch-action: none</code> on its canvas, otherwise two fingers set off the browser's zoom instead of reaching the program. The site's views already do so.</li>
 </ul>
+</section>
+
+<!-- ── Gamepad ────────────────────────────────────────────────────────────── -->
+<section id="gamepad">
+<h2>The <code>gamepad</code> module</h2>
+<p>A game controller plays the programs written for a <strong>keyboard</strong> with nothing to change: its cross and its left stick hold the arrows, its A button holds space, B escape and START return. <code>keyboard.pressed</code>, <code>keyboard.released</code> and <code>keyboard.isDown</code> see them like any key. The module is for choosing these keys, and for reading the controller itself. Up to four of them work at once, in a browser as on a computer.</p>
+<table>
+  <thead><tr><th>Name</th><th>Description</th></tr></thead>
+  <tbody>
+    <tr><td><code>gamepad.keys</code></td><td>A map, from a button to the key it holds. Change an entry, set it to <code>nil</code>, or replace the map: <code>gamepad.keys = {}</code> leaves the keyboard alone. The left stick holds the keys of <code>up</code>, <code>down</code>, <code>left</code> and <code>right</code></td></tr>
+    <tr><td><code>gamepad.stick([side, id])</code></td><td>Two values, <code>x, y</code>, each from -1 to 1, of the <code>"left"</code> stick (the default) or the <code>"right"</code> one. <code>y</code> goes <strong>down</strong>, like the screen. Exactly 0 at rest: the small error of a real stick is taken off</td></tr>
+    <tr><td><code>gamepad.trigger([side, id])</code></td><td>How far the <code>"left"</code> or the <code>"right"</code> trigger is pulled, from 0 to 1</td></tr>
+    <tr><td><code>gamepad.isDown(button[, id])</code></td><td><code>true</code> while the button is down</td></tr>
+    <tr><td><code>func gamepad.pressed(button, id)</code></td><td>Called when a button goes down</td></tr>
+    <tr><td><code>func gamepad.released(button, id)</code></td><td>Called when it comes up, or when the controller is disconnected</td></tr>
+    <tr><td><code>gamepad.list()</code></td><td>The controllers that are connected, an array of <code>{id, name}</code>. <code>id</code> goes from 1 to 4, and a controller keeps its own</td></tr>
+  </tbody>
+</table>
+<p>The buttons are <code>"a"</code>, <code>"b"</code>, <code>"x"</code>, <code>"y"</code>, <code>"up"</code>, <code>"down"</code>, <code>"left"</code>, <code>"right"</code>, <code>"start"</code>, <code>"select"</code>, the shoulders <code>"l1"</code> and <code>"r1"</code>, the triggers <code>"l2"</code> and <code>"r2"</code>, and the sticks pressed in, <code>"l3"</code> and <code>"r3"</code>. They are named by their <strong>place</strong>, as on an Xbox controller: <code>"a"</code> is the lowest of the four, which a PlayStation calls Cross and a Nintendo B.</p>
+<p>Without an <code>id</code>, a reading is about <strong>all</strong> the controllers, so a game for one player need not ask which one is held.</p>
+<pre><code><span class="bi">gfx</span>.canvas(<span class="num">260</span>, <span class="num">160</span>, <span class="str">"gamepad"</span>)
+<span class="kw">global</span> px = <span class="num">130</span>
+<span class="kw">global</span> py = <span class="num">80</span>
+<span class="bi">gamepad</span>.keys.start = <span class="str">"p"</span>          <span class="cmt">## START is the key P of this program</span>
+
+<span class="kw">func</span> update(dt)
+    <span class="kw">var</span> x, y = <span class="bi">gamepad</span>.stick()     <span class="cmt">## a light push moves slowly</span>
+    px += x * <span class="num">200</span> * dt
+    py += y * <span class="num">200</span> * dt
+<span class="kw">end</span>
+
+<span class="kw">func</span> draw()
+    <span class="bi">gfx</span>.clear(<span class="bi">palette</span>.BLACK)
+    <span class="bi">gfx</span>.circle(px, py, <span class="num">10</span>)
+<span class="kw">end</span></code></pre>
+<div class="callout tip">A browser shows a controller to a page only once one of its buttons has been pressed there: until then <code>gamepad.list()</code> is empty. The <em>Gamepad diagnostic</em> example draws all that a controller says.</div>
 </section>
 
 <section id="motion">

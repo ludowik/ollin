@@ -26,28 +26,33 @@ func setup()
     startSound(psgRate, psgFeed)
 end
 
-## Joystick 1 from the keyboard (the arrows, and A S D F for the four buttons) and from the touch pad: what the keyboard says wins on
-## an axis it moves, a button is down if either holds it.
+## Joystick 1 from the keyboard (the arrows, and A S D F for the four buttons), from a game controller and from the touch pad: what the keyboard or the cross says wins on
+## an axis that it moves; a button is down if anything holds it.
 const BUTTON_KEYS = ["a", "s", "d", "f"]
+const BUTTON_PAD = ["x", "y", "a", "b"]         ## two rows of two, as on the touch pad
+
+func wayHeld(name)
+    return hostKeyHeld(name) or hostButtonHeld(name)
+end
 
 func readControls()
     var x = 0
     var y = 0
-    if hostKeyHeld("left") then
+    if wayHeld("left") then
         x -= 128
     end
-    if hostKeyHeld("right") then
+    if wayHeld("right") then
         x += 127
     end
-    if hostKeyHeld("down") then
+    if wayHeld("down") then
         y -= 128
     end
-    if hostKeyHeld("up") then
+    if wayHeld("up") then
         y += 127
     end
     joystick(1, if x <> 0 then x else stickX(), if y <> 0 then y else stickY())
     for i = 1, #BUTTON_KEYS do
-        button(1, i, hostKeyHeld(BUTTON_KEYS[i]) or buttonHeld(i))
+        button(1, i, hostKeyHeld(BUTTON_KEYS[i]) or hostButtonHeld(BUTTON_PAD[i]) or buttonHeld(i))
     end
 end
 

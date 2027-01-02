@@ -40,17 +40,18 @@ func setup()
     startSound(snRate, snFeed)
 end
 
-## Once a frame: the controllers are what the host's keys and the fingers hold together.
+## Once a frame: the controllers are what the host's keys, its game controller and the fingers hold together.
 func controllersTick()
-    padDirs[1] = touchDirs | hostMask(HOST_DIRS)
-    padFire[1] = touchFire or hostKeyHeld("space") or hostKeyHeld("z")
-    padArm[1] = touchArm or hostKeyHeld("x")
+    padDirs[1] = dirsHeld() | hostMask(HOST_DIRS)
+    padFire[1] = fireHeld() or hostKeyHeld("space") or hostKeyHeld("z")
+    padArm[1] = armHeld() or hostKeyHeld("x")
     var key = touchKey
     for digit in HOST_DIGITS do
         if hostKeyHeld(digit) then
             key = digit
         end
     end
+    key = controllerDigit() or (if hostButtonHeld("start") then "1" else key)       ## most games begin with the level, 1 for the first
     if elapsedTime < typedUntil then
         key = typedKey
     end

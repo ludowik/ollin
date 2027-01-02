@@ -109,6 +109,9 @@ var half = stickX()
 assert(half > 30 and half < 100, "half way gives a position in between, not all or nothing: {half}")
 padReleased(1)
 check("lifting the finger centres the stick", stickX() + stickY(), 0)
+gamepad = {stick: func(side) return 0.5, -1 end}
+check("the stick of a controller is the console's, up being positive", [stickX(), stickY()].join(","), "64,127")
+gamepad = {stick: func(side) return 0, 0 end}
 
 fresh()
 padPressed(2, 300, 600)

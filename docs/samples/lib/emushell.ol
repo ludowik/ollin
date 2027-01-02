@@ -654,9 +654,39 @@ func runMachine(budget)
     end
 end
 
+## The keys that a game controller holds (gamepad.keys): on the menu, a question or an error, the ones that act there; while the machine runs, only the ones of the shell, since the
+## machine is given the buttons themselves.
+const CONTROLLER_MENU = {up: "up", down: "down", left: "left", right: "right", a: "return", b: "escape", start: "return"}
+const CONTROLLER_PLAY = {l1: "tab", r1: "f6"}
+
+const REPEAT_AFTER = 0.4        ## a key that is held goes down a long menu: after this time, then at each REPEAT_EVERY
+const REPEAT_EVERY = 0.06
+global repeatKey = nil
+global repeatAt = 0
+
+func repeatTick()
+    var held = nil
+    if choosing() and not pressDone() then
+        for key in ["up", "down"] do
+            if hostKeyDown(key) then
+                held = key
+            end
+        end
+    end
+    if held <> repeatKey then
+        repeatKey = held
+        repeatAt = elapsedTime + REPEAT_AFTER
+    elseif held <> nil and elapsedTime >= repeatAt then
+        repeatAt = elapsedTime + REPEAT_EVERY
+        choice = moveChoice(held, choice, #entries)
+    end
+end
+
 ## One image of the host, the machine being given at most `most` cycles, or more while it runs fast. `readInputs`, if there is one, is called before the machine runs. Whether it ran.
 func updateMachine(most, readInputs = nil)
     pressTick()
+    repeatTick()
+    gamepad.keys = if playing() then CONTROLLER_PLAY else CONTROLLER_MENU
     var runs = playing() and not paused
     fast = runs and (#fastFingers > 0 or #fastKeys.filter(hostKeyHeld) > 0)
     chipMuted = fast

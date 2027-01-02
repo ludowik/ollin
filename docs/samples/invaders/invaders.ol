@@ -63,6 +63,9 @@ func bandTap(y)
 end
 
 func keyboard.pressed(key)
+    if key == "return" then                 ## START: it begins a game, then it is the pause
+        key = if state == "play" then "p" else "space"
+    end
     if key == "space" then
         if not unpause() and not begin() then
             fire()

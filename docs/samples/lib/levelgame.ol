@@ -319,10 +319,12 @@ func keyTitle(key)
         pickLanguage(nextLanguage(), sndClick)
     elseif key == "h" then
         openHelp(sndClick)
-    elseif key == "space" or key == "return" then
+    elseif key == "space" or key == "return" or key == "p" then
         startRun()
     end
 end
+
+gamepad.keys.start = "p"        ## the pause, which also goes on from there
 
 func keyPressed(key)
     if helpOpen then

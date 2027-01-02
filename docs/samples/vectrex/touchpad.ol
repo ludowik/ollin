@@ -93,12 +93,15 @@ func toStick(v)
     return math.clamp(math.round(v * 128), -128, 127)
 end
 
+## The stick, of the console as of a game controller, which wins on an axis that it moves.
 func stickX()
-    return toStick(pad.steer())
+    var x = padStick()
+    return toStick(if x <> 0 then x else pad.steer())
 end
 
 func stickY()
-    return toStick(pad.throttle())
+    var x, up = padStick()
+    return toStick(if up <> 0 then up else pad.throttle())
 end
 
 func buttonHeld(n)

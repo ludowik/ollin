@@ -3,6 +3,7 @@
 #include "audio_module.h"
 #include "webcam_module.h"
 #include "https_module.h"
+#include "gamepad_module.h"
 #include "image_module.h"
 #include "map_module.h"
 #include "array_module.h"
@@ -76,6 +77,7 @@ static const struct { const char* name; Value(*make)(); void(*reset)(); } k_modu
     { "audio",    make_audio_module,    audio_reset      },   // the master volume a program may have turned down
     { "sound",    make_sound_module,    sound_reset      },
     { "touch",    make_touch_module,    touch_reset      },   // a finger left "down" would look like a gesture
+    { "gamepad",  make_gamepad_module,  gamepad_reset    },   // what is held as a program starts is not for it
     { "motion",   make_motion_module,   motion_reset     },   // a program asks for the sensors itself
     { "date",     make_date_module,     nullptr          },
     { "json",     make_json_module,     nullptr          },

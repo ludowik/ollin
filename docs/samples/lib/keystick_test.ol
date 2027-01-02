@@ -9,6 +9,10 @@ func shellButton(name, id)
     shellPressed.push(name)
     return SHELL_BUTTONS.has(name)
 end
+global running = true
+func playing()
+    return running
+end
 func besidePicture(x, w)
     return 0
 end
@@ -115,6 +119,60 @@ elapsedTime = 6
 pressNamed(1, "CAPS")
 pressNamed("mouse", "CAPS")
 check("one calls a function, once for a finger that is also the mouse", acted, 1)
+
+## A game controller
+global padHeld = {a: true}
+gamepad = fakeGamepad(func() return padHeld end)
+elapsedTime = 7
+holdOff()
+stickTick()
+check("the button that started the program is not its own", keyRows[1], 0)
+padHeld = {}
+stickTick()
+padHeld = {a: true, left: [1, 0]}
+stickTick()
+check("the stick and A are the joystick", keyRows[1], 2 | 16)
+padHeld = {b: true, up: true}
+stickTick()
+check("and so are the cross and B", keyRows[1], 1 | 32)
+padHeld = {start: true}
+stickTick()
+stickTick()
+check("START is return", [keyRows[1], keyCount[6]].join(","), "32,1")
+padHeld = {x: true}
+stickTick()
+check("X is the first button of the program", keyRows[1], 64)
+padHeld = {y: true}
+stickTick()
+check("Y is the second one", keyRows[1], 16 | 32)
+padHeld = {select: true}
+stickTick()
+stickTick()
+check("SELECT calls the function of the third, once", [keyRows[1], acted].join(","), "0,2")
+padHeld = {}
+stickTick()
+stickSetup({buttons: [["JUMP", "space"], ["PLAY", "a"]]}, true)
+padHeld = {y: true}
+stickTick()
+check("a button with no use holds nothing", keyRows[1], 0)
+padHeld = {start: true}
+stickTick()
+check("START is the button that says so, when the program has one", keyRows[1], 64)
+padHeld = {}
+stickTick()
+keyTable["2"] = [0, 6]
+padHeld = {right: [1, 0]}
+stickTick()
+check("the right stick holds a digit", keyRows[1], 64)
+padHeld = {right: [1, 1]}
+stickTick()
+check("but none between two", keyRows[1], 0)
+running = false
+padHeld = {start: true}
+stickTick()
+check("and on the menu they are not the program's", keyRows[1], 0)
+running = true
+padHeld = {}
 
 ## A machine that has no keys on the screen
 global raised = 0

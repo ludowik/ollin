@@ -104,12 +104,29 @@ func padSync()
     end
 end
 
+## What is held, by the fingers and by a game controller together: the directions, then the two round buttons.
+func dirsHeld()
+    return touchDirs | controllerDirs()
+end
+
+func fireHeld()
+    return touchFire or hostButtonHeld("a")
+end
+
+func armHeld()
+    return touchArm or hostButtonHeld("b")
+end
+
 ## The names among `keys` that the controls hold: `keys` are what stands for up, right, down and left, then for the two buttons ("" for nothing), and a key of the keypad is itself.
 func padKeys(keys)
-    var held = touchDirs | (if touchFire then 16 else 0) | (if touchArm then 32 else 0)
+    var held = dirsHeld() | (if fireHeld() then 16 else 0) | (if armHeld() then 32 else 0)
     var names = keys.filter(func(name, i) return name <> "" and (held & (1 << (i - 1))) <> 0 end)
     if touchKey <> nil then
         names.push(touchKey)
+    end
+    var digit = controllerDigit()
+    if digit <> nil then
+        names.push(digit)
     end
     return names
 end

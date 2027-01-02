@@ -238,3 +238,102 @@ int input_fingers(Finger* out) {
     }
     return count;
 }
+
+#ifdef __EMSCRIPTEN__
+// The browser is asked and not raylib, which forgets a controller that was connected before the program started, and
+// has no pressure for the triggers.
+void input_pads(Pad* out) {
+    constexpr int k_numbers = 7; // for each: the buttons, the two axes of each stick, the two triggers
+    float numbers[k_max_pads * k_numbers];
+    const int there = EM_ASM_INT(
+        {
+            var pads = null;
+            try {
+                pads = navigator.getGamepads ? navigator.getGamepads() : null;
+            } catch (e) {
+                // A page shown inside another one may not be allowed to ask.
+            }
+            if (!pads)
+                return 0;
+            var mask = 0;
+            for (var i = 0; i < $1 && i < pads.length; i++) {
+                var pad = pads[i];
+                if (!pad || !pad.connected)
+                    continue;
+                mask |= 1 << i;
+                var at = ($0 >> 2) + i * $2;
+                var down = 0;
+                for (var b = 0; b < pad.buttons.length && b < $3; b++) {
+                    if (pad.buttons[b].pressed)
+                        down |= 1 << b;
+                }
+                HEAPF32[at] = down;
+                for (var a = 0; a < 4; a++)
+                    HEAPF32[at + 1 + a] = pad.axes[a] || 0;
+                HEAPF32[at + 5] = pad.buttons[6] ? pad.buttons[6].value : 0;
+                HEAPF32[at + 6] = pad.buttons[7] ? pad.buttons[7].value : 0;
+            }
+            return mask;
+        },
+        numbers, k_max_pads, k_numbers, (int)PadButton::COUNT);
+    for (int i = 0; i < k_max_pads; i++) {
+        out[i] = Pad{};
+        if (!(there & (1 << i)))
+            continue;
+        const float* n = numbers + i * k_numbers;
+        out[i] = Pad{true, (uint32_t)n[0], {n[1], n[2]}, {n[3], n[4]}, n[5], n[6]};
+    }
+}
+
+std::string input_pad_name(int place) {
+    char* text = (char*)EM_ASM_INT(
+        {
+            var pads = navigator.getGamepads ? navigator.getGamepads() : null;
+            var pad = pads ? pads[$0] : null;
+            var bytes = new TextEncoder().encode(pad ? pad.id : '');
+            var ptr = _malloc(bytes.length + 1);
+            if (!ptr)
+                return 0;
+            HEAPU8.set(bytes, ptr);
+            HEAPU8[ptr + bytes.length] = 0;
+            return ptr;
+        },
+        place);
+    std::string name = text ? text : "";
+    free(text);
+    return name;
+}
+#else
+// By PadButton.
+static const int PAD_BUTTONS[] = {
+    GAMEPAD_BUTTON_RIGHT_FACE_DOWN, GAMEPAD_BUTTON_RIGHT_FACE_RIGHT, GAMEPAD_BUTTON_RIGHT_FACE_LEFT,
+    GAMEPAD_BUTTON_RIGHT_FACE_UP,   GAMEPAD_BUTTON_LEFT_TRIGGER_1,   GAMEPAD_BUTTON_RIGHT_TRIGGER_1,
+    GAMEPAD_BUTTON_LEFT_TRIGGER_2,  GAMEPAD_BUTTON_RIGHT_TRIGGER_2,  GAMEPAD_BUTTON_MIDDLE_LEFT,
+    GAMEPAD_BUTTON_MIDDLE_RIGHT,    GAMEPAD_BUTTON_LEFT_THUMB,       GAMEPAD_BUTTON_RIGHT_THUMB,
+    GAMEPAD_BUTTON_LEFT_FACE_UP,    GAMEPAD_BUTTON_LEFT_FACE_DOWN,   GAMEPAD_BUTTON_LEFT_FACE_LEFT,
+    GAMEPAD_BUTTON_LEFT_FACE_RIGHT,
+};
+static_assert(sizeof(PAD_BUTTONS) / sizeof(PAD_BUTTONS[0]) == (size_t)PadButton::COUNT);
+
+void input_pads(Pad* out) {
+    for (int i = 0; i < k_max_pads; i++) {
+        out[i] = Pad{};
+        if (!IsGamepadAvailable(i))
+            continue;
+        out[i].there = true;
+        for (int b = 0; b < (int)PadButton::COUNT; b++) {
+            if (IsGamepadButtonDown(i, PAD_BUTTONS[b]))
+                out[i].buttons |= 1u << b;
+        }
+        auto axis = [i](int code) { return GetGamepadAxisMovement(i, code); };
+        out[i].left = {axis(GAMEPAD_AXIS_LEFT_X), axis(GAMEPAD_AXIS_LEFT_Y)};
+        out[i].right = {axis(GAMEPAD_AXIS_RIGHT_X), axis(GAMEPAD_AXIS_RIGHT_Y)};
+        out[i].l2 = (axis(GAMEPAD_AXIS_LEFT_TRIGGER) + 1.0f) / 2.0f; // -1 at rest
+        out[i].r2 = (axis(GAMEPAD_AXIS_RIGHT_TRIGGER) + 1.0f) / 2.0f;
+    }
+}
+
+std::string input_pad_name(int place) {
+    return IsGamepadAvailable(place) ? GetGamepadName(place) : "";
+}
+#endif

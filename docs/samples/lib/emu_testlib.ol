@@ -65,6 +65,17 @@ func fakeKeyboard(keysDown)
     return {isDown: func(name) return keysDown()[name] == true end}
 end
 
+## The same for the game controller: `held()` gives the buttons that are down, and `left` and `right`, when they are there, the [x, y] of a stick.
+func fakeGamepad(held)
+    return {
+        isDown: func(name) return held()[name] == true end,
+        stick: func(side)
+            var at = held()[side] or [0, 0]
+            return at[1], at[2]
+        end
+    }
+end
+
 ## Whether a rectangle, or a disc {x, y, r}, is in the area.
 func inside(r)
     return r.x >= 0 and r.y >= 0 and r.x + r.w <= W + 0.001 and r.y + r.h <= H + 0.001

@@ -34,6 +34,7 @@ end
 func stickSetup(described, own)
     controls = described
     stickKeys = controls.stick or ARROW_STICK
+    ownSetup()
     keysHidden = not (own and controls.typed)
     ## A machine with its keys on the screen has the digits there: with a KEYPAD too the buttons beside the picture would need a row more.
     var extras = if own then KEY_EXTRAS elseif controls.keypad then ["KEYPAD", "KBD"] else ["KBD"]
@@ -68,9 +69,41 @@ padLit = func(name)
     return typeof(key) == "string" and fingerOn(key)
 end
 
-## Once a frame: the keys of what the fingers hold are down, and no other.
+## The buttons of a game controller that are left once it has the joystick and the two round buttons: START begins a game, with the button of the program that says so or with return, and the
+## others are the first buttons of the program, in this order.
+const START_NAMES = ["START", "PLAY"]
+const OWN_BUTTONS = ["x", "y", "select"]
+global ownButtons = []          ## [the button of the controller, what it says on the screen, what it holds], for the program that is running
+global ownHeld = []             ## those that are down
+
+func ownSetup()
+    var own = controls.buttons or []
+    var starts = own.filter(func(k) return START_NAMES.has(k[1]) end)
+    ownButtons = [["start", "START", if #starts > 0 then starts[1][2] else "return"]]
+    for i, k in own.filter(func(k) return not START_NAMES.has(k[1]) end) do
+        if i <= #OWN_BUTTONS then
+            ownButtons.push([OWN_BUTTONS[i], k[1], k[2]])
+        end
+    end
+end
+
+## Once a frame: the keys of what the fingers and the controller hold are down, and no other.
 func stickTick()
     fingerHolds("stick", padKeys(stickKeys))
+    for b in ownButtons do
+        var name = b[1]
+        var down = playing() and hostButtonHeld(name)
+        if down == ownHeld.has(name) then
+            continue
+        end
+        if down then
+            ownHeld.push(name)
+            pressButton("pad {name}", b[2], b[3])
+        else
+            ownHeld = ownHeld.filter(func(held) return held <> name end)
+            fingerUp("pad {name}")
+        end
+    end
 end
 
 ## A press while the controls are out: whether it was theirs.

@@ -1675,6 +1675,18 @@ check_error "arithmetic on a coroutine names its type" \
     'var a = coroutine.create(func() end) + 1' \
     "expected number, got coroutine"
 
+check_error "gamepad.isDown wants a button that exists" \
+    'gamepad.isDown("cross")' \
+    'gamepad.isDown: unknown button "cross" (a, b, x, y, l1, r1, l2, r2, select, start, l3, r3, up, down, left, right)'
+
+check_error "gamepad.stick has two sides" \
+    'gamepad.stick("middle")' \
+    'gamepad.stick: expected "left" or "right", got "middle"'
+
+check_error "a controller is from 1 to 4" \
+    'gamepad.trigger("left", 5)' \
+    'gamepad.trigger: the number of a controller must be a whole number from 1 to 4'
+
 echo ""
 echo "Results: $PASS passed, $FAIL failed"
 [ $FAIL -eq 0 ]

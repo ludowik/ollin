@@ -28,8 +28,19 @@
 ## moves. Left off, the finger must land INSIDE the disc, which is right for a control the player
 ## can look at.
 
-## The arrow keys as a stick: steering and throttle, each -1, 0 or 1, with the signs of steer() and throttle(). Zero where there is no keyboard.
+## The left stick of a game controller, with the signs of steer() and throttle().
+func padStick()
+    var x, y = gamepad.stick("left")
+    return x, -y
+end
+
+## The arrow keys as a stick: steering and throttle, each -1, 0 or 1, with the signs of steer() and throttle(), and anything between for a controller, whose stick holds the arrows too. Zero where
+## there is neither.
 func arrowStick()
+    var x, up = padStick()
+    if x <> 0 or up <> 0 then
+        return x, up
+    end
     if keyboard == nil then
         return 0, 0
     end

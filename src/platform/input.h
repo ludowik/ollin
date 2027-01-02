@@ -3,6 +3,7 @@
 // window (window.h), from its top left corner.
 #include "platform/geometry.h"
 #include <cstdint>
+#include <string>
 
 // The letters, the digits and F1 to F12 follow one another.
 enum class Key {
@@ -39,3 +40,19 @@ struct Finger {
 // The fingers on the screen, into `out` which has room for k_max_fingers, and how many they are. A finger that was lifted is never among them.
 constexpr int k_max_fingers = 8;
 int input_fingers(Finger* out);
+
+// The buttons of a game controller, by the names of an Xbox one: A is the lowest of the four, whatever is written on
+// it. The order is the one of the browsers' standard.
+enum class PadButton { A, B, X, Y, L1, R1, L2, R2, SELECT, START, L3, R3, UP, DOWN, LEFT, RIGHT, COUNT };
+
+struct Pad {
+    bool there = false;
+    uint32_t buttons = 0;       // those that are down, 1 << PadButton
+    Vec2 left{}, right{};       // the sticks, each axis from -1 to 1, x to the right and y down
+    float l2 = 0.0f, r2 = 0.0f; // how far the triggers are pulled, from 0 to 1
+};
+
+// The controllers, into `out` which has room for k_max_pads. A controller keeps its place while it is connected.
+constexpr int k_max_pads = 4;
+void input_pads(Pad* out);
+std::string input_pad_name(int place); // what the system calls it, "" when there is none

@@ -137,6 +137,9 @@ end
 ## Space does not fire from here: it is HELD, and the cadence in update reads it. Firing here too
 ## spent two of the four shots on a single press.
 func keyboard.pressed(key)
+    if key == "return" then                 ## START: it begins a game, then it is the pause
+        key = if state == "play" then "p" else "space"
+    end
     if key == "space" then
         if not unpause() then
             begin()
