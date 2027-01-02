@@ -133,8 +133,6 @@ GpuMesh mesh_solid(Solid solid, int segments) {
         return store(GenMeshCylinder(1.0f, 1.0f, segments));
     case Solid::CONE:
         return store(GenMeshCone(1.0f, 1.0f, segments));
-    case Solid::TORUS:
-        return store(GenMeshTorus(k_torus_tube, 2.0f, segments, segments));   // 2 is the diameter of the ring
     case Solid::PLANE:
         break;
     }

@@ -12,7 +12,6 @@ const FARTHEST = 14
 const SHADOW_REACH = 18
 const ARROW_LONG = 3.2          ## the arrow of the strongest stroke
 const FLAG_HIGH = 1.3
-const EDGES = 24                ## the pieces of the ring round the cup
 const FLAG_UP = 1.2             ## how near the cup the ball is when the flag goes up out of its way
 
 global GROUND = {
@@ -72,10 +71,11 @@ func drawBuilt(look)
     end
     gfx.segments(28)
     gfx.fill(WHITE)
-    for i = 1, EDGES do
-        var a = i * math.TAU / EDGES
-        drawTurned(goal.x + 0.5 + math.cos(a) * CUP, goal.h, goal.z + 0.5 + math.sin(a) * CUP, 0.05, 0.03, CUP * 7 / EDGES, -math.deg(a))
-    end
+    gfx.push()
+    gfx.translate(goal.x + 0.5, goal.h, goal.z + 0.5)
+    gfx.rotateX(90)
+    gfx.torus(0, 0, 0, CUP, 0.025)
+    gfx.pop()
     for p in course.posts do
         gfx.fill(GROUND.post)
         gfx.cylinder(p.x, p.y, p.z, p.radius, LOW_WALL)

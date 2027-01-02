@@ -825,7 +825,7 @@
 "samples/lib/zexall.cim": "ff4d787f58c0",
 "samples/lib/zexdoc.cim": "eda4d0fc8d2b",
 "samples/lunar_eclipse.ol": "7d24165218ca",
-"samples/marble/draw.ol": "ca4e6728159a",
+"samples/marble/draw.ol": "f39130bea430",
 "samples/marble/levels.ol": "4f9ba6524eb7",
 "samples/marble/marble.ol": "92730107a3d2",
 "samples/marble/marble_test.ol": "0be444719a28",
@@ -834,7 +834,7 @@
 "samples/marble/screens.ol": "53df15e3a04b",
 "samples/marble/sounds.ol": "11042abc97e3",
 "samples/marble/texts.ol": "fedd6dbe4cc2",
-"samples/minigolf/draw.ol": "3e7729a7455c",
+"samples/minigolf/draw.ol": "903d7e19f767",
 "samples/minigolf/holes.ol": "1ff7ef6d4a6a",
 "samples/minigolf/minigolf.ol": "b676dc7894b5",
 "samples/minigolf/minigolf_test.ol": "d6436f4f64c8",
@@ -1054,10 +1054,10 @@
 "views/playground.js": "1f30fd32e57e",
 "views/run.html": "5804348248f1",
 "views/run.js": "df6842a331c4",
-"views/tutorial.html": "73420ebc645e",
+"views/tutorial.html": "1aa7f613b7c9",
 "views/tutorial.js": "d3ecfb73f1e3",
-"wasm/ollin-debug.js": "9baa7dfb8b5a",
-"wasm/ollin-debug.wasm": "8552ab4478d3",
-"wasm/ollin.js": "0041ca24c095",
-"wasm/ollin.wasm": "894642551238"
+"wasm/ollin-debug.js": "dcb6afc7c709",
+"wasm/ollin-debug.wasm": "bc55fa1fe1e4",
+"wasm/ollin.js": "5c76253c0336",
+"wasm/ollin.wasm": "3f86b7ccfbc0"
 }

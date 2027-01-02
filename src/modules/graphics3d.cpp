@@ -6,6 +6,7 @@
 #include "platform/window.h"
 #include "value.h"
 #include <algorithm>
+#include <cmath>
 #include <map>
 #include <stdexcept>
 #include <string>
@@ -70,10 +71,16 @@ static std::vector<BakedGroup> s_waiting_groups;
 // push→segments(8)→sphere→pop does not invalidate the 64-segment sphere of the same frame.
 static std::map<std::pair<Solid, int>, GpuMesh> s_shape_cache;
 
+// The tori, keyed by (step of the tube, segments): stretching one mesh cannot change its tube alone.
+static std::map<std::pair<int, int>, GpuMesh> s_torus_cache;
+
 static void reset3d_shape_cache() {
     for (auto& kv : s_shape_cache)
         mesh_free(kv.second);
     s_shape_cache.clear();
+    for (auto& kv : s_torus_cache)
+        mesh_free(kv.second);
+    s_torus_cache.clear();
 }
 
 // At the smoothness in force.
@@ -82,6 +89,47 @@ static GpuMesh get_shape_mesh(Solid shape) {
     GpuMesh& mesh = s_shape_cache[{shape, segments}];
     if (mesh.id == 0)
         mesh = mesh_solid(shape, segments);
+    return mesh;
+}
+
+// In the plane x, y, of radius 1.
+static MeshData torus_data(float tube, int segments) {
+    const int n = std::min(segments, 255); // (n + 1)² vertices, numbered in 16 bits
+    MeshData data;
+    for (int i = 0; i <= n; i++) {
+        const float u = (float)i / (float)n;
+        const float around = 2.0f * k_pi * u;
+        for (int j = 0; j <= n; j++) {
+            const float v = (float)j / (float)n;
+            const float across = 2.0f * k_pi * v;
+            const Vec3 normal{std::cos(around) * std::cos(across), std::sin(around) * std::cos(across),
+                              std::sin(across)};
+            const Vec3 at = Vec3{std::cos(around), std::sin(around), 0.0f} + normal * tube;
+            data.positions.insert(data.positions.end(), {at.x, at.y, at.z});
+            data.normals.insert(data.normals.end(), {normal.x, normal.y, normal.z});
+            data.texcoords.insert(data.texcoords.end(), {u, v});
+        }
+    }
+    for (int i = 0; i < n; i++) {
+        for (int j = 0; j < n; j++) {
+            const int a = i * (n + 1) + j;
+            const int b = a + n + 1;
+            for (int corner : {b, a + 1, a, b, b + 1, a + 1})
+                data.indices.push_back((uint16_t)corner);
+        }
+    }
+    return data;
+}
+
+// `tube` is a part of the radius. Steps of 5 %, which the eye does not tell, so that a tube that grows does not leave a
+// mesh for each frame.
+static GpuMesh get_torus_mesh(float& tube) {
+    constexpr float k_step = 1.05f;
+    const int step = (int)std::lround(std::log(std::clamp(tube, 0.001f, 20.0f)) / std::log(k_step));
+    tube = std::pow(k_step, (float)step);
+    GpuMesh& mesh = s_torus_cache[{step, gfx_ctx.style.segments}];
+    if (mesh.id == 0)
+        mesh = mesh_create(torus_data(tube, gfx_ctx.style.segments));
     return mesh;
 }
 
@@ -392,14 +440,16 @@ static int gfx_cone(CallCtx& ctx) {
 }
 
 // gfx.torus(x,y,z, r, tube): a torus centred on (x,y,z), of major radius r and tube radius tube.
-// The unit mesh lies in the plane x, y: x and y are scaled on r, and z on tube.
 static int gfx_torus(CallCtx& ctx) {
     Value* args = ctx.args; int argc = ctx.argc;
     Vec3 pos = vec3_arg(args, argc, 0, "gfx.torus");
     float r    = (float)num_arg(args, argc, 3, "gfx.torus");
     float tube = (float)num_arg(args, argc, 4, "gfx.torus");
-    if (gfx_ctx.style.has_fill)
-        push_solid(Solid::TORUS, pos, {r, r, tube / k_torus_tube}, gfx_ctx.style.fill);
+    float part = std::fabs(tube / r);
+    if (gfx_ctx.style.has_fill && part > 0.0f) {
+        const GpuMesh mesh = get_torus_mesh(part);
+        push_instance(mesh, image_solid_texture(gfx_ctx.style.tex3d), pos, {r, r, tube / part}, gfx_ctx.style.fill);
+    }
     if (gfx_ctx.style.has_stroke)
         draw_circle_wire(pos, r, gfx_ctx.style.stroke);
     return ctx.ret(Value{});

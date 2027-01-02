@@ -78,6 +78,35 @@ end
 
 ## ── cameras, lights and what is refused ───────────────────────────────────
 ## The outline of a cone stands as its solid does: wide at the bottom.
+## The tube of a torus has the radius that is asked, across the ring as along its axis, seen from both sides.
+func check_torus()
+    var scene = image.create(160, 160)
+    var lit = func(eye, r, tube, across)
+        paint(scene, gfx.cameraOrtho(eye[1], eye[2], eye[3], 0, 0, 0, 4), func()
+            gfx.clear(0, 0, 0)
+            gfx.torus(0, 0, 0, r, tube)
+        end)
+        var n = 0
+        for i = 80, 159 do
+            if grey(scene, if across then i else 80, if across then 80 else i) > 0.1 then
+                n += 1
+            end
+        end
+        return n
+    end
+    for size in [[1, 0.1], [1, 0.4], [1.5, 0.05], [0.5, 0.3]] do
+        var wide = size[2] * 80                       ## 40 pixels for a unit, and the tube is twice its radius
+        for eye in [[0, 0, 5], [0, 0, -5]] do
+            var n = lit(eye, size[1], size[2], true)
+            assert(math.abs(n - wide) <= 2, "{size}: {n} pixels across for {wide}")
+        end
+        var thick = 2 * lit([5, 0, 0], size[1], size[2], true)
+        assert(math.abs(thick - wide) <= 2, "{size}: {thick} pixels thick for {wide}")
+    end
+    assert(lit([0, 0, 5], 1, 0, true) == 0 and lit([0, 0, 5], 0, 1, true) == 0, "no tube, no ring")
+    image.free(scene)
+end
+
 func check_cone_outline()
     var scene = image.create(80, 80)
     image.beginDraw(scene)
@@ -1001,6 +1030,7 @@ func draw()
         check_new_image()
         check_solids_in_order()
         check_shadows()
+        check_torus()
         check_cone_outline()
         check_state()                                  ## last: creating a light turns the lighting on for good
         gfx.quit()
