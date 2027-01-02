@@ -10,6 +10,7 @@ namespace {
 constexpr double k_carries = 0.6; // a surface that looks up at least this much holds what is on it
 constexpr double k_slow = 0.1;    // of its radius in a second: under this speed for k_rest_after seconds, a body rests
 constexpr double k_rest_after = 0.5;
+constexpr double k_half_turn = 3.14159265358979323846;
 constexpr int k_most_pieces = 64; // of a step: beyond, a body is so fast that it may go through a wall
 
 struct Bounds {
@@ -83,6 +84,7 @@ struct Body {
     BodyState state;
     Vec3d drift;  // the speed that what carries it gave it, which it keeps in the air
     Vec3d normal; // of what carries it
+    Vec3d was;    // a piece of a step earlier
     bool flying = false; // nothing carried it a piece of a step earlier
     double slow_for = 0.0;
     std::vector<BodyContact> contacts;
@@ -332,6 +334,12 @@ class OwnWorld final : public PhysicsWorld {
         for (int id : moved_) {
             Body& b = bodies_[id];
             const BodyPlace& from = b.asked.place;
+            // By the shortest way: an angle that goes from 359 to 0 did not go round.
+            for (double Vec3d::*axis : {&Vec3d::x, &Vec3d::y, &Vec3d::z}) {
+                const double by = b.target.turned.*axis - b.asked.place.turned.*axis;
+                if (std::fabs(by) > k_half_turn)
+                    b.asked.place.turned.*axis = b.target.turned.*axis - std::remainder(by, 2.0 * k_half_turn);
+            }
             b.moving = !(from.at == b.target.at && from.turned == b.target.turned);
             b.state.speed = (b.target.at - from.at) * (1.0 / (dt * steps));
         }
@@ -350,8 +358,15 @@ class OwnWorld final : public PhysicsWorld {
         for (int id : free_) {
             Body& b = bodies_[id];
             b.state.hit = 0.0;
-            if (!b.state.resting) // one that rests is not looked at again, and still touches what it did
-                b.contacts.clear();
+            // One that rests is not looked at again, and still touches what it did; but not what it no longer touched
+            // when it stopped. The zones that move are told as they come.
+            b.contacts.erase(std::remove_if(b.contacts.begin(), b.contacts.end(),
+                                            [&](const BodyContact& c) {
+                                                const Body& other = bodies_[c.other];
+                                                return !b.state.resting || !touches(b, other) ||
+                                                       (other.asked.zone && other.asked.kind == BodyKind::MOVED);
+                                            }),
+                             b.contacts.end());
         }
     }
 
@@ -410,10 +425,13 @@ class OwnWorld final : public PhysicsWorld {
         for (int id : free_) {
             Body& b = bodies_[id];
             if (b.state.resting) {
-                if (!touched_by_moved(b) && !left(b))
+                if (!disturbed(b)) {
+                    meet_moved_zones(b, dt);
                     continue;
+                }
                 disturb(b);
             }
+            b.was = b.state.at;
             b.state.speed = b.state.speed + gravity_ * dt;
             b.state.at = b.state.at + b.state.speed * dt;
             b.flying = b.state.on < 0;
@@ -421,7 +439,7 @@ class OwnWorld final : public PhysicsWorld {
             b.state.on = -1;
             meet_all(b, dt);
         }
-        meet_each_other();
+        meet_each_other(dt);
         for (int id : free_) {
             Body& b = bodies_[id];
             if (b.state.resting)
@@ -436,24 +454,44 @@ class OwnWorld final : public PhysicsWorld {
         return around(b.state.at, {r, r, r});
     }
 
-    bool touched_by_moved(const Body& b) const {
-        const Bounds reach = reach_of(b);
-        return std::any_of(moved_.begin(), moved_.end(), [&](int id) {
-            const Body& other = bodies_[id];
-            return other.moving && other.bounds.meets(reach) &&
-                   nearest_of(other, b.state.at).gap < b.asked.radius * 1.01; // one that it only stands on as well
-        });
+    // A hair further than a meeting: one that it only stands on as well.
+    static bool touches(const Body& b, const Body& other) {
+        if (other.asked.kind == BodyKind::FREE)
+            return length(other.state.at - b.state.at) < (other.asked.radius + b.asked.radius) * 1.01;
+        return nearest_of(other, b.state.at).gap < b.asked.radius * 1.01;
     }
 
-    // Did something that one that rests touches go away? It may have held it.
-    bool left(const Body& b) const {
-        return std::any_of(b.contacts.begin(), b.contacts.end(), [&](const BodyContact& c) {
-            const Body& other = bodies_[c.other];
-            if (other.asked.kind != BodyKind::FREE)
-                return other.moving;
-            return !other.state.resting &&
-                   length(other.state.at - b.state.at) > (other.asked.radius + b.asked.radius) * 1.01;
-        });
+    // Is one that rests met by something that moves, or did something that it touched go away? That may have held it.
+    bool disturbed(const Body& b) const {
+        const Bounds reach = reach_of(b);
+        return std::any_of(moved_.begin(), moved_.end(),
+                           [&](int id) {
+                               const Body& other = bodies_[id];
+                               return other.moving && !other.asked.zone && other.bounds.meets(reach) &&
+                                      touches(b, other);
+                           }) ||
+               std::any_of(b.contacts.begin(), b.contacts.end(), [&](const BodyContact& c) {
+                   const Body& other = bodies_[c.other];
+                   if (other.asked.kind == BodyKind::FREE)
+                       return !other.state.resting && !touches(b, other);
+                   return other.moving && !other.asked.zone;
+               });
+    }
+
+    void meet_zone(Body& b, int id, double dt) {
+        const Body& zone = bodies_[id];
+        const Nearest n = nearest_of(zone, b.state.at);
+        if (n.gap < b.asked.radius)
+            note(b, {id, n.at, n.normal, length(b.state.speed - speed_at(zone, n.at, dt))});
+    }
+
+    // One that rests is let through by the zones that come, and goes on resting.
+    void meet_moved_zones(Body& b, double dt) {
+        const Bounds reach = reach_of(b);
+        for (int id : moved_) {
+            if (bodies_[id].asked.zone && bodies_[id].bounds.meets(reach))
+                meet_zone(b, id, dt);
+        }
     }
 
     void meet_all(Body& b, double dt) {
@@ -477,11 +515,8 @@ class OwnWorld final : public PhysicsWorld {
             }
         }
         for (int id : near_) {
-            if (!bodies_[id].asked.zone)
-                continue;
-            const Nearest n = nearest_of(bodies_[id], b.state.at);
-            if (n.gap < b.asked.radius)
-                note(b, {id, n.at, n.normal, length(b.state.speed)});
+            if (bodies_[id].asked.zone)
+                meet_zone(b, id, dt);
         }
     }
 
@@ -489,11 +524,12 @@ class OwnWorld final : public PhysicsWorld {
         return std::max(by_surface >= 0.0 ? by_surface : by_body, 0.0);
     }
 
-    // Where it touches `p`, over the last piece of a step.
+    // Of what it carries at `p`. What its last move would do to `p` once more, and not what it did to come there: a
+    // ball on what turns would drift outwards.
     static Vec3d speed_at(const Body& body, Vec3d p, double dt) {
         if (body.asked.kind != BodyKind::MOVED)
             return {};
-        return (p - body.before.outside(body.pose.inside(p))) * (1.0 / dt);
+        return (body.pose.outside(body.before.inside(p)) - p) * (1.0 / dt);
     }
 
     void meet(Body& b, int id, const Nearest& n, double dt) {
@@ -540,7 +576,7 @@ class OwnWorld final : public PhysicsWorld {
     }
 
     // The free bodies between them. In order along x, each one only looks at those that begin before its end.
-    void meet_each_other() {
+    void meet_each_other(double dt) {
         const auto begins = [this](int id) {
             const double x = bodies_[id].state.at.x - bodies_[id].asked.radius;
             return std::isnan(x) ? -std::numeric_limits<double>::infinity() : x; // or there would be no order
@@ -554,11 +590,11 @@ class OwnWorld final : public PhysicsWorld {
             Body& a = bodies_[free_[i]];
             const double end = a.state.at.x + a.asked.radius;
             for (size_t j = i + 1; j < free_.size() && begins(free_[j]) < end; j++)
-                meet_pair(free_[i], free_[j]);
+                meet_pair(free_[i], free_[j], dt);
         }
     }
 
-    void meet_pair(int first, int second) {
+    void meet_pair(int first, int second, double dt) {
         Body& a = bodies_[first];
         Body& b = bodies_[second];
         const Vec3d d = b.state.at - a.state.at;
@@ -569,8 +605,10 @@ class OwnWorld final : public PhysicsWorld {
         const double far = std::sqrt(square);
         const Vec3d normal = far > 0.0 ? d * (1.0 / far) : Vec3d{0, 1, 0};
         const double into = dot(a.state.speed - b.state.speed, normal);
+        // Leaning on one that rests, or lying on it, does not wake it, or two of them would never stop.
+        const double weighs = std::fabs(dot(gravity_, normal)) * dt * (a.asked.mass + b.asked.mass);
         for (Body* body : {&a, &b}) {
-            if (into > body->slow()) // leaning on one that rests does not wake it, or two of them would never stop
+            if (into - weighs / body->asked.mass > body->slow())
                 wake(*body);
         }
         // One that still rests holds like a wall: nothing would stop it if it was pushed into the floor.
@@ -619,7 +657,9 @@ class OwnWorld final : public PhysicsWorld {
 
     void rest(Body& b, double dt) {
         const bool held = b.state.on >= 0 && !bodies_[b.state.on].moving;
-        if (!held || !(length(b.state.speed) < b.slow())) {
+        // By the way it went, and not by its speed: between two slopes, each one sends back what the other one just
+        // did.
+        if (!held || !(length(b.state.at - b.was) < b.slow() * dt)) {
             b.slow_for = 0.0;
             return;
         }

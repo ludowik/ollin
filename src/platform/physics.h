@@ -44,7 +44,8 @@ enum class BodyKind {
 // What a surface does to what touches it. Under 0, the surface does not say, and what touches it does.
 struct Surface {
     double bounce = -1.0;   // the part of the speed a hit sends back
-    double drag = -1.0;     // the part of the speed lost in a second of rolling, which never quite stops anything
+    double drag =
+        -1.0; // the speed lost in a second of rolling, as a part of what is left: it never quite stops anything
     double friction = -1.0; // the steepest slope that holds what is on it; on the flat, it ends in a stop
 };
 
@@ -98,7 +99,8 @@ class PhysicsWorld {
     virtual int add(const BodyAsked& asked) = 0;
     virtual void remove(int body) = 0;
 
-    // Where a moved body will be at the end of the next `play`, which takes it there evenly.
+    // Where a moved body will be at the end of the next `play`, which takes it there evenly, and turns it by the
+    // shortest way.
     virtual void move(int body, const BodyPlace& place) = 0;
     // For a free body. Saying again what it already is changes nothing: it does not wake one that rests. A speed
     // brought to 0, whole or along an axis, is a stop: what carried it gave it none either.

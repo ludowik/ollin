@@ -374,6 +374,33 @@ while far.hit == 0 do
 end
 assert(near(far.hit, math.rad(120) * 4, 0.4), "{far.hit}")
 
+## A turntable keeps what it carries at the same distance, and an angle that goes from 359 to 0 did not go round.
+var w16 = physics.World()
+var table = w16.addBox({y: -0.5, w: 9, d: 9, kind: "moved"})
+var horse = w16.addSphere({x: 2, y: 0.5})
+for i = 1, 1800 do
+    table.ry = (table.ry + 0.5) % 360
+    if i % 7 == 0 then
+        table.ry = (table.ry + 1) % 360
+        w16.update(1 / 40)
+    else
+        w16.step()
+    end
+    assert(near(math.hypot(horse.vx, horse.vz), math.rad(60) * 2, 0.05), "{i}: {horse.vx} {horse.vz}")
+end
+assert(near(math.hypot(horse.x, horse.z), 2, 0.05), "{horse.x} {horse.z}")
+## A sphere that is moved has no angle: a field of that name is the program's.
+var w17 = physics.World()
+var stone2 = w17.addSphere({kind: "moved", y: -0.5})
+var atop = w17.addSphere({y: 0.5})
+stone2.rx = 10
+stone2.y += 0.01
+w17.step()
+assert(atop.on == stone2 and near(stone2.vy, 1.2))
+stone2.remove()
+w17.step()
+assert(atop.on == nil)
+
 ## Two spheres share the speed by their masses, and give back what they bounce.
 func meetWith(mass, bounce)
     var w = physics.World({gravity: 0})
@@ -453,6 +480,13 @@ for down in [0.001, 0.02, 50] do
     play(w, 1)
     assert(if down < 1 then near(b.y - lift.y, 1) and b.on == lift else b.y < -4 and b.on == nil)
 end
+## Between two slopes, each one sends back what the other one did: it rests all the same, and says no speed.
+var vee = physics.World()
+vee.addBox({x: -5, y: 0, w: 10, h: 10, d: 3, slopeX: -0.5})
+vee.addBox({x: 5, y: 0, w: 10, h: 10, d: 3, slopeX: 0.5})
+var marble = vee.addSphere({y: 3, radius: 0.28})
+play(vee, 20)
+assert(marble.resting and marble.vx == 0 and marble.vy == 0, "{marble.vx} {marble.vy}")
 ## A ball that leans on another one falls when it goes, and only then.
 func leaning(kind)
     var w = physics.World()
@@ -479,6 +513,13 @@ for first in [2, 6] do
     play(w, 4)
     assert(near(one.y, first, 0.01) and near(two.y, 8 - first, 0.01), "{one.y} {two.y}")
 end
+var w18, low = worldWith()
+w18.addSphere({y: 1.5})
+play(w18, 2)
+for i = 1, 200 do
+    w18.step()
+    assert(low.resting, "what weighs on it does not wake it")
+end
 ## Put elsewhere, it no longer touches what it did, nor the zone that went away.
 var w12, moved = worldWith()
 var pad = w12.addBox({y: 0.5, kind: "moved", zone: true})
@@ -488,9 +529,45 @@ pad.x = 50
 w12.step()
 assert(moved.contacts().map(func(c) return c.other end).has(pad) == false and #moved.contacts() == 1)
 play(w12, 1)
+## A zone that comes and goes is told, and lets it rest.
+pad.x = 0.6
+w12.step()
+assert(moved.resting and #moved.contacts() == 2 and moved.contacts()[2].speed > 1000)
+w12.step()
+assert(moved.resting and #moved.contacts() == 2 and moved.contacts()[2].speed == 0)
+pad.x = 50
+w12.step()
+assert(moved.resting and #moved.contacts() == 1)
 moved.y = 50
 w12.step()
 assert(#moved.contacts() == 0)
+
+## What it no longer touched when it fell asleep is not kept.
+for early = 0, 29 do
+    var w, b = worldWith()
+    var gone = w.addBox({y: 0.5, kind: "moved", zone: true})
+    for i = 1, 30 + early do
+        w.step()
+    end
+    gone.x = 3
+    w.update(0.25)
+    w.update(0.25)
+    assert(b.resting and #b.contacts() == 1, "{early}")
+end
+## Nor does a ball that rolled away meanwhile wake it.
+for early = 0, 29 do
+    var w, b = worldWith()
+    var passer = w.addSphere({x: 2, y: 0.5})
+    for i = 1, 30 + early do
+        w.step()
+    end
+    passer.x = b.x + 0.9992
+    passer.vx = 0.06
+    w.update(0.25)
+    var slept = b.resting
+    w.update(0.25)
+    assert(b.resting or not slept, "{early}")
+end
 
 ## Over several steps, the hardest hit is the one that is told.
 var w10, b10 = worldWith(nil, {vx: 30, y: 0.52})

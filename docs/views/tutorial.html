@@ -399,7 +399,7 @@ pre:hover .code-actions,
   <div class="logo">
     <h1>Ollin</h1>
     <p>Documentation</p>
-    <p style="font-size:0.72em;color:var(--muted);margin-top:4px">Version: <span data-build-date>2027-01-02 11:35</span></p>
+    <p style="font-size:0.72em;color:var(--muted);margin-top:4px">Version: <span data-build-date>2027-01-02 11:45</span></p>
   </div>
   <div class="section-label">Getting started</div>
   <a href="#intro">Introduction</a>
@@ -461,7 +461,7 @@ pre:hover .code-actions,
 <main>
 
 <div class="hero">
-  <h1>Ollin <span data-build-date style="font-size:0.34em;font-weight:600;color:var(--text-dim);letter-spacing:0;vertical-align:middle;margin-left:8px">2027-01-02 11:35</span></h1>
+  <h1>Ollin <span data-build-date style="font-size:0.34em;font-weight:600;color:var(--text-dim);letter-spacing:0;vertical-align:middle;margin-left:8px">2027-01-02 11:45</span></h1>
   <p class="subtitle">Minimal · Expressive · Dynamically typed · Compiled · Embeddable</p>
 
   <div class="badges">
@@ -3089,21 +3089,21 @@ world.addBox({y: -<span class="num">0.5</span>, w: <span class="num">10</span>, 
     <tr><td><code>w, h, d</code> · <code>rx, ry, rz</code></td><td>Of a box: its sizes, 1 by default, and its angles in <strong>degrees</strong>, about x, then y, then z, as <code>Quat.euler</code></td></tr>
     <tr><td><code>slopeX, slopeZ</code></td><td>Of a box: how much its top rises along x and z, its sides staying upright. Tiles of a slope join this way</td></tr>
     <tr><td><code>bounce</code></td><td>The part of the speed that a hit gives back, from 0 to 1</td></tr>
-    <tr><td><code>drag</code> · <code>friction</code></td><td>What rolling loses: a part of the speed each second; or as much each second until it stops, a slope less steep than <code>friction</code> holding what is on it. For these three, what a sphere touches decides, and the sphere itself when that says nothing</td></tr>
+    <tr><td><code>drag</code> · <code>friction</code></td><td>What rolling loses: a part of the speed each second (a <code>drag</code> of 1 leaves 37 % of it); or as much each second until it stops, a slope less steep than <code>friction</code> holding what is on it, up to 50 degrees or so. For these three, what a sphere touches decides, and the sphere itself when that says nothing; between two free spheres, the larger <code>bounce</code></td></tr>
     <tr><td><code>zone</code></td><td><code>true</code> for a body, fixed or moved, that lets everything through and is only told by <code>contacts</code></td></tr>
   </tbody>
 </table>
 <table>
   <thead><tr><th>Body</th><th>Description</th></tr></thead>
   <tbody>
-    <tr><td><code>x, y, z</code> · <code>vx, vy, vz</code></td><td>Where it is, and its speed. For a free body, read after a step, and written to move it or to push it. What is fixed is not read again: remove it and add another. The speed of a moved one is told from where it is put, and is 0 for a fixed one: <code>ball.vx - ball.on.vx</code> is how the ball rolls on what carries it</td></tr>
-    <tr><td><code>grounded</code> · <code>on</code> · <code>resting</code></td><td>Of a free body: whether something holds it up; the box that carries it, or <code>nil</code>; whether it has stopped</td></tr>
+    <tr><td><code>x, y, z</code> · <code>vx, vy, vz</code></td><td>Where it is, and its speed. For a free body, read after a step, and written to move it or to push it. What is fixed is not read again: remove it and add another. The speed of a moved one is told from where it is put, and is 0 for a fixed one: <code>ball.vx - ball.on.vx</code> is how the ball rolls on what carries it, unless that turns</td></tr>
+    <tr><td><code>grounded</code> · <code>on</code> · <code>resting</code></td><td>Of a free body: whether something holds it up; the body that carries it, or <code>nil</code>; whether it has stopped</td></tr>
     <tr><td><code>hit</code></td><td>Of a free body: how hard it hit something during the last step or update, as a speed: for a sound</td></tr>
     <tr><td><code>body.contacts()</code></td><td>Of a free body: what it touched during the last step or update, each thing once: <code>{other, x, y, z, nx, ny, nz, speed}</code>, with the body, the point, the way out of it and the speed of the hit</td></tr>
     <tr><td><code>body.remove()</code></td><td>Takes it out of its world</td></tr>
   </tbody>
 </table>
-<div class="callout">A body is an instance like another: a field of yours tells it from the others, as in <code>goal.name = "goal"</code>, then <code>contact.other.name</code>. The spheres do not spin, and a box is never free: nothing tips over nor piles up.</div>
+<div class="callout">A body is an instance like another: a field of yours tells it from the others, as in <code>goal.name = "goal"</code>, then <code>contact.other.name</code>. The spheres do not spin, and a box is never free: nothing tips over nor piles up. Keep the masses alike: a sphere a hundred times heavier than another one can push it through a wall.</div>
 </section>
 
 <section id="https">

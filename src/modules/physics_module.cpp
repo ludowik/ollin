@@ -20,7 +20,8 @@ struct World {
     double left = 0.0;         // time not played yet, less than a step
     std::vector<Value> bodies; // by their number in `physics`; nil for none
     std::vector<int> free;
-    std::vector<int> moved;
+    std::vector<int> moved_boxes;
+    std::vector<int> moved_spheres;
 };
 std::vector<World> s_worlds;
 
@@ -225,7 +226,7 @@ Value add_body(World& w, const Options& o, BodyAsked& asked) {
         body.map_set(k.hit, Value(0.0));
         w.free.push_back(id);
     } else if (asked.kind == BodyKind::MOVED) {
-        w.moved.push_back(id);
+        (asked.radius > 0.0 ? w.moved_spheres : w.moved_boxes).push_back(id);
     }
     if (id >= (int)w.bodies.size())
         w.bodies.resize(id + 1);
@@ -286,18 +287,19 @@ Vec3d field_vec(const Value& body, const Value& x, const Value& y, const Value& 
 
 void play(World& w, int steps, const char* fn) {
     const Keys& k = keys();
-    for (int id : w.moved) {
+    for (int id : w.moved_spheres)
+        w.physics->move(id, {field_vec(w.bodies[id], k.x, k.y, k.z, fn), {}});
+    for (int id : w.moved_boxes) {
         const Value& body = w.bodies[id];
-        BodyPlace place{field_vec(body, k.x, k.y, k.z, fn), {}};
-        if (!body.map_get(k.rx).is_nil()) // a sphere has no angle
-            place.turned = field_vec(body, k.rx, k.ry, k.rz, fn) * k_radian;
-        w.physics->move(id, place);
+        w.physics->move(id, {field_vec(body, k.x, k.y, k.z, fn), field_vec(body, k.rx, k.ry, k.rz, fn) * k_radian});
     }
     for (int id : w.free)
         w.physics->put(id, field_vec(w.bodies[id], k.x, k.y, k.z, fn), field_vec(w.bodies[id], k.vx, k.vy, k.vz, fn));
     w.physics->play(w.time_step, steps);
-    for (int id : w.moved)
-        set_vec(w.bodies[id], k.vx, k.vy, k.vz, w.physics->state(id).speed);
+    for (const std::vector<int>* list : {&w.moved_boxes, &w.moved_spheres}) {
+        for (int id : *list)
+            set_vec(w.bodies[id], k.vx, k.vy, k.vz, w.physics->state(id).speed);
+    }
     for (int id : w.free) {
         Value& body = w.bodies[id];
         const BodyState& s = w.physics->state(id);
@@ -354,7 +356,7 @@ int body_remove(CallCtx& ctx) {
     int id;
     World& w = world_of_body(ctx.args[0], "Body.remove", id);
     w.physics->remove(id);
-    for (std::vector<int>* list : {&w.free, &w.moved})
+    for (std::vector<int>* list : {&w.free, &w.moved_boxes, &w.moved_spheres})
         list->erase(std::remove(list->begin(), list->end(), id), list->end());
     w.bodies[id] = Value{};
     return ctx.ret(Value{});
