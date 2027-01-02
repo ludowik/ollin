@@ -14,6 +14,9 @@
   { "group": "Arcade games", "name": "The marble", "file": "marble/marble.ol", "icon": "icons/marble.png",
     "description": "Roll a marble to the golden ring over ten 3D courses hung in the sky, with ramps, springs, ferries, pistons and tiles that crumble. The time gives one to three stars, and the best ones are kept.",
     "controls": "Slide a finger anywhere to lean the world, use the arrow keys, or choose the tilt of the phone on the first screen. P pauses, R starts again, escape goes back. On the first screen, the arrows choose a level, space plays, T changes the control, L the language (French or English) and H shows the rules." },
+  { "group": "Arcade games", "name": "Mini-golf", "file": "minigolf/minigolf.ol", "icon": "icons/minigolf.png",
+    "description": "Nine holes of mini-golf in 3D, with slopes, sand, ice, ponds, a windmill and bars that turn. The strokes are counted against the par, which gives one to three stars, and the best scores are kept.",
+    "controls": "Put a finger or the mouse anywhere, pull back as on a rubber band and let go: the further you pull, the stronger the stroke; come back to where you began to give it up. With a keyboard, left and right aim, up and down set the strength, space strikes. P pauses, R starts again, escape goes back. On the first screen, the arrows choose a hole, space plays, L changes the language (French or English) and H shows the rules." },
 
   { "group": "Puzzle games", "name": "Tetris", "file": "tetris/tetris.ol", "icon": "icons/tetris.png",
     "description": "Tetris as the 1989 handheld plays it, in its original look or a modern one.",

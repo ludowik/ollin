@@ -82,6 +82,17 @@ const SPECS = {
       await tap(page, 'ArrowRight', 500)
     },
   },
+  //   Mini-golf: the windmill, with a stroke being aimed at it.
+  'minigolf/minigolf.ol': {
+    viewport: { width: 1240, height: 640 },
+    crop: { x: 395, y: 150, side: 450 },
+    seed: { minigolf: 'j' + JSON.stringify({ v: 1, best: [2, 2, 2, 3, 0, 0, 0, 0, 0], level: 5 }) },
+    async play(page) {
+      await tap(page, 'Space', 150)
+      await page.waitForTimeout(400)
+      await tap(page, 'ArrowLeft', 250)
+    },
+  },
   //   Tic-tac-toe: a game under way against the last level, the crop keeping the grid.
   'tictactoe/tictactoe.ol': {
     viewport: { width: 700, height: 662 },

@@ -26,8 +26,9 @@ global levelGame = {
     stars: func(level, value) return 1 end,     ## of a result, from one to three
     resultText: func(value) return "{value}" end,
     playText: func() return "" end,             ## what the play shows beside the pause button
+    playNote: func() return nameOfLevel(run.number) end,        ## and under it, smaller
     notice: func() return nil end,              ## what the title has to say before the best result
-    headline: func() return tr("won") end,      ## of a finish that is not a record
+    headline: func() return if isRecord then tr("record") else tr("won") end,       ## of a finish
     onPlay: func() end,         ## a run begins or goes on
     press: func(x, y) end,      ## the one finger that plays, in pixels of the area: it goes down, slides, lifts
     move: func(x, y) end,

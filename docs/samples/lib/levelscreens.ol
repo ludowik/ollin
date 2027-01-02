@@ -76,7 +76,7 @@ func drawHud()
     gfx.font("mono")
     label(levelGame.playText(), 74, 24, 22, WHITE, "left")
     gfx.font("sans")
-    label(nameOfLevel(run.number), 74, 43, 12, MUTED, "left")
+    label(levelGame.playNote(), 74, 43, 12, MUTED, "left")
 end
 
 func drawPanelScreen()
@@ -86,7 +86,7 @@ func drawPanelScreen()
     if state == "pause" then
         label(tr("paused"), mid, lay.headY, 26, WHITE, "center")
     else
-        label(if isRecord then tr("record") else levelGame.headline(), mid, lay.headY, 26, if isRecord then GOLD else WHITE, "center")
+        label(levelGame.headline(), mid, lay.headY, 26, if isRecord then GOLD else WHITE, "center")
         drawStars(mid, lay.starsY, 17, 44, levelGame.stars(run.level, lastResult))
         label(tr("result")(levelGame.resultText(lastResult)) + "    " + bestOf(run.number), mid, lay.resultY, 14, MUTED, "center")
     end

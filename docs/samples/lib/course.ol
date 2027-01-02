@@ -6,7 +6,7 @@
 ## its letters are, `pads`, a map from a letter to a kind of tile; a course has one "start" and one "goal".
 
 const STEP = 0.4                ## what one digit of a map is worth in height
-const WALL = 0.5                ## how far a wall stands above the highest tile beside it
+const WALL = 0.5                ## how far a wall stands above the highest tile beside it, when the game does not say
 const SLAB = 0.5                ## the thickness of what moves, and of a tile seen from under
 const RISES = {"^": [-1, 0], "v": [1, 0], "<": [0, -1], ">": [0, 1]}     ## the way a ramp goes up, in rows and columns
 const DT = 1 / 120              ## a run is the same on every device: its steps do not follow the pictures
@@ -103,7 +103,7 @@ func raiseWall(course, cell)
         end
     end
     assert(top <> nil, "a wall with no tile beside it: row {cell.row}, column {cell.col}")
-    cell.h = top + WALL
+    cell.h = top + course.wall
 end
 
 func onlyOf(course, kind)
@@ -130,8 +130,8 @@ func placeMover(m, t)
     m.z = math.lerp(m.from[3], m.to[3], k)
 end
 
-func readCourse(level, pads)
-    var course = {rows: #level.map, cols: #level.map[1], cells: readCells(level.map, pads), list: [], movers: []}
+func readCourse(level, pads, wall = nil)
+    var course = {wall: wall or WALL, rows: #level.map, cols: #level.map[1], cells: readCells(level.map, pads), list: [], movers: []}
     for row in course.cells do
         course.list = course.list.concat(row.filter(func(c) return c end))
     end
@@ -210,9 +210,9 @@ end
 ## What a run over a course is for any game: a class of the game extends it, with a method `step` that plays DT seconds and calls `stepWorld`. `events` tells what happened to whoever shows
 ## it or plays it.
 class CourseRun
-    func init(level, pads, settings, lay, ball)
+    func init(level, pads, settings, lay, ball, wall = nil)
         self.level = level
-        self.course = readCourse(level, pads)
+        self.course = readCourse(level, pads, wall)
         self.clock = 0.0        ## the time of what moves
         self.left = 0.0         ## the time not yet played, less than a step
         self.over = false
