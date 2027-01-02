@@ -399,7 +399,7 @@ pre:hover .code-actions,
   <div class="logo">
     <h1>Ollin</h1>
     <p>Documentation</p>
-    <p style="font-size:0.72em;color:var(--muted);margin-top:4px">Version: <span data-build-date>2027-01-02 10:02</span></p>
+    <p style="font-size:0.72em;color:var(--muted);margin-top:4px">Version: <span data-build-date>2027-01-02 10:22</span></p>
   </div>
   <div class="section-label">Getting started</div>
   <a href="#intro">Introduction</a>
@@ -461,7 +461,7 @@ pre:hover .code-actions,
 <main>
 
 <div class="hero">
-  <h1>Ollin <span data-build-date style="font-size:0.34em;font-weight:600;color:var(--text-dim);letter-spacing:0;vertical-align:middle;margin-left:8px">2027-01-02 10:02</span></h1>
+  <h1>Ollin <span data-build-date style="font-size:0.34em;font-weight:600;color:var(--text-dim);letter-spacing:0;vertical-align:middle;margin-left:8px">2027-01-02 10:22</span></h1>
   <p class="subtitle">Minimal · Expressive · Dynamically typed · Compiled · Embeddable</p>
 
   <div class="badges">
@@ -3084,7 +3084,7 @@ world.addBox({y: -<span class="num">0.5</span>, w: <span class="num">10</span>, 
   <thead><tr><th>Option of a body</th><th>Description</th></tr></thead>
   <tbody>
     <tr><td><code>x, y, z</code></td><td>Its middle</td></tr>
-    <tr><td><code>kind</code></td><td><code>"fixed"</code>, a box by default; <code>"moved"</code>, by the program, which writes its <code>x</code>, <code>y</code>, <code>z</code> and, for a box, its angles: it pushes what it meets and takes along what it carries; <code>"free"</code>, moved by the world, a sphere by default and only a sphere</td></tr>
+    <tr><td><code>kind</code></td><td><code>"fixed"</code>, a box by default; <code>"moved"</code>, by the program, which writes its <code>x</code>, <code>y</code>, <code>z</code> and, for a box, its angles: it pushes what it meets and takes along what it carries, so create it where it starts; <code>"free"</code>, moved by the world, a sphere by default and only a sphere</td></tr>
     <tr><td><code>radius</code>, <code>mass</code>, <code>vx, vy, vz</code></td><td>Of a sphere: 0.5, 1 and no speed by default</td></tr>
     <tr><td><code>w, h, d</code> · <code>rx, ry, rz</code></td><td>Of a box: its sizes, 1 by default, and its angles in <strong>degrees</strong>, about x, then y, then z, as <code>Quat.euler</code></td></tr>
     <tr><td><code>slopeX, slopeZ</code></td><td>Of a box: how much its top rises along x and z, its sides staying upright. Tiles of a slope join this way</td></tr>
@@ -3096,7 +3096,7 @@ world.addBox({y: -<span class="num">0.5</span>, w: <span class="num">10</span>, 
 <table>
   <thead><tr><th>Body</th><th>Description</th></tr></thead>
   <tbody>
-    <tr><td><code>x, y, z</code> · <code>vx, vy, vz</code></td><td>Of a free body: where it is and its speed. Read after a step, and written to move it or to push it. Those of a fixed body are not read again: remove it and add another</td></tr>
+    <tr><td><code>x, y, z</code> · <code>vx, vy, vz</code></td><td>Where it is, and its speed. For a free body, read after a step, and written to move it or to push it. What is fixed is not read again: remove it and add another. The speed of a moved one is told from where it is put, and is 0 for a fixed one: <code>ball.vx - ball.on.vx</code> is how the ball rolls on what carries it</td></tr>
     <tr><td><code>grounded</code> · <code>on</code> · <code>resting</code></td><td>Of a free body: whether something holds it up; the box that carries it, or <code>nil</code>; whether it has stopped</td></tr>
     <tr><td><code>hit</code></td><td>Of a free body: how hard it hit something during the last step or update, as a speed: for a sound</td></tr>
     <tr><td><code>body.contacts()</code></td><td>Of a free body: what it touched during the last step or update, each thing once: <code>{other, x, y, z, nx, ny, nz, speed}</code>, with the body, the point, the way out of it and the speed of the hit</td></tr>

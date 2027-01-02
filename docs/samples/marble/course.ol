@@ -17,11 +17,6 @@ func cellAt(course, row, col)
     return course.cells[row][col]
 end
 
-## The one under a point, which may have fallen away.
-func cellUnder(course, x, z)
-    return cellAt(course, math.floor(z) + 1, math.floor(x) + 1)
-end
-
 ## The height of the top of a cell over a point of its square.
 func topAt(cell, x, z)
     return cell.h + cell.sx * (x - cell.x) + cell.sz * (z - cell.z)
@@ -119,22 +114,15 @@ func readMover(m)
     return {
         kind: if tall > 0 then "piston" else "mover", w: m.size[1], d: m.size[2], thick: SLAB + tall, period: m.period,
         from: [m.from[1], m.from[2] * STEP + tall, m.from[3]], to: [m.to[1], m.to[2] * STEP + tall, m.to[3]],
-        x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0
+        x: 0, y: 0, z: 0
     }
 end
 
-## Where a mover is at the time `t`, `dt` after the last one: its speed is what the ball on it is carried by.
-func placeMover(m, t, dt)
+func placeMover(m, t)
     var k = (1 - math.cos(t / m.period * math.TAU)) / 2
-    var x = math.lerp(m.from[1], m.to[1], k)
-    var y = math.lerp(m.from[2], m.to[2], k)
-    var z = math.lerp(m.from[3], m.to[3], k)
-    m.vx = if dt > 0 then (x - m.x) / dt else 0
-    m.vy = if dt > 0 then (y - m.y) / dt else 0
-    m.vz = if dt > 0 then (z - m.z) / dt else 0
-    m.x = x
-    m.y = y
-    m.z = z
+    m.x = math.lerp(m.from[1], m.to[1], k)
+    m.y = math.lerp(m.from[2], m.to[2], k)
+    m.z = math.lerp(m.from[3], m.to[3], k)
 end
 
 func readCourse(level)

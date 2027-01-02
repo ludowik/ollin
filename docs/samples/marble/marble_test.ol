@@ -66,13 +66,13 @@ var climbing = runOf(["S11>>33G"])
 climbing.update(2.5, 1, 0)
 assert(climbing.over or climbing.ball.y > 2 * STEP, "a ramp is climbed")
 var resting = runOf(["3>1", "S>G"])
-resting.ball.put(1.5, topAt(cellAt(resting.course, 1, 2), 1.5, 0.5) + RADIUS, 0.5)
+putBall(resting.ball, 1.5, topAt(cellAt(resting.course, 1, 2), 1.5, 0.5) + RADIUS, 0.5)
 resting.update(0.3, 0, 0)
 assert(resting.ball.vx > 0.3, "a slope takes the ball down with no tilt")
 
 ## Over the edge it falls, and starts again from the last checkpoint; the clock goes on.
 var dropped = runOf(["S1c", "  1", "G11"])
-dropped.ball.put(2.5, STEP + RADIUS, 0.5)
+putBall(dropped.ball, 2.5, STEP + RADIUS, 0.5)
 dropped.update(0.1, 0, 0)
 assert(dropped.spawn.kind == "check" and eventsOf(dropped).has("check"), "a checkpoint is taken by touching it")
 dropped.update(0.8, 1, 0)
@@ -83,7 +83,7 @@ assert(dropped.falls == 1 and near(dropped.ball.x, 2.5, 0.6) and near(dropped.ba
 
 ## A tile that crumbles holds for a while, then lets the ball through; a new start puts it back.
 var crumbly = runOf(["Sx1G"])
-crumbly.ball.put(1.5, STEP + RADIUS, 0.5)
+putBall(crumbly.ball, 1.5, STEP + RADIUS, 0.5)
 crumbly.update(CRUMBLE - 0.1, 0, 0)
 var tile = cellAt(crumbly.course, 1, 2)
 assert(not tile.gone and crumbly.ball.grounded and eventsOf(crumbly).has("crack"))
@@ -91,10 +91,15 @@ crumbly.update(0.4, 0, 0)
 assert(tile.gone and not crumbly.ball.grounded and crumbly.ball.y < STEP, "it gives way")
 crumbly.update(1.0, 0, 0)
 assert(crumbly.falls == 1 and not tile.gone and near(crumbly.ball.x, 0.5), "and is there again")
+putBall(crumbly.ball, 1.5, STEP + RADIUS, 0.5)
+crumbly.update(CRUMBLE - 0.1, 0, 0)
+assert(crumbly.ball.grounded and near(crumbly.ball.y, STEP + RADIUS, 0.01) and not tile.gone, "it holds as the first time")
+crumbly.update(0.4, 0, 0)
+assert(tile.gone and crumbly.ball.y < STEP, "and gives way again")
 
 ## A spring throws the ball higher than a step.
 var springy = runOf(["Sj1G"])
-springy.ball.put(1.5, STEP + RADIUS, 0.5)
+putBall(springy.ball, 1.5, STEP + RADIUS, 0.5)
 var highest = 0
 for i = 1, 60 do
     springy.update(1 / 60, 0, 0)
@@ -104,23 +109,23 @@ assert(highest > STEP + RADIUS + 1.6 and eventsOf(springy).has("spring"))
 
 ## What moves takes the ball along, sideways and up; a piston pushes it.
 var ferry = runOf(["1S      G1"], [{size: [2, 1], from: [3.5, 1, 0.5], to: [6.5, 1, 0.5], period: 4}])
-ferry.ball.put(3.5, STEP + RADIUS, 0.5)
+putBall(ferry.ball, 3.5, STEP + RADIUS, 0.5)
 ferry.update(2.0, 0, 0)
 assert(ferry.falls == 0 and near(ferry.course.movers[1].x, 6.5, 0.02) and near(ferry.ball.x, 6.5, 0.1), "a ferry carries the ball")
 
 ## Off the side of a ferry, the ball keeps the speed it left with, whatever the ferry does next.
 var left = runOf(["1S      G1"], [{size: [2, 1], from: [3.5, 1, 0.5], to: [6.5, 1, 0.5], period: 4}])
-left.ball.put(3.5, STEP + RADIUS, 0.5)
+putBall(left.ball, 3.5, STEP + RADIUS, 0.5)
 left.update(0.6, 0, 0)
 left.ball.vz = 6.0
 left.update(0.2, 0, 0)
-assert(not left.ball.grounded and left.ball.driftX > 0.5)
-var drift = left.ball.driftX
+assert(not left.ball.grounded and left.ball.vx > 0.5 and near(left.ball.rollX, 0, 0.01))
+var drift = left.ball.vx
 var from = left.ball.x
 left.update(0.25, 0, 0)
-assert(left.ball.driftX == drift and near(left.ball.x - from, (drift + left.ball.vx) * 0.25, 0.02))
+assert(left.ball.vx == drift and near(left.ball.x - from, drift * 0.25, 0.02) and near(left.ball.rollX, 0, 0.01) and left.ball.rollZ > 5)
 var lift = runOf(["1S  G1"], [{size: [1.9, 1], from: [3, 1, 0.5], to: [3, 5, 0.5], period: 4}])
-lift.ball.put(3, STEP + RADIUS, 0.5)
+putBall(lift.ball, 3, STEP + RADIUS, 0.5)
 lift.update(2.0, 0, 0)
 assert(near(lift.ball.y, 5 * STEP + RADIUS, 0.05), "a lift raises it")
 lift.update(2.0, 0, 0)

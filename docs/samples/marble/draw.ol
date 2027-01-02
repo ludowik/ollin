@@ -112,9 +112,9 @@ end
 
 func rollBall(dt)
     var ball = run.ball
-    var speed = ball.speed()
+    var speed = rollSpeed(ball)
     if speed > 0.01 then
-        ballTurn = gfx.quatAxis(ball.vz / speed, 0, -ball.vx / speed, math.deg(speed * dt / RADIUS)).mul(ballTurn).normalize()
+        ballTurn = gfx.quatAxis(ball.rollZ / speed, 0, -ball.rollX / speed, math.deg(speed * dt / RADIUS)).mul(ballTurn).normalize()
     end
 end
 

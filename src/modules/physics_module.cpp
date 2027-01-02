@@ -203,12 +203,6 @@ void set_vec(Value& map, const Value& x, const Value& y, const Value& z, Vec3d v
     map.map_set(z, Value(v.z));
 }
 
-void set_state(Value& body, const BodyState& s) {
-    const Keys& k = keys();
-    set_vec(body, k.x, k.y, k.z, s.at);
-    set_vec(body, k.vx, k.vy, k.vz, s.speed);
-}
-
 // What a sphere and a box have in common, then the body itself.
 Value add_body(World& w, int slot, const Options& o, BodyAsked& asked) {
     asked.zone = o.flag("zone");
@@ -226,8 +220,9 @@ Value add_body(World& w, int slot, const Options& o, BodyAsked& asked) {
     const int id = w.physics->add(asked);
     body.map_set(k.id, Value((int64_t)id));
     set_vec(body, k.x, k.y, k.z, asked.place.at);
+    // Whatever carries a sphere has a speed, so that a script takes it away from the one of the sphere without asking.
+    set_vec(body, k.vx, k.vy, k.vz, asked.speed);
     if (asked.kind == BodyKind::FREE) {
-        set_state(body, w.physics->state(id));
         body.map_set(k.grounded, Value::make_bool(false));
         body.map_set(k.resting, Value::make_bool(false));
         body.map_set(k.hit, Value(0.0));
@@ -308,10 +303,13 @@ void play(World& w, int steps, const char* fn) {
     for (int id : w.free)
         w.physics->put(id, field_vec(w.bodies[id], k.x, k.y, k.z, fn), field_vec(w.bodies[id], k.vx, k.vy, k.vz, fn));
     w.physics->play(w.time_step, steps);
+    for (int id : w.moved)
+        set_vec(w.bodies[id], k.vx, k.vy, k.vz, w.physics->state(id).speed);
     for (int id : w.free) {
         Value& body = w.bodies[id];
         const BodyState& s = w.physics->state(id);
-        set_state(body, s);
+        set_vec(body, k.x, k.y, k.z, s.at);
+        set_vec(body, k.vx, k.vy, k.vz, s.speed);
         body.map_set(k.grounded, Value::make_bool(s.grounded));
         body.map_set(k.resting, Value::make_bool(s.resting));
         body.map_set(k.hit, Value(s.hit));

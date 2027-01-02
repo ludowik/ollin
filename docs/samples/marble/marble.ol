@@ -39,7 +39,7 @@ end
 func update(dt)
     releaseLostPointer(touch.count(), mouse.isDown())
     updateGame(dt)
-    rollSound(run.ball.speed(), state == "play" and run.ball.grounded)
+    rollSound(rollSpeed(run.ball), state == "play" and run.ball.grounded)
     playEvents(run.events)
     updateScene(dt)
     run.events.clear()                 ## once everyone who tells them has seen them

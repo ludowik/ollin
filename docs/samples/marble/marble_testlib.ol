@@ -40,8 +40,8 @@ func playLevel(number)
                 waiting = false
             end
             var target = if waiting then at else leg
-            if waiting and run.ball.carry <> nil then
-                target = [run.ball.carry.x, run.ball.carry.z]
+            if waiting and run.ball.on <> nil and run.ball.on.cell == nil then
+                target = [run.ball.on.x, run.ball.on.z]
             end
             steer(run, target, leg[3])
             assert(run.time < HOLD and run.falls == 0, "level {number}, leg {i}: at {run.ball.x:.1f}, {run.ball.z:.1f} after {run.time:.1f} s, {run.falls} falls")
@@ -63,5 +63,5 @@ func steer(run, target, speed)
     var dz = target[2] - ball.z
     var d = math.max(math.hypot(dx, dz), 0.001)
     var want = math.min(speed, d * 3)
-    run.update(DT * 2, math.clamp((dx / d * want - ball.vx) * 0.8, -1, 1), math.clamp((dz / d * want - ball.vz) * 0.8, -1, 1))
+    run.update(DT * 2, math.clamp((dx / d * want - ball.rollX) * 0.8, -1, 1), math.clamp((dz / d * want - ball.rollZ) * 0.8, -1, 1))
 end

@@ -3,8 +3,7 @@
 import "ball.ol"
 import "levels.ol"
 
-const DT = 1 / 120              ## a run is the same on every device: its steps do not follow the pictures
-const FALL_DEPTH = 5.0          ## how far under the lowest tile a ball is lost
+const FALL_DEPTH = 5.0          ## how far under the lowest tile a ball is lost, before the end of the tiles (DEEP)
 const CRUMBLE = 0.6             ## how long a crumbling tile holds once it is touched
 const SPRING = 7.4              ## the speed a spring gives
 const REACH = 0.5               ## how near the middle of the goal the ball has to be
@@ -25,22 +24,25 @@ class Run
         self.falling = false
         self.events = []
         self.spawn = self.course.start
-        self.ball = Ball()
-        for m in self.course.movers do
-            placeMover(m, 0, 0)
-        end
+        self.world = worldOf(self.course)
+        self.ball = addBall(self.world)
+        self.cracked = []       ## the crumbling tiles that were touched, as the physics knows them
         self.respawn()
     end
 
     ## Back to the last checkpoint, with the tiles that had fallen.
     func respawn()
         var c = self.spawn
-        self.ball.put(c.x + 0.5, c.h + RADIUS, c.z + 0.5)
+        putBall(self.ball, c.x + 0.5, c.h + RADIUS, c.z + 0.5)
         self.falling = false
-        for cell in self.course.list do
-            cell.gone = false
-            cell.since = nil
+        for tile in self.cracked do
+            if tile.cell.gone then
+                layTile(self.world, self.course, tile.cell)
+            end
+            tile.cell.gone = false
+            tile.cell.since = nil
         end
+        self.cracked = []
     end
 
     func tell(name, strength = 1)
@@ -67,16 +69,14 @@ class Run
         if self.started then
             self.time = math.min(self.time + DT, TIME_MAX)
         end
-        for m in self.course.movers do
-            placeMover(m, self.clock, DT)
-        end
+        placeMovers(self.course, self.clock)
         var ball = self.ball
-        ball.step(self.course, DT, ax, az)
+        stepBall(self.world, ball, ax, az)
         if ball.hit > THUD then
             self.tell("thud", ball.hit)
         end
         self.crumble()
-        if ball.on <> nil then
+        if ball.on <> nil and ball.on.cell <> nil then
             self.touch(ball.on)
         end
         var under = self.course.low - ball.y
@@ -92,14 +92,16 @@ class Run
     end
 
     ## What the tile under the ball does.
-    func touch(cell)
+    func touch(tile)
         var ball = self.ball
+        var cell = tile.cell
         if cell.kind == "spring" then
             ball.vy = SPRING
             ball.grounded = false
             self.tell("spring")
         elseif cell.kind == "crumble" and cell.since == nil then
             cell.since = self.clock
+            self.cracked.push(tile)
             self.tell("crack")
         elseif cell.kind == "check" and cell <> self.spawn then
             self.spawn = cell
@@ -111,9 +113,10 @@ class Run
     end
 
     func crumble()
-        for cell in self.course.list do
-            if cell.since <> nil and self.clock - cell.since > CRUMBLE then
-                cell.gone = true
+        for tile in self.cracked do
+            if not tile.cell.gone and self.clock - tile.cell.since > CRUMBLE then
+                tile.cell.gone = true
+                tile.remove()
             end
         end
     end

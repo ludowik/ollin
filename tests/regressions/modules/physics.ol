@@ -194,9 +194,9 @@ w3.update(0.25, func()
     ferry.x += 0.01
     ferry.y += 0.005
 end)
-assert(n == 30 and near(rider.x, 0.3, 0.02) and near(rider.y, 0.65, 0.001) and rider.on == ferry and near(rider.vx, 1.2), "{rider.x}, {rider.y}")
+assert(n == 30 and near(rider.x, 0.3, 0.02) and near(rider.y, 0.65, 0.001) and rider.on == ferry and near(rider.vx, 1.2) and near(ferry.vx, 1.2) and near(ferry.vy, 0.6), "{rider.x}, {rider.y}")
 play(w3, 1)
-assert(near(rider.vx, 0) and rider.resting and rider.grounded, "it stops with it, and then rests on it")
+assert(ferry.vx == 0 and near(rider.vx, 0) and rider.resting and rider.grounded, "it stops with it, and then rests on it")
 ferry.x += 0.02
 w3.step()
 assert(not rider.resting, "and goes on when it does")
@@ -231,7 +231,7 @@ between.x = 2
 play(quay, 1)
 raft.x += 3
 quay.update(0.25)
-assert(near(between.vx, 12) and near(between.x, 5, 0.15), "{between.vx}")
+assert(near(raft.vx, 12) and near(between.vx, 12) and near(between.x, 5, 0.15), "{between.vx}")
 quay.step()
 between.vx = 0
 var from = between.x
@@ -299,7 +299,7 @@ var w8 = physics.World()
 var trap = w8.addBox({y: -0.5, w: 20, d: 3})
 var asleep = w8.addSphere({y: 0.5})
 play(w8, 1)
-assert(asleep.resting and asleep.contacts()[1].other == trap)
+assert(asleep.resting and asleep.contacts()[1].other == trap and trap.vx == 0)
 asleep.vx = 1
 w8.step()
 assert(not asleep.resting and asleep.x > 0)

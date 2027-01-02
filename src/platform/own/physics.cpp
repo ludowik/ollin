@@ -321,6 +321,7 @@ class OwnWorld final : public PhysicsWorld {
             const BodyPlace& from = b.asked.place;
             starts_.push_back(from);
             b.moving = !(from.at == b.target.at && from.turned == b.target.turned);
+            b.state.speed = (b.target.at - from.at) * (1.0 / (dt * steps));
         }
         for (int step = 0; step < steps; step++) {
             const int pieces = pieces_of(dt);

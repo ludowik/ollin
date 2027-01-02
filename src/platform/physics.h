@@ -41,7 +41,7 @@ struct BodyAsked {
     Surface surface;
 };
 
-// A free body, as the world left it.
+// A body, as the world left it. All but its speed is for a free one: where another one is, it was told.
 struct BodyState {
     Vec3d at;
     Vec3d speed;
