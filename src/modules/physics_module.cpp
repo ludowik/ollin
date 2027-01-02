@@ -43,11 +43,7 @@ Value world_class();
 Value body_class();
 
 World& world_of(const Value& self, const char* fn) {
-    uint32_t gen;
-    const int i = read_slot_handle(self, world_class(), fn, "a World", gen);
-    if (i < 0 || i >= (int)s_worlds.size() || s_worlds[i].self.is_nil() || s_worlds[i].gen != gen)
-        throw std::runtime_error(std::string(fn) + ": this world no longer exists");
-    return s_worlds[i];
+    return s_worlds[live_slot(self, world_class(), fn, "a World", "world", s_worlds.data(), (int)s_worlds.size())];
 }
 
 // The world of a body, and its number there.
@@ -151,9 +147,7 @@ int world_init(CallCtx& ctx) {
     const Options o(ctx, "World", {"gravity", "bounceOver", "timeStep"});
     PhysicsSettings settings;
     settings.gravity = gravity_option(o);
-    const Vec3d& g = settings.gravity;
-    // More than what a step of fall gives, or what lies on a floor would bounce on it for ever.
-    settings.bounce_over = o.zero_or_more("bounceOver", std::sqrt(g.x * g.x + g.y * g.y + g.z * g.z) / 20.0);
+    settings.bounce_over = o.zero_or_more("bounceOver", settings.bounce_over);
     const double time_step = o.more_than_zero("timeStep", 1.0 / 120.0);
     if (time_step > 0.1)
         o.refuse("timeStep", "must be at most 0.1");
@@ -207,7 +201,7 @@ void set_vec(Value& map, const Value& x, const Value& y, const Value& z, Vec3d v
 }
 
 // What a sphere and a box have in common, then the body itself.
-Value add_body(World& w, int slot, const Options& o, BodyAsked& asked) {
+Value add_body(World& w, const Options& o, BodyAsked& asked) {
     asked.zone = o.flag("zone");
     if (asked.zone && asked.kind == BodyKind::FREE)
         o.refuse("zone", "is for a body that is fixed or moved");
@@ -218,7 +212,7 @@ Value add_body(World& w, int slot, const Options& o, BodyAsked& asked) {
     if (asked.surface.bounce > 1.0)
         o.refuse("bounce", "must be from 0 to 1");
 
-    Value body = make_slot_handle(body_class(), slot, w.gen);
+    Value body = make_slot_handle(body_class(), (int)(&w - s_worlds.data()), w.gen);
     const Keys& k = keys();
     const int id = w.physics->add(asked);
     body.map_set(k.id, Value((int64_t)id));
@@ -239,10 +233,6 @@ Value add_body(World& w, int slot, const Options& o, BodyAsked& asked) {
     return body;
 }
 
-int world_slot(const World& w) {
-    return (int)(&w - s_worlds.data());
-}
-
 // world.addSphere(options)
 int world_add_sphere(CallCtx& ctx) {
     World& w = world_of(ctx.args[0], "World.addSphere");
@@ -253,9 +243,9 @@ int world_add_sphere(CallCtx& ctx) {
     asked.radius = o.more_than_zero("radius", 0.5);
     asked.mass = o.more_than_zero("mass", 1.0);
     asked.speed = vec_option(o, "vx", "vy", "vz");
-    if (asked.kind != BodyKind::FREE && (asked.speed.x != 0.0 || asked.speed.y != 0.0 || asked.speed.z != 0.0))
+    if (asked.kind != BodyKind::FREE && !(asked.speed == Vec3d{}))
         o.refuse("vx, vy, vz", "are for a free body");
-    Value body = add_body(w, world_slot(w), o, asked);
+    Value body = add_body(w, o, asked);
     body.map_set(Value(std::string("radius")), Value(asked.radius));
     return ctx.ret(body);
 }
@@ -274,8 +264,8 @@ int world_add_box(CallCtx& ctx) {
     if (std::fabs(asked.slope_x) * asked.size.x + std::fabs(asked.slope_z) * asked.size.z > 2.0 * asked.size.y)
         o.refuse("h", "must be enough for the slope: its lowest corner would be under the box");
     const Vec3d turned = vec_option(o, "rx", "ry", "rz");
-    asked.place.turned = {turned.x * k_radian, turned.y * k_radian, turned.z * k_radian};
-    Value body = add_body(w, world_slot(w), o, asked);
+    asked.place.turned = turned * k_radian;
+    Value body = add_body(w, o, asked);
     MapBuilder(body).num("w", asked.size.x).num("h", asked.size.y).num("d", asked.size.z);
     const Keys& k = keys();
     set_vec(body, k.rx, k.ry, k.rz, turned);
@@ -299,10 +289,8 @@ void play(World& w, int steps, const char* fn) {
     for (int id : w.moved) {
         const Value& body = w.bodies[id];
         BodyPlace place{field_vec(body, k.x, k.y, k.z, fn), {}};
-        if (!body.map_get(k.rx).is_nil()) { // a sphere has no angle
-            const Vec3d turned = field_vec(body, k.rx, k.ry, k.rz, fn);
-            place.turned = {turned.x * k_radian, turned.y * k_radian, turned.z * k_radian};
-        }
+        if (!body.map_get(k.rx).is_nil()) // a sphere has no angle
+            place.turned = field_vec(body, k.rx, k.ry, k.rz, fn) * k_radian;
         w.physics->move(id, place);
     }
     for (int id : w.free)
@@ -350,10 +338,8 @@ int world_update(CallCtx& ctx) {
     if (steps == 0) { // or the last hit would be told twice
         for (int id : w.free)
             w.bodies[id].map_set(keys().hit, Value(0.0));
-    }
-    if (before.is_nil()) {
-        if (steps > 0)
-            play(w, steps, FN);
+    } else if (before.is_nil()) {
+        play(w, steps, FN);
         return ctx.ret(Value{});
     }
     for (int i = 0; i < steps; i++) {

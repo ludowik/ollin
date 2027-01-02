@@ -106,9 +106,13 @@ func sensorNotice()
     return if sensor == "unsupported" then tr("noSensor") elseif sensor == "denied" then tr("denied") else nil
 end
 
+func starsOfTime(level, time)
+    return starsFor(level, tenthsOf(time) / 10)
+end
+
 useLevels({
     levels: LEVELS, key: "marble", most: TIME_MAX, fresh: {tilt: false}, valid: func(t) return isBool(t.tilt) end,
-    newRun: func(number) return Run(number) end, stars: starsFor, resultText: timeText, playText: func() return timeText(run.time) end, notice: sensorNotice, onPlay: forgetLean,
+    newRun: func(number) return Run(number) end, stars: starsOfTime, resultText: timeText, playText: func() return timeText(run.time) end, notice: sensorNotice, onPlay: forgetLean,
     press: func(x, y)
         pad.radiusFrac = PAD * field.scale / H
         pad.press(x, y)

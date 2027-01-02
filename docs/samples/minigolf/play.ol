@@ -48,16 +48,16 @@ func layGreen(world, course, cell)
         end
         return
     end
-    var low = course.low - DEEP
+    var y, h = column(course, cell.h)
     for side in cupSides(cell) do
         var box = world.addBox({
-            x: side[1], y: (cell.h + low) / 2, z: side[2], w: side[3], h: cell.h - low, d: side[4], ry: side[5],
+            x: side[1], y: y, z: side[2], w: side[3], h: h, d: side[4], ry: side[5],
             friction: GREEN.friction, drag: GREEN.drag, bounce: GREEN.bounce
         })
         box.cell = cell
     end
-    var floor = cell.h - CUP_DEPTH
-    world.addBox({x: cell.x + 0.5, y: (floor + low) / 2, z: cell.z + 0.5, h: floor - low, friction: 1, drag: 8})
+    y, h = column(course, cell.h - CUP_DEPTH)
+    world.addBox({x: cell.x + 0.5, y: y, z: cell.z + 0.5, h: h, friction: 1, drag: 8})
 end
 
 ## The height of the ground at a point.
@@ -138,8 +138,7 @@ class Hole extends CourseRun
 
     func step()
         var ball = self.ball
-        self.clock += DT
-        placeMovers(self.course, self.clock)
+        super.step()
         for t in self.turning do
             t.body[t.axis] = t.start + t.speed * self.clock
         end
@@ -151,9 +150,7 @@ class Hole extends CourseRun
             end
             return
         end
-        if ball.hit > THUD then
-            self.tell("thud", ball.hit)
-        end
+        self.tellHit(THUD)
         self.stillFor = if ball.grounded and rollSpeed(ball) < SLOW then self.stillFor + DT else 0.0
         self.look()
     end
@@ -186,11 +183,4 @@ class Hole extends CourseRun
             self.tell("back")
         end
     end
-end
-
-func starsFor(hole, strokes)
-    if strokes <= hole.gold then
-        return 3
-    end
-    return if strokes <= hole.silver then 2 else 1
 end

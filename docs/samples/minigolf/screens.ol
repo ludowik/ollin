@@ -85,7 +85,7 @@ useLevels({
         aim = {by: nil, angle: AHEAD, power: 0.0, x: 0, y: 0}
         return Hole(number)
     end,
-    stars: starsFor, resultText: func(n) return tr("strokes")(n) end, playText: func() return tr("now")(run.strokes) end,
+    resultText: func(n) return tr("strokes")(n) end, playText: func() return tr("now")(run.strokes) end,
     playNote: func() return "{nameOfLevel(run.number)} - {tr("par")(run.level.gold)}" end, headline: scoreName,
     press: pressAim, move: pullAim,
     lift: func(x, y)

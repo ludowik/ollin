@@ -18,11 +18,7 @@ Value make_stream_handle(int slot) {
 }
 
 int stream_slot(const Value& self, const char* fn) {
-    uint32_t gen;
-    int i = read_slot_handle(self, stream_class(), fn, "a stream", gen);
-    if (i < 0 || i >= k_max_streams || sound_streams()[i].gen != gen)
-        throw std::runtime_error(std::string(fn) + ": this stream no longer exists");
-    return i;
+    return live_slot(self, stream_class(), fn, "a stream", "stream", sound_streams(), k_max_streams);
 }
 
 // Nobody reads the ring: no output at all, or a stream that is stopped and has faded out.

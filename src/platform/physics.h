@@ -1,6 +1,7 @@
 #pragma once
 // Bodies that move, fall and meet. Nothing here says how it is worked out: own/physics.cpp is the engine's own way, and
 // another one only has to answer PhysicsWorld. In double: a ball that slows down goes by less than a float can add.
+#include <cmath>
 #include <memory>
 #include <vector>
 
@@ -9,6 +10,30 @@ struct Vec3d {
     double y = 0.0;
     double z = 0.0;
 };
+
+inline Vec3d operator+(Vec3d a, Vec3d b) {
+    return {a.x + b.x, a.y + b.y, a.z + b.z};
+}
+
+inline Vec3d operator-(Vec3d a, Vec3d b) {
+    return {a.x - b.x, a.y - b.y, a.z - b.z};
+}
+
+inline Vec3d operator*(Vec3d v, double k) {
+    return {v.x * k, v.y * k, v.z * k};
+}
+
+inline bool operator==(Vec3d a, Vec3d b) {
+    return a.x == b.x && a.y == b.y && a.z == b.z;
+}
+
+inline double dot(Vec3d a, Vec3d b) {
+    return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+
+inline double length(Vec3d v) {
+    return std::sqrt(dot(v, v));
+}
 
 enum class BodyKind {
     FIXED,
@@ -60,7 +85,8 @@ struct BodyContact {
 
 struct PhysicsSettings {
     Vec3d gravity;
-    double bounce_over = 0.0; // a slower meeting does not bounce, or nothing would ever be still
+    double bounce_over =
+        -1.0; // a slower meeting does not bounce, or nothing would ever be still; under 0, the world chooses
 };
 
 class PhysicsWorld {
@@ -74,7 +100,8 @@ class PhysicsWorld {
 
     // Where a moved body will be at the end of the next `play`, which takes it there evenly.
     virtual void move(int body, const BodyPlace& place) = 0;
-    // For a free body. Saying again what it already is changes nothing: it does not wake one that rests.
+    // For a free body. Saying again what it already is changes nothing: it does not wake one that rests. A speed
+    // brought to 0, whole or along an axis, is a stop: what carried it gave it none either.
     virtual void put(int body, Vec3d at, Vec3d speed) = 0;
 
     // Plays `steps` steps of `dt` seconds. What was met, and how hard, adds up until forget_contacts.

@@ -155,11 +155,16 @@ func readCourse(level, pads, wall = nil)
     return course
 end
 
+## The height of the middle of a box that goes from `top` down to under the whole course, and its own height.
+func column(course, top)
+    var low = course.low - DEEP
+    return (top + low) / 2, top - low
+end
+
 ## `surface` holds the options of physics.World.addBox that say how the ball rolls on the tile.
 func layTile(world, course, cell, surface = nil)
-    var top = middleOf(cell)
-    var low = course.low - DEEP
-    var box = {x: cell.x + 0.5, y: (top + low) / 2, z: cell.z + 0.5, h: top - low, slopeX: cell.sx, slopeZ: cell.sz}
+    var y, h = column(course, middleOf(cell))
+    var box = {x: cell.x + 0.5, y: y, z: cell.z + 0.5, h: h, slopeX: cell.sx, slopeZ: cell.sz}
     for name, value in surface or {} do
         box[name] = value
     end
@@ -207,7 +212,7 @@ func rollSpeed(ball)
     return math.hypot(ball.rollX, ball.rollZ)
 end
 
-## What a run over a course is for any game: a class of the game extends it, with a method `step` that plays DT seconds and calls `stepWorld`. `events` tells what happened to whoever shows
+## What a run over a course is for any game: a class of the game extends it, with a method `step` that plays DT seconds: it calls this one first, then `stepWorld`. `events` tells what happened to whoever shows
 ## it or plays it.
 class CourseRun
     func init(level, pads, settings, lay, ball, wall = nil)
@@ -231,6 +236,18 @@ class CourseRun
         while self.left >= DT and not self.over do
             self.left -= DT
             self.step()
+        end
+    end
+
+    func step()
+        self.clock += DT
+        placeMovers(self.course, self.clock)
+    end
+
+    ## Tells the hits that are harder than `over`.
+    func tellHit(over)
+        if self.ball.hit > over then
+            self.tell("thud", self.ball.hit)
         end
     end
 

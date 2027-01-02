@@ -41,15 +41,28 @@ static inline void adopt_slot_handle(Value& self, const Value& handle) {
 // The slot of a handle of the class, and its generation in `gen`; the caller then tests them against its table. Throws
 // "<fn>: expected <what>" ("a request") for anything else.
 static inline int read_slot_handle(const Value& v, const Value& cls, const char* fn, const char* what, uint32_t& gen) {
+    static const Value slot_key{std::string(k_slot_key)}, gen_key{std::string(k_gen_key)};
     if (v.is_instance_of(cls)) {
-        Value s = v.map_get(Value(std::string(k_slot_key)));
-        Value g = v.map_get(Value(std::string(k_gen_key)));
+        Value s = v.map_get(slot_key);
+        Value g = v.map_get(gen_key);
         if (s.is_integer() && g.is_integer()) {
             gen = (uint32_t)g.as_int();
             return (int)s.as_int();
         }
     }
     throw std::runtime_error(std::string(fn) + ": expected " + what);
+}
+
+// The slot of a handle whose thing must still be there, in a table of `count` things with their `gen`. Throws
+// "<fn>: this <name> no longer exists" otherwise.
+template <class Thing>
+static inline int live_slot(const Value& v, const Value& cls, const char* fn, const char* what, const char* name,
+                            const Thing* table, int count) {
+    uint32_t gen;
+    const int i = read_slot_handle(v, cls, fn, what, gen);
+    if (i < 0 || i >= count || table[i].gen != gen)
+        throw std::runtime_error(std::string(fn) + ": this " + name + " no longer exists");
+    return i;
 }
 
 // The entries of a map whose keys are all strings, sorted by key: a map has no order, and the modules that write one out

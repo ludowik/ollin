@@ -71,6 +71,15 @@ hard.addBox({y: -0.5, w: 9, d: 9, bounce: 1})
 var dull = hard.addSphere({y: 2})
 play(hard, 2)
 assert(dull.resting, "under the speed asked, nothing bounces")
+for pace in [0.001, 0.04, 0.06, 0.1] do
+    var w = physics.World({timeStep: pace})
+    w.addBox({y: -0.5, w: 9, d: 9, bounce: 0.8})
+    var b = w.addSphere({y: 2})
+    for i = 1, 20 / pace do
+        w.step()
+    end
+    assert(b.resting, "with steps of {pace}, it ends by lying still")
+end
 
 ## A wall stops it, whatever its speed, and a step is a wall.
 for speed in [1, 10, 100, 2000] do
@@ -493,7 +502,7 @@ assert(near(b10.hit, 30) and b10.contacts().map(func(c) return c.speed end).len(
 var w13, b13 = worldWith({bounce: 0}, {y: 1})
 var heard = 0
 for i = 1, 200 do
-    w13.update(1 / 240)
+    w13.update(1 / 240, func() end)
     if b13.hit > 1 then
         heard += 1
     end

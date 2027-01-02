@@ -12,30 +12,6 @@ constexpr double k_slow = 0.1;    // of its radius in a second: under this speed
 constexpr double k_rest_after = 0.5;
 constexpr int k_most_pieces = 64; // of a step: beyond, a body is so fast that it may go through a wall
 
-Vec3d operator+(Vec3d a, Vec3d b) {
-    return {a.x + b.x, a.y + b.y, a.z + b.z};
-}
-
-Vec3d operator-(Vec3d a, Vec3d b) {
-    return {a.x - b.x, a.y - b.y, a.z - b.z};
-}
-
-Vec3d operator*(Vec3d v, double k) {
-    return {v.x * k, v.y * k, v.z * k};
-}
-
-bool operator==(Vec3d a, Vec3d b) {
-    return a.x == b.x && a.y == b.y && a.z == b.z;
-}
-
-double dot(Vec3d a, Vec3d b) {
-    return a.x * b.x + a.y * b.y + a.z * b.z;
-}
-
-double length(Vec3d v) {
-    return std::sqrt(dot(v, v));
-}
-
 struct Bounds {
     Vec3d low;
     Vec3d high;
@@ -100,7 +76,8 @@ struct Body {
     BodyAsked asked;
     BodyPlace target; // of a moved one
     Pose pose;
-    Pose before; // a piece of a step earlier
+    Pose before;   // a piece of a step earlier
+    Bounds bounds; // of its pose, for what is not free
     bool moving = false;
     // The rest is for the free ones.
     BodyState state;
@@ -162,7 +139,6 @@ Nearest nearest_of_box(const Body& b, Vec3d point) {
     Vec3d q{std::clamp(p.x, -half.x, half.x), 0.0, std::clamp(p.z, -half.z, half.z)};
     const double top = half.y + sx * q.x + sz * q.z;
     q.y = std::clamp(p.y, -half.y, top);
-    const bool over = q.x == p.x && q.z == p.z;
     const double flat = 1.0 / std::sqrt(1.0 + sx * sx + sz * sz);
     const Vec3d up = Vec3d{-sx, 1.0, -sz} * flat;
     Vec3d normal;
@@ -173,7 +149,7 @@ Nearest nearest_of_box(const Body& b, Vec3d point) {
         const Vec3d d = p - q;
         gap = length(d);
         normal = face ? up : d * (1.0 / gap);
-    } else if (over && p.y >= -half.y) { // its middle is inside: out by the shortest way
+    } else if (q == p) { // its middle is inside: out by the shortest way
         const double ways[] = {(p.y - top) * flat, -half.y - p.y, p.x - half.x,
                                -half.x - p.x,      p.z - half.z,  -half.z - p.z};
         const Vec3d normals[] = {up, {0, -1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}};
@@ -214,7 +190,7 @@ class FixedTree {
         items_.clear();
         for (size_t i = 0; i < bodies.size(); i++) {
             if (bodies[i].alive && bodies[i].asked.kind == BodyKind::FIXED)
-                items_.push_back({(int)i, bounds_of(bodies[i])});
+                items_.push_back({(int)i, bodies[i].bounds});
         }
         if (!items_.empty())
             split(0, (int)items_.size());
@@ -284,7 +260,7 @@ class FixedTree {
 class OwnWorld final : public PhysicsWorld {
   public:
     explicit OwnWorld(const PhysicsSettings& settings)
-        : gravity_(settings.gravity), bounce_over_(settings.bounce_over) {
+        : gravity_(settings.gravity), asked_bounce_over_(settings.bounce_over) {
         const double strength = length(gravity_);
         if (strength > 0.0)
             up_ = gravity_ * (-1.0 / strength);
@@ -294,7 +270,8 @@ class OwnWorld final : public PhysicsWorld {
         Body b;
         b.asked = asked;
         b.target = asked.place;
-        b.pose = b.before = pose_of(asked.place);
+        b.pose = pose_of(asked.place);
+        b.bounds = bounds_of(b);
         b.state.at = asked.place.at;
         b.state.speed = asked.speed;
         int id = (int)bodies_.size();
@@ -350,11 +327,11 @@ class OwnWorld final : public PhysicsWorld {
             fixed_.build(bodies_);
             stale_ = false;
         }
-        starts_.clear();
+        // More than what a step of fall gives, or what lies on a floor would bounce on it for ever.
+        bounce_over_ = asked_bounce_over_ < 0.0 ? length(gravity_) * std::max(0.05, 1.5 * dt) : asked_bounce_over_;
         for (int id : moved_) {
             Body& b = bodies_[id];
             const BodyPlace& from = b.asked.place;
-            starts_.push_back(from);
             b.moving = !(from.at == b.target.at && from.turned == b.target.turned);
             b.state.speed = (b.target.at - from.at) * (1.0 / (dt * steps));
         }
@@ -416,23 +393,27 @@ class OwnWorld final : public PhysicsWorld {
     }
 
     void place_moved(double part) {
-        for (size_t i = 0; i < moved_.size(); i++) {
-            Body& b = bodies_[moved_[i]];
-            const BodyPlace& from = starts_[i];
+        for (int id : moved_) {
+            Body& b = bodies_[id];
+            const BodyPlace& from = b.asked.place;
             b.before = b.pose;
+            if (!b.moving)
+                continue;
             b.pose = part >= 1.0 ? pose_of(b.target)
                                  : pose_of({from.at + (b.target.at - from.at) * part,
                                             from.turned + (b.target.turned - from.turned) * part});
+            b.bounds = bounds_of(b);
         }
     }
 
     void play_piece(double dt) {
         for (int id : free_) {
             Body& b = bodies_[id];
-            if (b.state.resting && !touched_by_moved(b) && !left(b))
-                continue;
-            if (b.state.resting)
+            if (b.state.resting) {
+                if (!touched_by_moved(b) && !left(b))
+                    continue;
                 disturb(b);
+            }
             b.state.speed = b.state.speed + gravity_ * dt;
             b.state.at = b.state.at + b.state.speed * dt;
             b.flying = b.state.on < 0;
@@ -459,7 +440,7 @@ class OwnWorld final : public PhysicsWorld {
         const Bounds reach = reach_of(b);
         return std::any_of(moved_.begin(), moved_.end(), [&](int id) {
             const Body& other = bodies_[id];
-            return other.moving && bounds_of(other).meets(reach) &&
+            return other.moving && other.bounds.meets(reach) &&
                    nearest_of(other, b.state.at).gap < b.asked.radius * 1.01; // one that it only stands on as well
         });
     }
@@ -480,7 +461,7 @@ class OwnWorld final : public PhysicsWorld {
         const Bounds reach = reach_of(b);
         fixed_.find(reach, near_);
         for (int id : moved_) {
-            if (bounds_of(bodies_[id]).meets(reach))
+            if (bodies_[id].bounds.meets(reach))
                 near_.push_back(id);
         }
         // The faces first: put back on the face of one box, a sphere no longer touches the edges of the boxes beside
@@ -508,11 +489,16 @@ class OwnWorld final : public PhysicsWorld {
         return std::max(by_surface >= 0.0 ? by_surface : by_body, 0.0);
     }
 
+    // Where it touches `p`, over the last piece of a step.
+    static Vec3d speed_at(const Body& body, Vec3d p, double dt) {
+        if (body.asked.kind != BodyKind::MOVED)
+            return {};
+        return (p - body.before.outside(body.pose.inside(p))) * (1.0 / dt);
+    }
+
     void meet(Body& b, int id, const Nearest& n, double dt) {
         const Body& other = bodies_[id];
-        Vec3d surface;
-        if (other.asked.kind == BodyKind::MOVED)
-            surface = (n.at - other.before.outside(other.pose.inside(n.at))) * (1.0 / dt);
+        Vec3d surface = speed_at(other, n.at, dt);
         b.state.at = b.state.at + n.normal * (b.asked.radius - n.gap);
         if (dot(n.normal, up_) > k_carries) {
             b.state.grounded = true;
@@ -615,11 +601,7 @@ class OwnWorld final : public PhysicsWorld {
         if (b.state.on < 0)
             return;
         const Body& other = bodies_[b.state.on];
-        Vec3d carried;
-        if (other.asked.kind == BodyKind::MOVED) {
-            const Vec3d under = b.state.at - b.normal * b.asked.radius;
-            carried = level((under - other.before.outside(other.pose.inside(under))) * (1.0 / dt));
-        }
+        const Vec3d carried = level(speed_at(other, b.state.at - b.normal * b.asked.radius, dt));
         b.state.speed = b.state.speed + carried - b.drift;
         b.drift = carried;
         const Vec3d own = b.state.speed - carried;
@@ -650,12 +632,12 @@ class OwnWorld final : public PhysicsWorld {
 
     Vec3d gravity_;
     Vec3d up_; // null without gravity: nothing then carries anything
-    double bounce_over_;
+    double asked_bounce_over_;
+    double bounce_over_ = 0.0;
     std::vector<Body> bodies_;
     std::vector<int> unused_;
     std::vector<int> free_;
     std::vector<int> moved_;
-    std::vector<BodyPlace> starts_; // of the moved ones, for the time of a `play`
     std::vector<int> near_;
     FixedTree fixed_;
     bool stale_ = false;

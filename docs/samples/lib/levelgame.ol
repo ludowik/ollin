@@ -16,6 +16,13 @@ const TITLE_W = 380
 const PER_ROW = 5
 const WON_WAIT = 0.6            ## the finger that was playing does not press a button of the panel that comes up under it
 
+func starsFor(level, result)
+    if result <= level.gold then
+        return 3
+    end
+    return if result <= level.silver then 2 else 1
+end
+
 global levelGame = {
     levels: [],                 ## each with its `name` by language, and `gold` and `silver`: the results of three and two stars, the smaller the better
     key: "",                    ## where the progress is kept
@@ -23,7 +30,7 @@ global levelGame = {
     fresh: {},                  ## what the game keeps with the progress, and whether a map read back has it right
     valid: func(t) return true end,
     newRun: func(number) end,   ## func(number): what is played, a CourseRun (course.ol) that knows its `number`
-    stars: func(level, value) return 1 end,     ## of a result, from one to three
+    stars: starsFor,            ## of a result, from one to three
     resultText: func(value) return "{value}" end,
     playText: func() return "" end,             ## what the play shows beside the pause button
     playNote: func() return nameOfLevel(run.number) end,        ## and under it, smaller

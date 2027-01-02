@@ -1,4 +1,4 @@
-## A run over a course: the clock, the falls and the checkpoints, what the tiles do, and the stars. No drawing here.
+## A run over a course: the clock, the falls, the checkpoints and what the tiles do. No drawing here.
 
 import "levels.ol"
 import "../lib/course.ol"
@@ -62,19 +62,16 @@ class Run extends CourseRun
     end
 
     func step()
-        self.clock += DT
+        super.step()
         if self.started then
             self.time = math.min(self.time + DT, TIME_MAX)
         end
-        placeMovers(self.course, self.clock)
         var ball = self.ball
         var push = PUSH * (if ball.grounded then 1 else AIR_PUSH) * DT
         ball.vx += self.tiltX * push
         ball.vz += self.tiltZ * push
         self.stepWorld()
-        if ball.hit > THUD then
-            self.tell("thud", ball.hit)
-        end
+        self.tellHit(THUD)
         self.crumble()
         if ball.on <> nil and ball.on.cell <> nil then
             self.touch(ball.on)
@@ -125,15 +122,6 @@ end
 ## A time in tenths of a second, cut and not rounded: what the clock shows, and so what the stars are given for.
 func tenthsOf(time)
     return math.floor(time * 10)
-end
-
-## The stars of a time: one for the finish, two and three for the times of the level.
-func starsFor(level, time)
-    time = tenthsOf(time) / 10
-    if time <= level.gold then
-        return 3
-    end
-    return if time <= level.silver then 2 else 1
 end
 
 func timeText(time)

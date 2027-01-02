@@ -137,13 +137,13 @@ assert(pushed.ball.x > 4.9 and pushed.falls == 0, "a piston pushes it")
 ## Every level can be finished without a fall, by a player that is not in a hurry, in the time of three stars.
 for i, level in LEVELS do
     var won = playLevel(i)
-    assert(starsFor(level, won.time) == 3, "level {i}: three stars in {level.gold} s, and the player took {won.time:.1f}")
+    assert(starsOfTime(level, won.time) == 3, "level {i}: three stars in {level.gold} s, and the player took {won.time:.1f}")
     assert(level.gold < level.silver and eventsOf(won).last() == "goal")
     assert(#level.map[1] == #level.map.last() and level.map.filter(func(line) return #line <> #level.map[1] end).len() == 0, "level {i}: the lines are as long")
 end
 assert(#WAYS == #LEVELS)
-assert(starsFor(LEVELS[1], LEVELS[1].silver) == 2 and starsFor(LEVELS[1], LEVELS[1].silver + 0.1) == 1)
-assert(starsFor(LEVELS[1], LEVELS[1].gold + 0.05) == 3, "a time shown as the goal is one that reaches it")
+assert(starsOfTime(LEVELS[1], LEVELS[1].silver) == 2 and starsOfTime(LEVELS[1], LEVELS[1].silver + 0.1) == 1)
+assert(starsOfTime(LEVELS[1], LEVELS[1].gold + 0.05) == 3, "a time shown as the goal is one that reaches it")
 assert(timeText(0) == "0.0" and timeText(9.99) == "9.9" and timeText(61.25) == "1:01.2" and timeText(TIME_MAX) == "99:59.0")
 
 ## What is kept: a save that cannot be trusted is put aside, a level opens after the one before it.

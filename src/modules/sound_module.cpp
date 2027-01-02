@@ -23,11 +23,7 @@ Value make_handle(int slot) {
 }
 
 int handle_slot(const Value& self, const char* fn) {
-    uint32_t gen;
-    int i = read_slot_handle(self, osc_class(), fn, "an oscillator", gen);
-    if (i < 0 || i >= k_max_voices || sound_voices()[i].gen != gen)
-        throw std::runtime_error(std::string(fn) + ": this oscillator no longer exists");
-    return i;
+    return live_slot(self, osc_class(), fn, "an oscillator", "oscillator", sound_voices(), k_max_voices);
 }
 
 // A free slot, otherwise the OLDEST STOPPED voice. Without this recycling a program creating
@@ -239,11 +235,7 @@ Value make_buffer_handle(int slot) {
 }
 
 int buffer_slot(const Value& self, const char* fn) {
-    uint32_t gen;
-    int i = read_slot_handle(self, buffer_class(), fn, "a sound", gen);
-    if (i < 0 || i >= k_max_buffers || sound_buffers()[i].gen != gen)
-        throw std::runtime_error(std::string(fn) + ": this sound no longer exists");
-    return i;
+    return live_slot(self, buffer_class(), fn, "a sound", "sound", sound_buffers(), k_max_buffers);
 }
 
 // A free slot, otherwise the one returned longest ago — provided a mix block has gone by since it was given back. Without that wait, a
