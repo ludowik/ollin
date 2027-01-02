@@ -4,6 +4,7 @@ import "marble_testlib.ol"
 import "screens.ol"
 import "../lib/i18n_testlib.ol"
 import "../lib/course_testlib.ol"
+import "../lib/coursegame.ol"
 
 func runOf(map, movers = nil)
     return runOver(LEVELS, map, {movers: movers}, func(number) return Run(number) end)
@@ -287,6 +288,33 @@ for off in [1, 2.5, 20] do
     hold(5, 60 + off, 0.8)
     assert(lean.x == 0 and lean.z == 0 and run.clock > clock, "{off}: {lean.z}")
 end
+## Meanwhile the ball neither turns nor hums.
+var heard = 0.0
+var turned = 0
+mouse = {isDown: func() return false end}
+rolling = {freq: func(hz) return {volume: func(v) heard = v end} end}
+gfx = {quatAxis: func(x, y, z, angle)
+    turned += 1
+    return ballTurn
+end}
+ballTurn = {mul: func(q) return ballTurn end, normalize: func() return ballTurn end}
+func updateScene(dt)
+end
+keyPressed("r")
+hold(5, 60, 2)
+hold(5, 40, 0.5)
+updateCourse(1 / 60)
+assert(heard > 0 and turned == 1, "it rolls")
+keyPressed("p")
+updateCourse(1 / 60)
+keyPressed("p")
+tilted.pitch = 80
+updateCourse(1 / 60)
+assert(levelWait > 0 and heard == 0 and turned == 1, "it waits")
+hold(5, 80, 1.2)
+updateCourse(1 / 60)
+assert(heard > 0 and turned == 2, "it goes on")
+gfx = nil
 ## On the title it is level as it is held, which the jolt of a tap does not change.
 keyPressed("escape")
 keyPressed("m")

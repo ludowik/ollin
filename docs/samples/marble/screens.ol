@@ -91,7 +91,7 @@ func updateGame(dt)
     end
     lean.x = math.approach(lean.x, x, LEAN_RATE, dt)
     lean.z = math.approach(lean.z, z, LEAN_RATE, dt)
-    if state <> "play" or (tiltOn() and levelWait > 0) then
+    if not isMoving() then
         return
     end
     run.update(math.min(dt, 0.1), lean.x, lean.z)
@@ -113,6 +113,7 @@ end
 useLevels({
     levels: LEVELS, key: "marble", most: TIME_MAX, fresh: {tilt: false}, valid: func(t) return isBool(t.tilt) end,
     newRun: func(number) return Run(number) end, stars: starsOfTime, resultText: timeText, playText: func() return timeText(run.time) end, notice: sensorNotice, onPlay: forgetLean,
+    waits: func() return tiltOn() and levelWait > 0 end,
     press: func(x, y)
         pad.radiusFrac = PAD * field.scale / H
         pad.press(x, y)

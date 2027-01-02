@@ -8,9 +8,9 @@ import "coursesounds.ol"
 func updateCourse(dt)
     releaseLostPointer(touch.count(), mouse.isDown())
     updateGame(dt)
-    rollSound(rollSpeed(run.ball), state == "play" and run.ball.grounded)
+    rollSound(rollSpeed(run.ball), isMoving() and run.ball.grounded)
     playEvents(run.events)
-    if state == "play" then
+    if isMoving() then
         rollBall(run.ball, dt)
     end
     updateScene(dt)

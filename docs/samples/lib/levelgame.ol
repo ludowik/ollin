@@ -37,6 +37,7 @@ global levelGame = {
     notice: func() return nil end,              ## what the title has to say before the best result
     headline: func() return if isRecord then tr("record") else tr("won") end,       ## of a finish
     onPlay: func() end,         ## a run begins or goes on
+    waits: func() return false end,             ## whether a run that is played stands still meanwhile
     press: func(x, y) end,      ## the one finger that plays, in pixels of the area: it goes down, slides, lifts
     move: func(x, y) end,
     lift: func(x, y) end,
@@ -192,6 +193,10 @@ end
 func panelActions()
     var first = if state == "pause" then [["resume", resumeRun]] elseif run.number < #levelGame.levels then [["next", nextRun]] else []
     return first.concat([["again", startRun], ["levels", goTitle]])
+end
+
+func isMoving()
+    return state == "play" and not levelGame.waits()
 end
 
 func chooseLevel(number)
