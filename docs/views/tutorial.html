@@ -3061,15 +3061,15 @@ out.start()
 <h2>The <code>physics</code> module</h2>
 <p>A <strong>world</strong> where spheres fall, roll, bounce and meet, among boxes and slopes. It draws nothing: the program reads where each body is and draws it as it likes. Available without any <code>import</code>, and without a window.</p>
 <pre><code><span class="kw">var</span> world = <span class="bi">physics</span>.World({gravity: <span class="num">9.81</span>})
-world.addBox({y: -<span class="num">0.5</span>, w: <span class="num">10</span>, d: <span class="num">10</span>, friction: <span class="num">0.05</span>})            <span class="cmt">## a floor: its top is at 0</span>
+world.addBox({y: -<span class="num">0.5</span>, w: <span class="num">10</span>, d: <span class="num">10</span>, friction: <span class="num">0.05</span>})  <span class="cmt">## its top is at 0</span>
 <span class="kw">var</span> ball = world.addSphere({y: <span class="num">3</span>, radius: <span class="num">0.3</span>, bounce: <span class="num">0.6</span>})
 
 <span class="kw">func</span> draw()
     world.update(deltaTime)
     <span class="kw">if</span> ball.resting <span class="kw">then</span>
-        ball.vy = <span class="num">5</span>                                      <span class="cmt">## a field can be written too: up again</span>
+        ball.vy = <span class="num">5</span>  <span class="cmt">## a field can be written too</span>
     <span class="kw">end</span>
-    <span class="bi">gfx</span>.sphere(ball.x, ball.y, ball.z, ball.radius)     <span class="cmt">## in a begin3d block, see gfx</span>
+    <span class="bi">gfx</span>.sphere(ball.x, ball.y, ball.z, ball.radius)  <span class="cmt">## between begin3d and end3d</span>
 <span class="kw">end</span></code></pre>
 <table>
   <thead><tr><th>World</th><th>Description</th></tr></thead>
